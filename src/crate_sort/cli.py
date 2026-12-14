@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import db
+from crate_sort import db, scan
 from crate_sort.config import Config
 
 
@@ -27,7 +27,12 @@ def status(config: Config, _: argparse.Namespace) -> None:
         print(f"{label:>22}: {connection.execute(query).fetchone()[0]}")
 
 
+def run_scan(config: Config, _: argparse.Namespace) -> None:
+    print(scan.scan(config))
+
+
 COMMANDS: dict[str, Command] = {
+    "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS tracks (
     artist TEXT,
     title TEXT,
     album TEXT,
+    genre TEXT,
     release_key TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS tracks_release ON tracks (release_key);
