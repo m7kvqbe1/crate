@@ -55,3 +55,11 @@ def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
     ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
     mix = tree.find(".//NODE[@Name='Mix']/NODE")
     assert [key.get("Key") for key in mix.iterfind("TRACK")] == [ids["C#"], ids["Eple"]]
+
+
+@pytest.mark.parametrize(
+    ("text", "cleaned"),
+    [("Now I\x19m In Love", "Now I’m In Love"), ("Tab\tand\x00null", "Tabandnull"), (None, ""), ("Plain", "Plain")],
+)
+def test_strips_characters_xml_cannot_hold(text: str | None, cleaned: str) -> None:
+    assert rekordbox.clean(text) == cleaned

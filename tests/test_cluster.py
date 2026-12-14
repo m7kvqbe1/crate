@@ -90,3 +90,10 @@ def test_orders_mix_playlists_by_camelot_key() -> None:
 def test_numbers_duplicate_names() -> None:
     playlists = [{"folder": "House", "name": "Deep"}, {"folder": "House", "name": "Deep"}, {"folder": "Techno", "name": "Deep"}]
     assert [p["name"] for p in cluster.unique_names(playlists)] == ["Deep (1)", "Deep (2)", "Deep"]
+
+
+def test_leaves_spoken_word_styles_out_of_names() -> None:
+    rng = np.random.default_rng(3)
+    classes = ["Electronic---Deep House", "Non-Music---Comedy", "Electronic---Techno", "Jazz---Fusion"]
+    talky = [Track(**{**make_track(f"/{n}.flac", 1, 120, rng).__dict__, "activations": np.array([0.4, 0.9, 0.05, 0.05], dtype=np.float32)}) for n in range(12)]
+    assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House · 120–120"

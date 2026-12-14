@@ -14,12 +14,14 @@ from crate_sort.analyse import style_classes
 from crate_sort.config import Config
 
 MIN_CLUSTER = 6
-COHERENCE = 0.75
+COHERENCE = 0.8
+DISTINCT_WEIGHT = 0.25
 JOIN_SIMILARITY = 0.7
 BPM_BAND = 4
 MIN_BPM = 80
 MAX_BPM = 160
 SPLIT_BAND_OVER = 40
+UNNAMEABLE_GENRES = ("Non-Music", "Children's")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 
 
@@ -166,9 +168,14 @@ def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[in
 
 
 def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray) -> tuple[str, str, str]:
-    weights = styles[group].mean(axis=0)
+    nameable = np.array([not name.startswith(UNNAMEABLE_GENRES) for name in classes])
+    weights = styles[group].mean(axis=0) * nameable
     top = weights.argsort()[::-1]
-    names = list(dict.fromkeys(classes[i].split("---")[-1] for i in top[:6] if weights[i] >= weights[top[0]] * 0.6))[:3]
+    lift = weights / np.maximum(styles.mean(axis=0), 1e-6)
+    notable = [i for i in np.argsort(lift)[::-1] if i != top[0] and weights[i] >= weights[top[0]] * DISTINCT_WEIGHT]
+    leading = classes[top[0]].split("---")[-1]
+    distinct = [name for name in dict.fromkeys(classes[i].split("---")[-1] for i in notable) if name != leading][:2]
+    names = [leading, ", ".join(distinct)] if distinct else [leading]
     genre, _, style = classes[top[0]].partition("---")
     folder = style if genre == "Electronic" else genre
     bpms = sorted(tracks[i].bpm for i in group)
@@ -176,7 +183,7 @@ def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes:
     mood = ENERGY_TIERS[min(int(float(np.mean(energy[group])) * 3), 2)]
     summary = ", ".join(f"{classes[i].split('---')[-1]} {weights[i] / weights[top[0]]:.0%}" for i in top[:5])
     return (
-        f"{' / '.join(names)} · {low:.0f}–{high:.0f}",
+        f"{' · '.join(names)} · {low:.0f}–{high:.0f}",
         folder.replace(", ", " & "),
         f"{len(group)} tracks, {mood}. Styles: {summary}",
     )

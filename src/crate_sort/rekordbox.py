@@ -13,6 +13,14 @@ ROOT_FOLDER = "Crate Sort"
 KINDS = {".mp3": "MP3 File", ".flac": "FLAC File", ".wav": "WAV File", ".aiff": "AIFF File", ".aif": "AIFF File", ".m4a": "M4A File"}
 
 
+def clean(text: str | None) -> str:
+    return "".join(
+        "’" if char == "\x19" else char
+        for char in (text or "")
+        if char >= " " or char == "\x19"
+    )
+
+
 def location(path: str) -> str:
     return "file://localhost" + urllib.parse.quote(path, safe="/")
 
@@ -25,7 +33,7 @@ def folder(name: str, children: list[ET.Element]) -> ET.Element:
 
 def playlist(entry: Playlist, ids: dict[str, int]) -> ET.Element:
     keys = [ids[path] for path in entry["tracks"] if path in ids]
-    node = ET.Element("NODE", Name=entry["name"], Type="1", KeyType="0", Entries=str(len(keys)))
+    node = ET.Element("NODE", Name=clean(entry["name"]), Type="1", KeyType="0", Entries=str(len(keys)))
     node.extend(ET.Element("TRACK", Key=str(key)) for key in keys)
     return node
 
@@ -34,10 +42,10 @@ def track(track_id: int, row: sqlite3.Row) -> ET.Element:
     path = Path(row["path"])
     attributes = {
         "TrackID": str(track_id),
-        "Name": row["title"] or path.stem,
-        "Artist": row["artist"] or "",
-        "Album": row["album"] or "",
-        "Genre": row["genre"] or "",
+        "Name": clean(row["title"] or path.stem),
+        "Artist": clean(row["artist"]),
+        "Album": clean(row["album"]),
+        "Genre": clean(row["genre"]),
         "Kind": KINDS.get(path.suffix.lower(), "Audio File"),
         "Size": str(row["size"]),
         "Location": location(row["path"]),
