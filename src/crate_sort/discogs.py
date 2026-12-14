@@ -1,0 +1,137 @@
+import difflib
+import json
+import re
+import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TypedDict
+
+from crate_sort import db
+from crate_sort.config import Config
+
+API = "https://api.discogs.com"
+MIN_SIMILARITY = 0.6
+
+
+class SearchResult(TypedDict, total=False):
+    id: int
+    title: str
+    catno: str
+    genre: list[str]
+    style: list[str]
+
+
+@dataclass(frozen=True)
+class Match:
+    discogs_id: int
+    genres: list[str]
+    styles: list[str]
+    method: str
+
+
+Search = Callable[[dict[str, str]], list[SearchResult]]
+
+
+def normalise(value: str | None) -> str:
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+
+
+def similarity(left: str, right: str) -> float:
+    return difflib.SequenceMatcher(None, normalise(left), normalise(right)).ratio()
+
+
+def queries(release: sqlite3.Row) -> list[tuple[str, dict[str, str]]]:
+    artist, title, label, catno = release["artist"], release["title"], release["label"], release["catno"]
+    candidates = [
+        ("catno+artist", {"catno": catno, "artist": artist}),
+        ("catno+label", {"catno": catno, "label": label}),
+        ("artist+release", {"artist": artist, "release_title": title}),
+        ("artist+track", {"artist": artist, "track": title}),
+        ("query", {"q": f"{artist or ''} {title or ''}".strip()}),
+    ]
+    return [(method, params) for method, params in candidates if all(params.values())]
+
+
+def score(result: SearchResult, release: sqlite3.Row) -> float:
+    if release["catno"] and normalise(result.get("catno")) == normalise(release["catno"]):
+        return 1.0
+    expected = f"{release['artist'] or ''} - {release['title'] or ''}"
+    return similarity(result.get("title", ""), expected)
+
+
+def best_match(results: list[SearchResult], release: sqlite3.Row, method: str) -> Match | None:
+    ranked = sorted(results, key=lambda result: score(result, release), reverse=True)
+    if not ranked or score(ranked[0], release) < MIN_SIMILARITY:
+        return None
+    top = ranked[0]
+    return Match(top["id"], top.get("genre", []), top.get("style", []), method)
+
+
+def find(release: sqlite3.Row, search: Search) -> Match | None:
+    return next(
+        (
+            match
+            for method, params in queries(release)
+            if (match := best_match(search(params), release, method)) is not None
+        ),
+        None,
+    )
+
+
+def http_search(token: str) -> Search:
+    headers = {"Authorization": f"Discogs token={token}", "User-Agent": "CrateSort/0.1"}
+
+    def search(params: dict[str, str]) -> list[SearchResult]:
+        url = f"{API}/database/search?" + urllib.parse.urlencode({**params, "type": "release", "per_page": 10})
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
+                    remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", "60"))
+                    time.sleep(1.0 if remaining > 5 else 10.0)
+                    return json.load(response).get("results", [])
+            except urllib.error.HTTPError as error:
+                if error.code != 429:
+                    raise
+                time.sleep(15 * (attempt + 1))
+            except (urllib.error.URLError, TimeoutError):
+                time.sleep(5 * (attempt + 1))
+        raise RuntimeError(f"Discogs search kept failing: {params}")
+
+    return search
+
+
+def lookup(config: Config, retry_missing: bool = False, search: Search | None = None) -> dict[str, int]:
+    connection = db.connect(config.database_path)
+    pending = connection.execute(
+        """
+        SELECT * FROM releases r
+        WHERE EXISTS (SELECT 1 FROM tracks t WHERE t.release_key = r.key)
+          AND (looked_up_at IS NULL OR (? AND discogs_id IS NULL))
+        ORDER BY key
+        """,
+        (retry_missing,),
+    ).fetchall()
+    searcher = search or http_search(config.discogs_token.read_text().strip())
+    outcomes = [store(connection, release, find(release, searcher), index, len(pending)) for index, release in enumerate(pending, 1)]
+    return {"looked up": len(pending), "matched": sum(outcomes)}
+
+
+def store(connection: sqlite3.Connection, release: sqlite3.Row, match: Match | None, index: int, total: int) -> bool:
+    connection.execute(
+        "UPDATE releases SET discogs_id = ?, genres = ?, styles = ?, lookup = ?, looked_up_at = ? WHERE key = ?",
+        (
+            match.discogs_id if match else None,
+            json.dumps(match.genres) if match else None,
+            json.dumps(match.styles) if match else None,
+            match.method if match else "none",
+            time.time(),
+            release["key"],
+        ),
+    )
+    connection.commit()
+    print(f"[{index}/{total}] {release['artist']} - {release['title']}: {', '.join(match.styles) if match else 'no match'}", flush=True)
+    return match is not None

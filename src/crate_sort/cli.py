@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import db, scan
+from crate_sort import db, discogs, scan
 from crate_sort.config import Config
 
 
@@ -31,8 +31,17 @@ def run_scan(config: Config, _: argparse.Namespace) -> None:
     print(scan.scan(config))
 
 
+def run_discogs(config: Config, args: argparse.Namespace) -> None:
+    print(discogs.lookup(config, retry_missing=args.retry_missing))
+
+
+def discogs_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--retry-missing", action="store_true", help="Retry releases that had no match last time")
+
+
 COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
+    "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 
