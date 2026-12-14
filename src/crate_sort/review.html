@@ -94,6 +94,7 @@ footer progress { width: 160px; accent-color: var(--accent); }
     <div class="tabs">
       <button data-tab="vibes" class="active">Vibes</button>
       <button data-tab="mixes">Mix</button>
+      <button data-tab="runs">Runs</button>
     </div>
     <input class="filter" id="filter" placeholder="Filter playlists…" type="search">
     <nav id="nav"></nav>
@@ -111,7 +112,7 @@ footer progress { width: 160px; accent-color: var(--accent); }
 </footer>
 <div id="drawer">
   <div class="head">
-    <div class="row"><h2 id="drawer-title">What goes next</h2><button id="drawer-close" title="Close (esc)">✕</button></div>
+    <div class="row"><h2 id="drawer-title">What goes next</h2><span><button id="save-run" class="primary" hidden>Save run</button> <button id="drawer-close" title="Close (esc)">✕</button></span></div>
     <div class="hint">Mixable within ±6% pitch, Camelot-compatible, ranked by how alike they sound. Press → on a suggestion to keep building the run.</div>
     <div class="trail" id="trail"></div>
   </div>
@@ -119,7 +120,7 @@ footer progress { width: 160px; accent-color: var(--accent); }
 </div>
 <audio id="audio" preload="none"></audio>
 <script>
-const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [] };
+const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [] };
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 
@@ -128,7 +129,7 @@ function escape(text) {
 }
 
 function playlists() {
-  return state.tab === "vibes" ? state.vibes : state.mixes;
+  return { vibes: state.vibes, mixes: state.mixes, runs: state.runs }[state.tab];
 }
 
 function currentPlaylist() {
@@ -169,15 +170,18 @@ function moveOptions(excludeId) {
 function renderContent() {
   const playlist = currentPlaylist();
   if (!playlist) {
-    $("content").innerHTML = '<div class="empty">Run <code>crate cluster</code> first.</div>';
+    $("content").innerHTML = state.tab === "runs"
+      ? '<div class="empty">No runs yet. Press → on any track, follow the suggestions, then Save run.</div>'
+      : '<div class="empty">Run <code>crate cluster</code> first.</div>';
     return;
   }
   const editable = state.tab === "vibes";
+  const isRun = state.tab === "runs";
   const folders = [...new Set(state.vibes.map((p) => p.folder))];
   $("content").innerHTML = `
     <header>
       <div class="title-row">
-        <input class="name" id="name" value="${escape(playlist.name)}" ${editable ? "" : "readonly"}>
+        <input class="name" id="name" value="${escape(playlist.name)}" ${editable || isRun ? "" : "readonly"}>
         ${editable ? `<input id="folder" list="folders" value="${escape(playlist.folder)}" title="Folder" size="14">
         <datalist id="folders">${folders.map((f) => `<option value="${escape(f)}">`).join("")}</datalist>` : ""}
       </div>
@@ -194,13 +198,15 @@ function renderContent() {
         <select id="bulk-move"><option value="">Move selected to…</option>${moveOptions(playlist.id)}</select>
         <button id="bulk-new">New playlist from selected</button>
         <button id="bulk-clear">Clear selection</button>
-      </div>` : '<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">Mix playlists are rebuilt from BPM, energy and key each run.</span></div>'}
+      </div>` : isRun
+        ? '<div class="actions"><button id="play-all">▶ Audition run</button><button id="delete-run">Delete run</button><span class="hint">Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.</span></div>'
+        : '<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">Mix playlists are rebuilt from BPM, energy and key each run.</span></div>'}
     </header>
     <table>
       <thead><tr>
         ${editable ? '<th><input type="checkbox" id="select-all"></th>' : ""}
         <th></th><th>Track</th><th>BPM</th><th>Key</th><th class="hide-narrow">Energy</th><th class="hide-narrow">Styles</th>
-        ${editable ? "<th>Move</th>" : ""}
+        ${editable ? "<th>Move</th>" : ""}${isRun ? "<th></th>" : ""}
       </tr></thead>
       <tbody>${playlist.tracks.map((path) => row(path, playlist, editable)).join("")}</tbody>
     </table>`;
@@ -219,6 +225,7 @@ function row(path, playlist, editable) {
       <td class="hide-narrow"><div class="energy" title="${track.energy}"><span style="width:${(track.energy ?? 0) * 100}%;background:${energyColour(track.energy ?? 0)}"></span></div></td>
       <td class="hide-narrow">${track.styles.map((s) => `<span class="chip" title="Discogs">${escape(s)}</span>`).join("")}${track.heard.filter((s) => !track.styles.includes(s)).map((s) => `<span class="chip heard" title="Heard by the model">${escape(s)}</span>`).join("")}</td>
       ${editable ? `<td><select data-move><option value="">Move to…</option>${moveOptions(playlist.id)}</select></td>` : ""}
+      ${state.tab === "runs" ? '<td><button data-remove title="Take out of this run">✕</button></td>' : ""}
     </tr>`;
 }
 
@@ -234,6 +241,7 @@ function renderDrawer() {
     return;
   }
   const track = state.tracks[current] ?? {};
+  $("save-run").hidden = state.trail.length < 2;
   $("drawer-title").textContent = `After ${trackLabel(current)} · ${track.bpm ?? "?"} BPM · ${track.key ?? "?"}`;
   $("trail").innerHTML = state.trail.length > 1
     ? state.trail.map((path, index) => `<button data-trail="${index}" title="${escape(trackLabel(path))}">${index + 1}. ${escape(state.tracks[path]?.title ?? "")}</button>`).join("")
@@ -264,6 +272,47 @@ async function explore(trail) {
     state.suggestions = result.suggestions;
     renderDrawer();
   }
+}
+
+async function saveRuns(message) {
+  const runs = state.runs.map(({ id, name, tracks }) => ({ id, name, tracks }));
+  const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ runs }) });
+  $("status").textContent = response.ok ? message : "Couldn't save runs";
+}
+
+function describeRun(run) {
+  run.description = `${run.tracks.length} tracks, in the order you built them`;
+  return run;
+}
+
+function saveRun() {
+  const first = state.tracks[state.trail[0]] ?? {};
+  const run = describeRun({ id: `run-${Date.now()}`, name: `Run from ${first.title ?? "here"}`, folder: "Runs", tracks: [...state.trail] });
+  state.runs.push(run);
+  closeDrawer();
+  state.tab = "runs";
+  state.current = run.id;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === "runs"));
+  render();
+  $("name").select();
+  saveRuns(`Saved “${run.name}”`);
+}
+
+function deleteRun() {
+  const run = currentPlaylist();
+  state.runs = state.runs.filter((other) => other.id !== run.id);
+  state.current = null;
+  render();
+  saveRuns(`Deleted “${run.name}”`);
+}
+
+function removeFromRun(path) {
+  const run = currentPlaylist();
+  run.tracks = run.tracks.filter((other) => other !== path);
+  describeRun(run);
+  state.runs = state.runs.filter((other) => other.tracks.length > 0);
+  render();
+  saveRuns("Run updated");
 }
 
 function closeDrawer() {
@@ -364,6 +413,7 @@ document.addEventListener("click", (event) => {
   const nextButton = event.target.closest("[data-next]");
   const followButton = event.target.closest("[data-follow]");
   const trailButton = event.target.closest("[data-trail]");
+  const removeButton = event.target.closest("[data-remove]");
   const actions = {
     tab: () => {
       state.tab = tab.dataset.tab;
@@ -378,13 +428,16 @@ document.addEventListener("click", (event) => {
     follow: () => explore([...state.trail, followButton.closest("[data-path]").dataset.path]),
     trail: () => explore(state.trail.slice(0, Number(trailButton.dataset.trail) + 1)),
     close: closeDrawer,
+    saveRun,
+    deleteRun,
+    remove: () => removeFromRun(removeButton.closest("[data-path]").dataset.path),
     playAll: () => play(currentPlaylist().tracks[0]),
     dissolve: () => move([...currentPlaylist().tracks], "unsorted"),
     bulkNew: () => newPlaylist([...state.selected]),
     bulkClear: () => { state.selected.clear(); render(); },
   };
-  const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"]].find(([hit]) => hit)?.[1]
-    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close" }[event.target.id];
+  const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"], [removeButton, "remove"]].find(([hit]) => hit)?.[1]
+    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close", "save-run": "saveRun", "delete-run": "deleteRun" }[event.target.id];
   if (action) {
     actions[action]();
   }
@@ -410,7 +463,11 @@ document.addEventListener("change", (event) => {
     },
     "bulk-move": () => target.value && move([...state.selected], target.value),
     merge: () => target.value && move([...currentPlaylist().tracks], target.value),
-    name: () => { currentPlaylist().name = target.value.trim() || currentPlaylist().name; markDirty(); renderNav(); },
+    name: () => {
+      currentPlaylist().name = target.value.trim() || currentPlaylist().name;
+      state.tab === "runs" ? saveRuns("Run renamed") : markDirty();
+      renderNav();
+    },
     folder: () => { currentPlaylist().folder = target.value.trim() || "Unfiled"; markDirty(); renderNav(); },
   };
   handlers[target.id]?.();
@@ -452,7 +509,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 fetch("/api/library").then((r) => r.json()).then((data) => {
-  Object.assign(state, { vibes: data.vibes, mixes: data.mixes, tracks: data.tracks });
+  Object.assign(state, { vibes: data.vibes, mixes: data.mixes, runs: data.runs ?? [], tracks: data.tracks });
   render();
 });
 </script>

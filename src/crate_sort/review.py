@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from crate_sort import cluster, db, suggest
+from crate_sort import cluster, db, runs, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
@@ -43,7 +43,11 @@ def library(config: Config) -> dict[str, object]:
     tracks = cluster.load_tracks(connection)
     durations = dict(connection.execute("SELECT path, duration FROM analysis WHERE error IS NULL").fetchall())
     playlists = json.loads(config.playlists_path.read_text())
-    return {**playlists, "tracks": track_info(tracks, style_classes(config.models_dir), durations)}
+    saved = [
+        {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
+        for run in runs.load(config.runs_path)
+    ]
+    return {**playlists, "runs": saved, "tracks": track_info(tracks, style_classes(config.models_dir), durations)}
 
 
 def curated_from(vibes: list[Playlist]) -> list[Curated]:
@@ -148,11 +152,15 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:
-        if self.path != "/api/save":
+        routes = {
+            "/api/save": lambda payload: save(self.config, payload["vibes"]),
+            "/api/runs": lambda payload: runs.save(self.config.runs_path, payload["runs"]),
+        }
+        if self.path not in routes:
             self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
             return
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
-        self.send_json({"saved": save(self.config, payload["vibes"])})
+        self.send_json({"saved": routes[self.path](payload)})
 
 
 def serve(config: Config, port: int) -> None:

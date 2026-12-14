@@ -17,6 +17,7 @@ def tree(tmp_path: Path) -> ET.Element:
             ("/Music/Tunes/Röyksopp - Eple.flac", "Röyksopp", "Eple"),
             ("/Music/Tunes/A & B - C#.mp3", "A & B", "C#"),
             ("/Music/Tunes/Not Playlisted.wav", None, None),
+            ("/Music/Tunes/Zed - Loose.wav", "Zed", "Loose"),
         ],
     )
     vibes: list[Playlist] = [
@@ -26,13 +27,14 @@ def tree(tmp_path: Path) -> ET.Element:
     mixes: list[Playlist] = [{"name": "120–123 BPM", "folder": "Mix", "tracks": ["/Music/Tunes/A & B - C#.mp3", "/Music/Tunes/Röyksopp - Eple.flac"]}]
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     deck = {"/Music/Tunes/Röyksopp - Eple.flac": Note(energy=8, vocal=True, styles=("Downtempo", "Synth-pop", "Ambient"), vibe="Deep · 118–122")}
-    return rekordbox.document(vibes, mixes, rows, deck).getroot()
+    saved: list[Playlist] = [{"name": "Friday", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac", "/Music/Tunes/Not Playlisted.wav"]}]
+    return rekordbox.document(vibes, mixes, saved, rows, deck).getroot()
 
 
 def test_only_includes_playlisted_tracks_in_the_collection(tree: ET.Element) -> None:
     names = [track.get("Name") for track in tree.iterfind("COLLECTION/TRACK")]
-    assert names == ["C#", "Eple"]
-    assert tree.find("COLLECTION").get("Entries") == "2"
+    assert names == ["C#", "Not Playlisted", "Eple"]
+    assert tree.find("COLLECTION").get("Entries") == "3"
 
 
 @pytest.mark.parametrize(
@@ -71,3 +73,9 @@ def test_puts_deck_notes_on_tracks(tree: ET.Element) -> None:
     eple = tree.find("COLLECTION/TRACK[@Name='Eple']")
     assert (eple.get("Colour"), eple.get("Comments"), eple.get("Grouping")) == ("0xFFA500", "E8 · vocal · Downtempo, Synth-pop", "Deep · 118–122")
     assert tree.find("COLLECTION/TRACK[@Name='C#']").get("Comments") is None
+
+
+def test_exports_runs_in_the_order_they_were_built(tree: ET.Element) -> None:
+    ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
+    run = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate Sort']/NODE[@Name='Runs']/NODE[@Name='Friday']")
+    assert [key.get("Key") for key in run.iterfind("TRACK")] == [ids["Eple"], ids["Not Playlisted"]]
