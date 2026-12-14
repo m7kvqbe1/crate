@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate Sort</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e3e1db;
+  --accent: #d2491f; --accent-ink: #ffffff; --chip: #efede8; --heard: #e8eef6; --hover: #f0eee9; --playing: #fdeee7;
+  --energy-low: #5b8def; --energy-mid: #e0a526; --energy-high: #d2491f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413; --panel: #1c1c1a; --ink: #ecebe6; --muted: #9a9892; --line: #2e2d2a;
+    --accent: #f06a3c; --accent-ink: #141413; --chip: #2a2926; --heard: #1f2836; --hover: #242421; --playing: #3a2219;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; height: 100vh; display: grid; grid-template-rows: 1fr auto; }
+main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.tabs { display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; }
+.filter { margin: 12px 12px 4px; }
+nav { overflow-y: auto; padding: 4px 8px 16px; }
+nav h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 8px 4px; }
+nav a { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; color: inherit; text-decoration: none; cursor: pointer; }
+nav a:hover { background: var(--hover); }
+nav a.active { background: var(--accent); color: var(--accent-ink); }
+nav a .count { opacity: .7; font-variant-numeric: tabular-nums; }
+nav a .new { font-size: 10px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .8; }
+section { overflow-y: auto; min-height: 0; }
+header { position: sticky; top: 0; background: var(--bg); padding: 16px 24px 12px; border-bottom: 1px solid var(--line); z-index: 1; }
+.title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.title-row input.name { font-size: 20px; font-weight: 600; flex: 1 1 320px; }
+.desc { color: var(--muted); margin: 6px 0 10px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input, select, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+input[readonly] { border-color: transparent; background: transparent; }
+button { cursor: pointer; }
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.primary:disabled { opacity: .45; cursor: default; }
+button.active { background: var(--ink); color: var(--bg); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; padding: 8px; position: sticky; top: 0; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:hover { background: var(--hover); }
+tbody tr.playing { background: var(--playing); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.track .artist { font-weight: 600; }
+.track .folder { color: var(--muted); font-size: 12px; }
+.play { width: 30px; height: 30px; border-radius: 50%; padding: 0; }
+.chip { display: inline-block; background: var(--chip); border-radius: 4px; padding: 0 6px; margin: 1px 2px 1px 0; font-size: 12px; white-space: nowrap; }
+.chip.heard { background: var(--heard); }
+.energy { width: 54px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.energy span { display: block; height: 100%; }
+.bulk { display: none; gap: 8px; align-items: center; margin-top: 10px; }
+.bulk.on { display: flex; }
+footer { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+footer .now { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+footer progress { width: 160px; accent-color: var(--accent); }
+.dirty { color: var(--accent); font-weight: 600; }
+.hint { color: var(--muted); font-size: 12px; }
+.empty { padding: 48px 24px; color: var(--muted); }
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  header { padding: 12px 16px; }
+  .hide-narrow { display: none; }
+  footer progress { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <div class="tabs">
+      <button data-tab="vibes" class="active">Vibes</button>
+      <button data-tab="mixes">Mix</button>
+    </div>
+    <input class="filter" id="filter" placeholder="Filter playlists…" type="search">
+    <nav id="nav"></nav>
+  </aside>
+  <section id="content"><div class="empty">Loading library…</div></section>
+</main>
+<footer>
+  <button id="toggle" class="play" title="Play/pause (space)">▶</button>
+  <button id="next" title="Next snippet (n)">⏭</button>
+  <label class="hint"><input type="checkbox" id="auto" checked> auto-advance</label>
+  <div class="now" id="now">Nothing playing — click ▶ on a track</div>
+  <progress id="progress" max="1" value="0"></progress>
+  <span id="status" class="hint"></span>
+  <button id="save" class="primary" disabled>Save</button>
+</footer>
+<audio id="audio" preload="none"></audio>
+<script>
+const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "" };
+const $ = (id) => document.getElementById(id);
+const audio = $("audio");
+
+function escape(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function playlists() {
+  return state.tab === "vibes" ? state.vibes : state.mixes;
+}
+
+function currentPlaylist() {
+  return playlists().find((p) => p.id === state.current) ?? playlists()[0];
+}
+
+function energyColour(level) {
+  return level < 1 / 3 ? "var(--energy-low)" : level < 2 / 3 ? "var(--energy-mid)" : "var(--energy-high)";
+}
+
+function markDirty() {
+  state.dirty = true;
+  $("save").disabled = false;
+  $("status").innerHTML = '<span class="dirty">Unsaved changes</span>';
+}
+
+function renderNav() {
+  const filter = state.filter.toLowerCase();
+  const visible = playlists().filter((p) => !filter || `${p.folder} ${p.name}`.toLowerCase().includes(filter));
+  const folders = [...new Set(visible.map((p) => p.folder))];
+  $("nav").innerHTML = folders.map((folder) => `
+    <h3>${escape(folder)}</h3>
+    ${visible.filter((p) => p.folder === folder).map((p) => `
+      <a data-id="${escape(p.id)}" class="${p.id === currentPlaylist()?.id ? "active" : ""}">
+        <span>${escape(p.name)}${p.new ? '<span class="new">new</span>' : ""}</span>
+        <span class="count">${p.tracks.length}</span>
+      </a>`).join("")}
+  `).join("") || '<div class="empty">No playlists</div>';
+}
+
+function moveOptions(excludeId) {
+  return state.vibes
+    .filter((p) => p.id !== excludeId)
+    .map((p) => `<option value="${escape(p.id)}">${escape(p.folder)} › ${escape(p.name)}</option>`)
+    .join("");
+}
+
+function renderContent() {
+  const playlist = currentPlaylist();
+  if (!playlist) {
+    $("content").innerHTML = '<div class="empty">Run <code>crate cluster</code> first.</div>';
+    return;
+  }
+  const editable = state.tab === "vibes";
+  const folders = [...new Set(state.vibes.map((p) => p.folder))];
+  $("content").innerHTML = `
+    <header>
+      <div class="title-row">
+        <input class="name" id="name" value="${escape(playlist.name)}" ${editable ? "" : "readonly"}>
+        ${editable ? `<input id="folder" list="folders" value="${escape(playlist.folder)}" title="Folder" size="14">
+        <datalist id="folders">${folders.map((f) => `<option value="${escape(f)}">`).join("")}</datalist>` : ""}
+      </div>
+      <div class="desc">${escape(playlist.description ?? "")}</div>
+      ${editable ? `
+      <div class="actions">
+        <button id="play-all">▶ Audition playlist</button>
+        <select id="merge"><option value="">Merge this playlist into…</option>${moveOptions(playlist.id)}</select>
+        ${playlist.id !== "unsorted" ? '<button id="dissolve" title="Move every track to Unsorted">Dissolve</button>' : ""}
+        <span class="hint">space play/pause · n next · p previous</span>
+      </div>
+      <div class="bulk" id="bulk">
+        <strong id="bulk-count"></strong>
+        <select id="bulk-move"><option value="">Move selected to…</option>${moveOptions(playlist.id)}</select>
+        <button id="bulk-new">New playlist from selected</button>
+        <button id="bulk-clear">Clear selection</button>
+      </div>` : '<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">Mix playlists are rebuilt from BPM, energy and key each run.</span></div>'}
+    </header>
+    <table>
+      <thead><tr>
+        ${editable ? '<th><input type="checkbox" id="select-all"></th>' : ""}
+        <th></th><th>Track</th><th>BPM</th><th>Key</th><th class="hide-narrow">Energy</th><th class="hide-narrow">Styles</th>
+        ${editable ? "<th>Move</th>" : ""}
+      </tr></thead>
+      <tbody>${playlist.tracks.map((path) => row(path, playlist, editable)).join("")}</tbody>
+    </table>`;
+  renderBulk();
+}
+
+function row(path, playlist, editable) {
+  const track = state.tracks[path] ?? { title: path.split("/").pop(), artist: "", styles: [], heard: [] };
+  return `
+    <tr data-path="${escape(path)}" class="${state.playing === path ? "playing" : ""}">
+      ${editable ? `<td><input type="checkbox" class="pick" ${state.selected.has(path) ? "checked" : ""}></td>` : ""}
+      <td><button class="play" data-play>${state.playing === path && !audio.paused ? "❚❚" : "▶"}</button></td>
+      <td class="track"><div><span class="artist">${escape(track.artist)}</span> — ${escape(track.title)}</div><div class="folder">${escape(track.folder)}</div></td>
+      <td class="num">${track.bpm ?? ""}</td>
+      <td class="num">${track.key ?? ""}</td>
+      <td class="hide-narrow"><div class="energy" title="${track.energy}"><span style="width:${(track.energy ?? 0) * 100}%;background:${energyColour(track.energy ?? 0)}"></span></div></td>
+      <td class="hide-narrow">${track.styles.map((s) => `<span class="chip" title="Discogs">${escape(s)}</span>`).join("")}${track.heard.filter((s) => !track.styles.includes(s)).map((s) => `<span class="chip heard" title="Heard by the model">${escape(s)}</span>`).join("")}</td>
+      ${editable ? `<td><select data-move><option value="">Move to…</option>${moveOptions(playlist.id)}</select></td>` : ""}
+    </tr>`;
+}
+
+function renderBulk() {
+  const bulk = $("bulk");
+  if (!bulk) {
+    return;
+  }
+  bulk.classList.toggle("on", state.selected.size > 0);
+  $("bulk-count").textContent = `${state.selected.size} selected`;
+}
+
+function render() {
+  renderNav();
+  renderContent();
+}
+
+function sortByBpm(paths) {
+  return [...paths].sort((a, b) => (state.tracks[a]?.bpm ?? 0) - (state.tracks[b]?.bpm ?? 0));
+}
+
+function unsorted() {
+  const existing = state.vibes.find((p) => p.id === "unsorted");
+  if (existing) {
+    return existing;
+  }
+  const created = { id: "unsorted", name: "Unsorted", folder: "Unsorted", description: "", tracks: [] };
+  state.vibes.push(created);
+  return created;
+}
+
+function move(paths, targetId) {
+  const target = targetId === "unsorted" ? unsorted() : state.vibes.find((p) => p.id === targetId);
+  const moving = new Set(paths);
+  state.vibes.forEach((p) => { p.tracks = p.tracks.filter((path) => !moving.has(path)); });
+  target.tracks = sortByBpm([...target.tracks, ...paths]);
+  state.vibes = state.vibes.filter((p) => p.tracks.length > 0 || p.id === state.current);
+  state.selected.clear();
+  markDirty();
+  render();
+}
+
+function newPlaylist(paths) {
+  const playlist = { id: `mine-${Date.now()}`, name: "New playlist", folder: currentPlaylist().folder, description: "Made in review", tracks: [] };
+  state.vibes.push(playlist);
+  move(paths, playlist.id);
+  state.current = playlist.id;
+  render();
+  $("name").select();
+}
+
+function play(path) {
+  if (state.playing === path && !audio.paused) {
+    audio.pause();
+    return;
+  }
+  if (state.playing !== path) {
+    state.playing = path;
+    audio.src = `/snippet?path=${encodeURIComponent(path)}`;
+    const track = state.tracks[path] ?? {};
+    $("now").textContent = `${track.artist ?? ""} — ${track.title ?? path}  ·  ${track.bpm ?? "?"} BPM  ·  ${track.key ?? ""}`;
+  }
+  audio.play().catch(() => { $("now").textContent = "Couldn't play that snippet"; });
+}
+
+function step(offset) {
+  const tracks = currentPlaylist()?.tracks ?? [];
+  const index = tracks.indexOf(state.playing);
+  const next = tracks[index + offset] ?? (index === -1 ? tracks[0] : undefined);
+  if (next) {
+    play(next);
+  }
+}
+
+function refreshPlayingRows() {
+  document.querySelectorAll("tbody tr").forEach((tr) => {
+    const active = tr.dataset.path === state.playing;
+    tr.classList.toggle("playing", active);
+    tr.querySelector("[data-play]").textContent = active && !audio.paused ? "❚❚" : "▶";
+  });
+  $("toggle").textContent = audio.paused ? "▶" : "❚❚";
+}
+
+document.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-tab]");
+  const link = event.target.closest("nav a");
+  const playButton = event.target.closest("[data-play]");
+  const actions = {
+    tab: () => {
+      state.tab = tab.dataset.tab;
+      state.current = null;
+      state.selected.clear();
+      document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
+      render();
+    },
+    link: () => { state.current = link.dataset.id; state.selected.clear(); render(); $("content").scrollTop = 0; },
+    play: () => play(playButton.closest("tr").dataset.path),
+    playAll: () => play(currentPlaylist().tracks[0]),
+    dissolve: () => move([...currentPlaylist().tracks], "unsorted"),
+    bulkNew: () => newPlaylist([...state.selected]),
+    bulkClear: () => { state.selected.clear(); render(); },
+  };
+  const action = tab ? "tab" : link ? "link" : playButton ? "play" : { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear" }[event.target.id];
+  if (action) {
+    actions[action]();
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target.matches("[data-move]") && target.value) {
+    move([target.closest("tr").dataset.path], target.value);
+    return;
+  }
+  if (target.classList.contains("pick")) {
+    const path = target.closest("tr").dataset.path;
+    target.checked ? state.selected.add(path) : state.selected.delete(path);
+    renderBulk();
+    return;
+  }
+  const handlers = {
+    "select-all": () => {
+      currentPlaylist().tracks.forEach((path) => (target.checked ? state.selected.add(path) : state.selected.delete(path)));
+      document.querySelectorAll(".pick").forEach((box) => { box.checked = target.checked; });
+      renderBulk();
+    },
+    "bulk-move": () => target.value && move([...state.selected], target.value),
+    merge: () => target.value && move([...currentPlaylist().tracks], target.value),
+    name: () => { currentPlaylist().name = target.value.trim() || currentPlaylist().name; markDirty(); renderNav(); },
+    folder: () => { currentPlaylist().folder = target.value.trim() || "Unfiled"; markDirty(); renderNav(); },
+  };
+  handlers[target.id]?.();
+});
+
+$("filter").addEventListener("input", (event) => { state.filter = event.target.value; renderNav(); });
+$("toggle").addEventListener("click", () => (state.playing ? (audio.paused ? audio.play() : audio.pause()) : step(0)));
+$("next").addEventListener("click", () => step(1));
+audio.addEventListener("play", refreshPlayingRows);
+audio.addEventListener("pause", refreshPlayingRows);
+audio.addEventListener("timeupdate", () => { $("progress").value = audio.duration ? audio.currentTime / audio.duration : 0; });
+audio.addEventListener("ended", () => ($("auto").checked ? step(1) : refreshPlayingRows()));
+
+document.addEventListener("keydown", (event) => {
+  if (event.target.matches("input, select, textarea")) {
+    return;
+  }
+  const keys = { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1) };
+  if (keys[event.key]) {
+    event.preventDefault();
+    keys[event.key]();
+  }
+});
+
+$("save").addEventListener("click", async () => {
+  $("save").disabled = true;
+  $("status").textContent = "Saving…";
+  const response = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vibes: state.vibes }) });
+  const result = await response.json();
+  state.dirty = !response.ok;
+  $("save").disabled = response.ok;
+  $("status").textContent = response.ok ? `Saved ${result.saved} playlists` : "Save failed";
+});
+
+window.addEventListener("beforeunload", (event) => {
+  if (state.dirty) {
+    event.preventDefault();
+  }
+});
+
+fetch("/api/library").then((r) => r.json()).then((data) => {
+  Object.assign(state, { vibes: data.vibes, mixes: data.mixes, tracks: data.tracks });
+  render();
+});
+</script>
+</body>
+</html>
