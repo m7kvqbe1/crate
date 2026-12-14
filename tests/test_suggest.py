@@ -57,11 +57,10 @@ def library() -> Library:
         make_track("/same-key-far-sound", 124, "8A"),
         make_track("/clashing-key", 124, "3A"),
         make_track("/too-fast", 140, "8A"),
-        make_track("/copy", 124, "8A", title="/start"),
         make_track("/half-time", 62, "8B"),
     ]
-    matrix = suggest.cluster.normalise_rows(np.array([[1, 0], [0.95, 0.3], [0.2, 1], [1, 0], [1, 0], [1, 0], [0.9, 0.4]], dtype=np.float32))
-    return Library(tracks, matrix, np.array([0.5, 0.6, 0.5, 0.5, 0.5, 0.5, 0.2]))
+    matrix = suggest.cluster.normalise_rows(np.array([[1, 0], [0.95, 0.3], [0.2, 1], [1, 0], [1, 0], [0.9, 0.4]], dtype=np.float32))
+    return Library(tracks, matrix, np.array([0.5, 0.6, 0.5, 0.5, 0.5, 0.2]))
 
 
 def test_suggests_mixable_tracks_best_first(library: Library) -> None:

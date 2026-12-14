@@ -129,3 +129,25 @@ def test_leaves_spoken_word_styles_out_of_names() -> None:
     classes = ["Electronic---Deep House", "Non-Music---Comedy", "Electronic---Techno", "Jazz---Fusion"]
     talky = [Track(**{**make_track(f"/{n}.flac", 1, 120, rng).__dict__, "activations": np.array([0.4, 0.9, 0.05, 0.05], dtype=np.float32)}) for n in range(12)]
     assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House · 120–120"
+
+
+def recording(path: str, title: str | None, duration: float, direction: list[float], size: int = 100) -> Track:
+    return Track(
+        path=path, artist="Drexciya", title=title, bpm=125, key="2A", rms_db=-10, danceability=1, onset_rate=4, styles=(),
+        activations=np.zeros(2, dtype=np.float32), embedding=np.array(direction, dtype=np.float32), duration=duration, size=size,
+    )
+
+
+@pytest.mark.parametrize(
+    ("tracks", "kept"),
+    [
+        ([recording("/a.mp3", "Sighting", 300, [1, 0], 900), recording("/b.flac", "Sighting", 301, [1, 0.01], 100)], ["/b.flac"]),
+        ([recording("/a.mp3", "Sighting", 300, [1, 0], 900), recording("/b.mp3", "Sighting", 300, [1, 0], 100)], ["/a.mp3"]),
+        ([recording("/a.flac", "Untitled", 300, [1, 0]), recording("/b.flac", "Untitled", 420, [1, 0])], ["/a.flac", "/b.flac"]),
+        ([recording("/a.flac", "Untitled", 300, [1, 0]), recording("/b.flac", "Untitled", 300, [0, 1])], ["/a.flac", "/b.flac"]),
+        ([recording("/a.flac", "Sighting", 300, [1, 0]), recording("/b.flac", "Other", 300, [1, 0])], ["/a.flac", "/b.flac"]),
+        ([recording("/a.flac", None, 300, [1, 0]), recording("/b.flac", None, 300, [1, 0])], ["/a.flac", "/b.flac"]),
+    ],
+)
+def test_keeps_one_copy_of_each_recording(tracks: list[Track], kept: list[str]) -> None:
+    assert [track.path for track in cluster.distinct(tracks)] == kept

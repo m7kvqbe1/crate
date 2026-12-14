@@ -1,7 +1,9 @@
 import json
+import re
 import sqlite3
 from collections import Counter
 from functools import reduce
+from itertools import groupby
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict
@@ -27,6 +29,9 @@ SPLIT_BAND_OVER = 150
 MIN_BAND = 30
 UNNAMEABLE_GENRES = ("Non-Music", "Children's")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
+SAME_RECORDING_SECONDS = 5
+SAME_RECORDING_SOUND = 0.94
+LOSSLESS = (".flac", ".wav", ".aiff", ".aif")
 
 
 @dataclass(frozen=True)
@@ -42,6 +47,8 @@ class Track:
     styles: tuple[str, ...]
     activations: np.ndarray = field(repr=False)
     embedding: np.ndarray = field(repr=False)
+    duration: float = 0.0
+    size: int = 0
 
 
 class Playlist(TypedDict, total=False):
@@ -62,7 +69,7 @@ class Curated(TypedDict):
 def load_tracks(connection: sqlite3.Connection) -> list[Track]:
     rows = connection.execute(
         """
-        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, r.styles,
+        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, t.size, r.styles, a.duration,
                a.bpm, a.key, a.scale, a.rms_db, a.danceability, a.onset_rate, a.activations, a.embedding
         FROM tracks t
         JOIN analysis a ON a.path = t.path AND a.error IS NULL
@@ -70,7 +77,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
         ORDER BY t.path
         """
     ).fetchall()
-    return [
+    return distinct([
         Track(
             path=row["path"],
             artist=row["artist"],
@@ -83,9 +90,37 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
             styles=tuple(json.loads(row["styles"]) if row["styles"] else genre_tags(row["genre"])),
             activations=np.frombuffer(row["activations"], dtype=np.float16).astype(np.float32),
             embedding=np.frombuffer(row["embedding"], dtype=np.float16).astype(np.float32),
+            duration=row["duration"] or 0.0,
+            size=row["size"] or 0,
         )
         for row in rows
+    ])
+
+
+def song_name(track: Track) -> str:
+    return re.sub(r"\W+", " ", f"{track.artist or ''} {track.title or ''}").strip().lower() if track.title else ""
+
+
+def same_recording(a: Track, b: Track) -> bool:
+    sound = float(a.embedding @ b.embedding) / max(float(np.linalg.norm(a.embedding) * np.linalg.norm(b.embedding)), 1e-9)
+    return abs(a.duration - b.duration) <= SAME_RECORDING_SECONDS and sound >= SAME_RECORDING_SOUND
+
+
+def keep_best(candidates: list[Track]) -> list[Track]:
+    if not candidates:
+        return []
+    best, rest = candidates[0], candidates[1:]
+    return [best, *keep_best([track for track in rest if not same_recording(best, track)])]
+
+
+def distinct(tracks: list[Track]) -> list[Track]:
+    named = sorted((track for track in tracks if song_name(track)), key=song_name)
+    preferred = [
+        kept
+        for _, group in groupby(named, key=song_name)
+        for kept in keep_best(sorted(group, key=lambda track: (not track.path.lower().endswith(LOSSLESS), -track.size, track.path)))
     ]
+    return sorted([*preferred, *(track for track in tracks if not song_name(track))], key=lambda track: track.path)
 
 
 def genre_tags(genre: str | None) -> list[str]:

@@ -1,5 +1,4 @@
 import math
-import re
 from dataclasses import dataclass, field
 from functools import cache
 
@@ -57,18 +56,11 @@ def energy_note(delta: float) -> str:
     return "holds"
 
 
-def same_song(a: Track, b: Track) -> bool:
-    def name(track: Track) -> str:
-        return re.sub(r"\W+", " ", f"{track.artist or ''} {track.title or ''}").strip().lower()
-
-    return a.path == b.path or (bool(name(a)) and name(a) == name(b))
-
-
 def suggestion(library: Library, current: int, candidate: int, sound: float) -> dict[str, object] | None:
     here, there = library.tracks[current], library.tracks[candidate]
     move = key_move(here.key, there.key)
     shift, tempo_label = tempo_shift(here.bpm, there.bpm)
-    if move is None or abs(shift) > math.log(1 + PITCH_RANGE) or same_song(here, there):
+    if move is None or abs(shift) > math.log(1 + PITCH_RANGE) or here.path == there.path:
         return None
     delta = float(library.energy[candidate] - library.energy[current])
     scores = {
