@@ -18,7 +18,7 @@ uv run crate export     # write rekordbox.xml
 uv run crate status
 ```
 
-Every step is incremental, so rerun the whole lot after new downloads land.
+Every step is incremental. After new downloads land, `uv run crate all` reruns everything, then `crate review` to check the new tracks. Playlists saved from the review page are kept, and new tracks join the closest one.
 
 State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`).
 

@@ -65,7 +65,21 @@ def review_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--port", type=int, default=8765)
 
 
+def run_all(config: Config, _: argparse.Namespace) -> None:
+    steps = {
+        "scan": lambda: scan.scan(config),
+        "discogs": lambda: discogs.lookup(config),
+        "analyse": lambda: analyse.analyse(config),
+        "cluster": lambda: cluster.cluster(config),
+        "export": lambda: rekordbox.export(config),
+    }
+    for name, step in steps.items():
+        print(f"== {name}", flush=True)
+        print(step(), flush=True)
+
+
 COMMANDS: dict[str, Command] = {
+    "all": Command("Scan, look up, analyse, cluster and export in one go", run_all),
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
