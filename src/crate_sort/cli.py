@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import analyse, cluster, db, discogs, rekordbox, review, scan
+from crate_sort import analyse, cluster, db, discogs, rekordbox, review, scan, suggest
 from crate_sort.config import Config
 
 
@@ -65,6 +65,28 @@ def review_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--port", type=int, default=8765)
 
 
+def describe(track: cluster.Track) -> str:
+    return f"{track.artist or '?'} — {track.title or track.path}  ({track.bpm:.1f} BPM, {track.key or '?'})"
+
+
+def run_next(config: Config, args: argparse.Namespace) -> None:
+    library = suggest.load(config)
+    matches = suggest.search(library, " ".join(args.query))
+    if not matches:
+        print("No track matches that search")
+        return
+    current = matches[0]
+    print(f"After {describe(current)}" + (f"  [{len(matches) - 1} other matches, search more precisely to pick one]" if len(matches) > 1 else ""))
+    tracks = {track.path: track for track in library.tracks}
+    for item in suggest.suggestions(library, current.path, args.count):
+        print(f"  {item['score']:.2f}  {describe(tracks[item['path']])}  ·  {item['key']}, {item['tempo']}, energy {item['energy']}")
+
+
+def next_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument("query", nargs="+", help="words from the artist, title or file name")
+    command.add_argument("--count", type=int, default=12)
+
+
 def run_all(config: Config, _: argparse.Namespace) -> None:
     steps = {
         "scan": lambda: scan.scan(config),
@@ -86,6 +108,7 @@ COMMANDS: dict[str, Command] = {
     "cluster": Command("Propose vibe and mix playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
+    "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 

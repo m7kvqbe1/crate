@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from crate_sort import cluster, db
+from crate_sort import cluster, db, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
@@ -112,8 +112,16 @@ class Handler(BaseHTTPRequestHandler):
             "/": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
             "/api/library": lambda: self.send_json(library(self.config)),
             "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
+            "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
         }
         routes.get(url.path, lambda: self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND))()
+
+    def send_next(self, path: str) -> None:
+        library = suggest.load(self.config)
+        if path not in library.positions:
+            self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
+            return
+        self.send_json({"path": path, "suggestions": suggest.suggestions(library, path)})
 
     def send_snippet(self, path: str) -> None:
         row = db.connect(self.config.database_path).execute(

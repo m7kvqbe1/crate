@@ -64,6 +64,21 @@ footer progress { width: 160px; accent-color: var(--accent); }
 .dirty { color: var(--accent); font-weight: 600; }
 .hint { color: var(--muted); font-size: 12px; }
 .empty { padding: 48px 24px; color: var(--muted); }
+.cue { white-space: nowrap; }
+.cue .play + .play { margin-left: 4px; }
+#drawer { position: fixed; top: 0; right: 0; bottom: 57px; width: min(460px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .12); display: none; flex-direction: column; z-index: 5; }
+#drawer.on { display: flex; }
+#drawer .head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+#drawer .head .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#drawer .head h2 { font-size: 15px; margin: 0; }
+#drawer .trail { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: 12px; }
+#drawer .trail button { padding: 1px 6px; font-size: 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#drawer .list { overflow-y: auto; padding: 4px 8px 16px; }
+.sug { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+.sug.playing { background: var(--playing); }
+.sug .why { grid-column: 2 / 4; }
+.sug .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chip.good { background: var(--heard); }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
   aside { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -94,9 +109,17 @@ footer progress { width: 160px; accent-color: var(--accent); }
   <span id="status" class="hint"></span>
   <button id="save" class="primary" disabled>Save</button>
 </footer>
+<div id="drawer">
+  <div class="head">
+    <div class="row"><h2 id="drawer-title">What goes next</h2><button id="drawer-close" title="Close (esc)">✕</button></div>
+    <div class="hint">Mixable within ±6% pitch, Camelot-compatible, ranked by how alike they sound. Press → on a suggestion to keep building the run.</div>
+    <div class="trail" id="trail"></div>
+  </div>
+  <div class="list" id="suggestions"></div>
+</div>
 <audio id="audio" preload="none"></audio>
 <script>
-const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "" };
+const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [] };
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 
@@ -164,7 +187,7 @@ function renderContent() {
         <button id="play-all">▶ Audition playlist</button>
         <select id="merge"><option value="">Merge this playlist into…</option>${moveOptions(playlist.id)}</select>
         ${playlist.id !== "unsorted" ? '<button id="dissolve" title="Move every track to Unsorted">Dissolve</button>' : ""}
-        <span class="hint">space play/pause · n next · p previous</span>
+        <span class="hint">space play/pause · n next · p previous · → what goes next</span>
       </div>
       <div class="bulk" id="bulk">
         <strong id="bulk-count"></strong>
@@ -189,7 +212,7 @@ function row(path, playlist, editable) {
   return `
     <tr data-path="${escape(path)}" class="${state.playing === path ? "playing" : ""}">
       ${editable ? `<td><input type="checkbox" class="pick" ${state.selected.has(path) ? "checked" : ""}></td>` : ""}
-      <td><button class="play" data-play>${state.playing === path && !audio.paused ? "❚❚" : "▶"}</button></td>
+      <td class="cue"><button class="play" data-play>${state.playing === path && !audio.paused ? "❚❚" : "▶"}</button><button class="play" data-next title="What goes next">→</button></td>
       <td class="track"><div><span class="artist">${escape(track.artist)}</span> — ${escape(track.title)}</div><div class="folder">${escape(track.folder)}</div></td>
       <td class="num">${track.bpm ?? ""}</td>
       <td class="num">${track.key ?? ""}</td>
@@ -197,6 +220,56 @@ function row(path, playlist, editable) {
       <td class="hide-narrow">${track.styles.map((s) => `<span class="chip" title="Discogs">${escape(s)}</span>`).join("")}${track.heard.filter((s) => !track.styles.includes(s)).map((s) => `<span class="chip heard" title="Heard by the model">${escape(s)}</span>`).join("")}</td>
       ${editable ? `<td><select data-move><option value="">Move to…</option>${moveOptions(playlist.id)}</select></td>` : ""}
     </tr>`;
+}
+
+function trackLabel(path) {
+  const track = state.tracks[path] ?? {};
+  return `${track.artist ?? ""} — ${track.title ?? path.split("/").pop()}`;
+}
+
+function renderDrawer() {
+  const current = state.trail.at(-1);
+  $("drawer").classList.toggle("on", Boolean(current));
+  if (!current) {
+    return;
+  }
+  const track = state.tracks[current] ?? {};
+  $("drawer-title").textContent = `After ${trackLabel(current)} · ${track.bpm ?? "?"} BPM · ${track.key ?? "?"}`;
+  $("trail").innerHTML = state.trail.length > 1
+    ? state.trail.map((path, index) => `<button data-trail="${index}" title="${escape(trackLabel(path))}">${index + 1}. ${escape(state.tracks[path]?.title ?? "")}</button>`).join("")
+    : "";
+  $("suggestions").innerHTML = state.suggestions === null
+    ? '<div class="empty">Listening through the library…</div>'
+    : state.suggestions.map((item) => {
+      const candidate = state.tracks[item.path] ?? {};
+      return `
+      <div class="sug ${state.playing === item.path ? "playing" : ""}" data-path="${escape(item.path)}">
+        <button class="play" data-play>${state.playing === item.path && !audio.paused ? "❚❚" : "▶"}</button>
+        <div><div><span class="artist"><strong>${escape(candidate.artist)}</strong></span> — ${escape(candidate.title)}</div>
+        <div class="meta">${candidate.bpm ?? "?"} BPM · ${candidate.key ?? "?"} · sounds ${Math.round(item.sound * 100)}% alike</div></div>
+        <button class="play" data-follow title="Add to the run and see what goes after it">→</button>
+        <div class="why"><span class="chip good">${escape(item.key)}</span><span class="chip">${escape(item.tempo)}</span><span class="chip">energy ${escape(item.energy)}</span>${(candidate.styles ?? []).slice(0, 2).map((s) => `<span class="chip">${escape(s)}</span>`).join("")}</div>
+      </div>`;
+    }).join("") || '<div class="empty">Nothing mixable found for this one.</div>';
+}
+
+async function explore(trail) {
+  state.trail = trail;
+  state.suggestions = null;
+  renderDrawer();
+  const path = trail.at(-1);
+  const response = await fetch(`/api/next?path=${encodeURIComponent(path)}`);
+  const result = response.ok ? await response.json() : { suggestions: [] };
+  if (state.trail.at(-1) === path) {
+    state.suggestions = result.suggestions;
+    renderDrawer();
+  }
+}
+
+function closeDrawer() {
+  state.trail = [];
+  state.suggestions = [];
+  renderDrawer();
 }
 
 function renderBulk() {
@@ -261,8 +334,13 @@ function play(path) {
   audio.play().catch(() => { $("now").textContent = "Couldn't play that snippet"; });
 }
 
+function queue() {
+  const suggested = (state.suggestions ?? []).map((item) => item.path);
+  return suggested.includes(state.playing) ? suggested : currentPlaylist()?.tracks ?? [];
+}
+
 function step(offset) {
-  const tracks = currentPlaylist()?.tracks ?? [];
+  const tracks = queue();
   const index = tracks.indexOf(state.playing);
   const next = tracks[index + offset] ?? (index === -1 ? tracks[0] : undefined);
   if (next) {
@@ -271,10 +349,10 @@ function step(offset) {
 }
 
 function refreshPlayingRows() {
-  document.querySelectorAll("tbody tr").forEach((tr) => {
-    const active = tr.dataset.path === state.playing;
-    tr.classList.toggle("playing", active);
-    tr.querySelector("[data-play]").textContent = active && !audio.paused ? "❚❚" : "▶";
+  document.querySelectorAll("tbody tr, .sug").forEach((item) => {
+    const active = item.dataset.path === state.playing;
+    item.classList.toggle("playing", active);
+    item.querySelector("[data-play]").textContent = active && !audio.paused ? "❚❚" : "▶";
   });
   $("toggle").textContent = audio.paused ? "▶" : "❚❚";
 }
@@ -283,6 +361,9 @@ document.addEventListener("click", (event) => {
   const tab = event.target.closest("[data-tab]");
   const link = event.target.closest("nav a");
   const playButton = event.target.closest("[data-play]");
+  const nextButton = event.target.closest("[data-next]");
+  const followButton = event.target.closest("[data-follow]");
+  const trailButton = event.target.closest("[data-trail]");
   const actions = {
     tab: () => {
       state.tab = tab.dataset.tab;
@@ -292,13 +373,18 @@ document.addEventListener("click", (event) => {
       render();
     },
     link: () => { state.current = link.dataset.id; state.selected.clear(); render(); $("content").scrollTop = 0; },
-    play: () => play(playButton.closest("tr").dataset.path),
+    play: () => play(playButton.closest("[data-path]").dataset.path),
+    next: () => explore([nextButton.closest("[data-path]").dataset.path]),
+    follow: () => explore([...state.trail, followButton.closest("[data-path]").dataset.path]),
+    trail: () => explore(state.trail.slice(0, Number(trailButton.dataset.trail) + 1)),
+    close: closeDrawer,
     playAll: () => play(currentPlaylist().tracks[0]),
     dissolve: () => move([...currentPlaylist().tracks], "unsorted"),
     bulkNew: () => newPlaylist([...state.selected]),
     bulkClear: () => { state.selected.clear(); render(); },
   };
-  const action = tab ? "tab" : link ? "link" : playButton ? "play" : { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear" }[event.target.id];
+  const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"]].find(([hit]) => hit)?.[1]
+    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close" }[event.target.id];
   if (action) {
     actions[action]();
   }
@@ -342,7 +428,7 @@ document.addEventListener("keydown", (event) => {
   if (event.target.matches("input, select, textarea")) {
     return;
   }
-  const keys = { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1) };
+  const keys = { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1), Escape: closeDrawer };
   if (keys[event.key]) {
     event.preventDefault();
     keys[event.key]();

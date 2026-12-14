@@ -4,6 +4,7 @@ Groups the music in `~/Music/Tunes` and `~/Music/Soulseek` into playlists and ex
 
 - **Vibe playlists**: tracks that sound alike, using Discogs release styles plus the Essentia Discogs-EffNet style model.
 - **Mix playlists**: 4-BPM bands, split by energy when a band gets large, ordered by Camelot key.
+- **What goes next**: for any track, the tracks you could mix into: within ±6% pitch (half- and double-time count), a Camelot-compatible key, ranked by how alike they sound, with whether energy lifts, holds or drops. Press → on a track in the review page and keep following suggestions to build a run, or use `crate next <search>`.
 - **Deck notes**: every exported track carries an energy score (E1–E10) and a vocal flag in Comments, its vibe playlist in Grouping, and an energy colour, from blue (calm) to red (peak).
 
 ## Usage
@@ -16,6 +17,7 @@ uv run crate analyse    # BPM, key, energy, style predictions and embeddings
 uv run crate cluster    # propose playlists
 uv run crate review     # review and edit playlists in the browser
 uv run crate export     # write rekordbox.xml
+uv run crate next jamiroquai high times   # what to mix into after a track
 uv run crate status
 ```
 
