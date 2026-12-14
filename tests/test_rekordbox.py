@@ -5,6 +5,7 @@ import pytest
 
 from crate_sort import db, rekordbox
 from crate_sort.cluster import Playlist
+from crate_sort.notes import Note
 
 
 @pytest.fixture
@@ -24,7 +25,8 @@ def tree(tmp_path: Path) -> ET.Element:
     ]
     mixes: list[Playlist] = [{"name": "120–123 BPM", "folder": "Mix", "tracks": ["/Music/Tunes/A & B - C#.mp3", "/Music/Tunes/Röyksopp - Eple.flac"]}]
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
-    return rekordbox.document(vibes, mixes, rows).getroot()
+    deck = {"/Music/Tunes/Röyksopp - Eple.flac": Note(energy=8, vocal=True, styles=("Downtempo", "Synth-pop", "Ambient"), vibe="Deep · 118–122")}
+    return rekordbox.document(vibes, mixes, rows, deck).getroot()
 
 
 def test_only_includes_playlisted_tracks_in_the_collection(tree: ET.Element) -> None:
@@ -63,3 +65,9 @@ def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
 )
 def test_strips_characters_xml_cannot_hold(text: str | None, cleaned: str) -> None:
     assert rekordbox.clean(text) == cleaned
+
+
+def test_puts_deck_notes_on_tracks(tree: ET.Element) -> None:
+    eple = tree.find("COLLECTION/TRACK[@Name='Eple']")
+    assert (eple.get("Colour"), eple.get("Comments"), eple.get("Grouping")) == ("0xFFA500", "E8 · vocal · Downtempo, Synth-pop", "Deep · 118–122")
+    assert tree.find("COLLECTION/TRACK[@Name='C#']").get("Comments") is None

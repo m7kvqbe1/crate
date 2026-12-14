@@ -4,6 +4,7 @@ Groups the music in `~/Music/Tunes` and `~/Music/Soulseek` into playlists and ex
 
 - **Vibe playlists**: tracks that sound alike, using Discogs release styles plus the Essentia Discogs-EffNet style model.
 - **Mix playlists**: 4-BPM bands, split by energy when a band gets large, ordered by Camelot key.
+- **Deck notes**: every exported track carries an energy score (E1–E10) and a vocal flag in Comments, its vibe playlist in Grouping, and an energy colour, from blue (calm) to red (peak).
 
 ## Usage
 
@@ -27,3 +28,5 @@ State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`).
 1. Preferences → Advanced → Database → rekordbox xml → Imported Library: choose `~/.crate-sort/rekordbox.xml`.
 2. Preferences → View → Layout: tick "rekordbox xml".
 3. In the sidebar, open rekordbox xml → Playlists → Crate Sort, right-click a folder → Import Playlist.
+
+Comments, Grouping and Colour come in with the tracks. To see them on the decks, pick them as browse columns in rekordbox's device settings before exporting to USB.

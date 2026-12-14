@@ -44,13 +44,17 @@ class Result:
     error: str | None = None
 
 
-def ensure_model(models_dir: Path) -> Path:
+def download(models_dir: Path, url: str, name: str) -> Path:
     models_dir.mkdir(parents=True, exist_ok=True)
     for suffix in (".onnx", ".json"):
-        target = models_dir / f"{MODEL_NAME}{suffix}"
+        target = models_dir / f"{name}{suffix}"
         if not target.exists():
-            urllib.request.urlretrieve(f"{MODEL_URL}/{MODEL_NAME}{suffix}", target)
-    return models_dir / f"{MODEL_NAME}.onnx"
+            urllib.request.urlretrieve(f"{url}/{name}{suffix}", target)
+    return models_dir / f"{name}.onnx"
+
+
+def ensure_model(models_dir: Path) -> Path:
+    return download(models_dir, MODEL_URL, MODEL_NAME)
 
 
 def style_classes(models_dir: Path) -> list[str]:
