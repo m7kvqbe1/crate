@@ -18,6 +18,7 @@ ANALYSIS_RATE = 44100
 MODEL_RATE = 16000
 PATCH_FRAMES = 128
 PATCH_HOP = 62
+MAX_PATCHES = 48
 MAX_SECONDS = 20 * 60
 
 
@@ -68,7 +69,8 @@ def mel_patches(audio16: np.ndarray) -> np.ndarray:
     mel = es.TensorflowInputMusiCNN()
     frames = np.array([mel(frame) for frame in es.FrameGenerator(audio16, frameSize=512, hopSize=256, startFromZero=True)])
     starts = range(0, len(frames) - PATCH_FRAMES + 1, PATCH_HOP)
-    return np.array([frames[start : start + PATCH_FRAMES] for start in starts], dtype=np.float32)
+    spread = np.unique(np.linspace(0, len(starts) - 1, min(len(starts), MAX_PATCHES)).astype(int))
+    return np.array([frames[starts[i] : starts[i] + PATCH_FRAMES] for i in spread], dtype=np.float32)
 
 
 def analyse_file(job: tuple[str, float]) -> Result:
