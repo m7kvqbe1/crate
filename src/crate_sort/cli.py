@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import db, discogs, scan
+from crate_sort import analyse, db, discogs, scan
 from crate_sort.config import Config
 
 
@@ -39,9 +39,20 @@ def discogs_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--retry-missing", action="store_true", help="Retry releases that had no match last time")
 
 
+def run_analyse(config: Config, args: argparse.Namespace) -> None:
+    print(analyse.analyse(config, workers=args.workers, limit=args.limit, retry_errors=args.retry_errors))
+
+
+def analyse_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--workers", type=int, help="Parallel processes (default: CPU count minus two)")
+    command.add_argument("--limit", type=int, help="Only analyse this many tracks")
+    command.add_argument("--retry-errors", action="store_true", help="Retry tracks that failed last time")
+
+
 COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
+    "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 

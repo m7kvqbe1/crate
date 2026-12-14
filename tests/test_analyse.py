@@ -1,0 +1,40 @@
+import wave
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from crate_sort import analyse
+from crate_sort.config import Config
+
+MODELS = Config().models_dir
+
+
+def click_track(path: Path, bpm: float, seconds: int = 30) -> None:
+    rate = analyse.ANALYSIS_RATE
+    samples = np.zeros(rate * seconds, dtype=np.float32)
+    click = np.sin(2 * np.pi * 1000 * np.arange(int(rate * 0.02)) / rate) * np.hanning(int(rate * 0.02))
+    for start in np.arange(0, seconds, 60 / bpm) * rate:
+        samples[int(start) : int(start) + len(click)] += click[: len(samples) - int(start)]
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes((samples * 30000).astype(np.int16).tobytes())
+
+
+@pytest.mark.skipif(not (MODELS / f"{analyse.MODEL_NAME}.onnx").exists(), reason="model not downloaded")
+def test_measures_tempo_and_produces_style_vectors(tmp_path: Path) -> None:
+    click_track(tmp_path / "click.wav", bpm=120)
+    analyse.init_worker(str(MODELS / f"{analyse.MODEL_NAME}.onnx"))
+    result = analyse.analyse_file((str(tmp_path / "click.wav"), 0.0))
+    assert result.error is None
+    assert result.bpm == pytest.approx(120, abs=3)
+    assert len(np.frombuffer(result.activations or b"", dtype=np.float16)) == 400
+    assert len(np.frombuffer(result.embedding or b"", dtype=np.float16)) == 1280
+
+
+def test_reports_short_files_as_errors(tmp_path: Path) -> None:
+    click_track(tmp_path / "short.wav", bpm=120, seconds=5)
+    result = analyse.analyse_file((str(tmp_path / "short.wav"), 0.0))
+    assert result.error == "shorter than 10 seconds"
