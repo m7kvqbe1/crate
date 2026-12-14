@@ -1,13 +1,9 @@
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
-from crate_sort.analyse import download
 from crate_sort.cluster import Playlist, Track, energies
 
-VOICE_URL = "https://essentia.upf.edu/models/classification-heads/voice_instrumental"
-VOICE_NAME = "voice_instrumental-discogs-effnet-1"
 VOCAL_THRESHOLD = 0.5
 BLUE, TURQUOISE, GREEN, LEMON, ORANGE, RED = "0x0000FF", "0x25FDE9", "0x00FF00", "0xFFFF00", "0xFFA500", "0xFF0000"
 ENERGY_COLOURS = {1: BLUE, 2: BLUE, 3: TURQUOISE, 4: TURQUOISE, 5: GREEN, 6: GREEN, 7: LEMON, 8: ORANGE, 9: RED, 10: RED}
@@ -31,14 +27,6 @@ class Note:
 
 def energy_score(rank: float) -> int:
     return min(int(rank * 10) + 1, 10)
-
-
-def vocal_scores(models_dir: Path, tracks: list[Track]) -> np.ndarray:
-    import onnxruntime
-
-    session = onnxruntime.InferenceSession(str(download(models_dir, VOICE_URL, VOICE_NAME)))
-    embeddings = np.array([track.embedding for track in tracks], dtype=np.float32).reshape(len(tracks), -1)
-    return session.run(None, {"embeddings": embeddings})[0][:, 1] if tracks else np.zeros(0)
 
 
 def heard_styles(track: Track, classes: list[str]) -> tuple[str, ...]:

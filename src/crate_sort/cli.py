@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import analyse, cluster, db, discogs, rekordbox, review, scan, suggest
+from crate_sort import analyse, cluster, db, discogs, propose, rekordbox, review, scan, suggest
 from crate_sort.config import Config
 
 
@@ -50,7 +50,7 @@ def analyse_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def run_cluster(config: Config, _: argparse.Namespace) -> None:
-    print(cluster.cluster(config))
+    print(propose.propose(config))
 
 
 def run_export(config: Config, _: argparse.Namespace) -> None:
@@ -92,7 +92,7 @@ def run_all(config: Config, _: argparse.Namespace) -> None:
         "scan": lambda: scan.scan(config),
         "discogs": lambda: discogs.lookup(config),
         "analyse": lambda: analyse.analyse(config),
-        "cluster": lambda: cluster.cluster(config),
+        "cluster": lambda: propose.propose(config),
         "export": lambda: rekordbox.export(config),
     }
     for name, step in steps.items():
@@ -105,7 +105,7 @@ COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
-    "cluster": Command("Propose vibe and mix playlists", run_cluster),
+    "cluster": Command("Propose vibe, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
     "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),

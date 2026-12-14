@@ -28,7 +28,12 @@ def tree(tmp_path: Path) -> ET.Element:
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     deck = {"/Music/Tunes/Röyksopp - Eple.flac": Note(energy=8, vocal=True, styles=("Downtempo", "Synth-pop", "Ambient"), vibe="Deep · 118–122")}
     saved: list[Playlist] = [{"name": "Friday", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac", "/Music/Tunes/Not Playlisted.wav"]}]
-    return rekordbox.document(vibes, mixes, saved, rows, deck).getroot()
+    sets: list[Playlist] = [
+        {"name": "Warm-up", "folder": "House", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac"]},
+        {"name": "Peak time", "folder": "House", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
+        {"name": "Peak time", "folder": "Techno", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
+    ]
+    return rekordbox.document(vibes, mixes, sets, saved, rows, deck).getroot()
 
 
 def test_only_includes_playlisted_tracks_in_the_collection(tree: ET.Element) -> None:
@@ -79,3 +84,11 @@ def test_exports_runs_in_the_order_they_were_built(tree: ET.Element) -> None:
     ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
     run = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate Sort']/NODE[@Name='Runs']/NODE[@Name='Friday']")
     assert [key.get("Key") for key in run.iterfind("TRACK")] == [ids["Eple"], ids["Not Playlisted"]]
+
+
+def test_files_role_playlists_by_family(tree: ET.Element) -> None:
+    roles = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate Sort']/NODE[@Name='Roles']")
+    assert [(family.get("Name"), [node.get("Name") for node in family]) for family in roles] == [
+        ("House", ["Warm-up", "Peak time"]),
+        ("Techno", ["Peak time"]),
+    ]

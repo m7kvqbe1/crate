@@ -94,6 +94,7 @@ footer progress { width: 160px; accent-color: var(--accent); }
     <div class="tabs">
       <button data-tab="vibes" class="active">Vibes</button>
       <button data-tab="mixes">Mix</button>
+      <button data-tab="roles">Roles</button>
       <button data-tab="runs">Runs</button>
     </div>
     <input class="filter" id="filter" placeholder="Filter playlists…" type="search">
@@ -120,7 +121,7 @@ footer progress { width: 160px; accent-color: var(--accent); }
 </div>
 <audio id="audio" preload="none"></audio>
 <script>
-const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [] };
+const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [], roles: [] };
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 
@@ -129,7 +130,7 @@ function escape(text) {
 }
 
 function playlists() {
-  return { vibes: state.vibes, mixes: state.mixes, runs: state.runs }[state.tab];
+  return { vibes: state.vibes, mixes: state.mixes, roles: state.roles, runs: state.runs }[state.tab];
 }
 
 function currentPlaylist() {
@@ -167,6 +168,11 @@ function moveOptions(excludeId) {
     .join("");
 }
 
+const rebuiltHint = {
+  mixes: "Mix playlists are rebuilt from BPM, energy and key each run.",
+  roles: "Rebuilt each run within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
+};
+
 function renderContent() {
   const playlist = currentPlaylist();
   if (!playlist) {
@@ -200,7 +206,7 @@ function renderContent() {
         <button id="bulk-clear">Clear selection</button>
       </div>` : isRun
         ? '<div class="actions"><button id="play-all">▶ Audition run</button><button id="delete-run">Delete run</button><span class="hint">Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.</span></div>'
-        : '<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">Mix playlists are rebuilt from BPM, energy and key each run.</span></div>'}
+        : `<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">${rebuiltHint[state.tab]}</span></div>`}
     </header>
     <table>
       <thead><tr>
@@ -509,7 +515,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 fetch("/api/library").then((r) => r.json()).then((data) => {
-  Object.assign(state, { vibes: data.vibes, mixes: data.mixes, runs: data.runs ?? [], tracks: data.tracks });
+  Object.assign(state, { vibes: data.vibes, mixes: data.mixes, roles: data.roles ?? [], runs: data.runs ?? [], tracks: data.tracks });
   render();
 });
 </script>

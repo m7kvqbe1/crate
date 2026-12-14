@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from itertools import groupby
 from pathlib import Path
 
-from crate_sort import cluster, db, notes, runs
+from crate_sort import cluster, db, heads, notes, runs
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Playlist
 from crate_sort.config import Config
@@ -62,10 +62,20 @@ def track(track_id: int, row: sqlite3.Row, note: Note | None) -> ET.Element:
     return ET.Element("TRACK", attributes)
 
 
+def grouped(entries: list[Playlist], ids: dict[str, int]) -> list[ET.Element]:
+    order = list(dict.fromkeys(entry["folder"] for entry in entries))
+    return [folder(name, [playlist(entry, ids) for entry in entries if entry["folder"] == name]) for name in order]
+
+
 def document(
-    vibes: list[Playlist], mixes: list[Playlist], saved: list[Playlist], rows: list[sqlite3.Row], deck: dict[str, Note]
+    vibes: list[Playlist],
+    mixes: list[Playlist],
+    sets: list[Playlist],
+    saved: list[Playlist],
+    rows: list[sqlite3.Row],
+    deck: dict[str, Note],
 ) -> ET.ElementTree:
-    wanted = {path for entry in vibes + mixes + saved for path in entry["tracks"]}
+    wanted = {path for entry in vibes + mixes + sets + saved for path in entry["tracks"]}
     included = [row for row in rows if row["path"] in wanted]
     ids = {row["path"]: index for index, row in enumerate(included, 1)}
     collection = ET.Element("COLLECTION", Entries=str(len(included)))
@@ -77,6 +87,7 @@ def document(
     sections = [
         folder("Vibes", vibe_folders),
         folder("Mix", [playlist(entry, ids) for entry in mixes]),
+        *([folder("Roles", grouped(sets, ids))] if sets else []),
         *([folder("Runs", [playlist(entry, ids) for entry in saved])] if saved else []),
     ]
     tree = folder("ROOT", [folder(ROOT_FOLDER, sections)])
@@ -95,16 +106,17 @@ def export(config: Config) -> dict[str, int]:
     connection = db.connect(config.database_path)
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     tracks = cluster.load_tracks(connection)
-    vocals = notes.vocal_scores(config.models_dir, tracks)
+    vocals = heads.predict(config.models_dir, tracks, "voice_instrumental")
     deck = notes.build(tracks, style_classes(config.models_dir), vocals, playlists["vibes"])
     saved: list[Playlist] = [{"name": run["name"], "tracks": run["tracks"]} for run in runs.load(config.runs_path)]
-    tree = document(playlists["vibes"], playlists["mixes"], saved, rows, deck)
+    tree = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck)
     tree.write(config.rekordbox_xml_path, encoding="UTF-8", xml_declaration=True)
     print(config.rekordbox_xml_path)
     return {
         "tracks": len(tree.getroot().findall("COLLECTION/TRACK")),
         "vibe playlists": len(playlists["vibes"]),
         "mix playlists": len(playlists["mixes"]),
+        "role playlists": len(playlists.get("roles", [])),
         "runs": len(saved),
         "vocal tracks": sum(note.vocal for note in deck.values()),
     }

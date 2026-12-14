@@ -2,9 +2,9 @@ import json
 import re
 import sqlite3
 from collections import Counter
+from dataclasses import dataclass, field
 from functools import reduce
 from itertools import groupby
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict
 
@@ -12,9 +12,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
-from crate_sort import camelot, db
-from crate_sort.analyse import style_classes
-from crate_sort.config import Config
+from crate_sort import camelot
 
 MIN_CLUSTER = 6
 COHERENCE = 0.8
@@ -350,12 +348,3 @@ def mix_playlists(tracks: list[Track]) -> list[Playlist]:
         if group
     ]
 
-
-def cluster(config: Config) -> dict[str, int]:
-    tracks = load_tracks(db.connect(config.database_path))
-    classes = style_classes(config.models_dir)
-    vibes = vibe_playlists(tracks, classes, load_curated(config.curated_path))
-    mixes = mix_playlists(tracks)
-    config.playlists_path.write_text(json.dumps({"vibes": vibes, "mixes": mixes}, indent=1))
-    unsorted = sum(len(p["tracks"]) for p in vibes if p["id"] == "unsorted")
-    return {"tracks": len(tracks), "vibe playlists": len(vibes), "unsorted": unsorted, "mix playlists": len(mixes)}
