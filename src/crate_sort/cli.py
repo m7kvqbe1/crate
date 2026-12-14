@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import analyse, db, discogs, scan
+from crate_sort import analyse, cluster, db, discogs, scan
 from crate_sort.config import Config
 
 
@@ -49,10 +49,15 @@ def analyse_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--retry-errors", action="store_true", help="Retry tracks that failed last time")
 
 
+def run_cluster(config: Config, _: argparse.Namespace) -> None:
+    print(cluster.cluster(config))
+
+
 COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
+    "cluster": Command("Propose vibe and mix playlists", run_cluster),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 

@@ -1,0 +1,92 @@
+import numpy as np
+import pytest
+
+from crate_sort import cluster
+from crate_sort.cluster import Curated, Track
+
+CLASSES = ["Electronic---Deep House", "Electronic---Techno", "Jazz---Fusion", "Funk / Soul---Disco"]
+
+
+def make_track(path: str, group: int, bpm: float, rng: np.random.Generator, styles: tuple[str, ...] = ()) -> Track:
+    centre = np.zeros(64, dtype=np.float32)
+    centre[group * 8 : group * 8 + 8] = 1
+    activations = np.full(len(CLASSES), 0.05, dtype=np.float32)
+    activations[group] = 0.9
+    return Track(
+        path=path,
+        artist="Artist",
+        title=path,
+        bpm=bpm,
+        key="8A",
+        rms_db=-14 + rng.normal(),
+        danceability=1.5 + rng.normal() * 0.1,
+        onset_rate=5 + rng.normal(),
+        styles=styles,
+        activations=activations,
+        embedding=centre + rng.normal(scale=0.05, size=64).astype(np.float32),
+    )
+
+
+@pytest.fixture
+def tracks() -> list[Track]:
+    rng = np.random.default_rng(0)
+    return [
+        make_track(f"/{group}/{n}.flac", group, bpm, rng)
+        for group, bpm in [(0, 120), (1, 132), (2, 100)]
+        for n in range(15)
+    ]
+
+
+def test_groups_tracks_that_sound_alike(tracks: list[Track]) -> None:
+    vibes = cluster.vibe_playlists(tracks, CLASSES, [])
+    assert sorted(sorted({path.split("/")[1] for path in vibe["tracks"]}) for vibe in vibes) == [["0"], ["1"], ["2"]]
+
+
+def test_names_and_files_playlists_by_style(tracks: list[Track]) -> None:
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, [])}
+    assert vibes == {"Deep House": "Deep House · 120–120", "Techno": "Techno · 132–132", "Jazz": "Fusion · 100–100"}
+
+
+def test_new_tracks_join_the_closest_curated_playlist(tracks: list[Track]) -> None:
+    curated: list[Curated] = [
+        {"name": "Sunday", "folder": "Mine", "tracks": [t.path for t in tracks if t.path.startswith("/0/")][:10]},
+    ]
+    vibes = cluster.vibe_playlists(tracks, CLASSES, curated)
+    sunday = next(vibe for vibe in vibes if vibe["name"] == "Sunday")
+    assert len(sunday["tracks"]) == 15
+    assert all(vibe.get("new") for vibe in vibes if vibe["name"] != "Sunday")
+
+
+def test_drops_curated_tracks_that_have_gone(tracks: list[Track]) -> None:
+    curated: list[Curated] = [{"name": "Gone", "folder": "Mine", "tracks": ["/missing.flac"]}]
+    assert "Gone" not in [vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, curated)]
+
+
+@pytest.mark.parametrize(
+    ("bpm", "name"),
+    [(60.0, "Under 80"), (79.9, "Under 80"), (80.0, "80–83"), (121.5, "120–123"), (159.0, "156–159"), (174.0, "160+")],
+)
+def test_bands_bpm(bpm: float, name: str) -> None:
+    assert cluster.band_name(cluster.bpm_band(bpm)) == name
+
+
+def test_splits_busy_bands_by_energy() -> None:
+    rng = np.random.default_rng(1)
+    busy = [make_track(f"/b/{n}.flac", 0, 121, rng) for n in range(45)]
+    quiet = [make_track(f"/q/{n}.flac", 0, 101, rng) for n in range(5)]
+    names = [mix["name"] for mix in cluster.mix_playlists(busy + quiet)]
+    assert names == ["100–103 BPM", "120–123 BPM · low energy", "120–123 BPM · mid energy", "120–123 BPM · high energy"]
+
+
+def test_orders_mix_playlists_by_camelot_key() -> None:
+    rng = np.random.default_rng(2)
+    keyed = [
+        Track(**{**make_track(f"/{code}.flac", 0, 120, rng).__dict__, "key": code})
+        for code in ["9A", None, "1B", "8A", "1A"]
+    ]
+    assert cluster.mix_playlists(keyed)[0]["tracks"] == ["/1A.flac", "/1B.flac", "/8A.flac", "/9A.flac", "/None.flac"]
+
+
+def test_numbers_duplicate_names() -> None:
+    playlists = [{"folder": "House", "name": "Deep"}, {"folder": "House", "name": "Deep"}, {"folder": "Techno", "name": "Deep"}]
+    assert [p["name"] for p in cluster.unique_names(playlists)] == ["Deep (1)", "Deep (2)", "Deep"]

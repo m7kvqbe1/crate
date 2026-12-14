@@ -1,0 +1,259 @@
+import json
+import sqlite3
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TypedDict
+
+import numpy as np
+from sklearn.cluster import HDBSCAN
+from sklearn.decomposition import PCA
+
+from crate_sort import camelot, db
+from crate_sort.analyse import style_classes
+from crate_sort.config import Config
+
+MIN_CLUSTER = 6
+JOIN_SIMILARITY = 0.75
+BPM_BAND = 4
+MIN_BPM = 80
+MAX_BPM = 160
+SPLIT_BAND_OVER = 40
+ENERGY_TIERS = ("low energy", "mid energy", "high energy")
+
+
+@dataclass(frozen=True)
+class Track:
+    path: str
+    artist: str | None
+    title: str | None
+    bpm: float
+    key: str | None
+    rms_db: float
+    danceability: float
+    onset_rate: float
+    styles: tuple[str, ...]
+    activations: np.ndarray = field(repr=False)
+    embedding: np.ndarray = field(repr=False)
+
+
+class Playlist(TypedDict, total=False):
+    id: str
+    name: str
+    folder: str
+    description: str
+    new: bool
+    tracks: list[str]
+
+
+class Curated(TypedDict):
+    name: str
+    folder: str
+    tracks: list[str]
+
+
+def load_tracks(connection: sqlite3.Connection) -> list[Track]:
+    rows = connection.execute(
+        """
+        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, r.styles,
+               a.bpm, a.key, a.scale, a.rms_db, a.danceability, a.onset_rate, a.activations, a.embedding
+        FROM tracks t
+        JOIN analysis a ON a.path = t.path AND a.error IS NULL
+        JOIN releases r ON r.key = t.release_key
+        ORDER BY t.path
+        """
+    ).fetchall()
+    return [
+        Track(
+            path=row["path"],
+            artist=row["artist"],
+            title=row["title"],
+            bpm=row["bpm"],
+            key=camelot.camelot(row["key"], row["scale"]),
+            rms_db=row["rms_db"],
+            danceability=row["danceability"],
+            onset_rate=row["onset_rate"],
+            styles=tuple(json.loads(row["styles"]) if row["styles"] else genre_tags(row["genre"])),
+            activations=np.frombuffer(row["activations"], dtype=np.float16).astype(np.float32),
+            embedding=np.frombuffer(row["embedding"], dtype=np.float16).astype(np.float32),
+        )
+        for row in rows
+    ]
+
+
+def genre_tags(genre: str | None) -> list[str]:
+    return [part.strip() for part in (genre or "").replace("/", ",").split(",") if part.strip()]
+
+
+def normalise_rows(matrix: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    return matrix / np.where(norms == 0, 1, norms)
+
+
+def style_index(classes: list[str]) -> dict[str, list[int]]:
+    names = [name.split("---")[-1].lower() for name in classes]
+    return {name: [index for index, other in enumerate(names) if other == name] for name in set(names)}
+
+
+def style_vectors(tracks: list[Track], classes: list[str]) -> np.ndarray:
+    index = style_index(classes)
+    tagged = np.array(
+        [
+            np.bincount(
+                [position for style in track.styles for position in index.get(style.lower(), [])],
+                minlength=len(classes),
+            ).clip(max=1)
+            for track in tracks
+        ],
+        dtype=np.float32,
+    )
+    heard = normalise_rows(np.array([track.activations for track in tracks]))
+    return normalise_rows(heard + normalise_rows(tagged))
+
+
+def features(tracks: list[Track], classes: list[str]) -> np.ndarray:
+    embeddings = normalise_rows(np.array([track.embedding for track in tracks]))
+    components = min(32, len(tracks) - 1, embeddings.shape[1])
+    reduced = normalise_rows(PCA(n_components=components, random_state=0).fit_transform(embeddings))
+    return normalise_rows(np.hstack([reduced, style_vectors(tracks, classes)]))
+
+
+def energies(tracks: list[Track]) -> np.ndarray:
+    measures = np.array([[track.rms_db, track.danceability, track.onset_rate] for track in tracks])
+    ranks = measures.argsort(axis=0).argsort(axis=0) / max(len(tracks) - 1, 1)
+    return ranks.mean(axis=1)
+
+
+def centroids(matrix: np.ndarray, groups: list[list[int]]) -> np.ndarray:
+    return normalise_rows(np.array([matrix[group].mean(axis=0) for group in groups]))
+
+
+def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int]) -> dict[int, int]:
+    if not groups or not members:
+        return {}
+    similarity = matrix[members] @ centroids(matrix, groups).T
+    best = similarity.argmax(axis=1)
+    return {
+        member: int(group)
+        for member, group, score in zip(members, best, similarity.max(axis=1))
+        if score >= JOIN_SIMILARITY
+    }
+
+
+def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[int]], list[int]]:
+    if len(members) < MIN_CLUSTER * 2:
+        return [], members
+    labels = HDBSCAN(min_cluster_size=MIN_CLUSTER, min_samples=3).fit_predict(matrix[members])
+    groups = [[members[i] for i in np.flatnonzero(labels == label)] for label in sorted(set(labels) - {-1})]
+    noise = [members[i] for i in np.flatnonzero(labels == -1)]
+    joined = nearest_group(matrix, groups, noise)
+    grown = [group + [member for member, target in joined.items() if target == index] for index, group in enumerate(groups)]
+    return grown, [member for member in noise if member not in joined]
+
+
+def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray) -> tuple[str, str, str]:
+    weights = styles[group].mean(axis=0)
+    top = weights.argsort()[::-1]
+    names = [classes[i].split("---")[-1] for i in top[:6] if weights[i] >= weights[top[0]] * 0.6][:3]
+    genre, _, style = classes[top[0]].partition("---")
+    folder = style if genre == "Electronic" else genre
+    bpms = sorted(tracks[i].bpm for i in group)
+    low, high = bpms[len(bpms) // 10], bpms[(len(bpms) * 9) // 10]
+    mood = ENERGY_TIERS[min(int(float(np.mean(energy[group])) * 3), 2)]
+    summary = ", ".join(f"{classes[i].split('---')[-1]} {weights[i] / weights[top[0]]:.0%}" for i in top[:5])
+    return (
+        f"{' / '.join(names)} · {low:.0f}–{high:.0f}",
+        folder.replace(", ", " & "),
+        f"{len(group)} tracks, {mood}. Styles: {summary}",
+    )
+
+
+def by_bpm(group: list[int], tracks: list[Track]) -> list[str]:
+    return [tracks[i].path for i in sorted(group, key=lambda i: tracks[i].bpm)]
+
+
+def unique_names(playlists: list[Playlist]) -> list[Playlist]:
+    keys = [(playlist["folder"], playlist["name"]) for playlist in playlists]
+    counts = Counter(keys)
+    return [
+        playlist if counts[key] == 1 else {**playlist, "name": f"{playlist['name']} ({keys[: index + 1].count(key)})"}
+        for index, (playlist, key) in enumerate(zip(playlists, keys))
+    ]
+
+
+def load_curated(path: Path) -> list[Curated]:
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+def vibe_playlists(tracks: list[Track], classes: list[str], curated: list[Curated]) -> list[Playlist]:
+    matrix = features(tracks, classes)
+    styles = style_vectors(tracks, classes)
+    energy = energies(tracks)
+    position = {track.path: i for i, track in enumerate(tracks)}
+    kept = [[position[path] for path in playlist["tracks"] if path in position] for playlist in curated]
+    placed = {member for group in kept for member in group}
+    joined = nearest_group(matrix, [group for group in kept if group], [i for i in range(len(tracks)) if i not in placed])
+    nonempty = [index for index, group in enumerate(kept) if group]
+    grown = [group + [member for member, target in joined.items() if nonempty[target] == index] for index, group in enumerate(kept)]
+    leftover = [i for i in range(len(tracks)) if i not in placed and i not in joined]
+    fresh, unsorted = cluster_groups(matrix, leftover)
+    existing: list[Playlist] = [
+        {"id": f"curated-{index}", "name": playlist["name"], "folder": playlist["folder"],
+         "description": f"{len(group)} tracks", "tracks": by_bpm(group, tracks)}
+        for index, (playlist, group) in enumerate(zip(curated, grown))
+        if group
+    ]
+    proposed: list[Playlist] = [
+        {"id": f"vibe-{index}", "name": name, "folder": folder, "description": description, "new": bool(curated),
+         "tracks": by_bpm(group, tracks)}
+        for index, group in enumerate(fresh)
+        for name, folder, description in [describe(group, tracks, styles, classes, energy)]
+    ]
+    rest: list[Playlist] = (
+        [{"id": "unsorted", "name": "Unsorted", "folder": "Unsorted",
+          "description": f"{len(unsorted)} tracks that didn't sit well with any group", "tracks": by_bpm(unsorted, tracks)}]
+        if unsorted
+        else []
+    )
+    return existing + unique_names(sorted(proposed, key=lambda p: (p["folder"], p["name"]))) + rest
+
+
+def bpm_band(bpm: float) -> int:
+    clamped = min(max(bpm, MIN_BPM - BPM_BAND), MAX_BPM)
+    return int(clamped // BPM_BAND * BPM_BAND)
+
+
+def band_name(band: int) -> str:
+    return {MIN_BPM - BPM_BAND: f"Under {MIN_BPM}", MAX_BPM: f"{MAX_BPM}+"}.get(band, f"{band}–{band + BPM_BAND - 1}")
+
+
+def by_key(group: list[int], tracks: list[Track], energy: np.ndarray) -> list[str]:
+    return [tracks[i].path for i in sorted(group, key=lambda i: (camelot.sort_key(tracks[i].key), energy[i]))]
+
+
+def mix_playlists(tracks: list[Track]) -> list[Playlist]:
+    energy = energies(tracks)
+    tiers = np.minimum((energy * 3).astype(int), 2)
+    bands = sorted({bpm_band(track.bpm) for track in tracks})
+    members = {band: [i for i, track in enumerate(tracks) if bpm_band(track.bpm) == band] for band in bands}
+    return [
+        {"id": f"mix-{band}-{suffix}", "name": f"{band_name(band)} BPM{label}", "folder": "Mix",
+         "description": f"{len(group)} tracks, ordered by Camelot key", "tracks": by_key(group, tracks, energy)}
+        for band in bands
+        for suffix, label, group in (
+            [(str(tier), f" · {ENERGY_TIERS[tier]}", [i for i in members[band] if tiers[i] == tier]) for tier in range(3)]
+            if len(members[band]) > SPLIT_BAND_OVER
+            else [("all", "", members[band])]
+        )
+        if group
+    ]
+
+
+def cluster(config: Config) -> dict[str, int]:
+    tracks = load_tracks(db.connect(config.database_path))
+    classes = style_classes(config.models_dir)
+    vibes = vibe_playlists(tracks, classes, load_curated(config.curated_path))
+    mixes = mix_playlists(tracks)
+    config.playlists_path.write_text(json.dumps({"vibes": vibes, "mixes": mixes}, indent=1))
+    unsorted = sum(len(p["tracks"]) for p in vibes if p["id"] == "unsorted")
+    return {"tracks": len(tracks), "vibe playlists": len(vibes), "unsorted": unsorted, "mix playlists": len(mixes)}

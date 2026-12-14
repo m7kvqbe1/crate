@@ -152,9 +152,9 @@ def analyse(config: Config, workers: int | None = None, limit: int | None = None
         errors = 0
         for index, result in enumerate(results, 1):
             store(connection, result)
+            connection.commit()
             errors += result.error is not None
             if index % 10 == 0 or index == len(pending):
-                connection.commit()
                 elapsed = time.time() - started
                 remaining = elapsed / index * (len(pending) - index)
                 print(f"[{index}/{len(pending)}] {elapsed / 60:.1f} min elapsed, ~{remaining / 60:.0f} min left, {errors} errors", flush=True)
