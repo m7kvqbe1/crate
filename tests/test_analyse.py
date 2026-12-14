@@ -27,7 +27,7 @@ def click_track(path: Path, bpm: float, seconds: int = 30) -> None:
 def test_measures_tempo_and_produces_style_vectors(tmp_path: Path) -> None:
     click_track(tmp_path / "click.wav", bpm=120)
     analyse.init_worker(str(MODELS / f"{analyse.MODEL_NAME}.onnx"))
-    result = analyse.analyse_file((str(tmp_path / "click.wav"), 0.0))
+    result = analyse.analyse_file(str(tmp_path / "click.wav"), 0.0)
     assert result.error is None
     assert result.bpm == pytest.approx(120, abs=3)
     assert len(np.frombuffer(result.activations or b"", dtype=np.float16)) == 400
@@ -36,5 +36,15 @@ def test_measures_tempo_and_produces_style_vectors(tmp_path: Path) -> None:
 
 def test_reports_short_files_as_errors(tmp_path: Path) -> None:
     click_track(tmp_path / "short.wav", bpm=120, seconds=5)
-    result = analyse.analyse_file((str(tmp_path / "short.wav"), 0.0))
+    result = analyse.analyse_file(str(tmp_path / "short.wav"), 0.0)
     assert result.error == "shorter than 10 seconds"
+
+
+def test_falls_back_to_ffmpeg_for_surround_files(tmp_path: Path) -> None:
+    rate = analyse.ANALYSIS_RATE
+    with wave.open(str(tmp_path / "surround.wav"), "wb") as file:
+        file.setnchannels(6)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes(np.zeros(rate * 12 * 6, dtype=np.int16).tobytes())
+    assert len(analyse.load_audio(str(tmp_path / "surround.wav"))) == rate * 12

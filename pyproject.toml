@@ -8,6 +8,7 @@ dependencies = [
     "mutagen>=1.47",
     "numpy>=1.26,<2",
     "onnxruntime>=1.18",
+    "pebble>=5.2.3",
     "scikit-learn>=1.5",
 ]
 

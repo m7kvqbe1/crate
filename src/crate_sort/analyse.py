@@ -2,12 +2,16 @@ import json
 import math
 import multiprocessing
 import os
+import sqlite3
+import subprocess
 import time
 import urllib.request
+from concurrent.futures import Future, TimeoutError, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from pebble import ProcessExpired, ProcessPool
 
 from crate_sort import db
 from crate_sort.config import Config
@@ -20,6 +24,7 @@ PATCH_FRAMES = 128
 PATCH_HOP = 62
 MAX_PATCHES = 48
 MAX_SECONDS = 20 * 60
+TIMEOUT_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -73,12 +78,32 @@ def mel_patches(audio16: np.ndarray) -> np.ndarray:
     return np.array([frames[starts[i] : starts[i] + PATCH_FRAMES] for i in spread], dtype=np.float32)
 
 
-def analyse_file(job: tuple[str, float]) -> Result:
+def ffmpeg_decode(path: str) -> np.ndarray:
+    output = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(ANALYSIS_RATE), "-t", str(MAX_SECONDS), "-f", "f32le", "-"],
+        check=True,
+        capture_output=True,
+        timeout=300,
+    ).stdout
+    return np.frombuffer(output, dtype=np.float32).copy()
+
+
+def load_audio(path: str, force_ffmpeg: bool = False) -> np.ndarray:
     import essentia.standard as es
 
-    path, mtime = job
+    if force_ffmpeg:
+        return ffmpeg_decode(path)
     try:
-        audio = es.MonoLoader(filename=path, sampleRate=ANALYSIS_RATE)()[: ANALYSIS_RATE * MAX_SECONDS]
+        return es.MonoLoader(filename=path, sampleRate=ANALYSIS_RATE)()
+    except RuntimeError:
+        return ffmpeg_decode(path)
+
+
+def analyse_file(path: str, mtime: float, force_ffmpeg: bool = False) -> Result:
+    import essentia.standard as es
+
+    try:
+        audio = load_audio(path, force_ffmpeg)[: ANALYSIS_RATE * MAX_SECONDS]
         if len(audio) < ANALYSIS_RATE * 10:
             return Result(path, mtime, error="shorter than 10 seconds")
         bpm = es.RhythmExtractor2013(method="degara")(audio)[0]
@@ -106,7 +131,7 @@ def analyse_file(job: tuple[str, float]) -> Result:
         return Result(path, mtime, error=f"{type(error).__name__}: {error}")
 
 
-def store(connection, result: Result) -> None:
+def store(connection: sqlite3.Connection, result: Result) -> None:
     connection.execute(
         """
         INSERT OR REPLACE INTO analysis
@@ -132,10 +157,11 @@ def store(connection, result: Result) -> None:
     )
 
 
-def analyse(config: Config, workers: int | None = None, limit: int | None = None, retry_errors: bool = False) -> dict[str, int]:
-    connection = db.connect(config.database_path)
-    model = ensure_model(config.models_dir)
-    pending = [
+Job = tuple[str, float]
+
+
+def pending_jobs(connection: sqlite3.Connection, retry_errors: bool) -> list[Job]:
+    return [
         (row["path"], row["mtime"])
         for row in connection.execute(
             """
@@ -146,19 +172,58 @@ def analyse(config: Config, workers: int | None = None, limit: int | None = None
             """,
             (retry_errors,),
         )
-    ][:limit]
-    pool_size = workers or max((os.cpu_count() or 4) - 2, 1)
+    ]
+
+
+def collect(future: Future, job: Job) -> Result | None:
+    try:
+        return future.result()
+    except ProcessExpired:
+        return None
+    except TimeoutError:
+        return Result(*job, error=f"took longer than {TIMEOUT_SECONDS} seconds")
+
+
+def run_round(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job], force_ffmpeg: bool) -> list[Job]:
     started = time.time()
-    with multiprocessing.get_context("spawn").Pool(pool_size, init_worker, (str(model),)) as pool:
-        results = pool.imap_unordered(analyse_file, pending, chunksize=1)
-        errors = 0
-        for index, result in enumerate(results, 1):
+    futures = {
+        pool.schedule(analyse_file, args=(path, mtime, force_ffmpeg), timeout=TIMEOUT_SECONDS): (path, mtime)
+        for path, mtime in jobs
+    }
+    crashed = []
+    for index, future in enumerate(as_completed(futures), 1):
+        result = collect(future, futures[future])
+        if result is None:
+            crashed.append(futures[future])
+        else:
             store(connection, result)
             connection.commit()
-            errors += result.error is not None
-            if index % 10 == 0 or index == len(pending):
-                elapsed = time.time() - started
-                remaining = elapsed / index * (len(pending) - index)
-                print(f"[{index}/{len(pending)}] {elapsed / 60:.1f} min elapsed, ~{remaining / 60:.0f} min left, {errors} errors", flush=True)
+        if index % 10 == 0 or index == len(jobs):
+            elapsed = time.time() - started
+            remaining = elapsed / index * (len(jobs) - index)
+            print(f"[{index}/{len(jobs)}] {elapsed / 60:.1f} min elapsed, ~{remaining / 60:.0f} min left", flush=True)
+    return crashed
+
+
+def analyse(config: Config, workers: int | None = None, limit: int | None = None, retry_errors: bool = False) -> dict[str, int]:
+    connection = db.connect(config.database_path)
+    model = ensure_model(config.models_dir)
+    jobs = pending_jobs(connection, retry_errors)[:limit]
+    pool_size = workers or max((os.cpu_count() or 4) - 2, 1)
+    context = multiprocessing.get_context("spawn")
+    with ProcessPool(max_workers=pool_size, initializer=init_worker, initargs=(str(model),), context=context) as pool:
+        crashed = run_round(pool, connection, jobs, force_ffmpeg=False)
+        if crashed:
+            print(f"Retrying {len(crashed)} tracks that crashed the decoder, using ffmpeg", flush=True)
+        still_crashed = run_round(pool, connection, crashed, force_ffmpeg=True)
+    for path, mtime in still_crashed:
+        store(connection, Result(path, mtime, error="decoder crashed"))
     connection.commit()
-    return {"analysed": len(pending), "errors": errors}
+    paths = [path for path, _ in jobs]
+    errors = sum(
+        connection.execute(
+            f"SELECT count(*) FROM analysis WHERE error IS NOT NULL AND path IN ({','.join('?' * len(chunk))})", chunk
+        ).fetchone()[0]
+        for chunk in (paths[i : i + 500] for i in range(0, len(paths), 500))
+    )
+    return {"analysed": len(jobs), "errors": errors}
