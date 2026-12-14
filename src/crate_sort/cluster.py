@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import numpy as np
-from sklearn.cluster import HDBSCAN
+from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
 from crate_sort import camelot, db
@@ -14,7 +14,8 @@ from crate_sort.analyse import style_classes
 from crate_sort.config import Config
 
 MIN_CLUSTER = 6
-JOIN_SIMILARITY = 0.75
+COHERENCE = 0.75
+JOIN_SIMILARITY = 0.7
 BPM_BAND = 4
 MIN_BPM = 80
 MAX_BPM = 160
@@ -140,12 +141,25 @@ def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int
     }
 
 
+def coherence(matrix: np.ndarray, members: list[int]) -> float:
+    centre = centroids(matrix, [members])[0]
+    return float((matrix[members] @ centre).mean())
+
+
+def split(matrix: np.ndarray, members: list[int]) -> list[list[int]]:
+    if len(members) < MIN_CLUSTER * 2 or coherence(matrix, members) >= COHERENCE:
+        return [members]
+    labels = KMeans(n_clusters=2, n_init=4, random_state=0).fit_predict(matrix[members])
+    halves = [[member for member, label in zip(members, labels) if label == side] for side in (0, 1)]
+    return [group for half in halves if half for group in split(matrix, half)]
+
+
 def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[int]], list[int]]:
-    if len(members) < MIN_CLUSTER * 2:
-        return [], members
-    labels = HDBSCAN(min_cluster_size=MIN_CLUSTER, min_samples=3).fit_predict(matrix[members])
-    groups = [[members[i] for i in np.flatnonzero(labels == label)] for label in sorted(set(labels) - {-1})]
-    noise = [members[i] for i in np.flatnonzero(labels == -1)]
+    if not members:
+        return [], []
+    parts = split(matrix, members)
+    groups = [part for part in parts if len(part) >= MIN_CLUSTER]
+    noise = [member for part in parts if len(part) < MIN_CLUSTER for member in part]
     joined = nearest_group(matrix, groups, noise)
     grown = [group + [member for member, target in joined.items() if target == index] for index, group in enumerate(groups)]
     return grown, [member for member in noise if member not in joined]
@@ -154,7 +168,7 @@ def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[in
 def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray) -> tuple[str, str, str]:
     weights = styles[group].mean(axis=0)
     top = weights.argsort()[::-1]
-    names = [classes[i].split("---")[-1] for i in top[:6] if weights[i] >= weights[top[0]] * 0.6][:3]
+    names = list(dict.fromkeys(classes[i].split("---")[-1] for i in top[:6] if weights[i] >= weights[top[0]] * 0.6))[:3]
     genre, _, style = classes[top[0]].partition("---")
     folder = style if genre == "Electronic" else genre
     bpms = sorted(tracks[i].bpm for i in group)
