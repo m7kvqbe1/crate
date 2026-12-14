@@ -1,0 +1,57 @@
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from crate_sort import db, rekordbox
+from crate_sort.cluster import Playlist
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> ET.Element:
+    connection = db.connect(tmp_path / "state.db")
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, artist, title, release_key) VALUES (?, '/', 10, 0, ?, ?, 'x')",
+        [
+            ("/Music/Tunes/Röyksopp - Eple.flac", "Röyksopp", "Eple"),
+            ("/Music/Tunes/A & B - C#.mp3", "A & B", "C#"),
+            ("/Music/Tunes/Not Playlisted.wav", None, None),
+        ],
+    )
+    vibes: list[Playlist] = [
+        {"name": "Deep · 118–122", "folder": "Deep House", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac", "/gone.mp3"]},
+        {"name": "Acid", "folder": "Acid", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
+    ]
+    mixes: list[Playlist] = [{"name": "120–123 BPM", "folder": "Mix", "tracks": ["/Music/Tunes/A & B - C#.mp3", "/Music/Tunes/Röyksopp - Eple.flac"]}]
+    rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
+    return rekordbox.document(vibes, mixes, rows).getroot()
+
+
+def test_only_includes_playlisted_tracks_in_the_collection(tree: ET.Element) -> None:
+    names = [track.get("Name") for track in tree.iterfind("COLLECTION/TRACK")]
+    assert names == ["C#", "Eple"]
+    assert tree.find("COLLECTION").get("Entries") == "2"
+
+
+@pytest.mark.parametrize(
+    ("path", "location"),
+    [
+        ("/Music/Tunes/Röyksopp - Eple.flac", "file://localhost/Music/Tunes/R%C3%B6yksopp%20-%20Eple.flac"),
+        ("/Music/Tunes/A & B - C#.mp3", "file://localhost/Music/Tunes/A%20%26%20B%20-%20C%23.mp3"),
+    ],
+)
+def test_encodes_locations_as_rekordbox_expects(path: str, location: str) -> None:
+    assert rekordbox.location(path) == location
+
+
+def test_nests_vibes_by_folder_and_mixes_under_crate_sort(tree: ET.Element) -> None:
+    root = tree.find("PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate Sort']")
+    assert [node.get("Name") for node in root.iterfind("NODE[@Name='Vibes']/NODE")] == ["Acid", "Deep House"]
+    deep = root.find("NODE[@Name='Vibes']/NODE[@Name='Deep House']/NODE")
+    assert (deep.get("Name"), deep.get("Type"), deep.get("Entries")) == ("Deep · 118–122", "1", "1")
+
+
+def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
+    ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
+    mix = tree.find(".//NODE[@Name='Mix']/NODE")
+    assert [key.get("Key") for key in mix.iterfind("TRACK")] == [ids["C#"], ids["Eple"]]

@@ -3,7 +3,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from crate_sort import analyse, cluster, db, discogs, scan
+from crate_sort import analyse, cluster, db, discogs, rekordbox, scan
 from crate_sort.config import Config
 
 
@@ -53,11 +53,16 @@ def run_cluster(config: Config, _: argparse.Namespace) -> None:
     print(cluster.cluster(config))
 
 
+def run_export(config: Config, _: argparse.Namespace) -> None:
+    print(rekordbox.export(config))
+
+
 COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
     "cluster": Command("Propose vibe and mix playlists", run_cluster),
+    "export": Command("Write the playlists to rekordbox.xml", run_export),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 
