@@ -1,0 +1,55 @@
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tracks (
+    path TEXT PRIMARY KEY,
+    root TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime REAL NOT NULL,
+    artist TEXT,
+    title TEXT,
+    album TEXT,
+    release_key TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tracks_release ON tracks (release_key);
+
+CREATE TABLE IF NOT EXISTS releases (
+    key TEXT PRIMARY KEY,
+    artist TEXT,
+    title TEXT,
+    label TEXT,
+    catno TEXT,
+    year INTEGER,
+    source TEXT NOT NULL,
+    discogs_id INTEGER,
+    genres TEXT,
+    styles TEXT,
+    lookup TEXT,
+    looked_up_at REAL
+);
+
+CREATE TABLE IF NOT EXISTS analysis (
+    path TEXT PRIMARY KEY,
+    mtime REAL NOT NULL,
+    duration REAL,
+    bpm REAL,
+    key TEXT,
+    scale TEXT,
+    key_strength REAL,
+    rms_db REAL,
+    danceability REAL,
+    onset_rate REAL,
+    activations BLOB,
+    embedding BLOB,
+    error TEXT
+);
+"""
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    connection.executescript(SCHEMA)
+    return connection

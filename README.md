@@ -1,0 +1,29 @@
+# crate-sort
+
+Groups the music in `~/Music/Tunes` and `~/Music/Soulseek` into playlists and exports them to rekordbox.
+
+- **Vibe playlists**: tracks that sound alike, using Discogs release styles plus the Essentia Discogs-EffNet style model.
+- **Mix playlists**: 4-BPM bands, split by energy when a band gets large, ordered by Camelot key.
+
+## Usage
+
+```sh
+uv sync
+uv run crate scan       # find tracks, link Soulseek downloads to their wantlist release
+uv run crate discogs    # look up Discogs genres and styles per release
+uv run crate analyse    # BPM, key, energy, style predictions and embeddings
+uv run crate cluster    # propose playlists
+uv run crate review     # review and edit playlists in the browser
+uv run crate export     # write rekordbox.xml
+uv run crate status
+```
+
+Every step is incremental, so rerun the whole lot after new downloads land.
+
+State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`).
+
+## rekordbox
+
+1. Preferences → Advanced → Database → rekordbox xml → Imported Library: choose `~/.crate-sort/rekordbox.xml`.
+2. Preferences → View → Layout: tick "rekordbox xml".
+3. In the sidebar, open rekordbox xml → Playlists → Crate Sort, right-click a folder → Import Playlist.
