@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from collections import Counter
+from functools import reduce
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict
@@ -15,12 +16,15 @@ from crate_sort.config import Config
 
 MIN_CLUSTER = 6
 COHERENCE = 0.8
+MERGE_COHERENCE = 0.77
+MERGE_LIMIT = 150
 DISTINCT_WEIGHT = 0.25
 JOIN_SIMILARITY = 0.7
 BPM_BAND = 4
 MIN_BPM = 80
 MAX_BPM = 160
-SPLIT_BAND_OVER = 40
+SPLIT_BAND_OVER = 150
+MIN_BAND = 30
 UNNAMEABLE_GENRES = ("Non-Music", "Children's")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 
@@ -156,11 +160,34 @@ def split(matrix: np.ndarray, members: list[int]) -> list[list[int]]:
     return [group for half in halves if half for group in split(matrix, half)]
 
 
+def mergeable_pair(matrix: np.ndarray, groups: list[list[int]]) -> tuple[int, int] | None:
+    similarity = np.triu(centroids(matrix, groups) @ centroids(matrix, groups).T, k=1)
+    ranked = zip(*np.unravel_index(np.argsort(similarity, axis=None)[::-1], similarity.shape))
+    return next(
+        (
+            (int(i), int(j))
+            for i, j in ranked
+            if i < j
+            and len(groups[i]) + len(groups[j]) <= MERGE_LIMIT
+            and coherence(matrix, groups[i] + groups[j]) >= MERGE_COHERENCE
+        ),
+        None,
+    )
+
+
+def merge_similar(matrix: np.ndarray, groups: list[list[int]]) -> list[list[int]]:
+    pair = mergeable_pair(matrix, groups) if len(groups) > 1 else None
+    if pair is None:
+        return groups
+    rest = [group for index, group in enumerate(groups) if index not in pair]
+    return merge_similar(matrix, rest + [groups[pair[0]] + groups[pair[1]]])
+
+
 def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[int]], list[int]]:
     if not members:
         return [], []
     parts = split(matrix, members)
-    groups = [part for part in parts if len(part) >= MIN_CLUSTER]
+    groups = merge_similar(matrix, [part for part in parts if len(part) >= MIN_CLUSTER])
     noise = [member for part in parts if len(part) < MIN_CLUSTER for member in part]
     joined = nearest_group(matrix, groups, noise)
     grown = [group + [member for member, target in joined.items() if target == index] for index, group in enumerate(groups)]
@@ -244,8 +271,26 @@ def bpm_band(bpm: float) -> int:
     return int(clamped // BPM_BAND * BPM_BAND)
 
 
-def band_name(band: int) -> str:
-    return {MIN_BPM - BPM_BAND: f"Under {MIN_BPM}", MAX_BPM: f"{MAX_BPM}+"}.get(band, f"{band}–{band + BPM_BAND - 1}")
+def band_name(run: list[int]) -> str:
+    low, high = run[0], run[-1]
+    if high == MAX_BPM:
+        return f"{low}+"
+    if low == MIN_BPM - BPM_BAND:
+        return f"Under {high + BPM_BAND}"
+    return f"{low}–{high + BPM_BAND - 1}"
+
+
+def band_runs(sizes: dict[int, int]) -> list[list[int]]:
+    def small(run: list[int]) -> bool:
+        return sum(sizes[band] for band in run) < MIN_BAND
+
+    def step(runs: list[list[int]], band: int) -> list[list[int]]:
+        joins = bool(runs) and small(runs[-1]) and runs[-1][-1] + BPM_BAND == band
+        return runs[:-1] + [runs[-1] + [band]] if joins else runs + [[band]]
+
+    runs = reduce(step, sorted(sizes), [])
+    tail_joins = len(runs) > 1 and small(runs[-1]) and runs[-2][-1] + BPM_BAND == runs[-1][0]
+    return runs[:-2] + [runs[-2] + runs[-1]] if tail_joins else runs
 
 
 def by_key(group: list[int], tracks: list[Track], energy: np.ndarray) -> list[str]:
@@ -255,16 +300,17 @@ def by_key(group: list[int], tracks: list[Track], energy: np.ndarray) -> list[st
 def mix_playlists(tracks: list[Track]) -> list[Playlist]:
     energy = energies(tracks)
     tiers = np.minimum((energy * 3).astype(int), 2)
-    bands = sorted({bpm_band(track.bpm) for track in tracks})
-    members = {band: [i for i, track in enumerate(tracks) if bpm_band(track.bpm) == band] for band in bands}
+    bands = [bpm_band(track.bpm) for track in tracks]
+    runs = band_runs(Counter(bands))
+    members = {run[0]: [i for i, band in enumerate(bands) if band in run] for run in runs}
     return [
-        {"id": f"mix-{band}-{suffix}", "name": f"{band_name(band)} BPM{label}", "folder": "Mix",
+        {"id": f"mix-{run[0]}-{suffix}", "name": f"{band_name(run)} BPM{label}", "folder": "Mix",
          "description": f"{len(group)} tracks, ordered by Camelot key", "tracks": by_key(group, tracks, energy)}
-        for band in bands
+        for run in runs
         for suffix, label, group in (
-            [(str(tier), f" · {ENERGY_TIERS[tier]}", [i for i in members[band] if tiers[i] == tier]) for tier in range(3)]
-            if len(members[band]) > SPLIT_BAND_OVER
-            else [("all", "", members[band])]
+            [(str(tier), f" · {ENERGY_TIERS[tier]}", [i for i in members[run[0]] if tiers[i] == tier]) for tier in range(3)]
+            if len(members[run[0]]) > SPLIT_BAND_OVER
+            else [("all", "", members[run[0]])]
         )
         if group
     ]

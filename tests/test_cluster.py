@@ -67,15 +67,47 @@ def test_drops_curated_tracks_that_have_gone(tracks: list[Track]) -> None:
     [(60.0, "Under 80"), (79.9, "Under 80"), (80.0, "80–83"), (121.5, "120–123"), (159.0, "156–159"), (174.0, "160+")],
 )
 def test_bands_bpm(bpm: float, name: str) -> None:
-    assert cluster.band_name(cluster.bpm_band(bpm)) == name
+    assert cluster.band_name([cluster.bpm_band(bpm)]) == name
 
 
 def test_splits_busy_bands_by_energy() -> None:
     rng = np.random.default_rng(1)
-    busy = [make_track(f"/b/{n}.flac", 0, 121, rng) for n in range(45)]
+    busy = [make_track(f"/b/{n}.flac", 0, 121, rng) for n in range(cluster.SPLIT_BAND_OVER + 5)]
     quiet = [make_track(f"/q/{n}.flac", 0, 101, rng) for n in range(5)]
     names = [mix["name"] for mix in cluster.mix_playlists(busy + quiet)]
     assert names == ["100–103 BPM", "120–123 BPM · low energy", "120–123 BPM · mid energy", "120–123 BPM · high energy"]
+
+
+@pytest.mark.parametrize(
+    ("sizes", "runs"),
+    [
+        ({120: 50, 124: 50}, [[120], [124]]),
+        ({116: 10, 120: 10, 124: 50}, [[116, 120, 124]]),
+        ({100: 10, 120: 50}, [[100], [120]]),
+        ({120: 50, 152: 20, 156: 5, 160: 40}, [[120], [152, 156, 160]]),
+        ({148: 40, 152: 20, 156: 5}, [[148, 152, 156]]),
+        ({144: 40, 148: 40, 152: 5}, [[144], [148, 152]]),
+    ],
+)
+def test_combines_sparse_neighbouring_bands(sizes: dict[int, int], runs: list[list[int]]) -> None:
+    assert cluster.band_runs(sizes) == runs
+
+
+@pytest.mark.parametrize(
+    ("run", "name"),
+    [([76, 80], "Under 84"), ([152, 156, 160], "152+"), ([116, 120], "116–123")],
+)
+def test_names_combined_bands(run: list[int], name: str) -> None:
+    assert cluster.band_name(run) == name
+
+
+def test_merges_playlists_that_sound_alike() -> None:
+    rng = np.random.default_rng(4)
+    matrix = cluster.normalise_rows(np.vstack([np.eye(4)[[0] * 6 + [1] * 6] + rng.normal(scale=0.05, size=(12, 4)), np.eye(4)[[0] * 6] + rng.normal(scale=0.05, size=(6, 4))]))
+    assert sorted(sorted(group) for group in cluster.merge_similar(matrix, [list(range(6)), list(range(6, 12)), list(range(12, 18))])) == [
+        [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17],
+        list(range(6, 12)),
+    ]
 
 
 def test_orders_mix_playlists_by_camelot_key() -> None:
