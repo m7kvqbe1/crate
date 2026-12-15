@@ -82,6 +82,22 @@ group("KeyStack", () => {
     expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
   });
 
+  it.each([
+    ["text", false],
+    ["search", false],
+    ["number", false],
+    ["radio", true],
+    ["checkbox", true],
+  ])("on an input of type %s, letters reach the app: %s", (type, reaches) => {
+    const stack = new KeyStack();
+    const handler = vi.fn();
+    stack.push(() => ({ "Alt+F": handler }), PRIORITY.dialog);
+    const input = document.createElement("input");
+    input.type = type;
+    stack.handle(press("ƒ", { code: "KeyF", altKey: true }, input));
+    expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
+  });
+
   it("prevents the browser default only when it handles the key", () => {
     const stack = new KeyStack();
     stack.push(() => ({ n: vi.fn() }), PRIORITY.view);

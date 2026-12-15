@@ -16,6 +16,7 @@ const PASSES_INPUTS = new Set([
   "PageUp",
 ]);
 const FUNCTION_KEY = /^F\d{1,2}$/;
+const TYPED = "input:not([type=radio]):not([type=checkbox]), textarea, select";
 const NAMED = /^[A-Z][A-Za-z0-9]+$/;
 
 export function combo(
@@ -34,9 +35,7 @@ export function combo(
 }
 
 export function typingIn(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))
-  );
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches(TYPED));
 }
 
 export function passesInputs(name: string): boolean {
