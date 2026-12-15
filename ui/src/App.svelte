@@ -14,6 +14,7 @@
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
   import { keys, PRIORITY, type KeyMap } from "./lib/keys";
+  import { mixes } from "./lib/mixes.svelte";
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
@@ -108,6 +109,7 @@
   $effect(() => {
     void store.load();
     void sources.load();
+    void mixes.poll();
     const remove = keys.push(appKeys, PRIORITY.app);
     const listen = (event: KeyboardEvent) => keys.handle(event);
     const guard = (event: BeforeUnloadEvent) => {

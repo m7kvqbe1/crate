@@ -829,6 +829,29 @@ group("mixes", () => {
     expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toHaveTextContent(/new/);
   });
 
+  it("follows a mix that's being made from the moment the app opens", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const answers = [idleJob({ state: "running", stage: "rendering" })];
+    server.use(
+      http.get("/api/mixes/job", () =>
+        HttpResponse.json(answers.shift() ?? idleJob({ state: "done", mix: SUNDAY.id })),
+      ),
+      http.get("/api/mixes", () => HttpResponse.json([SUNDAY, ...mixSummaries()])),
+      http.get(`/api/mixes/${SUNDAY.id}`, () =>
+        HttpResponse.json({ ...mixDocument(), id: SUNDAY.id, name: "Sunday" }),
+      ),
+    );
+    const user = await renderApp();
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”");
+    });
+    await user.keyboard("{Alt>}m{/Alt}");
+    const sunday = await within(mixList()).findByRole("option", { name: /Sunday/ });
+    expect(sunday).toHaveTextContent(/new/);
+    expect(sunday).toHaveAttribute("aria-selected", "true");
+  });
+
   it("keeps the form open when another mix is still being made", async () => {
     const busy = idleJob({ state: "running", stage: "rendering", share: 0.5 });
     const user = await openMixes();

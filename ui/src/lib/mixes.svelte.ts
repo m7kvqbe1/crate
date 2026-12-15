@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import { api, ApiError } from "./api";
 import { store } from "./store.svelte";
 import type { Arc, MixDocument, MixJob, MixOptions, MixSummary, MixTrack } from "./types";
@@ -160,7 +161,7 @@ export class Mixes {
 
   async poll(): Promise<void> {
     clearTimeout(this.#poller);
-    const before = this.job.state;
+    const before = untrack(() => this.job.state);
     try {
       this.job = await api.mixJob();
     } catch {
