@@ -25,6 +25,12 @@
       .slice(0, 8);
   });
   const start = $derived(form.start ? store.tracks[form.start] : undefined);
+  const opener = $derived(
+    [
+      trackLabel(start, form.start ?? ""),
+      ...(start ? [`${start.bpm.toFixed(1)} BPM`, start.key ?? "?"] : []),
+    ].join(" · "),
+  );
   const running = $derived(mixes.job.state === "running");
 
   function nudgeMinutes(offset: number): void {
@@ -128,7 +134,7 @@
   <label class="label" for="mix-start"><u>S</u>tart with</label>
   {#if form.start}
     <div class="chosen">
-      <span>{trackLabel(start, form.start)}</span>
+      <span>{opener}</span>
       <button
         id="mix-unpick"
         type="button"
@@ -163,7 +169,7 @@
             >
               <span class="ar">{track.artist}</span> — {track.title}
               <span class="facts">
-                {track.bpm.toFixed(0)} BPM · {track.key ?? "?"}{track.family ? ` · ${track.family}` : ""} · {track.folder}
+                {track.bpm.toFixed(1)} BPM · {track.key ?? "?"}{track.family ? ` · ${track.family}` : ""} · {track.folder}
               </span>
             </button>
           {/each}

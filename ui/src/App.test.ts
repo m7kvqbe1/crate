@@ -988,6 +988,17 @@ group("mixes", () => {
     );
   });
 
+  it("gives the tempo and key of each opener it finds and of the one picked", async () => {
+    const user = await openMixes();
+    await user.keyboard("{F5}{Alt>}s{/Alt}phylyps");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    expect(within(dialog).getByRole("option", { name: /Phylyps/ })).toHaveTextContent(
+      "Basic Channel — Phylyps 128.5 BPM · 4A · Techno · Tunes",
+    );
+    await user.keyboard("{Enter}");
+    expect(within(dialog).getByText("Basic Channel — Phylyps · 128.5 BPM · 4A")).toBeInTheDocument();
+  });
+
   it("holds off making another mix until the one being made is done", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
