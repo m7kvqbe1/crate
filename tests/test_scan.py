@@ -89,6 +89,23 @@ def test_keeps_the_tracks_of_a_music_folder_that_is_not_plugged_in(library: Conf
     assert sorted(tracks(library)) == ["01 Lovin U.flac", "01 Track.wav", "Ben Buitendijk - Colourblind.mp3"]
 
 
+def test_keeps_the_tracks_of_a_music_folder_that_comes_back_during_the_scan(
+    library: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scan.scan(library)
+    (tmp_path / "Soulseek").rename(tmp_path / "Unplugged")
+    reading = scan.read_tags
+
+    def plugged_in_while_reading(path: Path) -> scan.Tags:
+        if (tmp_path / "Unplugged").exists():
+            (tmp_path / "Unplugged").rename(tmp_path / "Soulseek")
+        return reading(path)
+
+    monkeypatch.setattr(scan, "read_tags", plugged_in_while_reading)
+    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 2, "tags": 1, "slsk": 1, "folder": 1}
+    assert sorted(tracks(library)) == ["01 Lovin U.flac", "01 Track.wav", "Ben Buitendijk - Colourblind.mp3"]
+
+
 def test_forgets_the_tracks_of_a_music_folder_no_longer_used(library: Config) -> None:
     scan.scan(library)
     assert scan.scan(replace(library, roots=library.roots[:1]))["removed"] == 2

@@ -187,10 +187,10 @@ def scan(config: Config) -> dict[str, int]:
     report = progress.reporter()
     report(0.0, "finding tracks")
     slsk = load_slsk(config.slsk_db)
+    mounted = [root for root in config.roots if root.exists()]
     seen = [
         (path, root)
-        for root in config.roots
-        if root.exists()
+        for root in mounted
         for path in audio_files(root)
         if not in_flight(path, slsk)
     ]
@@ -231,7 +231,7 @@ def scan(config: Config) -> dict[str, int]:
         )
         report(index / len(seen), f"scanning {index}/{len(seen)}")
     present = {str(path) for path, _ in seen}
-    unplugged = {str(root) for root in config.roots if not root.exists()}
+    unplugged = {str(root) for root in config.roots if root not in mounted}
     known = connection.execute("SELECT path, root FROM tracks").fetchall()
     stale = [row["path"] for row in known if row["path"] not in present and row["root"] not in unplugged]
     missing = sum(row["root"] in unplugged for row in known)
