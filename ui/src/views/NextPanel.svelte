@@ -2,6 +2,7 @@
   import Button from "../components/Button.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
+  import { trackLabel } from "../lib/format";
   import { keys, PRIORITY } from "../lib/keys";
   import { player } from "../lib/session.svelte";
   import { store, type Next } from "../lib/store.svelte";
@@ -47,6 +48,11 @@
 
   function close(): void {
     store.next = null;
+  }
+
+  function stepTitle(path: string, index: number): string {
+    const label = trackLabel(store.tracks[path], path);
+    return index < next.trail.length - 1 ? `Back to ${label}` : label;
   }
 
   $effect(() => {
@@ -102,6 +108,7 @@
           type="button"
           class="step"
           class:here={index === next.trail.length - 1}
+          title={stepTitle(path, index)}
           onclick={() => void store.explore(next.trail.slice(0, index + 1))}
         >
           <b>{index + 1}</b>
@@ -113,6 +120,10 @@
   <div class="after">
     After <span class="ar">{currentTrack?.artist ?? ""}</span> — {currentTrack?.title ?? ""}
     <span class="facts">· {currentTrack?.bpm.toFixed(1) ?? "?"} BPM · {currentTrack?.key ?? "?"}</span>
+  </div>
+  <div class="hint">
+    Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound. → adds the
+    highlighted track to your run, ← takes the last one off.
   </div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
@@ -245,8 +256,13 @@
     color: var(--white);
   }
 
-  .facts {
+  .facts,
+  .hint {
     color: var(--cyan);
+  }
+
+  .hint {
+    padding-top: 8px;
   }
 
   .rule {

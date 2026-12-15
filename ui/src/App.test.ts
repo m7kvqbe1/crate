@@ -402,6 +402,24 @@ group("what goes next", () => {
     expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
   });
 
+  it("explains how suggestions are picked and names each step on hover", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F3}");
+    expect(screen.getByRole("region", { name: "What goes next" })).toHaveTextContent(
+      "Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound.",
+    );
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.keyboard("f");
+    const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    expect(steps().map((step) => step.title)).toEqual([
+      "Back to Moodymann — Shades of Jae",
+      "Kerri Chandler — Rain",
+    ]);
+  });
+
   it("keeps the run you're building while you look at another tab", async () => {
     const user = await renderApp();
     await user.keyboard("{F3}");
