@@ -1,4 +1,5 @@
 import io
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,13 @@ from crate_sort.mix import vocals
 ESSENTIA = "https://essentia.upf.edu/models"
 
 
-class Dropped(io.BytesIO):
+class Published(io.BytesIO):
+    def __init__(self, body: bytes, length: int | None) -> None:
+        super().__init__(body)
+        self.headers: dict[str, str] = {} if length is None else {"Content-Length": str(length)}
+
+
+class Dropped(Published):
     def read(self, size: int | None = -1) -> bytes:
         chunk = super().read(size)
         if not chunk:
@@ -23,11 +30,11 @@ class Network:
         self.requested: list[str] = []
         self.timeouts: list[float | None] = []
 
-    def __call__(self, url: str, timeout: float | None = None) -> io.BytesIO:
+    def __call__(self, url: str, timeout: float | None = None) -> Published:
         self.requested.append(url)
         self.timeouts.append(timeout)
         body = f"weights from {url}".encode()
-        return Dropped(body) if self.dropping else io.BytesIO(body)
+        return Dropped(body, len(body)) if self.dropping else Published(body, len(body))
 
 
 @pytest.fixture
@@ -95,6 +102,19 @@ def test_leaves_no_half_downloaded_model_behind(tmp_path: Path, monkeypatch: pyt
     with pytest.raises(ConnectionResetError):
         analyse.download(tmp_path, models.EXTRACTOR)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_throws_away_a_model_that_arrives_cut_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(analyse.urllib.request, "urlopen", lambda url, timeout: Published(b"weig", 7))
+    with pytest.raises(urllib.error.ContentTooShortError, match="only got 4 of 7 bytes"):
+        analyse.download(tmp_path, models.EXTRACTOR)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_keeps_a_model_sent_without_saying_how_big_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(analyse.urllib.request, "urlopen", lambda url, timeout: Published(b"weights", None))
+    analyse.download(tmp_path, models.EXTRACTOR)
+    assert [path.read_bytes() for path in sorted(tmp_path.iterdir())] == [b"weights", b"weights"]
 
 
 def test_gives_up_on_a_download_that_stalls(tmp_path: Path, network: Network) -> None:

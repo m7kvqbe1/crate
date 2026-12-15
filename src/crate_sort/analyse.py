@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import Future, TimeoutError, as_completed
 from dataclasses import dataclass
@@ -52,6 +53,9 @@ def fetch(url: str, target: Path) -> None:
         temp.open("wb") as file,
     ):
         shutil.copyfileobj(response, file)
+        got, promised = file.tell(), int(response.headers.get("Content-Length", 0))
+        if got < promised:
+            raise urllib.error.ContentTooShortError(f"only got {got} of {promised} bytes from {url}", (str(target), response.headers))
 
 
 def download(models_dir: Path, name: str) -> Path:
