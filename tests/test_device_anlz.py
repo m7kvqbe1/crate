@@ -1,12 +1,20 @@
+import math
 import struct
+import subprocess
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
+import audio_files
+import numpy as np
 import pytest
 
-from crate_sort.device import anlz, anlzverify, paths
+from crate_sort import db
+from crate_sort.config import Config
+from crate_sort.device import anlz, anlzverify, media, paths, timeline
 from crate_sort.device.model import Beat, DeviceAnalysis, Waveforms
-from crate_sort.mix.model import Grid
+from crate_sort.mix import analysis as mix_analysis
+from crate_sort.mix.model import Analysis, Grid, Structure
 
 FILE_PATH = "/Contents/Daft Punk/Homework/Da Funk.mp3"
 WAVEFORMS = Waveforms(preview=bytes([0xA2]) * 400, tiny=bytes([7]) * 100, detail=bytes(range(32)) * 10)
@@ -175,6 +183,11 @@ def test_beats_round_to_the_nearest_millisecond() -> None:
     assert {beat.tempo for beat in anlz.beats(grid(bpm=123.456), 20.0)} == {12346}
 
 
+@pytest.mark.parametrize(("bpm", "expected"), [(125.0, 12500), (123.456, 12346), (127.996, 12800), (89.994, 8999)])
+def test_tempo_is_the_grid_bpm_in_hundredths(bpm: float, expected: int) -> None:
+    assert anlz.tempo(grid(bpm=bpm)) == expected
+
+
 def test_warped_grids_move_their_beats_but_keep_the_tempo() -> None:
     found = anlz.beats(grid(bpm=120.0, bar_zero=0.0, warp=((0.0, 0.0), (10.0, 0.02))), 13.0)
     assert [beat.time for beat in found[:3]] == [0, 501, 1002]
@@ -186,3 +199,111 @@ def test_beats_pass_the_grid_checks() -> None:
     analysis = DeviceAnalysis(FILE_PATH, anlz.beats(grid(bar_zero=0.731), 300.0, 0.0512), WAVEFORMS, frames=11268)
     assert len(analysis.beats) == 625
     assert anlzverify.problems(anlz.dat(analysis), anlz.ext(analysis), FILE_PATH) == []
+
+
+CLICK_RATE = 44100
+CLICK_FIRST = 22220
+CLICK_PEAK = 20
+CLICK_STEP = 21168
+CLICK_COUNT = 12
+CLICK_SECONDS = 6
+CLICK_GRID = grid(bar_zero=(CLICK_FIRST + CLICK_PEAK) / CLICK_RATE)
+
+
+def click_track() -> np.ndarray:
+    size = 2 * CLICK_PEAK + 1
+    burst = 0.8 * np.hanning(size) * np.cos(2 * np.pi * 3000 * (np.arange(size) - CLICK_PEAK) / CLICK_RATE)
+    signal = np.zeros(CLICK_SECONDS * CLICK_RATE, dtype=np.float32)
+    for start in CLICK_FIRST + CLICK_STEP * np.arange(CLICK_COUNT):
+        signal[start : start + size] = burst
+    return signal
+
+
+def clicks(*args: str) -> audio_files.Recipe:
+    def make(path: Path) -> Path:
+        stereo = np.repeat(click_track()[:, None], 2, axis=1)
+        raw = ("-f", "f32le", "-ar", str(CLICK_RATE), "-ac", "2", "-i", "-")
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *raw, *args, str(path)], input=stereo.tobytes(), check=True)
+        return path
+
+    return make
+
+
+CLICK_RECIPES: dict[str, audio_files.Recipe] = {
+    "clicks.wav": clicks("-c:a", "pcm_s16le"),
+    "clicks.aiff": clicks("-c:a", "pcm_s16be", "-f", "aiff"),
+    "clicks_lavc.mp3": clicks(*audio_files.CBR),
+    "clicks_lame.mp3": audio_files.lame_style(clicks(*audio_files.CBR)),
+}
+PLACED = ("cbr_lame.mp3", "cbr_lavc.mp3", "noxing.mp3", "wav16_44.wav", "aiff24_48.aiff")
+
+
+@pytest.fixture(scope="module")
+def click_files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    folder = tmp_path_factory.mktemp("clicks")
+    return {name: recipe(folder / name) for name, recipe in CLICK_RECIPES.items()}
+
+
+@pytest.fixture(scope="module")
+def placed_files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    folder = tmp_path_factory.mktemp("placed")
+    return {name: audio_files.RECIPES[name](folder / name) for name in PLACED}
+
+
+@pytest.mark.parametrize(
+    ("name", "lead", "played"),
+    [("cbr_lame.mp3", 529 + 576 + 1152, 1), ("cbr_lavc.mp3", 529 + 576, 0), ("noxing.mp3", 0, 0)],
+)
+def test_mp3s_sit_after_the_offset_and_run_to_the_end_of_their_frames(
+    placed_files: dict[str, Path], name: str, lead: int, played: int
+) -> None:
+    header = timeline.parse(placed_files[name])
+    place = anlz.placement(media.probe(placed_files[name]))
+    assert (place.rate, place.lead, place.length) == (44100, lead, (header.frames + played) * 1152)
+    assert (place.seconds, place.lead_seconds) == (place.length / 44100, lead / 44100)
+
+
+@pytest.mark.parametrize(("name", "rate"), [("wav16_44.wav", 44100), ("aiff24_48.aiff", 48000)])
+def test_pcm_files_start_at_zero_and_run_for_every_sample(placed_files: dict[str, Path], name: str, rate: int) -> None:
+    place = anlz.placement(media.probe(placed_files[name]))
+    assert (place.rate, place.lead, place.length) == (rate, 0, len(audio_files.decode(placed_files[name], rate)))
+
+
+@pytest.mark.parametrize("name", CLICK_RECIPES)
+def test_waveforms_and_beats_share_the_deck_timeline(click_files: dict[str, Path], tmp_path: Path, name: str) -> None:
+    probe = media.probe(click_files[name])
+    place = anlz.placement(probe)
+    found = anlz.analyse(click_files[name], f"/Contents/Clicks/{name}", probe, CLICK_GRID)
+    heights = np.frombuffer(found.waveforms.detail, dtype=np.uint8) & 0x1F
+    columns = (CLICK_FIRST + CLICK_PEAK + CLICK_STEP * np.arange(CLICK_COUNT) + place.lead) * 150 // CLICK_RATE
+    assert len(heights) == math.ceil(place.length * 150 / CLICK_RATE)
+    assert [column - 3 + int(np.argmax(heights[column - 3 : column + 4])) for column in columns] == list(columns)
+    deck = [CLICK_GRID.time(beat) + place.lead_seconds for beat in range(-1, CLICK_COUNT + 1)]
+    assert [beat.time for beat in found.beats] == [math.floor(time * 1000 + 0.5) for time in deck if time < place.seconds]
+    assert [beat.number for beat in found.beats[:6]] == [4, 1, 2, 3, 4, 1]
+    assert found.frames == probe.frames
+    dat_path, ext_path = anlz.write(tmp_path, found)
+    assert anlzverify.problems(dat_path.read_bytes(), ext_path.read_bytes(), found.path) == []
+
+
+def test_unmixable_grids_leave_an_empty_grid_but_keep_the_waveforms(click_files: dict[str, Path]) -> None:
+    probe = media.probe(click_files["clicks.wav"])
+    found = anlz.analyse(click_files["clicks.wav"], "/Contents/Clicks/clicks.wav", probe, replace(CLICK_GRID, steady=False))
+    assert found.beats == ()
+    assert len(found.waveforms.detail) == CLICK_SECONDS * 150
+
+
+def stored(path: str, found: Grid) -> Analysis:
+    bars = 32
+    shape = Structure(bars, 8, 8, 24, 24, 0, (), (0.0,) * bars, (0.0,) * bars, (0.0,) * bars, (-9.0,) * bars, (0.0,) * bars)
+    return Analysis(path, 240.0, found, shape, -9.0, -0.5)
+
+
+def test_takes_grids_only_from_current_stored_analyses(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    with closing(db.connect(config.database_path)) as connection:
+        mix_analysis.store(connection, "/music/a.mp3", 0.0, stored("/music/a.mp3", grid(bpm=124.0)))
+        mix_analysis.store(connection, "/music/b.mp3", 0.0, "ValueError: no beat grid found")
+        mix_analysis.store(connection, "/music/c.mp3", 7.0, stored("/music/c.mp3", grid()))
+    found = anlz.stored_grids(config, ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3", "/music/d.mp3"])
+    assert found == {"/music/a.mp3": grid(bpm=124.0)}

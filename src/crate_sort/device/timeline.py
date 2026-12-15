@@ -267,5 +267,9 @@ def offset(header: Mp3Header) -> Offset:
     return Offset(samples, samples * 1000 / header.sample_rate)
 
 
+def length(header: Mp3Header) -> int:
+    return (header.frames + header.played) * header.samples_per_frame
+
+
 def pvbr(frames: int) -> bytes:
     return bytes(4 * PVBR_ENTRIES) + (frames * PVBR_FRAME_SAMPLES).to_bytes(4, "big")

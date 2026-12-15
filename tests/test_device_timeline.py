@@ -122,6 +122,18 @@ def test_header_frame_of_low_rate_mp3s_is_half_as_long(files: dict[str, Path]) -
     assert timeline.silence(replace(header, played=True)) == 576
 
 
+@pytest.mark.parametrize(
+    ("name", "played"),
+    [("cbr_lame.mp3", 1), ("cbr_lavc.mp3", 0), ("cbr_lavc_48k.mp3", 0), ("noxing.mp3", 0), ("mono.mp3", 1), ("mpeg2.mp3", 0)],
+)
+def test_the_deck_plays_every_frame_ffmpeg_trims_and_the_header_frame_it_plays(files: dict[str, Path], name: str, played: int) -> None:
+    header = timeline.parse(files[name])
+    end = header.padding - timeline.DECODER_DELAY if timeline.trimmed(header) else 0
+    decoded = len(audio_files.decode(files[name], header.sample_rate))
+    assert timeline.length(header) == (header.frames + played) * header.samples_per_frame
+    assert timeline.length(header) == timeline.offset(header).samples + decoded + end
+
+
 @pytest.mark.parametrize("frames", [0, 1, 193, 15946])
 def test_pvbr_is_zero_seek_entries_then_the_frame_count_trailer(frames: int) -> None:
     payload = timeline.pvbr(frames)

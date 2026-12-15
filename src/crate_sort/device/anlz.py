@@ -2,13 +2,16 @@ import math
 import os
 import struct
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from crate_sort.device import paths, timeline
+from crate_sort.config import Config
+from crate_sort.device import media, paths, timeline, waveform
 from crate_sort.device.model import Beat, DeviceAnalysis
+from crate_sort.mix import analysis as mix_analysis
 from crate_sort.mix.model import BEATS_PER_BAR, Grid
 
 MAGIC = b"PMAI"
@@ -122,13 +125,53 @@ def rounded(values: np.ndarray) -> np.ndarray:
     return np.floor(values + 0.5).astype(np.int64)
 
 
+def tempo(grid: Grid) -> int:
+    return math.floor(grid.bpm * TEMPO_SCALE + 0.5)
+
+
 def beats(grid: Grid | None, duration: float, lead: float = 0.0) -> tuple[Beat, ...]:
     if grid is None or not grid.mixable:
         return ()
     index = np.arange(math.floor(grid.beat(-lead)) - 1, math.ceil(grid.beat(duration - lead)) + 2)
     times = grid.times(index) + lead
     kept = (times >= 0) & (times < duration)
-    tempo = math.floor(grid.bpm * TEMPO_SCALE + 0.5)
     return tuple(
-        Beat(int(number), tempo, int(time)) for number, time in zip(beat_numbers(index[kept]), rounded(times[kept] * MILLISECONDS))
+        Beat(int(number), tempo(grid), int(time)) for number, time in zip(beat_numbers(index[kept]), rounded(times[kept] * MILLISECONDS))
     )
+
+
+@dataclass(frozen=True)
+class Placement:
+    rate: int
+    lead: int
+    length: int
+
+    @property
+    def seconds(self) -> float:
+        return self.length / self.rate
+
+    @property
+    def lead_seconds(self) -> float:
+        return self.lead / self.rate
+
+
+def mp3_placement(header: timeline.Mp3Header) -> Placement:
+    return Placement(header.sample_rate, timeline.offset(header).samples, timeline.length(header))
+
+
+def pcm_placement(probe: media.Probe) -> Placement:
+    return Placement(probe.sample_rate, 0, round(probe.duration * probe.sample_rate))
+
+
+def placement(probe: media.Probe) -> Placement:
+    return mp3_placement(probe.header) if probe.header else pcm_placement(probe)
+
+
+def analyse(path: Path, file_path: str, probe: media.Probe, grid: Grid | None) -> DeviceAnalysis:
+    place = placement(probe)
+    shapes = waveform.analyse(path, place.rate, place.lead, place.length)
+    return DeviceAnalysis(file_path, beats(grid, place.seconds, place.lead_seconds), shapes, probe.frames)
+
+
+def stored_grids(config: Config, tracks: Iterable[str]) -> dict[str, Grid]:
+    return {track: found.grid for track, found in mix_analysis.known(config, tracks).items() if found is not None}
