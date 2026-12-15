@@ -38,11 +38,17 @@ fn open_log(log: State<'_, Arc<AppLog>>) -> Result<(), String> {
     thread::Builder::new().name("open-log".to_owned()).spawn(move || opening.wait()).map(drop).map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn quit(app: AppHandle, log: State<'_, Arc<AppLog>>) {
+    log.write("shell", "The review page asked Crate Sort to quit");
+    app.exit(0);
+}
+
 pub fn run() {
     let log = Arc::new(AppLog::new(applog::location(env::var_os("CRATE_SORT_HOME"), env::var_os("HOME")), applog::ROTATE_AFTER));
     let built = tauri::Builder::default()
         .manage(Arc::clone(&log))
-        .invoke_handler(tauri::generate_handler![retry, open_log])
+        .invoke_handler(tauri::generate_handler![retry, open_log, quit])
         .setup(move |app| {
             open(app, &log);
             Ok(())
