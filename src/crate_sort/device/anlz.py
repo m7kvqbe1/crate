@@ -1,11 +1,15 @@
+import math
 import os
 import struct
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from crate_sort.device import paths, timeline
 from crate_sort.device.model import Beat, DeviceAnalysis
+from crate_sort.mix.model import BEATS_PER_BAR, Grid
 
 MAGIC = b"PMAI"
 FILE_HEAD = 0x1C
@@ -19,6 +23,8 @@ NO_MEMORY_CUES = 0xFFFFFFFF
 HOT_CUES, MEMORY_CUES = 1, 0
 CUE_LISTS = (HOT_CUES, MEMORY_CUES)
 EXT = ".EXT"
+MILLISECONDS = 1000
+TEMPO_SCALE = 100
 
 
 def section(fourcc: bytes, head: bytes, body: bytes = b"") -> bytes:
@@ -106,3 +112,23 @@ def write(root: Path, analysis: DeviceAnalysis) -> tuple[Path, Path]:
     replace_file(dat_path, dat(analysis))
     replace_file(ext_path, ext(analysis))
     return dat_path, ext_path
+
+
+def beat_numbers(index: np.ndarray) -> np.ndarray:
+    return index % BEATS_PER_BAR + 1
+
+
+def rounded(values: np.ndarray) -> np.ndarray:
+    return np.floor(values + 0.5).astype(np.int64)
+
+
+def beats(grid: Grid | None, duration: float, lead: float = 0.0) -> tuple[Beat, ...]:
+    if grid is None or not grid.mixable:
+        return ()
+    index = np.arange(math.floor(grid.beat(-lead)) - 1, math.ceil(grid.beat(duration - lead)) + 2)
+    times = grid.times(index) + lead
+    kept = (times >= 0) & (times < duration)
+    tempo = math.floor(grid.bpm * TEMPO_SCALE + 0.5)
+    return tuple(
+        Beat(int(number), tempo, int(time)) for number, time in zip(beat_numbers(index[kept]), rounded(times[kept] * MILLISECONDS))
+    )
