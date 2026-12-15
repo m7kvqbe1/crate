@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from crate_sort import db
+from crate_sort import db, progress
 from crate_sort.config import Config
 from crate_sort.files import staged
 
@@ -148,11 +148,16 @@ def lookup(config: Config, retry_missing: bool = False, search: Search | None = 
         (retry_missing,),
     ).fetchall()
     searcher = search or http_search(config.discogs_token.read_text().strip())
-    outcomes = [store(connection, release, find(release, searcher), index, len(pending)) for index, release in enumerate(pending, 1)]
+    report = progress.reporter()
+    outcomes = [
+        store(connection, release, find(release, searcher), index, len(pending), report) for index, release in enumerate(pending, 1)
+    ]
     return {"looked up": len(pending), "matched": sum(outcomes)}
 
 
-def store(connection: sqlite3.Connection, release: sqlite3.Row, match: Match | None, index: int, total: int) -> bool:
+def store(
+    connection: sqlite3.Connection, release: sqlite3.Row, match: Match | None, index: int, total: int, report: progress.Report
+) -> bool:
     connection.execute(
         "UPDATE releases SET discogs_id = ?, genres = ?, styles = ?, lookup = ?, looked_up_at = ? WHERE key = ?",
         (
@@ -166,4 +171,5 @@ def store(connection: sqlite3.Connection, release: sqlite3.Row, match: Match | N
     )
     connection.commit()
     print(f"[{index}/{total}] {release['artist']} - {release['title']}: {', '.join(match.styles) if match else 'no match'}", flush=True)
+    report(index / total, f"looking up {index}/{total}")
     return match is not None

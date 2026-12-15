@@ -68,6 +68,21 @@ def test_rejects_results_that_do_not_resemble_the_release(config: Config) -> Non
     assert [list(params) for params in calls[-3:]] == [["artist", "release_title"], ["artist", "track"], ["q"]]
 
 
+@pytest.mark.parametrize(
+    ("switch", "reports"),
+    [
+        ("1", ["@progress 0.500 looking up 1/2", "@progress 1.000 looking up 2/2"]),
+        ("0", []),
+    ],
+)
+def test_reports_progress_between_lookups_when_asked(
+    config: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], switch: str, reports: list[str]
+) -> None:
+    monkeypatch.setenv("CRATE_PROGRESS", switch)
+    discogs.lookup(config, search=fake_search({}, []))
+    assert [line for line in capsys.readouterr().out.splitlines() if not line.startswith("[")] == reports
+
+
 def test_only_retries_unmatched_releases_when_asked(config: Config) -> None:
     calls: list[dict[str, str]] = []
     search = fake_search({}, calls)

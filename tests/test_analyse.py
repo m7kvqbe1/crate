@@ -1,10 +1,12 @@
 import wave
+from collections.abc import Callable
+from concurrent.futures import Future
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from crate_sort import analyse, models
+from crate_sort import analyse, db, models
 from crate_sort.config import Config
 
 MODELS = Config().models_dir
@@ -48,3 +50,19 @@ def test_falls_back_to_ffmpeg_for_surround_files(tmp_path: Path) -> None:
         file.setframerate(rate)
         file.writeframes(np.zeros(rate * 12 * 6, dtype=np.int16).tobytes())
     assert len(analyse.load_audio(str(tmp_path / "surround.wav"))) == rate * 12
+
+
+class InstantPool:
+    def schedule(self, function: Callable[..., analyse.Result], args: tuple[str, float, bool], timeout: float) -> Future[analyse.Result]:
+        finished: Future[analyse.Result] = Future()
+        finished.set_result(analyse.Result(args[0], args[1], error="not really audio"))
+        return finished
+
+
+@pytest.mark.parametrize(("force_ffmpeg", "stage"), [(False, "analysing"), (True, "retrying with ffmpeg")])
+def test_reports_progress_as_each_track_finishes(tmp_path: Path, force_ffmpeg: bool, stage: str) -> None:
+    reports: list[tuple[float, str]] = []
+    jobs = [(f"/music/{name}.flac", 0.0) for name in ("a", "b", "c", "d")]
+    connection = db.connect(tmp_path / "state.db")
+    analyse.run_round(InstantPool(), connection, jobs, force_ffmpeg, lambda share, message: reports.append((share, message)))
+    assert reports == [(index / 4, f"{stage} {index}/4, ~0 min left") for index in range(1, 5)]

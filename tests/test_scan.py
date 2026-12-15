@@ -85,3 +85,16 @@ def test_falls_back_to_the_filename_for_untagged_tracks(library: Config) -> None
     scan.scan(library)
     track = tracks(library)["Ben Buitendijk - Colourblind.mp3"]
     assert (track["artist"], track["title"]) == ("Ben Buitendijk", "Colourblind")
+
+
+def test_reports_progress_when_asked(library: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("CRATE_PROGRESS", "1")
+    scan.scan(library)
+    lines = capsys.readouterr().out.splitlines()
+    assert (lines[0], lines[-1]) == ("@progress 0.000 finding tracks", "@progress 1.000 scanning 3/3")
+
+
+def test_scans_quietly_otherwise(library: Config, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.delenv("CRATE_PROGRESS", raising=False)
+    scan.scan(library)
+    assert capsys.readouterr().out == ""

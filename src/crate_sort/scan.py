@@ -6,7 +6,7 @@ from pathlib import Path
 import mutagen
 from mutagen.id3 import ID3
 
-from crate_sort import db
+from crate_sort import db, progress
 from crate_sort.config import AUDIO_EXTENSIONS, Config
 
 
@@ -184,6 +184,8 @@ def in_flight(path: Path, slsk: dict[str, SlskFile]) -> bool:
 
 def scan(config: Config) -> dict[str, int]:
     connection = db.connect(config.database_path)
+    report = progress.reporter()
+    report(0.0, "finding tracks")
     slsk = load_slsk(config.slsk_db)
     seen = [
         (path, root)
@@ -192,7 +194,7 @@ def scan(config: Config) -> dict[str, int]:
         for path in audio_files(root)
         if not in_flight(path, slsk)
     ]
-    for path, root in seen:
+    for index, (path, root) in enumerate(seen, 1):
         tags = from_filename(path, read_tags(path))
         release = release_for(path, root, tags, slsk)
         stat = path.stat()
@@ -227,6 +229,7 @@ def scan(config: Config) -> dict[str, int]:
                 release.key,
             ),
         )
+        report(index / len(seen), f"scanning {index}/{len(seen)}")
     present = {str(path) for path, _ in seen}
     stale = [row["path"] for row in connection.execute("SELECT path FROM tracks") if row["path"] not in present]
     connection.executemany("DELETE FROM tracks WHERE path = ?", [(path,) for path in stale])
