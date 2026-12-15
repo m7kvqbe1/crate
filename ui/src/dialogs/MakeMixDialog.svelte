@@ -50,16 +50,22 @@
     items[Math.max(0, Math.min(items.length - 1, index + offset))]?.focus();
   }
 
+  function pickFirst(): void {
+    const first = picks[0];
+    if (first) {
+      void choose(first[0]);
+    }
+  }
+
   function pickerKeys(): KeyMap {
     const active = document.activeElement;
     if (!active?.closest(".picker")) {
       return {};
     }
-    const first = picks[0];
     return {
       ArrowDown: () => movePick(1),
       ArrowUp: () => movePick(-1),
-      ...(active.id === "mix-start" && first ? { Enter: () => void choose(first[0]) } : {}),
+      ...(active.id === "mix-start" && search.query.trim() ? { Enter: pickFirst } : {}),
       ...(search.query ? { Escape: () => (search.query = "") } : {}),
     };
   }
@@ -175,6 +181,9 @@
           {/each}
         </div>
       {/if}
+      {#if search.query.trim() && !picks.length}
+        <div class="picks none" role="status">No tracks match. Esc clears the search.</div>
+      {/if}
     </div>
   {/if}
   <div class="row-fields">
@@ -272,7 +281,8 @@
     color: var(--grey);
   }
 
-  .pick {
+  .pick,
+  .none {
     padding: 0 1ch;
     white-space: nowrap;
     overflow: hidden;

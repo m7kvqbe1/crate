@@ -999,6 +999,24 @@ group("mixes", () => {
     expect(within(dialog).getByText("Basic Channel — Phylyps · 128.5 BPM · 4A")).toBeInTheDocument();
   });
 
+  it("doesn't make a mix when Enter is pressed on an opener search that found nothing", async () => {
+    const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
+      idleJob({ state: "running", stage: "planning" }),
+    );
+    const user = await openMixes();
+    await user.keyboard("{F5}{Alt>}s{/Alt}rainn{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    expect(within(dialog).getByText("No tracks match. Esc clears the search.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(within(dialog).getByRole("searchbox", { name: "Search the library for an opener" })).toHaveValue(
+      "",
+    );
+    expect(within(dialog).queryByText(/No tracks match/)).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(started).toEqual([expect.objectContaining({ start: null })]);
+  });
+
   it("holds off making another mix until the one being made is done", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
