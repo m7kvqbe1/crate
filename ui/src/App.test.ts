@@ -121,6 +121,20 @@ group("crates", () => {
     ).toEqual(["Soul"]);
   });
 
+  it("shows full names and the track's folder on hover", async () => {
+    const user = await renderApp();
+    const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {
+      name: "Moodymann — Shades of Jae",
+    });
+    expect(row).toHaveAttribute("title", "Moodymann — Shades of Jae\nFolder: Tunes");
+    expect(within(list()).getByTitle("Soulful, Jazzy")).toBeInTheDocument();
+    expect(screen.getByTitle("Deep House › Soulful, Jazzy")).toBeInTheDocument();
+    await user.keyboard("{F6}");
+    expect(
+      within(screen.getByRole("dialog", { name: "Move track to" })).getByTitle("Minimal"),
+    ).toBeInTheDocument();
+  });
+
   it("gives the energy as a number on hover", async () => {
     await renderApp();
     const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {

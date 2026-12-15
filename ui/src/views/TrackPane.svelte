@@ -21,7 +21,13 @@
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
   const isRun = $derived(tab === "runs");
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
+  const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
   const clearing = $derived(store.marked.size > 0);
+
+  function hover(path: string): string {
+    const track = store.tracks[path];
+    return track ? `${trackLabel(track, path)}\nFolder: ${track.folder}` : path;
+  }
 
   function marker(path: string): string {
     if (player.path !== path) {
@@ -99,9 +105,9 @@
 >
   {#if playlist}
     <div class="head">
-      <div class="crumb">
+      <div class="crumb" title="{playlist.folder} › {heading}">
         <span class="folder-name">{playlist.folder} ›</span>
-        <span class="name">{tab === "crates" ? crateName(playlist) : playlist.name}</span>
+        <span class="name">{heading}</span>
       </div>
       {#if described?.styles.length}
         <div class="styles" aria-label="Styles">
@@ -185,6 +191,7 @@
           class:marked={store.marked.has(path)}
           role="option"
           aria-selected={index === store.cursor}
+          title={hover(path)}
           aria-label={track
             ? `${track.artist} — ${track.title}`
             : `${trackLabel(undefined, path)} (not in your library)`}

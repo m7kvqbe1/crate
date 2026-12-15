@@ -71,7 +71,7 @@
           data-id={playlist.id}
           onclick={() => choose(playlist.id)}
         >
-          <span class="name">{label(playlist)}</span>
+          <span class="name" title={label(playlist)}>{label(playlist)}</span>
           {#if range(playlist)}<span class="range">{range(playlist)}</span>{/if}
           <span class="leader"></span>
           <span class="count">{playlist.tracks.length}</span>

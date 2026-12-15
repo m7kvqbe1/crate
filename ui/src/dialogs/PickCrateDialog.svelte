@@ -90,7 +90,7 @@
           <span class="new">+ New crate…</span>
         {:else if crate}
           <span class="folder">{crate.folder} ›</span>
-          <span class="name">{crateName(crate)}</span>
+          <span class="name" title={crateName(crate)}>{crateName(crate)}</span>
           <span class="count">{crate.tracks.length}</span>
         {/if}
       </div>
