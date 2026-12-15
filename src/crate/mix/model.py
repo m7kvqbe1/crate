@@ -278,6 +278,7 @@ class TransitionCheck:
     beat_rms_ms: float | None
     verdict: Verdict
     notes: tuple[str, ...]
+    bass_hole_bars: int = 0
 
 
 @dataclass(frozen=True)

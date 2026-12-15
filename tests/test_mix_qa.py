@@ -61,13 +61,21 @@ class Setup:
     lows: str = "swap"
     drums: bool = False
     bpm: float = BPM
+    incoming_intro: int = 0
 
 
 @cache
 def window(setup: Setup) -> Window:
     outgoing_dry = deck(0.0, outro=25) if setup.drums else deck(0.0)
     incoming_dry = SHAPES[setup.spectrum](
-        deck(ORIGIN + setup.lag / 1000, bpm=setup.bpm, seed=3, tone=330.0, intro=16 if setup.drums else 0, bars=25)
+        deck(
+            ORIGIN + setup.lag / 1000,
+            bpm=setup.bpm,
+            seed=3,
+            tone=330.0,
+            intro=16 if setup.drums else setup.incoming_intro,
+            bars=25,
+        )
     )
     swapped = setup.lows == "swap"
     outgoing = processed(
@@ -214,6 +222,13 @@ def test_loose_percussion_over_a_steady_kick_reads_no_drift() -> None:
 )
 def test_counts_beats_with_two_basslines_but_not_two_kicks(lows: str, drums: bool, fewest: int, most: int) -> None:
     assert fewest <= checked(Setup(lows=lows, drums=drums)).double_bass_beats <= most
+
+
+@pytest.mark.parametrize(("intro", "holes", "verdict"), [(0, 0, "good"), (12, 4, "fair"), (16, 8, "poor")])
+def test_counts_bars_without_a_bassline_after_the_swap(intro: int, holes: int, verdict: str) -> None:
+    result = checked(Setup(incoming_intro=intro))
+    assert (result.bass_hole_bars, result.verdict) == (holes, verdict)
+    assert holes == 0 or f"bassline drops out for {holes} bars after the swap" in result.notes
 
 
 def test_a_clean_bass_swap_is_good() -> None:
