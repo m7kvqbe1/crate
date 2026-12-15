@@ -1,0 +1,215 @@
+import contextlib
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import traceback
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import Literal
+
+from crate_sort import progress
+
+STEPS = {"scan": "Scan", "discogs": "Discogs", "analyse": "Analyse", "cluster": "Cluster", "export": "Export"}
+LOG_LINES = 400
+LINE_CHARS = 500
+GRACE_SECONDS = 5.0
+ENVIRONMENT = {progress.SWITCH: "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+
+PipelineState = Literal["idle", "running", "done", "failed", "stopped"]
+StepState = Literal["waiting", "running", "done", "failed", "skipped", "stopped"]
+Command = Callable[[str], list[str]]
+Clock = Callable[[], str]
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    label: str
+    state: StepState = "waiting"
+    share: float | None = None
+    message: str | None = None
+    summary: str | None = None
+    started: str | None = None
+    finished: str | None = None
+
+
+@dataclass(frozen=True)
+class Status:
+    state: PipelineState = "idle"
+    steps: tuple[Step, ...] = ()
+    log: tuple[str, ...] = ()
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class Ending:
+    state: PipelineState
+    error: str | None = None
+
+
+class InvalidSteps(ValueError):
+    pass
+
+
+def step_command(name: str) -> list[str]:
+    return [sys.executable, "-m", "crate_sort", name]
+
+
+def stamp(moment: datetime) -> str:
+    return moment.astimezone().isoformat(timespec="seconds")
+
+
+def now() -> str:
+    return stamp(datetime.now())
+
+
+def problems(steps: object) -> list[str]:
+    if not isinstance(steps, list) or not steps:
+        return [f"choose one or more steps: {', '.join(STEPS)}"]
+    unknown = [f"unknown step {json.dumps(step)}" for step in steps if not isinstance(step, str) or step not in STEPS]
+    repeated = [f"{name} is listed more than once" for name in STEPS if steps.count(name) > 1]
+    return list(dict.fromkeys(unknown + repeated))
+
+
+def changed(status: Status, index: int, change: Callable[[Step], Step]) -> Status:
+    return replace(status, steps=tuple(change(step) if position == index else step for position, step in enumerate(status.steps)))
+
+
+def heard(status: Status, index: int, text: str) -> Status:
+    report = progress.parse(text)
+    if report is not None:
+        share, message = report
+        return changed(status, index, lambda step: replace(step, share=share, message=message[:LINE_CHARS] or None))
+    line = text[:LINE_CHARS]
+    noted = changed(status, index, lambda step: replace(step, summary=line)) if line.strip() else status
+    return replace(noted, log=(*status.log, line)[-LOG_LINES:])
+
+
+def finished(step: Step, state: StepState, moment: str) -> Step:
+    return replace(step, state=state, share=1.0 if state == "done" else step.share, finished=moment)
+
+
+def concluded(status: Status, ending: Ending) -> Status:
+    steps = tuple(replace(step, state="skipped") if step.state == "waiting" else step for step in status.steps)
+    return replace(status, state=ending.state, steps=steps, error=ending.error)
+
+
+def outcome(code: int, stopping: bool) -> StepState:
+    if stopping:
+        return "stopped"
+    return "done" if code == 0 else "failed"
+
+
+def ending(step: Step, state: StepState, code: int) -> Ending | None:
+    endings: dict[StepState, Ending | None] = {
+        "done": None,
+        "failed": Ending("failed", f"{step.label} failed with exit code {code}"),
+        "stopped": Ending("stopped"),
+    }
+    return endings[state]
+
+
+def signal_group(process: subprocess.Popen[str], signum: signal.Signals) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signum)
+
+
+def end(process: subprocess.Popen[str], grace: float) -> None:
+    signal_group(process, signal.SIGTERM)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(grace)
+    signal_group(process, signal.SIGKILL)
+    process.wait()
+
+
+class Pipeline:
+    def __init__(self, command: Command = step_command, clock: Clock = now, grace: float = GRACE_SECONDS) -> None:
+        self.command = command
+        self.clock = clock
+        self.grace = grace
+        self.lock = threading.Lock()
+        self.current = Status()
+        self.stopping = threading.Event()
+        self.process: subprocess.Popen[str] | None = None
+        self.worker: threading.Thread | None = None
+
+    def status(self) -> Status:
+        with self.lock:
+            return self.current
+
+    def update(self, change: Callable[[Status], Status]) -> None:
+        with self.lock:
+            self.current = change(self.current)
+
+    def start(self, steps: object) -> Status | None:
+        found = problems(steps)
+        if found:
+            raise InvalidSteps("; ".join(found))
+        chosen = [name for name in STEPS if isinstance(steps, list) and name in steps]
+        with self.lock:
+            if self.current.state == "running":
+                return None
+            self.stopping.clear()
+            self.current = Status("running", tuple(Step(name, STEPS[name]) for name in chosen))
+            self.worker = threading.Thread(target=self.work, name="pipeline", daemon=True)
+            self.worker.start()
+            return self.current
+
+    def stop(self) -> None:
+        with self.lock:
+            self.stopping.set()
+            process, worker = self.process, self.worker
+        if process is not None:
+            end(process, self.grace)
+        if worker is not None:
+            worker.join()
+
+    def launch(self, index: int) -> subprocess.Popen[str] | None:
+        with self.lock:
+            if self.stopping.is_set():
+                return None
+            self.process = subprocess.Popen(
+                self.command(self.current.steps[index].name),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env={**os.environ, **ENVIRONMENT},
+                encoding="utf-8",
+                errors="replace",
+                start_new_session=True,
+            )
+            self.current = changed(self.current, index, lambda step: replace(step, state="running", started=self.clock()))
+            return self.process
+
+    def settle(self, index: int, code: int) -> StepState:
+        with self.lock:
+            self.process = None
+            state = outcome(code, self.stopping.is_set())
+            self.current = changed(self.current, index, lambda step: finished(step, state, self.clock()))
+            return state
+
+    def run(self, index: int, step: Step) -> Ending | None:
+        try:
+            process = self.launch(index)
+        except OSError as error:
+            self.update(lambda status: changed(status, index, lambda found: finished(found, "failed", self.clock())))
+            return Ending("failed", f"{step.label} couldn't start: {error}")
+        if process is None:
+            return Ending("stopped")
+        for text in process.stdout or ():
+            self.update(lambda status: heard(status, index, text.rstrip("\n")))
+        code = process.wait()
+        return ending(step, self.settle(index, code), code)
+
+    def work(self) -> None:
+        try:
+            steps = enumerate(self.status().steps)
+            result = next((found for index, step in steps if (found := self.run(index, step)) is not None), Ending("done"))
+        except Exception as error:
+            traceback.print_exc()
+            result = Ending("failed", str(error) or type(error).__name__)
+        self.update(lambda status: concluded(status, result))

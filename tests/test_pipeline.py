@@ -1,0 +1,174 @@
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import fake_steps
+import pytest
+from fake_steps import STAMP, failing, printing
+
+from crate_sort import pipeline
+from crate_sort.pipeline import Pipeline, Status, Step
+
+CHOOSE = "choose one or more steps: scan, discogs, analyse, cluster, export"
+
+
+def test_runs_each_step_as_a_crate_command() -> None:
+    assert pipeline.step_command("analyse") == [sys.executable, "-m", "crate_sort", "analyse"]
+
+
+def test_stamps_times_in_iso_8601_with_the_offset() -> None:
+    assert datetime.fromisoformat(pipeline.now()).utcoffset() is not None
+
+
+def test_starts_idle() -> None:
+    assert Pipeline(fake_steps.unexpected).status() == Status("idle", (), (), None)
+
+
+def test_runs_each_step_and_follows_its_progress() -> None:
+    runner = fake_steps.pipeline(
+        {
+            "scan": printing("@progress 0.000 finding tracks", "@progress 0.500 scanning 1/2", "scanned 2 tracks"),
+            "discogs": printing("[1/1] Anton Zap - Pepper Exchange EP: Deep House", "@progress 1.000 looking up 1/1", "matched 1 of 1", ""),
+        }
+    )
+    assert runner.start(["scan", "discogs"]) == Status("running", (Step("scan", "Scan"), Step("discogs", "Discogs")))
+    assert fake_steps.settled(runner) == Status(
+        "done",
+        (
+            Step("scan", "Scan", "done", 1.0, "scanning 1/2", "scanned 2 tracks", STAMP, STAMP),
+            Step("discogs", "Discogs", "done", 1.0, "looking up 1/1", "matched 1 of 1", STAMP, STAMP),
+        ),
+        ("scanned 2 tracks", "[1/1] Anton Zap - Pepper Exchange EP: Deep House", "matched 1 of 1", ""),
+        None,
+    )
+
+
+def test_runs_steps_with_progress_on_in_the_current_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.delenv("CRATE_PROGRESS", raising=False)
+    runner = fake_steps.pipeline({"scan": "import os\nprint(os.environ['CRATE_PROGRESS'], os.environ['CRATE_SORT_HOME'])"})
+    runner.start(["scan"])
+    assert fake_steps.settled(runner).log == (f"1 {tmp_path}",)
+
+
+def test_runs_steps_in_pipeline_order_whatever_order_they_are_asked_for() -> None:
+    runner = Pipeline(lambda name: [sys.executable, "-c", f"print({name!r})"], clock=lambda: STAMP)
+    assert runner.start(["export", "scan", "cluster"]) == Status(
+        "running", (Step("scan", "Scan"), Step("cluster", "Cluster"), Step("export", "Export"))
+    )
+    assert fake_steps.settled(runner).log == ("scan", "cluster", "export")
+
+
+def test_a_failing_step_fails_the_run_and_skips_the_rest() -> None:
+    runner = fake_steps.pipeline(
+        {
+            "scan": printing("scanned 2 tracks"),
+            "discogs": failing(3, "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
+            "analyse": printing("analysed 2 tracks"),
+        }
+    )
+    runner.start(["scan", "discogs", "analyse"])
+    assert fake_steps.settled(runner) == Status(
+        "failed",
+        (
+            Step("scan", "Scan", "done", 1.0, None, "scanned 2 tracks", STAMP, STAMP),
+            Step("discogs", "Discogs", "failed", None, None, "FileNotFoundError: no Discogs token", STAMP, STAMP),
+            Step("analyse", "Analyse", "skipped"),
+        ),
+        ("scanned 2 tracks", "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
+        "Discogs failed with exit code 3",
+    )
+
+
+def test_fails_a_step_that_cannot_start() -> None:
+    runner = Pipeline(lambda name: [f"/nowhere/{name}"], clock=lambda: STAMP)
+    runner.start(["scan", "discogs"])
+    assert fake_steps.settled(runner) == Status(
+        "failed",
+        (Step("scan", "Scan", "failed", finished=STAMP), Step("discogs", "Discogs", "skipped")),
+        (),
+        "Scan couldn't start: [Errno 2] No such file or directory: '/nowhere/scan'",
+    )
+
+
+def test_keeps_the_last_400_lines_of_output_cut_to_500_characters() -> None:
+    runner = fake_steps.pipeline({"scan": "for line in range(450):\n    print(f'{line:03d}' + 'x' * 600)"})
+    runner.start(["scan"])
+    status = fake_steps.settled(runner)
+    assert [line[:3] for line in status.log] == [f"{line:03d}" for line in range(50, 450)]
+    assert {len(line) for line in status.log} == {500}
+    assert status.steps[0].summary == status.log[-1]
+
+
+def test_stopping_ends_the_running_step_and_everything_it_started() -> None:
+    runner = fake_steps.pipeline({"scan": fake_steps.SLEEPER, "discogs": printing("never")})
+    runner.start(["scan", "discogs"])
+    line = fake_steps.logged(runner).log[0]
+    pids = [int(pid) for pid in line.split()]
+    assert all(fake_steps.alive(pid) for pid in pids)
+    began = time.monotonic()
+    runner.stop()
+    assert time.monotonic() - began < 2
+    assert all(fake_steps.gone(pid) for pid in pids)
+    assert runner.status() == Status(
+        "stopped",
+        (Step("scan", "Scan", "stopped", None, None, line, STAMP, STAMP), Step("discogs", "Discogs", "skipped")),
+        (line,),
+        None,
+    )
+
+
+def test_kills_a_step_that_ignores_the_request_to_stop() -> None:
+    runner = fake_steps.pipeline({"scan": fake_steps.STUBBORN}, grace=0.3)
+    runner.start(["scan"])
+    pid = int(fake_steps.logged(runner).log[0])
+    began = time.monotonic()
+    runner.stop()
+    assert 0.3 <= time.monotonic() - began < 3
+    assert fake_steps.gone(pid)
+    assert (runner.status().state, runner.status().steps[0].state) == ("stopped", "stopped")
+
+
+def test_runs_one_pipeline_at_a_time_and_starts_afresh_afterwards(tmp_path: Path) -> None:
+    release = tmp_path / "release"
+    runner = fake_steps.pipeline({"cluster": fake_steps.WAITING, "export": printing("wrote rekordbox.xml")}, str(release))
+    assert runner.start(["cluster"]) == Status("running", (Step("cluster", "Cluster"),))
+    assert runner.start(["export"]) is None
+    assert fake_steps.until(runner, lambda status: status.steps[0].share is not None) == Status(
+        "running", (Step("cluster", "Cluster", "running", 0.5, "grouping vibes", None, STAMP),)
+    )
+    release.touch()
+    assert fake_steps.settled(runner).steps[0].summary == "6 vibe playlists"
+    assert runner.start(["export"]) == Status("running", (Step("export", "Export"),))
+    assert fake_steps.settled(runner).log == ("wrote rekordbox.xml",)
+
+
+def test_stopping_with_nothing_running_changes_nothing() -> None:
+    runner = fake_steps.pipeline({"scan": printing("scanned 0 tracks")})
+    runner.stop()
+    assert runner.status() == Status()
+    runner.start(["scan"])
+    assert fake_steps.settled(runner).state == "done"
+
+
+@pytest.mark.parametrize(
+    ("steps", "error"),
+    [
+        (None, CHOOSE),
+        ("scan", CHOOSE),
+        ({"scan": True}, CHOOSE),
+        ([], CHOOSE),
+        (["tidy"], 'unknown step "tidy"'),
+        (["Scan"], 'unknown step "Scan"'),
+        (["scan", 3, None, ["cluster"]], 'unknown step 3; unknown step null; unknown step ["cluster"]'),
+        (["export", "scan", "export"], "export is listed more than once"),
+        (["tidy", "tidy", "cluster", "cluster"], 'unknown step "tidy"; cluster is listed more than once'),
+    ],
+)
+def test_refuses_steps_it_cannot_run(steps: object, error: str) -> None:
+    runner = Pipeline(fake_steps.unexpected)
+    with pytest.raises(pipeline.InvalidSteps) as refused:
+        runner.start(steps)
+    assert str(refused.value) == error
+    assert runner.status() == Status()
