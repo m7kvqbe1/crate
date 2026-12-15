@@ -97,15 +97,17 @@
 >
   <div class="trail" aria-label="Your run so far">
     {#each next.trail as path, index (`${index}:${path}`)}
-      <button
-        type="button"
-        class="step"
-        class:here={index === next.trail.length - 1}
-        onclick={() => void store.explore(next.trail.slice(0, index + 1))}
-      >
-        <b>{index + 1}</b>
-        {store.tracks[path]?.title ?? "?"}
-      </button>{#if index < next.trail.length - 1}<span class="arrow">►</span>{/if}
+      <span class="hop">
+        <button
+          type="button"
+          class="step"
+          class:here={index === next.trail.length - 1}
+          onclick={() => void store.explore(next.trail.slice(0, index + 1))}
+        >
+          <b>{index + 1}</b>
+          {store.tracks[path]?.title ?? "?"}
+        </button>{#if index < next.trail.length - 1}<span class="arrow">►</span>{/if}
+      </span>
     {/each}
   </div>
   <div class="after">
@@ -194,10 +196,20 @@
   }
 
   .trail {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 8px;
+  }
+
+  .hop {
+    display: flex;
+  }
+
+  .step {
+    max-width: 24ch;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding-top: 8px;
   }
 
   .step b {
@@ -206,6 +218,15 @@
 
   .step.here {
     color: var(--yellow);
+  }
+
+  .step:hover {
+    background: var(--cyan);
+    color: var(--black);
+  }
+
+  .step:hover b {
+    color: var(--black);
   }
 
   .arrow {
