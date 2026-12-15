@@ -509,6 +509,14 @@ def test_long_blends_are_preferred_for_house_and_techno(family: str, cost: float
     assert transitions.costs(Candidate("long_blend", 48, 0, 32, 16), pair(a, b))["kind"] == cost
 
 
+@pytest.mark.parametrize(
+    ("family", "note"), [("House", "long blend suits house and techno"), ("Electro & Breaks", "long blend outside house and techno")]
+)
+def test_explains_a_long_blend_by_family(family: str, note: str) -> None:
+    candidate = Candidate("long_blend", 48, 0, 32, 16)
+    assert transitions.kind_note(candidate, -0.5 if family == "House" else 0.5) == note
+
+
 @pytest.mark.parametrize(("entry", "missing"), [(0, 16), (8, 8), (16, 0)])
 def test_salience_counts_bs_bassless_bars_over_sixteen_bars_after_the_swap(entry: int, missing: int) -> None:
     candidate = Candidate("blend", 56, entry, 16, 8)
