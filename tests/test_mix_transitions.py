@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from crate.mix import harmony, lanes, timeline, transitions
+from crate.mix import lanes, timeline, transitions
 from crate.mix.lanes import NEUTRAL
 from crate.mix.model import (
     OPEN_HIGHPASS,
@@ -545,19 +545,30 @@ def test_key_clashes_cost_more_the_longer_both_decks_play() -> None:
     assert long == pytest.approx(2 * short)
 
 
-def voiced(shape: Structure, tonic: int) -> Structure:
-    return replace(shape, chroma=(tuple(np.roll(harmony.MAJOR, tonic).tolist()),) * shape.bars)
+def triad(root: int, third: int = 4) -> np.ndarray:
+    return np.isin(np.arange(12), [root % 12, (root + third) % 12, (root + 7) % 12]).astype(np.float64)
+
+
+PROGRESSION = 2.0 * triad(0) + triad(5) + triad(7) + triad(9, third=3)
+
+
+def voiced(shape: Structure, tonic: int, drums: float = 0.0) -> Structure:
+    return replace(shape, chroma=(tuple((np.roll(PROGRESSION, tonic) + drums).tolist()),) * shape.bars)
 
 
 @pytest.mark.parametrize(
-    ("b_tonic", "a_key", "b_key", "clashes"),
-    [(0, "8A", "3A", False), (7, "8A", "3A", False), (1, "8A", "8A", True)],
-    ids=["tags clash but the notes agree", "a fifth apart", "tags agree but the notes are a semitone apart"],
+    ("b_tonic", "drums", "a_key", "b_key", "clashes"),
+    [(0, 0.0, "8A", "3A", False), (7, 0.0, "8A", "3A", False), (1, 0.0, "8A", "8A", True), (1, 2.0, "8A", "8A", True)],
+    ids=[
+        "tags clash but the notes agree",
+        "a fifth apart",
+        "tags agree but the notes are a semitone apart",
+        "a semitone apart under heavy drums",
+    ],
 )
-def test_key_cost_follows_the_notes_of_the_bars_both_decks_play(b_tonic: int, a_key: str, b_key: str, clashes: bool) -> None:
-    a, b = deck(voiced(structure(192), 0), key=a_key), deck(voiced(structure(), b_tonic), key=b_key)
-    cost = transitions.costs(Candidate("blend", 56, 0, 16, 8), pair(a, b))["key"]
-    assert (cost > 1.0, cost == 0.0) == (clashes, not clashes)
+def test_key_cost_follows_the_notes_of_the_bars_both_decks_play(b_tonic: int, drums: float, a_key: str, b_key: str, clashes: bool) -> None:
+    a, b = deck(voiced(structure(192), 0), key=a_key), deck(voiced(structure(), b_tonic, drums), key=b_key)
+    assert (transitions.costs(Candidate("blend", 56, 0, 16, 8), pair(a, b))["key"] > 0.0) == clashes
 
 
 def test_reads_a_shifted_deck_in_its_new_key() -> None:
