@@ -383,6 +383,15 @@ def test_blends_into_a_track_that_opens_with_bass(seed: int) -> None:
 
 
 @pytest.mark.parametrize(
+    ("kind", "entry", "intro", "busy"), [("blend", 8, 16, 0.0), ("long_blend", 0, 16, 0.0), ("blend", 0, 0, 0.8), ("long_blend", 0, 0, 1.6)]
+)
+def test_busy_counts_bars_before_the_swap_where_b_is_already_full(kind: Kind, entry: int, intro: int, busy: float) -> None:
+    overlap, swap = SHAPES[kind]
+    candidate = Candidate(kind, 64 - swap, entry, overlap, swap)
+    assert transitions.costs(candidate, pair(deck(structure()), deck(structure(intro=intro))))["busy"] == pytest.approx(busy)
+
+
+@pytest.mark.parametrize(
     ("kind", "entry", "gap", "intro", "bonus"),
     [
         ("echo_out", 0, 1, 0, 0.0),
