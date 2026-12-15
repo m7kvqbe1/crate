@@ -2,7 +2,7 @@
   import { TABS, type Tab } from "../lib/store.svelte";
 
   type Props = {
-    tab: Tab;
+    tab: Tab | null;
     onselect: (tab: Tab) => void;
     status: { text: string; tone: "ok" | "error" | "dirty" } | null;
   };

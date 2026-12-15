@@ -127,7 +127,7 @@
 </script>
 
 <div class="screen">
-  <MenuBar tab={store.tab} onselect={selectTab} {status} />
+  <MenuBar tab={sources.welcome ? null : store.tab} onselect={selectTab} {status} />
   <main class="desk" inert={dialog !== null}>
     {#if sources.welcome}
       <Welcome />
