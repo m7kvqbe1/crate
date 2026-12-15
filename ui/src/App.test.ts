@@ -341,7 +341,7 @@ group("crates", () => {
 });
 
 group("what goes next", () => {
-  it("follows a suggestion and saves the trail as a run", async () => {
+  it("follows a suggestion and saves the trail as a run under the name you type", async () => {
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
       saved: body.runs.length,
       runs: body.runs,
@@ -359,12 +359,41 @@ group("what goes next", () => {
       ).toEqual(["1 Shades of Jae", "2 Rain"]),
     );
     await user.keyboard("s");
+    const dialog = screen.getByRole("dialog", { name: "Save run" });
+    expect(dialog).toHaveTextContent("2 tracks go into it, in the order you built them.");
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Run from Shades of Jae");
+    await user.keyboard("Sunrise{Enter}");
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.runs.at(-1)).toMatchObject({
-      name: "Run from Shades of Jae",
+      name: "Sunrise",
       tracks: ["/music/a.mp3", "/music/c.mp3"],
     });
     expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved Sunrise");
+  });
+
+  it("keeps building the run when you cancel saving it", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{F3}");
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.keyboard("f");
+    const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Save run…" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Save run" })).getByRole("button", { name: "Cancel" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(steps()).toHaveLength(2);
+    await user.keyboard("b");
+    expect(steps()).toHaveLength(1);
+    expect(posted).toEqual([]);
   });
 
   it("opens the saved run at its first track with nothing marked", async () => {
@@ -376,7 +405,7 @@ group("what goes next", () => {
     await waitFor(() =>
       expect(within(screen.getByLabelText("Your run so far")).getAllByRole("button")).toHaveLength(2),
     );
-    await user.keyboard("s");
+    await user.keyboard("s{Enter}");
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved Run from Rain"));
     expect(tracks()).toEqual(["Kerri Chandler — Rain", "Theo Parrish — Falling Up"]);
     expect(highlighted()).toBe("Kerri Chandler — Rain");
@@ -501,8 +530,8 @@ group("runs", () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}{F4}");
     const name = within(screen.getByRole("dialog", { name: "Rename run" })).getByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Sunrise{Enter}");
+    expect(name).toHaveValue("Run from Shades of Jae");
+    await user.keyboard("Sunrise{Enter}");
     await waitFor(() =>
       expect(posted[0]?.runs).toEqual([expect.objectContaining({ id: "run-1", name: "Sunrise" })]),
     );

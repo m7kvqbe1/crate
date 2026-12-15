@@ -47,6 +47,7 @@ export type Dialog =
   | { kind: "new-crate"; paths: string[] }
   | { kind: "edit-crate"; id: string }
   | { kind: "dissolve"; id: string }
+  | { kind: "save-run" }
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
   | { kind: "make-mix" }
@@ -369,17 +370,17 @@ export class Store {
     return this.#persistRuns(after, emptied, emptied.length ? "Run emptied and deleted" : "Run updated");
   }
 
-  saveTrailAsRun(): Promise<void> {
+  get trailName(): string {
+    const first = this.tracks[this.next?.trail[0] ?? ""];
+    return `Run from ${first?.title || "here"}`;
+  }
+
+  saveTrailAsRun(name: string): Promise<void> {
     const trail = this.next?.trail ?? [];
-    if (trail.length < 2) {
+    if (trail.length < 2 || !name.trim()) {
       return Promise.resolve();
     }
-    const first = this.tracks[trail[0] ?? ""];
-    const run = describeRun({
-      id: `run-${Date.now()}`,
-      name: `Run from ${first?.title || "here"}`,
-      tracks: [...trail],
-    });
+    const run = describeRun({ id: `run-${Date.now()}`, name: name.trim(), tracks: [...trail] });
     this.next = null;
     this.setTab("runs");
     this.open(run.id);

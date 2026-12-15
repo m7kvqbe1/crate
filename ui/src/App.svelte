@@ -217,6 +217,17 @@
     }}
     onclose={close}
   />
+{:else if dialog?.kind === "save-run" && store.next}
+  <RenameDialog
+    title="Save run"
+    initial={store.trailName}
+    note="{store.next.trail.length} tracks go into it, in the order you built them."
+    onsave={(name) => {
+      close();
+      void store.saveTrailAsRun(name);
+    }}
+    onclose={close}
+  />
 {:else if dialog?.kind === "rename-run" && renaming}
   <RenameDialog
     title="Rename run"

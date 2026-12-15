@@ -52,6 +52,12 @@
     store.next = null;
   }
 
+  function save(): void {
+    if (next.trail.length > 1) {
+      store.dialog = { kind: "save-run" };
+    }
+  }
+
   function stepTitle(path: string, index: number): string {
     const label = trackLabel(store.tracks[path], path);
     return index < next.trail.length - 1 ? `Back to ${label}` : label;
@@ -87,7 +93,7 @@
         ArrowLeft: back,
         Backspace: back,
         b: back,
-        s: () => void store.saveTrailAsRun(),
+        s: save,
         Escape: close,
         Tab: () => scroller.value?.focus(),
         "Shift+Tab": () => scroller.value?.focus(),
@@ -218,7 +224,7 @@
   <div class="buttons">
     <Button label="&Follow ►" onclick={follow} disabled={!chosen} />
     <Button label="◄ &Back" onclick={back} disabled={next.trail.length < 2} />
-    <Button label="&Save run" onclick={() => void store.saveTrailAsRun()} disabled={next.trail.length < 2} />
+    <Button label="&Save run…" onclick={save} disabled={next.trail.length < 2} />
     <Button label="Close" onclick={close} />
   </div>
 </Window>
