@@ -1,0 +1,32 @@
+import { describe as group, expect, it } from "vitest";
+import { Player } from "./player.svelte";
+
+const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
+
+function loaded(path: string): { player: Player; audio: HTMLAudioElement } {
+  const audio = new Audio();
+  const player = new Player(() => 30, audio);
+  player.playTrack(path, QUEUE);
+  return { player, audio };
+}
+
+group("stepping through clips", () => {
+  it.each([
+    ["/music/c.mp3", 1, 12],
+    ["/music/a.mp3", -1, 0],
+  ])("stays on %s and keeps playing when stepping %i off the end", (path, offset, time) => {
+    const { player, audio } = loaded(path);
+    player.seek(12);
+    player.step(offset);
+    expect(player.path).toBe(path);
+    expect(audio.currentTime).toBe(time);
+    expect(audio.paused).toBe(false);
+  });
+
+  it("moves along the queue", () => {
+    const { player, audio } = loaded("/music/b.mp3");
+    player.step(1);
+    expect(player.path).toBe("/music/c.mp3");
+    expect(audio.src).toMatch(/path=%2Fmusic%2Fc\.mp3&length=30$/);
+  });
+});

@@ -150,7 +150,10 @@ export class Player {
         this.#load(snippetUrl(target, this.#clip()), { ...playing, path: target });
         return;
       }
-      this.audio.pause();
+      if (offset < 0) {
+        this.seek(0);
+        this.#start();
+      }
     }
   }
 
