@@ -150,7 +150,10 @@ def pick_folder(run: Run) -> dict[str, str | bool]:
 
 def known_track(database_path: Path, path: str) -> bool:
     with closing(db.connect(database_path)) as connection:
-        return connection.execute("SELECT 1 FROM tracks WHERE path = ?", (path,)).fetchone() is not None
+        try:
+            return connection.execute("SELECT 1 FROM tracks WHERE path = ?", (path,)).fetchone() is not None
+        except UnicodeEncodeError:
+            return False
 
 
 def inside(folder: Path, path: Path) -> bool:

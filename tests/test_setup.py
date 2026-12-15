@@ -220,6 +220,7 @@ def revealing(tmp_path: Path) -> Config:
         ({"path": "/Music/Tunes/b.flac"}, False),
         ({"path": "/Music/Tunes"}, False),
         ({"path": "{mixes}/20261213-2100-house-journey/mix.mp3\u0000"}, False),
+        ({"path": "/Music/Tunes/\ud800.flac"}, False),
         ({"path": 42}, False),
         ({"file": "/Music/Tunes/a.flac"}, False),
         (["/Music/Tunes/a.flac"], False),

@@ -661,7 +661,10 @@ def test_reveals_a_track_or_a_mix_in_finder(revealing: Config, shown: str) -> No
     assert commands.ran == [(["open", "-R", path], 10)]
 
 
-@pytest.mark.parametrize("payload", [{"path": "/Music/Tunes/b.flac"}, {"path": "{home}/secret.txt"}, {"path": "{home}/mixes/../secret.txt"}, {"path": 42}, {}])
+@pytest.mark.parametrize(
+    "payload",
+    [{"path": "/Music/Tunes/b.flac"}, {"path": "{home}/secret.txt"}, {"path": "{home}/mixes/../secret.txt"}, {"path": "/Music/Tunes/\ud800.flac"}, {"path": 42}, {}],
+)
 def test_refuses_to_reveal_anything_else(revealing: Config, payload: dict[str, Json]) -> None:
     filled = json.loads(json.dumps(payload).replace("{home}", str(revealing.home)))
     commands = Commands(subprocess.CompletedProcess(["open"], 0, "", ""))
