@@ -9,8 +9,8 @@ import { store } from "./store.svelte";
 export type Command = Action | "audition" | "reveal";
 
 function audition(): void {
-  const paths = store.paths;
-  const start = paths[store.cursor] ?? paths[0];
+  const paths = store.playable;
+  const start = paths.find((path) => path === store.cursorPath) ?? paths[0];
   if (start) {
     store.pane = "tracks";
     player.playTrack(start, paths);
@@ -71,7 +71,7 @@ const COMMANDS: Record<Command, () => void> = {
   setup: () => (store.dialog = { kind: "setup" }),
   next: () => {
     const path = store.cursorPath;
-    if (path) {
+    if (path && path in store.tracks) {
       void store.explore([path]);
     }
   },

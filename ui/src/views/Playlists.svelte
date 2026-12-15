@@ -53,8 +53,8 @@
       End: () => store.moveCursor(store.paths.length - 1),
       Enter: () => {
         const path = store.cursorPath;
-        if (path) {
-          player.playTrack(path, store.paths);
+        if (path && path in store.tracks) {
+          player.playTrack(path, store.playable);
         }
       },
       ArrowRight: () => run("next"),

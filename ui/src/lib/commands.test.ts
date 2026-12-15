@@ -8,6 +8,7 @@ function context(overrides: Partial<Context> = {}): Context {
     dirty: false,
     hasPlaylist: true,
     hasTrack: true,
+    playable: true,
     unsorted: false,
     desktop: true,
     updating: false,
@@ -32,7 +33,7 @@ it.each([
     ["1Help", "2Setup", "3Next", "4Edit", "", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
   ],
   [
-    context({ tab: "tempo", hasTrack: false }),
+    context({ tab: "tempo", hasTrack: false, playable: false }),
     ["1Help", "2Setup", "3Next-", "", "", "", "", "", "9Save-", "10Quit"],
   ],
   [

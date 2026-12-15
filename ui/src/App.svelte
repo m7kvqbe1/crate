@@ -33,6 +33,7 @@
       dirty: store.unsaved,
       hasPlaylist: Boolean(store.playlist),
       hasTrack: Boolean(store.cursorPath),
+      playable: Boolean(store.cursorPath && store.cursorPath in store.tracks),
       unsorted: store.playlist?.id === UNSORTED,
       desktop: inDesktop,
       updating: updater.running,

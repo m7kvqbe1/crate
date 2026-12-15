@@ -143,7 +143,11 @@ export class Store {
   }
 
   get paths(): string[] {
-    return (this.playlist?.tracks ?? []).filter((path) => path in this.tracks);
+    return this.playlist?.tracks ?? [];
+  }
+
+  get playable(): string[] {
+    return this.paths.filter((path) => path in this.tracks);
   }
 
   get cursorPath(): string | null {

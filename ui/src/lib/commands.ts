@@ -26,6 +26,7 @@ export type Context = {
   dirty: boolean;
   hasPlaylist: boolean;
   hasTrack: boolean;
+  playable: boolean;
   unsorted: boolean;
   desktop: boolean;
   updating: boolean;
@@ -37,7 +38,7 @@ type Slot = { label: string; action: Action; enabled?: (context: Context) => boo
 
 const HELP: Slot = { label: "Help", action: "help" };
 const SETUP: Slot = { label: "Setup", action: "setup" };
-const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.hasTrack };
+const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.playable };
 const SAVE: Slot = { label: "Save", action: "save", enabled: (context) => context.dirty };
 const QUIT: Slot = { label: "Quit", action: "quit", enabled: (context) => context.desktop };
 

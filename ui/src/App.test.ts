@@ -161,6 +161,36 @@ group("crates", () => {
     expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("3 marked");
   });
 
+  it("lists tracks that have left the library so they can still be moved", async () => {
+    const gone = library();
+    gone.vibes = gone.vibes.map((crate) =>
+      crate.id === "vibe-1" ? { ...crate, tracks: [...crate.tracks, "/music/Gone.flac"] } : crate,
+    );
+    server.use(http.get("/api/library", () => HttpResponse.json(gone)));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Theo Parrish — Falling Up",
+      "Kerri Chandler — Rain",
+      "Gone.flac (not in your library)",
+    ]);
+    expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("4 tracks, mid energy");
+    await user.keyboard("{End}{Enter}");
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "3Next" })).toBeDisabled();
+    await user.keyboard("{ArrowUp}{Enter}n");
+    expect(play).toHaveBeenCalledTimes(1);
+    await user.keyboard("{End}a");
+    expect(play).toHaveBeenCalledTimes(2);
+    expect((play.mock.contexts[1] as HTMLAudioElement).src).toContain("%2Fmusic%2Fa.mp3");
+    await user.keyboard("{End}{F6}");
+    const dialog = screen.getByRole("dialog", { name: "Move track to" });
+    await user.type(within(dialog).getByRole("combobox"), "minimal");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(within(list()).getByRole("option", { name: /Minimal/ })).toHaveTextContent(/3$/);
+  });
+
   it("makes a new crate from the highlighted track", async () => {
     const user = await renderApp();
     await user.keyboard("{ArrowDown}{F7}");
@@ -345,6 +375,29 @@ group("runs", () => {
     await user.keyboard("{Delete}");
     await waitFor(() => expect(posted[1]).toEqual({ runs: [], deleted: ["run-1"] }));
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
+  });
+
+  it("lists run tracks that have left the library so they can be taken out", async () => {
+    const run: Playlist = {
+      id: "run-1",
+      name: "Run from Shades of Jae",
+      folder: "Runs",
+      description: "",
+      tracks: ["/music/a.mp3", "/music/Gone.flac", "/music/c.mp3"],
+    };
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [run] })));
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{ArrowDown}");
+    expect(highlighted()).toBe("Gone.flac (not in your library)");
+    expect(screen.getByRole("region", { name: "Run" })).toHaveTextContent(
+      "3 tracks, in the order you built them",
+    );
+    await user.keyboard("{Delete}");
+    await waitFor(() => expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3"]));
   });
 
   it("takes out only the track whose ✕ you click", async () => {

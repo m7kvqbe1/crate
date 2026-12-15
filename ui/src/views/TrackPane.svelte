@@ -3,7 +3,7 @@
   import Meter from "../components/Meter.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { bpmRange, crateName, describe, litCells, ordinal } from "../lib/format";
+  import { bpmRange, crateName, describe, litCells, ordinal, trackLabel } from "../lib/format";
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
@@ -70,7 +70,9 @@
     const path = paths[index];
     if (path) {
       store.moveCursor(index);
-      player.playTrack(path, paths);
+    }
+    if (path && path in store.tracks) {
+      player.playTrack(path, store.playable);
     }
   }
 
@@ -175,39 +177,41 @@
     >
       {#each paths as path, index (`${index}:${path}`)}
         {@const track = store.tracks[path]}
-        {#if track}
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div
-            id="row-{index}"
-            class="row"
-            class:sel={index === store.cursor}
-            class:marked={store.marked.has(path)}
-            role="option"
-            aria-selected={index === store.cursor}
-            aria-label="{track.artist} — {track.title}"
-            tabindex="-1"
-            data-index={index}
-            onclick={(event) => select(index, event)}
-            ondblclick={() => play(index)}
-          >
-            {#if store.markable}
-              <button
-                type="button"
-                class="n"
-                tabindex="-1"
-                aria-label="Mark"
-                aria-pressed={store.marked.has(path)}
-                title="Mark or unmark this track (X)"
-                onclick={(event) => {
-                  event.stopPropagation();
-                  mark(index);
-                }}
-              >
-                {store.marked.has(path) ? " √ " : ordinal(index)}
-              </button>
-            {:else}
-              <span class="n">{ordinal(index)}</span>
-            {/if}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div
+          id="row-{index}"
+          class="row"
+          class:sel={index === store.cursor}
+          class:marked={store.marked.has(path)}
+          role="option"
+          aria-selected={index === store.cursor}
+          aria-label={track
+            ? `${track.artist} — ${track.title}`
+            : `${trackLabel(undefined, path)} (not in your library)`}
+          tabindex="-1"
+          data-index={index}
+          onclick={(event) => select(index, event)}
+          ondblclick={() => play(index)}
+        >
+          {#if store.markable}
+            <button
+              type="button"
+              class="n"
+              tabindex="-1"
+              aria-label="Mark"
+              aria-pressed={store.marked.has(path)}
+              title="Mark or unmark this track (X)"
+              onclick={(event) => {
+                event.stopPropagation();
+                mark(index);
+              }}
+            >
+              {store.marked.has(path) ? " √ " : ordinal(index)}
+            </button>
+          {:else}
+            <span class="n">{ordinal(index)}</span>
+          {/if}
+          {#if track}
             <button
               type="button"
               class="mk"
@@ -227,23 +231,31 @@
             <span class="ky">{track.key ?? ""}</span>
             <span class="en"><Meter level={track.energy} /></span>
             <span class="hd">{track.heard.join(" · ")}</span>
-            {#if isRun}
-              <button
-                type="button"
-                class="rm"
-                tabindex="-1"
-                aria-label="Take out of this run"
-                onclick={(event) => {
-                  event.stopPropagation();
-                  store.moveCursor(index);
-                  void store.removeFromRun(playlist.id, [path]);
-                }}
-              >
-                ✕
-              </button>
-            {/if}
-          </div>
-        {/if}
+          {:else}
+            <span></span>
+            <span class="ar"></span>
+            <span class="ti">{trackLabel(undefined, path)}</span>
+            <span class="bp"></span>
+            <span class="ky"></span>
+            <span class="en"></span>
+            <span class="hd missing">not in your library</span>
+          {/if}
+          {#if isRun}
+            <button
+              type="button"
+              class="rm"
+              tabindex="-1"
+              aria-label="Take out of this run"
+              onclick={(event) => {
+                event.stopPropagation();
+                store.moveCursor(index);
+                void store.removeFromRun(playlist.id, [path]);
+              }}
+            >
+              ✕
+            </button>
+          {/if}
+        </div>
       {:else}
         <div class="empty">No tracks here.</div>
       {/each}
@@ -264,6 +276,8 @@
         {#if cursorTrack.styles.length}<span class="k">Discogs</span>
           <span class="v">{cursorTrack.styles.join(", ")}</span>{/if}
         {#if cursorTrack.family}<span class="k">Family</span> <span class="v">{cursorTrack.family}</span>{/if}
+      {:else if store.cursorPath}
+        <span class="k">Missing</span> <span class="v">{store.cursorPath}</span>
       {/if}
     </div>
   {:else}
@@ -429,6 +443,10 @@
 
   .hd {
     color: var(--cyan);
+  }
+
+  .missing {
+    color: var(--lred);
   }
 
   .rm {
