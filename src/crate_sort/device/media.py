@@ -17,6 +17,7 @@ from mutagen.mp4 import MP4
 from mutagen.wave import WAVE
 
 from crate_sort.device import timeline
+from crate_sort.device.paths import TEMP_PREFIX
 from crate_sort.device.timeline import Mp3Header
 
 Kind = Literal["mp3", "wav", "aiff", "flac", "alac", "aac", "other"]
@@ -258,11 +259,20 @@ def failure(error: subprocess.SubprocessError) -> str:
     return lines[-1] if lines else type(error).__name__
 
 
+def flush(path: Path) -> None:
+    handle = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
+
+
 def transcode(plan: Plan, destination: Path) -> None:
-    handle, staged = tempfile.mkstemp(dir=destination.parent, prefix=".", suffix=destination.suffix)
+    handle, staged = tempfile.mkstemp(dir=destination.parent, prefix=TEMP_PREFIX, suffix=destination.suffix)
     os.close(handle)
     try:
         subprocess.run(command(plan, Path(staged)), check=True, capture_output=True, timeout=TIMEOUT_SECONDS + plan.source.duration)
+        flush(Path(staged))
         os.replace(staged, destination)
     except subprocess.SubprocessError as error:
         raise MediaError(f"couldn't transcode {plan.source.path.name}: {failure(error)}") from error
