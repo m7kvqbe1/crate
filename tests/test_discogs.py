@@ -152,22 +152,30 @@ OFFLINE = urllib.error.URLError("nodename nor servname provided, or not known")
 DROPPED = http.client.RemoteDisconnected("Remote end closed connection without response")
 
 
+NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
+SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
+
+
 @pytest.mark.parametrize(
-    ("outcomes", "waits"),
+    ("outcomes", "waits", "said"),
     [
-        ([200], [1.0]),
-        ([502, 200], [5, 1.0]),
-        ([429, 200], [15, 1.0]),
-        ([OFFLINE, TimeoutError("timed out"), DROPPED, 503, 200], [5, 10, 15, 20, 1.0]),
+        ([200], [1.0], []),
+        ([502, 200], [5, 1.0], [NOT_ANSWERING.format(5)]),
+        ([429, 200], [15, 1.0], [SLOW_DOWN.format(15)]),
+        (
+            [OFFLINE, TimeoutError("timed out"), DROPPED, 503, 200],
+            [5, 10, 15, 20, 1.0],
+            [NOT_ANSWERING.format(seconds) for seconds in (5, 10, 15, 20)],
+        ),
     ],
 )
 def test_tries_again_while_discogs_is_busy_or_out_of_reach(
-    monkeypatch: pytest.MonkeyPatch, outcomes: list[Outcome], waits: list[float]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], outcomes: list[Outcome], waits: list[float], said: list[str]
 ) -> None:
     asked: list[str] = []
     slept = answering(outcomes, asked, monkeypatch)
     assert discogs.http_search("s3cr3t")({"q": "Pepper Exchange"}) == [DEEP]
-    assert (slept, len(asked)) == (waits, len(outcomes))
+    assert (slept, len(asked), capsys.readouterr().out.splitlines()) == (waits, len(outcomes), said)
 
 
 @pytest.mark.parametrize(

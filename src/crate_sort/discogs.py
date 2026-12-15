@@ -27,6 +27,8 @@ Reason = Literal["unreachable", "refused"]
 ATTEMPTS = 5
 REFUSED = (401, 403)
 BUSY = 429
+NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
+SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
 
 
 class Unavailable(Exception):
@@ -107,9 +109,11 @@ def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
         return json.load(response).get("results", [])
 
 
-def pause(attempt: int, seconds: int) -> None:
+def pause(attempt: int, seconds: int, reason: str) -> None:
     if attempt < ATTEMPTS - 1:
-        time.sleep(seconds * (attempt + 1))
+        wait = seconds * (attempt + 1)
+        print(reason.format(wait), flush=True)
+        time.sleep(wait)
 
 
 def http_search(token: str) -> Search:
@@ -125,9 +129,9 @@ def http_search(token: str) -> Search:
                     raise Unavailable("refused") from error
                 if error.code != BUSY and error.code < 500:
                     raise
-                pause(attempt, 15 if error.code == BUSY else 5)
+                pause(attempt, *((15, SLOW_DOWN) if error.code == BUSY else (5, NOT_ANSWERING)))
             except (OSError, http.client.HTTPException, ValueError):
-                pause(attempt, 5)
+                pause(attempt, 5, NOT_ANSWERING)
         raise Unavailable("unreachable")
 
     return search
