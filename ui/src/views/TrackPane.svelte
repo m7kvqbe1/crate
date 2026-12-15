@@ -32,6 +32,13 @@
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
   const isRun = $derived(tab === "runs");
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
+  const EMPTY: Record<ListTab, string> = {
+    crates: "No crates yet. Open Library (Alt+L) and update it to sort your music into crates.",
+    tempo: "No tempo playlists yet. Open Library (Alt+L) and update it to make them.",
+    roles:
+      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; they're made from your House, Techno and Electro & Breaks tracks.",
+    runs: "No runs yet. Pick a track, press F3 to see what goes next, follow the suggestions, then save the run.",
+  };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
   const clearing = $derived(store.marked.size > 0);
 
@@ -313,11 +320,7 @@
       {/if}
     </div>
   {:else}
-    <div class="empty">
-      {tab === "runs"
-        ? "No runs yet. Pick a track, press F3 to see what goes next, follow the suggestions, then save the run."
-        : "Nothing here yet. Run the pipeline to sort your library."}
-    </div>
+    <div class="empty">{EMPTY[tab]}</div>
   {/if}
 </Window>
 

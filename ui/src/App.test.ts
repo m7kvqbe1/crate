@@ -1700,6 +1700,27 @@ group("first run", () => {
     expect(screen.getByRole("button", { name: "Crates", current: "page" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["Crates", "c", "No crates yet. Open Library (Alt+L) and update it to sort your music into crates."],
+    ["Tempo", "t", "No tempo playlists yet. Open Library (Alt+L) and update it to make them."],
+    [
+      "Roles",
+      "r",
+      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; they're made from your House, Techno and Electro & Breaks tracks.",
+    ],
+  ])("says how to fill %s when setup was skipped before anything was built", async (_tab, key, said) => {
+    server.use(
+      http.get("/api/setup", () => HttpResponse.json(unready)),
+      http.get("/api/library", () =>
+        HttpResponse.json({ ...library(), vibes: [], mixes: [], roles: [], runs: [] }),
+      ),
+    );
+    const user = await mountApp();
+    await user.click(await screen.findByRole("button", { name: "Skip setup for now" }));
+    await user.keyboard(`{Alt>}${key}{/Alt}`);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
   it("goes straight to the crates once the library is set up", async () => {
     await renderApp();
     expect(screen.queryByRole("region", { name: "Welcome to Crate Sort" })).not.toBeInTheDocument();
