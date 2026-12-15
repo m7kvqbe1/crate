@@ -191,7 +191,7 @@ def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str
         "renamed": sum(item.renamed for item in layout.planned),
         "bytes_needed": layout.needed,
         "free": layout.free,
-        "warnings": [*found.destination.warnings, *layout.skipped],
+        "warnings": list(layout.skipped),
         "problems": list(found.refusals),
     }
 

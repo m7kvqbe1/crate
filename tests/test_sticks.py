@@ -128,7 +128,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "renamed": 1,
         "bytes_needed": 5_000_000,
         "free": 9_000_000,
-        "warnings": ["a warning", "/music/c.mp3 is missing"],
+        "warnings": ["/music/c.mp3 is missing"],
         "problems": ["not enough room"],
     }
     assert job.log == ("Reading your tracks", "Checked TOMDJ: 2 tracks, 5.0 MB to write")
