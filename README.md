@@ -36,7 +36,7 @@ State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders 
 - `POST /api/pipeline/stop` with `{}` ends the running step and skips the rest. Stopping `crate review` with Ctrl+C or `kill` does the same.
 - `GET /api/status` shows what `crate status` shows, whether there are playlists yet and when `rekordbox.xml` was last written.
 
-With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines as they go.
+With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines as they go. With `CRATE_STOP_WITH_STDIN=1` set, they stop, with everything they started, once their standard input closes: the review server holds it open, so a step never outlives a server that crashes or is killed.
 
 ## Mixes
 

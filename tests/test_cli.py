@@ -1,13 +1,15 @@
 import json
 import os
+import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 import pytest
 import seeded
 
-from crate_sort import cli, settings
+from crate_sort import cli, pipeline, settings
 from crate_sort.config import Config
 from crate_sort.mix import outputs
 from crate_sort.mix.model import MixOptions, encode
@@ -147,6 +149,21 @@ def test_runs_as_a_python_module(tmp_path: Path) -> None:
         timeout=60,
     )
     assert (finished.returncode, finished.stdout) == (0, "No mixes yet: make one with crate mix\n")
+
+
+def test_stops_when_the_pipeline_running_it_closes_its_input(tmp_path: Path) -> None:
+    command = [sys.executable, "-m", "crate_sort", "review", "--port", "0"]
+    environment = {**os.environ, "CRATE_SORT_HOME": str(tmp_path), **pipeline.ENVIRONMENT}
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment, start_new_session=True) as step:
+        try:
+            assert step.stdin and step.stdout
+            address = re.search(r"http://127\.0\.0\.1:(\d+)/", step.stdout.readline())
+            assert address is not None
+            assert urllib.request.urlopen(f"http://127.0.0.1:{address[1]}/api/pipeline", timeout=5).status == 200
+            step.stdin.close()
+            assert step.wait(10) == 0
+        finally:
+            step.kill()
 
 
 @pytest.mark.parametrize(

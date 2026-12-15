@@ -17,7 +17,8 @@ STEPS = {"scan": "Scan", "discogs": "Discogs", "analyse": "Analyse", "cluster": 
 LOG_LINES = 400
 LINE_CHARS = 500
 GRACE_SECONDS = 5.0
-ENVIRONMENT = {progress.SWITCH: "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+STOP_WITH_STDIN = "CRATE_STOP_WITH_STDIN"
+ENVIRONMENT = {progress.SWITCH: "1", STOP_WITH_STDIN: "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
 
 PipelineState = Literal["idle", "running", "done", "failed", "stopped"]
 StepState = Literal["waiting", "running", "done", "failed", "skipped", "stopped"]
@@ -126,6 +127,17 @@ def end(process: subprocess.Popen[str], grace: float) -> None:
     process.wait()
 
 
+def stop_at_end_of_stdin() -> None:
+    while os.read(0, 4096):
+        pass
+    os.killpg(os.getpid(), signal.SIGTERM)
+
+
+def stop_with_stdin() -> None:
+    if os.environ.get(STOP_WITH_STDIN) == "1":
+        threading.Thread(target=stop_at_end_of_stdin, name="stop-with-stdin", daemon=True).start()
+
+
 class Pipeline:
     def __init__(self, command: Command = step_command, clock: Clock = now, grace: float = GRACE_SECONDS) -> None:
         self.command = command
@@ -174,7 +186,7 @@ class Pipeline:
                 return None
             self.process = subprocess.Popen(
                 self.command(self.current.steps[index].name),
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 env={**os.environ, **ENVIRONMENT},
@@ -200,9 +212,10 @@ class Pipeline:
             return Ending("failed", f"{step.label} couldn't start: {error}")
         if process is None:
             return Ending("stopped")
-        for text in process.stdout or ():
-            self.update(lambda status: heard(status, index, text.rstrip("\n")))
-        code = process.wait()
+        with process:
+            for text in process.stdout or ():
+                self.update(lambda status: heard(status, index, text.rstrip("\n")))
+            code = process.wait()
         return ending(step, self.settle(index, code), code)
 
     def work(self) -> None:

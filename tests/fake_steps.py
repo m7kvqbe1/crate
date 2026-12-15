@@ -12,6 +12,7 @@ helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
 print(os.getpid(), helper.pid, flush=True)
 time.sleep(60)
 """
+TETHERED = "from crate_sort import pipeline\npipeline.stop_with_stdin()\n" + SLEEPER
 STUBBORN = """
 import os, signal, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)

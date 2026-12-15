@@ -1,3 +1,5 @@
+import os
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -50,6 +52,24 @@ def test_runs_steps_with_progress_on_in_the_current_environment(tmp_path: Path, 
     runner = fake_steps.pipeline({"scan": "import os\nprint(os.environ['CRATE_PROGRESS'], os.environ['CRATE_SORT_HOME'])"})
     runner.start(["scan"])
     assert fake_steps.settled(runner).log == (f"1 {tmp_path}",)
+
+
+def test_keeps_the_input_of_each_step_open_while_it_runs() -> None:
+    script = "import os, select\nprint(os.environ.get('CRATE_STOP_WITH_STDIN'), 'closed' if select.select([0], [], [], 0.2)[0] else 'open')"
+    runner = fake_steps.pipeline({"scan": script})
+    runner.start(["scan"])
+    assert fake_steps.settled(runner).log == ("1 open",)
+
+
+def test_a_step_stops_with_everything_it_started_once_its_input_closes() -> None:
+    command = [sys.executable, "-c", fake_steps.TETHERED]
+    environment = {**os.environ, **pipeline.ENVIRONMENT}
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment, start_new_session=True) as step:
+        assert step.stdin and step.stdout
+        pids = [int(pid) for pid in step.stdout.readline().split()]
+        assert len(pids) == 2 and all(fake_steps.alive(pid) for pid in pids)
+        step.stdin.close()
+        assert all(fake_steps.gone(pid) for pid in pids)
 
 
 def test_runs_steps_in_pipeline_order_whatever_order_they_are_asked_for() -> None:
