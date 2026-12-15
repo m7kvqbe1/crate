@@ -287,6 +287,36 @@ def test_stops_between_files_and_carries_on_later(config: Config, tmp_path: Path
     assert verify.problems(database(root)) == []
 
 
+def test_keeps_the_copies_on_the_stick_while_the_music_folder_is_missing(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    music(config).rename(tmp_path / "unplugged")
+
+    found = export.preview(config, root, Options(stage=True))
+    assert export.describe(found).splitlines()[1] == "  copy 0, transcode 0, keep 7, remove 0"
+    summary = stage(config, root)
+    assert (summary.tracks, summary.kept, summary.removed, summary.analysed) == (7, 7, 0, 0)
+    assert sorted(summary.warnings) == sorted(f"{music(config) / name} is missing, {export.STAYS}" for name in SOURCES)
+    assert files(root) == before
+    rows = verify.tracks(database(root))
+    assert sorted(row.file_path for row in rows) == sorted(stick_paths(".aiff").values())
+    assert all(row.analyze_path for row in rows)
+
+
+def test_keeps_the_copy_on_the_stick_when_a_changed_source_cannot_be_read(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    source = music(config) / "uehinq.mp3"
+    source.write_bytes(b"not audio")
+
+    summary = stage(config, root)
+    assert (summary.tracks, summary.kept, summary.removed) == (7, 7, 0)
+    assert summary.warnings == (f"can't read {source}: can't read uehinq.mp3, so its copy on the stick stays as it is",)
+    assert files(root) == before
+
+
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)

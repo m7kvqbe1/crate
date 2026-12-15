@@ -122,7 +122,7 @@ The app's USB tab does the same for the sticks plugged in.
 - Files the deck plays as they are (CBR MP3, and 16- or 24-bit WAV and AIFF at 44.1 or 48 kHz) are copied. Everything else (FLAC, ALAC, AAC, VBR MP3, other sample rates) is transcoded to AIFF, or 320 kbps MP3 with `--format mp3`, straight onto the stick. Paths on the stick are plain ASCII.
 - Waveforms and beat grids are built for every track (`--no-analysis` leaves them out). Beat grids come from the mix analysis (`crate prepare`) where a track has a steady one.
 - `export.pdb` is written last, only after the new library passes its checks; the previous one is kept in `~/.crate-sort/device/<stick>/backups`.
-- Run it again after changes: only new or changed tracks are copied, and audio crate-sort put there that's no longer in a playlist is removed. Nothing crate-sort didn't write is touched (`PIONEER/CDJ`, `RBFLTR.DAT`, your own files), and macOS `._` files in its folders are cleaned up.
+- Run it again after changes: only new or changed tracks are copied, and audio crate-sort put there that's no longer in a playlist is removed. A track whose source is missing or can't be read keeps the copy already on the stick. Nothing crate-sort didn't write is touched (`PIONEER/CDJ`, `RBFLTR.DAT`, your own files), and macOS `._` files in its folders are cleaned up.
 - It refuses while rekordbox is running, on anything but the root of a FAT32, FAT16 or HFS+ stick, when there isn't room, and on a stick that already holds a rekordbox library (move its `PIONEER` folder aside first). It warns when the partition isn't the first one or isn't MBR type 0x0C, but never formats or repairs anything.
 - Ctrl-C stops after the files in progress; run the same command again to carry on.
 

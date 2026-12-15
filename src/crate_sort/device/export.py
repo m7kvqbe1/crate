@@ -38,6 +38,7 @@ ARTWORK_BYTES = 64 * 1024
 DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
 RUNNING = "rekordbox is running: quit it first, because it rewrites any device library it can see"
+STAYS = "so its copy on the stick stays as it is"
 MISSING = object()
 
 Action = Literal["copy", "transcode", "keep"]
@@ -106,6 +107,7 @@ class Track:
     album: str | None
     size: int
     mtime: float
+    missing: bool = False
 
 
 @dataclass(frozen=True)
@@ -285,7 +287,10 @@ def stat(path: str) -> os.stat_result | None:
         return None
 
 
-def track(path: str, row: sqlite3.Row, found: os.stat_result) -> Track:
+def track(path: str, row: sqlite3.Row) -> Track:
+    found = stat(path)
+    if found is None:
+        return Track(path, row["artist"], row["album"], 0, 0.0, missing=True)
     return Track(path, row["artist"], row["album"], found.st_size, found.st_mtime)
 
 
@@ -295,10 +300,8 @@ def wanted(connection: sqlite3.Connection, root: Node) -> tuple[list[Track], lis
     known = paths.stored(connection, "track")
     position = {path: index for index, path in enumerate(order)}
     ranked = sorted(order, key=lambda path: (path not in known, known[path].id if path in known else position[path]))
-    found = {path: stat(path) for path in ranked if path in rows}
-    tracks = [track(path, rows[path], found[path]) for path in ranked if found.get(path)]
-    missing = [f"{path} is missing" if path in rows else f"{path} isn't in the library" for path in ranked if not found.get(path)]
-    return tracks, missing
+    unknown = [f"{path} isn't in the library" for path in ranked if path not in rows]
+    return [track(path, rows[path]) for path in ranked if path in rows], unknown
 
 
 def presence(root: Path) -> Callable[[DeviceAudio], bool]:
@@ -310,9 +313,14 @@ def presence(root: Path) -> Callable[[DeviceAudio], bool]:
     return present
 
 
+def on_stick(delivery: Delivery | None, present: Callable[[DeviceAudio], bool]) -> bool:
+    return delivery is not None and present(delivery.audio)
+
+
 def current(delivery: Delivery | None, track: Track, options: Options, present: Callable[[DeviceAudio], bool]) -> bool:
     return (
         delivery is not None
+        and not track.missing
         and (delivery.size, delivery.mtime) == (track.size, track.mtime)
         and delivery.format in ("", options.format)
         and present(delivery.audio)
@@ -328,10 +336,18 @@ def read_plan(track: Track, options: Options) -> media.Plan | str:
 
 def read_plans(
     tracks: Sequence[Track], options: Options, report: Report, stop: threading.Event | None
-) -> tuple[dict[str, media.Plan], list[str]]:
+) -> tuple[dict[str, media.Plan], dict[str, str]]:
     found = dict(run_all("planning", tracks, lambda track: read_plan(track, options), lambda track: track.source, options, report, stop))
     plans = {track.source: plan for track, plan in found.items() if isinstance(plan, media.Plan)}
-    return plans, [problem for problem in found.values() if isinstance(problem, str)]
+    return plans, {track.source: problem for track, problem in found.items() if isinstance(problem, str)}
+
+
+def unplanned(tracks: Sequence[Track], unreadable: Mapping[str, str]) -> dict[str, str]:
+    return {**{track.source: f"{track.source} is missing" for track in tracks if track.missing}, **unreadable}
+
+
+def skipped(problems: Mapping[str, str], stranded: Collection[str]) -> list[str]:
+    return [f"{problem}, {STAYS}" if source in stranded else problem for source, problem in problems.items()]
 
 
 def reusable(delivery: Delivery | None, plan: media.Plan) -> str | None:
@@ -395,28 +411,32 @@ def layout(
     report: Report,
     stop: threading.Event | None,
 ) -> Layout:
-    tracks, missing = wanted(connection, root)
+    tracks, unknown = wanted(connection, root)
     known = found.tracks
     present = presence(destination.root)
     kept = {track.source for track in tracks if current(known.get(track.source), track, options, present)}
-    stale = [track for track in tracks if track.source not in kept]
+    stale = [track for track in tracks if track.source not in kept and not track.missing]
     plans, unreadable = read_plans(stale, options, report, stop)
+    problems = unplanned(tracks, unreadable)
+    stranded = {source for source in problems if on_stick(known.get(source), present)}
+    held = kept | stranded
     reused = reused_paths(stale, plans, known)
-    fixed = [*(known[source].audio.path for source in kept), *reused.values()]
+    fixed = [*(known[source].audio.path for source in held), *reused.values()]
     fresh = [(track, plans[track.source]) for track in stale if track.source in plans and track.source not in reused]
     chosen = {**fresh_paths(fresh, sync.existing(destination.root), found.owned, fixed), **reused}
     planned = tuple(
         Planned(track, known[track.source].audio.path, "keep", delivery=known[track.source])
-        if track.source in kept
+        if track.source in held
         else planned_track(track, plans[track.source], chosen[track.source], known.get(track.source))
         for track in tracks
-        if track.source in kept or track.source in plans
+        if track.source in held or track.source in plans
     )
     space = volume.space(destination.root, destination.cluster)
     needed = needed_bytes(planned, space, options)
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
     refusals = (*foreign(destination, found), *short)
-    return Layout(planned, removable(destination.root, found, planned), (*missing, *unreadable), needed, space.free, refusals)
+    warnings = (*unknown, *skipped(problems, stranded))
+    return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
