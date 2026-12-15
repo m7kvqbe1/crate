@@ -84,7 +84,7 @@
           </span>
           <span class="pct">{Math.round(share(now) * 100)}%</span>
         {/if}
-        <span class="line">{stepLine(now)}</span>
+        <span class="line" class:settled={now.state !== "running"}>{stepLine(now)}</span>
         <span class="time">{elapsed(now, clockNow.value)}</span>
       </div>
     {/if}
@@ -161,8 +161,13 @@
 
   .line {
     flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .line.settled {
+    white-space: pre-wrap;
   }
 
   .time {
