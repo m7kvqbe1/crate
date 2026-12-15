@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import analyse, models, setup
+from crate_sort import analyse, db, models, setup
+from crate_sort.config import Config
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
 
@@ -97,3 +98,48 @@ def test_fetches_every_listed_model_file_and_nothing_else(tmp_path: Path, monkey
     assert finished(downloads).state == "done"
     assert requested == [f"{models.SOURCES[name]}/{name}{suffix}" for name in models.SOURCES for suffix in models.SUFFIXES]
     assert sorted(path.name for path in (tmp_path / "models").iterdir()) == sorted(models.FILES)
+
+
+@pytest.mark.parametrize(
+    ("stored", "discogs"),
+    [
+        (None, {"configured": False, "masked": None}),
+        ("", {"configured": False, "masked": None}),
+        (" \n", {"configured": False, "masked": None}),
+        ("AbCdEfGhIjKlMnOpQrStUvWxYz0123456789wxyz\n", {"configured": True, "masked": "••••wxyz"}),
+        ("  tok3n  ", {"configured": True, "masked": "••••ok3n"}),
+        ("abcd", {"configured": True, "masked": "••••"}),
+    ],
+)
+def test_shows_only_the_end_of_the_discogs_token(tmp_path: Path, stored: str | None, discogs: setup.Token) -> None:
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "discogs" / "token")
+    if stored is not None:
+        config.discogs_token.parent.mkdir()
+        config.discogs_token.write_text(stored)
+    assert setup.status(config, setup.Download())["discogs"] == discogs
+
+
+@pytest.mark.parametrize(
+    ("playlists", "tracks", "first_run"),
+    [(False, 0, True), (True, 0, True), (False, 2, True), (True, 2, False)],
+)
+def test_counts_as_a_first_run_until_there_are_tracks_and_playlists(tmp_path: Path, playlists: bool, tracks: int, first_run: bool) -> None:
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
+    connection = db.connect(config.database_path)
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, '/music', 1, 0, 'r')", [(f"/music/{n}.flac",) for n in range(tracks)]
+    )
+    connection.commit()
+    if playlists:
+        config.playlists_path.write_text('{"vibes": [], "mixes": []}')
+    assert setup.status(config, setup.Download())["first_run"] is first_run
+
+
+def test_is_ready_once_every_model_file_is_there(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
+    config.models_dir.mkdir()
+    for name in models.SOURCES:
+        written(config.models_dir, name)
+    found = setup.status(config, setup.Download("done", 8, 8))["models"]
+    assert (found["ready"], found["job"]) == (True, {"state": "done", "done": 8, "total": 8, "current": None, "error": None})
+    assert found["files"] == [{"name": name, "present": True, "bytes": 7} for name in models.FILES]

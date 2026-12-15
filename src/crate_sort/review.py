@@ -20,7 +20,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate_sort import cluster, db, roles, runs, settings, suggest
+from crate_sort import cluster, db, roles, runs, settings, setup, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
@@ -312,12 +312,14 @@ class Handler(BaseHTTPRequestHandler):
         self,
         config: Config,
         jobs: Jobs,
+        helpers: setup.Helpers,
         request: socket.socket,
         client_address: tuple[str, int],
         server: socketserver.BaseServer,
     ) -> None:
         self.config = config
         self.jobs = jobs
+        self.helpers = helpers
         super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -375,6 +377,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
             "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
+            "/api/setup": self.send_setup,
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -398,6 +401,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_failure(HTTPStatus.NOT_FOUND)
             return
         self.send_file(target, WEB_TYPES[target.suffix], {"Cache-Control": cache})
+
+    def send_setup(self, status: HTTPStatus = HTTPStatus.OK) -> None:
+        self.send_json(setup.status(self.config, self.helpers.downloads.status()), status)
 
     def send_next(self, path: str) -> None:
         library = suggest.load(self.config)
@@ -480,8 +486,8 @@ class Handler(BaseHTTPRequestHandler):
         routes[self.path](payload)
 
 
-def server(config: Config, port: int, jobs: Jobs) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs))
+def server(config: Config, port: int, jobs: Jobs, helpers: setup.Helpers | None = None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, helpers or setup.Helpers()))
 
 
 def serve(config: Config, port: int) -> None:

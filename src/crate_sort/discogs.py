@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TypedDict
 
 from crate_sort import db
@@ -102,6 +103,13 @@ def http_search(token: str) -> Search:
         raise RuntimeError(f"Discogs search kept failing: {params}")
 
     return search
+
+
+def saved_token(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8").strip() or None
+    except (OSError, ValueError):
+        return None
 
 
 def lookup(config: Config, retry_missing: bool = False, search: Search | None = None) -> dict[str, int]:

@@ -1,15 +1,60 @@
+import os
+import sqlite3
 import threading
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from contextlib import closing
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict
 
-from crate_sort import analyse, models
+from crate_sort import analyse, db, discogs, models, settings
+from crate_sort.config import Config, roots_from
+
+MASK = "••••"
+SHOWN = 4
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
+
+
+class Folder(TypedDict):
+    path: str
+    exists: bool
+    tracks: int
+
+
+class Token(TypedDict):
+    configured: bool
+    masked: str | None
+
+
+class ModelFile(TypedDict):
+    name: str
+    present: bool
+    bytes: int | None
+
+
+class ModelStatus(TypedDict):
+    ready: bool
+    files: list[ModelFile]
+    job: dict[str, object]
+
+
+class Library(TypedDict):
+    tracks: int
+    analysed: int
+    playlists: bool
+
+
+class Status(TypedDict):
+    roots: list[Folder]
+    using_defaults: bool
+    discogs: Token
+    models: ModelStatus
+    library: Library
+    first_run: bool
 
 
 @dataclass(frozen=True)
@@ -56,3 +101,53 @@ class Downloads:
             self.update(partial(replace, state="failed", error=str(error) or type(error).__name__))
             return
         self.update(lambda _: Download("done", len(names), len(names)))
+
+
+@dataclass(frozen=True)
+class Helpers:
+    downloads: Downloads = field(default_factory=Downloads)
+
+
+def masked(token: str | None) -> str | None:
+    return None if token is None else MASK + (token[-SHOWN:] if len(token) > SHOWN else "")
+
+
+def tracks_under(connection: sqlite3.Connection, root: Path) -> int:
+    prefix = os.path.join(root, "")
+    return connection.execute("SELECT count(*) FROM tracks WHERE substr(path, 1, ?) = ?", (len(prefix), prefix)).fetchone()[0]
+
+
+def folders(connection: sqlite3.Connection, roots: tuple[Path, ...]) -> list[Folder]:
+    return [{"path": str(root), "exists": root.is_dir(), "tracks": tracks_under(connection, root)} for root in roots]
+
+
+def model_file(path: Path) -> ModelFile:
+    size = path.stat().st_size if path.is_file() else None
+    return {"name": path.name, "present": size is not None, "bytes": size}
+
+
+def library(connection: sqlite3.Connection, playlists_path: Path) -> Library:
+    tracks, analysed = connection.execute(
+        """
+        SELECT (SELECT count(*) FROM tracks),
+               (SELECT count(*) FROM tracks t JOIN analysis a ON a.path = t.path AND a.mtime = t.mtime WHERE a.error IS NULL)
+        """
+    ).fetchone()
+    return {"tracks": tracks, "analysed": analysed, "playlists": playlists_path.exists()}
+
+
+def status(config: Config, job: Download) -> Status:
+    saved = settings.load(config.settings_path).get("roots")
+    token = discogs.saved_token(config.discogs_token)
+    files = [model_file(config.models_dir / name) for name in models.FILES]
+    with closing(db.connect(config.database_path)) as connection:
+        roots = folders(connection, roots_from(saved))
+        found = library(connection, config.playlists_path)
+    return {
+        "roots": roots,
+        "using_defaults": saved is None,
+        "discogs": {"configured": token is not None, "masked": masked(token)},
+        "models": {"ready": all(file["present"] for file in files), "files": files, "job": asdict(job)},
+        "library": found,
+        "first_run": not found["playlists"] or found["tracks"] == 0,
+    }

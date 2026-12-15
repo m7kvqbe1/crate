@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from crate_sort import db, review, runs
+from crate_sort import db, models, review, runs, settings, setup
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
@@ -121,8 +121,8 @@ def unused(config: Config, options: MixOptions, progress: review.Progress) -> Pa
 
 
 @contextmanager
-def serving(config: Config, jobs: review.Jobs) -> Iterator[int]:
-    server = review.server(config, 0, jobs)
+def serving(config: Config, jobs: review.Jobs, helpers: setup.Helpers | None = None) -> Iterator[int]:
+    server = review.server(config, 0, jobs, helpers)
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
@@ -382,6 +382,59 @@ def test_saves_settings_from_the_page(tmp_path: Path) -> None:
         (400, {"error": "clip must be one of 15, 30, 60, 120, full"}),
         (200, {"clip": "full"}),
     ]
+
+
+def setup_config(tmp_path: Path) -> Config:
+    return Config(home=tmp_path / "crate", roots=(), discogs_token=tmp_path / "discogs" / "token")
+
+
+def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+    with serving(setup_config(tmp_path), review.Jobs(unused)) as port:
+        status, headers, body = request(port, "/api/setup")
+    music = tmp_path / "me" / "Music"
+    assert (status, headers["content-type"]) == (200, "application/json")
+    assert json.loads(body) == {
+        "roots": [{"path": str(music / "Tunes"), "exists": False, "tracks": 0}, {"path": str(music / "Soulseek"), "exists": False, "tracks": 0}],
+        "using_defaults": True,
+        "discogs": {"configured": False, "masked": None},
+        "models": {
+            "ready": False,
+            "files": [{"name": name, "present": False, "bytes": None} for name in models.FILES],
+            "job": {"state": "idle", "done": 0, "total": 0, "current": None, "error": None},
+        },
+        "library": {"tracks": 0, "analysed": 0, "playlists": False},
+        "first_run": True,
+    }
+
+
+def test_describes_an_install_that_is_set_up(tmp_path: Path) -> None:
+    config = setup_config(tmp_path)
+    tunes, extra = tmp_path / "Tunes", tmp_path / "Tunes Extra"
+    tunes.mkdir()
+    settings.update(config.settings_path, {"roots": [str(tunes), "/Volumes/Unplugged/Music"]})
+    config.discogs_token.parent.mkdir()
+    config.discogs_token.write_text("AbCdEfGhIjKlMnOpQrStUvWxYz0123456789wxyz\n")
+    config.models_dir.mkdir()
+    (config.models_dir / models.FILES[0]).write_bytes(b"w" * 1234)
+    config.playlists_path.write_text('{"vibes": [], "mixes": []}')
+    connection = db.connect(config.database_path)
+    listed = [(str(tunes / "a.flac"), str(tunes), 5, None), (str(tunes / "Deep" / "b.mp3"), str(tunes), 5, "decoder crashed"), (str(extra / "c.wav"), str(extra), 4, None)]
+    connection.executemany("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 1, 5, 'r')", [row[:2] for row in listed])
+    connection.executemany("INSERT INTO analysis (path, mtime, error) VALUES (?, ?, ?)", [(path, mtime, error) for path, _, mtime, error in listed])
+    connection.commit()
+    with serving(config, review.Jobs(unused)) as port:
+        found = get_json(port, "/api/setup")
+    assert found["roots"] == [{"path": str(tunes), "exists": True, "tracks": 2}, {"path": "/Volumes/Unplugged/Music", "exists": False, "tracks": 0}]
+    assert (found["using_defaults"], found["discogs"], found["library"], found["first_run"]) == (
+        False,
+        {"configured": True, "masked": "••••wxyz"},
+        {"tracks": 3, "analysed": 1, "playlists": True},
+        False,
+    )
+    assert found["models"]["files"][:2] == [{"name": models.FILES[0], "present": True, "bytes": 1234}, {"name": models.FILES[1], "present": False, "bytes": None}]
+    assert found["models"]["ready"] is False
+    assert "AbCdEf" not in json.dumps(found)
 
 
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
