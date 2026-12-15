@@ -164,11 +164,16 @@ export class Mixes {
     try {
       this.job = await api.mixJob();
     } catch {
+      this.#pollAgain();
       return;
     }
     if (before === "running" && this.job.state !== "running") {
       await this.#finish(this.job);
     }
+    this.#pollAgain();
+  }
+
+  #pollAgain(): void {
     if (this.job.state === "running") {
       this.#poller = setTimeout(() => void this.poll(), POLL_MS);
     }

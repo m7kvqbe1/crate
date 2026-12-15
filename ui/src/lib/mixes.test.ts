@@ -1,5 +1,7 @@
-import { describe as group, expect, it } from "vitest";
-import { mixDocument } from "../test/fixtures";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe as group, expect, it, vi } from "vitest";
+import { idleJob, mixDocument } from "../test/fixtures";
+import { server } from "../test/server";
 import {
   adjustments,
   clampMinutes,
@@ -7,10 +9,23 @@ import {
   jobLine,
   mixLength,
   mixPath,
+  Mixes,
   optionsFrom,
   type MixForm,
 } from "./mixes.svelte";
+import { store } from "./store.svelte";
 import type { MixJob } from "./types";
+
+const MADE = "20261215-0556-house-journey";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function replies(...answers: Response[]): Response[] {
+  server.use(http.get("/api/mixes/job", () => answers.shift() ?? HttpResponse.json(idleJob())));
+  return answers;
+}
 
 function form(overrides: Partial<MixForm> = {}): MixForm {
   return {
@@ -107,5 +122,22 @@ group("finding a mix on disk", () => {
     [null, "/mixes/20261215-house"],
   ])("points %s at %s", (file, expected) => {
     expect(mixPath({ file, folder: "/mixes/20261215-house" })).toBe(expected);
+  });
+});
+
+group("following a mix while it's made", () => {
+  it.each([
+    [idleJob({ state: "done", mix: MADE }), "Made “House journey”"],
+    [idleJob(), "Crate restarted before the mix was finished"],
+  ])("keeps checking after a status request fails, then reports %j", async (after, message) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const left = replies(HttpResponse.error(), HttpResponse.json(after));
+    const mixes = new Mixes();
+    expect(await mixes.start({ family: "House" }, "House journey")).toBe(true);
+    await vi.waitFor(() => expect(left).toHaveLength(1));
+    expect(mixes.job.state).toBe("running");
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.waitFor(() => expect(store.message?.text).toBe(message));
+    expect(mixes.job.state).toBe(after.state);
   });
 });
