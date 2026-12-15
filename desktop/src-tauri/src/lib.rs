@@ -1,6 +1,8 @@
 mod applog;
 mod boot;
+mod downloads;
 mod launch;
+mod opener;
 mod server;
 mod shell;
 mod signals;
@@ -8,7 +10,7 @@ mod window;
 
 use std::env;
 use std::error::Error;
-use std::process::{self, Command};
+use std::process;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -16,6 +18,7 @@ use std::time::Duration;
 use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
 
 use crate::applog::AppLog;
+use crate::downloads::Downloads;
 use crate::launch::Plan;
 use crate::shell::{Shell, Timing};
 use crate::window::MainWindow;
@@ -35,8 +38,7 @@ fn retry(shell: State<'_, Arc<Shell>>) -> Result<(), String> {
 
 #[tauri::command]
 fn open_log(log: State<'_, Arc<AppLog>>) -> Result<(), String> {
-    let mut opening = Command::new("/usr/bin/open").arg(log.path()).spawn().map_err(|error| error.to_string())?;
-    thread::Builder::new().name("open-log".to_owned()).spawn(move || opening.wait()).map(drop).map_err(|error| error.to_string())
+    opener::open(log.path().as_os_str()).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -77,12 +79,14 @@ fn open(app: &App, log: &Arc<AppLog>) {
 
 fn start(app: &App, log: &Arc<AppLog>) -> Result<(), Box<dyn Error>> {
     let config = app.config().app.windows.iter().find(|window| window.label == MAIN_WINDOW).ok_or("it isn't in tauri.conf.json")?;
+    let downloads = Downloads::new(Arc::clone(log));
     let window = WebviewWindowBuilder::from_config(app.handle(), config)?
         .on_page_load(|window, payload| {
             if let Some(main) = window.try_state::<Arc<MainWindow>>() {
                 main.page_loaded(&payload);
             }
         })
+        .on_download(move |_, event| downloads.handle(event))
         .build()?;
     let boot = window.url()?;
     let main = Arc::new(MainWindow::new(window, boot, Arc::clone(log)));
