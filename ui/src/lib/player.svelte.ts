@@ -17,7 +17,7 @@ export class Player {
   time = $state(0);
   duration = $state(0);
   error = $state<string | null>(null);
-  #positions: Readonly<Record<string, number>> = {};
+  #positions = $state.raw<Readonly<Record<string, number>>>({});
   #clip: () => ClipLength;
 
   constructor(clip: () => ClipLength, audio: HTMLAudioElement = new Audio()) {
@@ -56,6 +56,10 @@ export class Player {
 
   isPlaying(path: string): boolean {
     return this.path === path && !this.paused;
+  }
+
+  position(mixId: string): number | null {
+    return this.mix?.id === mixId ? this.time : (this.#positions[mixId] ?? null);
   }
 
   #tick(): void {

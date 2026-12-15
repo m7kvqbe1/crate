@@ -2,6 +2,7 @@
   import BigClock from "../components/BigClock.svelte";
   import Meter from "../components/Meter.svelte";
   import Window from "../components/Window.svelte";
+  import { playOrPause, skip } from "../lib/actions";
   import { clock } from "../lib/format";
   import { prefs } from "../lib/prefs.svelte";
   import { player } from "../lib/session.svelte";
@@ -94,16 +95,33 @@
       </div>
     </div>
     <div class="transport">
-      <button type="button" class="btn" aria-label="Previous" onclick={() => player.step(-1)}>◄◄</button>
+      <button
+        type="button"
+        class="btn"
+        aria-label="Previous"
+        title="Previous track (P)"
+        onclick={() => (player.playing ? player.step(-1) : skip(-1))}
+      >
+        ◄◄
+      </button>
       <button
         type="button"
         class="btn"
         aria-label={player.paused ? "Play" : "Pause"}
-        onclick={() => player.toggle()}
+        title="Play or pause (Space)"
+        onclick={() => (player.playing ? player.toggle() : playOrPause())}
       >
         {player.paused ? " ► " : " ║ "}
       </button>
-      <button type="button" class="btn" aria-label="Next" onclick={() => player.step(1)}>►►</button>
+      <button
+        type="button"
+        class="btn"
+        aria-label="Next"
+        title="Next track (N)"
+        onclick={() => (player.playing ? player.step(1) : skip(1))}
+      >
+        ►►
+      </button>
     </div>
     <div class="info">
       {#if mixTrack}

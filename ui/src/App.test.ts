@@ -60,6 +60,12 @@ function tracks(): string[] {
     .map((row) => row.getAttribute("aria-label") ?? "");
 }
 
+type User = Awaited<ReturnType<typeof mountApp>>;
+
+function deck(): HTMLElement {
+  return screen.getByRole("region", { name: "Deck" });
+}
+
 function highlighted(): string | null {
   return (
     within(screen.getByRole("listbox", { name: "Tracks" }))
@@ -190,6 +196,21 @@ group("crates", () => {
     await user.keyboard("{End}a");
     expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
     expect(highlighted()).toBe("Moodymann — Shades of Jae");
+  });
+
+  it.each<[string, (user: User) => Promise<void>]>([
+    ["Space", (user) => user.keyboard(" ")],
+    ["n", (user) => user.keyboard("n")],
+    ["p", (user) => user.keyboard("p")],
+    ["The Deck's play button", (user) => user.click(within(deck()).getByRole("button", { name: "Play" }))],
+    ["The Deck's next button", (user) => user.click(within(deck()).getByRole("button", { name: "Next" }))],
+  ])("%s starts the crate from the top when nothing is loaded", async (_label, press) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}");
+    await press(user);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
   });
 
   it("moves marked tracks to another crate and saves them", async () => {
@@ -723,6 +744,37 @@ group("mixes", () => {
       /House journey ▸ Kerri Chandler — Rain/,
     );
     expect(screen.getByText("Pitch").nextElementSibling).toHaveTextContent("−1 semitone");
+  });
+
+  it("jumps to the next track of the mix on screen with n", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openMixes();
+    await user.keyboard("n");
+    const audio = play.mock.contexts.at(-1) as HTMLAudioElement;
+    expect(audio.src).toMatch(/\/mixes\/20261215-0556-house-journey\/mix\.mp3$/);
+    expect(audio.currentTime).toBe(245);
+    expect(deck()).toHaveTextContent(/House journey ▸ Kerri Chandler — Rain/);
+  });
+
+  it("picks the mix on screen up where you left it with Space", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openMixes();
+    await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    audio.dispatchEvent(new Event("timeupdate"));
+    await user.keyboard("{Alt>}c{/Alt}{Enter}");
+    expect(audio.src).toMatch(/\/snippet\?path=%2Fmusic%2Fa\.mp3/);
+    await user.keyboard("{Alt>}m{/Alt}");
+    expect(await screen.findByRole("slider", { name: "Mix timeline" })).toHaveAttribute(
+      "aria-valuenow",
+      "245",
+    );
+    await user.keyboard(" ");
+    expect(audio.src).toMatch(/mix\.mp3$/);
+    expect(audio.currentTime).toBe(245);
+    expect(screen.getByRole("button", { name: "║ Pause" })).toBeInTheDocument();
+    await user.keyboard(" ");
+    expect(screen.getByRole("button", { name: "► Play" })).toBeInTheDocument();
   });
 
   it("makes a mix with the chosen settings and opens it when it's done", async () => {

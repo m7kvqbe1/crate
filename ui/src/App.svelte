@@ -9,7 +9,7 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { run } from "./lib/actions";
+  import { playOrPause, run, skip } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
@@ -17,7 +17,7 @@
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
-  import { desktop, player, quitApp } from "./lib/session.svelte";
+  import { desktop, quitApp } from "./lib/session.svelte";
   import { store, TABS, type Tab } from "./lib/store.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
@@ -92,9 +92,9 @@
     return {
       ...functionMap,
       ...tabMap,
-      " ": () => player.toggle(),
-      n: () => player.step(1),
-      p: () => player.step(-1),
+      " ": playOrPause,
+      n: () => skip(1),
+      p: () => skip(-1),
       ",": () => run("setup"),
       "?": () => run("help"),
     };

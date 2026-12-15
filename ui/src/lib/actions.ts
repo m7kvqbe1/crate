@@ -5,6 +5,7 @@ import { updater } from "./pipeline.svelte";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store } from "./store.svelte";
+import type { MixDocument } from "./types";
 
 export type Command = Action | "audition" | "reveal";
 
@@ -16,6 +17,36 @@ function audition(): void {
     store.moveCursor(store.paths.indexOf(first));
     player.playTrack(first, paths);
   }
+}
+
+function cuedMix(): MixDocument | null {
+  const shown = store.tab === "mixes" ? mixes.document : null;
+  return shown?.file && player.mix?.id !== shown.id ? shown : null;
+}
+
+export function playOrPause(): void {
+  const mix = cuedMix();
+  if (mix) {
+    player.playMix(mix);
+    return;
+  }
+  if (player.playing) {
+    player.toggle();
+    return;
+  }
+  audition();
+}
+
+export function skip(offset: number): void {
+  const mix = cuedMix();
+  if (mix) {
+    player.playMix(mix);
+  }
+  if (player.playing) {
+    player.step(offset);
+    return;
+  }
+  audition();
 }
 
 async function mixFromRun(): Promise<void> {

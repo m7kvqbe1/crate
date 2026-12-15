@@ -4,7 +4,7 @@
   import ScrollBar from "../components/ScrollBar.svelte";
   import Timeline from "../components/Timeline.svelte";
   import Window from "../components/Window.svelte";
-  import { run } from "../lib/actions";
+  import { playOrPause, run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
   import { clock, dated, litCells, monthOf, signed, VERDICT_COLOUR } from "../lib/format";
   import { adjustments, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
@@ -50,16 +50,6 @@
   function playFrom(seconds: number): void {
     if (mix) {
       player.playMix(mix, Math.max(0, seconds));
-    }
-  }
-
-  function playOrPause(): void {
-    if (playingThis) {
-      player.toggle();
-      return;
-    }
-    if (mix) {
-      player.playMix(mix);
     }
   }
 
@@ -137,6 +127,7 @@
           <Button
             label={playingThis && !player.paused ? "║ Pause" : "► Play"}
             primary
+            title="Play or pause this mix (Space). N and P jump between its tracks."
             onclick={playOrPause}
           />
           <a class="btn" href={mixFileUrl(mix.id, "mix.mp3")} download="{mix.name}.mp3">MP3</a>
@@ -149,7 +140,7 @@
       </div>
     </div>
     {#if mix.file}
-      <Timeline {mix} time={playingThis ? player.time : null} onseek={playFrom} />
+      <Timeline {mix} time={player.position(mix.id)} onseek={playFrom} />
     {/if}
     <div class="rule"></div>
     <div class="grid header" aria-hidden="true">
