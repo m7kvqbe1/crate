@@ -1,5 +1,6 @@
 import { api, ApiError } from "./api";
 import { clock } from "./format";
+import { sources } from "./sources.svelte";
 import { store, type Tone } from "./store.svelte";
 import type {
   LibraryStatus,
@@ -128,7 +129,7 @@ export class Updater {
 
   async #finish(): Promise<void> {
     const result = outcome(this.status);
-    await this.refreshFacts();
+    await Promise.all([this.refreshFacts(), sources.load()]);
     const rebuilt = this.status.steps.some((step) => RELOADS.includes(step.name) && step.state === "done");
     if (rebuilt && store.dirty) {
       store.flash("Library updated, but your unsaved crate changes are still showing", "error");
