@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import pytest
 
+from crate_sort import db
 from crate_sort.device import paths
-from crate_sort.device.paths import Source
+from crate_sort.device.paths import DeviceId, Source
 
 
 @pytest.mark.parametrize(
@@ -96,3 +99,15 @@ def test_renames_a_track_whose_analysis_folder_is_taken() -> None:
     assert paths.anlz_folder("/Contents/A/B/uehinq.mp3") == paths.anlz_folder("/Contents/A/B/euiqun.mp3")
     assert list(planned.values()) == ["/Contents/A/B/uehinq.mp3", "/Contents/A/B/euiqun (2).mp3"]
     assert len({paths.anlz_folder(path) for path in planned.values()}) == 2
+
+
+def test_keeps_device_ids_stable_and_never_reuses_them(tmp_path: Path) -> None:
+    connection = db.connect(tmp_path / "state.db")
+    first = paths.device_ids(connection, "track", ["/a.mp3", "/b.mp3", "/a.mp3"], now=100.0)
+    later = paths.device_ids(connection, "track", ["/c.mp3", "/a.mp3"], now=200.0)
+    artists = paths.device_ids(connection, "artist", ["Zed"], now=300.0)
+    assert first == {"/a.mp3": DeviceId(1, 100.0), "/b.mp3": DeviceId(2, 100.0)}
+    assert later == {"/c.mp3": DeviceId(3, 200.0), "/a.mp3": DeviceId(1, 100.0)}
+    assert artists == {"Zed": DeviceId(1, 300.0)}
+    reopened = paths.device_ids(db.connect(tmp_path / "state.db"), "track", ["/b.mp3", "/d.mp3"], now=400.0)
+    assert reopened == {"/b.mp3": DeviceId(2, 100.0), "/d.mp3": DeviceId(4, 400.0)}

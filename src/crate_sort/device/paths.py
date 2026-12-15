@@ -1,3 +1,4 @@
+import sqlite3
 import struct
 import unicodedata
 from collections.abc import Iterable, Iterator
@@ -49,6 +50,12 @@ class Source:
     artist: str | None
     album: str | None
     extension: str
+
+
+@dataclass(frozen=True)
+class DeviceId:
+    id: int
+    added: float
 
 
 def anlz_slot(file_path: str) -> int:
@@ -107,3 +114,22 @@ def plan(sources: Iterable[Source]) -> dict[str, str]:
 
 def keyed(path: str) -> tuple[str, str]:
     return path.lower(), path
+
+
+def device_ids(connection: sqlite3.Connection, kind: str, keys: Iterable[str], now: float) -> dict[str, DeviceId]:
+    wanted = list(dict.fromkeys(keys))
+    known = stored(connection, kind)
+    start = max((device.id for device in known.values()), default=0)
+    fresh = [key for key in wanted if key not in known]
+    connection.executemany(
+        "INSERT INTO device_ids (kind, key, id, added) VALUES (?, ?, ?, ?)",
+        [(kind, key, start + offset, now) for offset, key in enumerate(fresh, 1)],
+    )
+    connection.commit()
+    assigned = {**known, **{key: DeviceId(start + offset, now) for offset, key in enumerate(fresh, 1)}}
+    return {key: assigned[key] for key in wanted}
+
+
+def stored(connection: sqlite3.Connection, kind: str) -> dict[str, DeviceId]:
+    rows = connection.execute("SELECT key, id, added FROM device_ids WHERE kind = ?", (kind,))
+    return {row["key"]: DeviceId(row["id"], row["added"]) for row in rows}

@@ -53,6 +53,15 @@ CREATE TABLE IF NOT EXISTS mix_analysis (
     data TEXT,
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS device_ids (
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    id INTEGER NOT NULL,
+    added REAL NOT NULL,
+    PRIMARY KEY (kind, key),
+    UNIQUE (kind, id)
+);
 """
 
 
