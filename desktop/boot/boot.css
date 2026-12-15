@@ -2,7 +2,7 @@
 
 :root {
   --black: #000000; --blue: #0000aa; --green: #00aa00; --cyan: #00aaaa; --grey: #aaaaaa;
-  --light-cyan: #55ffff; --light-red: #ff5555; --yellow: #ffff55; --white: #ffffff;
+  --light-cyan: #55ffff; --yellow: #ffff55; --white: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -24,7 +24,7 @@ h1, h2, p, pre { margin: 0; font: inherit; }
 .spinner { color: var(--yellow); }
 .progress { margin-top: 16px; color: var(--cyan); text-align: center; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 
-.problem { color: var(--light-red); }
+.problem { color: var(--yellow); }
 .advice { margin-top: 16px; white-space: pre-wrap; }
 .log { position: relative; margin-top: 32px; border: 3px double var(--cyan); padding: 13px 1ch; }
 .log .title span { color: var(--grey); }
