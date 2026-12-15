@@ -280,6 +280,7 @@ class TransitionCheck:
     notes: tuple[str, ...]
     bass_hole_bars: int = 0
     heard_bars: int = 0
+    key_clash: float | None = None
 
 
 @dataclass(frozen=True)

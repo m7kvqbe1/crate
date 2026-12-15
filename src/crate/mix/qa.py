@@ -3,7 +3,8 @@ from dataclasses import astuple, dataclass
 
 import numpy as np
 from pyloudnorm import IIRfilter
-from scipy.signal import butter, lfilter, sosfiltfilt
+from scipy.ndimage import median_filter
+from scipy.signal import butter, lfilter, sosfiltfilt, stft
 
 from crate.mix.grid import KICK_LEAD, KICK_STEP, KICK_TAIL, MIN_CORRELATION, Lags, kick_band, realigned_lags
 from crate.mix.model import BEATS_PER_BAR, Rendered, Report, TransitionCheck, Verdict, Window
@@ -36,6 +37,15 @@ HOLE_BARS = 16
 LEAD_BARS = 4
 HEARD_DB = 12.0
 HEARD_HZ = 200.0
+CHROMA_SIZE = 4096
+CHROMA_HOP = 1024
+CHROMA_BAND = (100.0, 4000.0)
+SUSTAIN_FRAMES = 9
+STRIKE_BINS = 17
+MIN_HEARD = 2
+MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
+MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+KEY_PROFILES = np.array([np.roll(shape, tonic) for shape in (MAJOR, MINOR) for tonic in range(12)])
 PEAK_CEILING = -0.5
 RANKS: dict[Verdict, int] = {"good": 0, "fair": 1, "poor": 2}
 
@@ -48,9 +58,13 @@ class Limits:
     loudness_lu: float
     beat_rms_ms: float
     bass_hole_bars: float
+    key_clash: float
 
 
-LIMITS: dict[Verdict, Limits] = {"good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2), "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6)}
+LIMITS: dict[Verdict, Limits] = {
+    "good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2, 0.1),
+    "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6, 0.2),
+}
 
 
 def eighths(beats: np.ndarray) -> np.ndarray:
@@ -328,6 +342,39 @@ def heard_together(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges:
     return (np.abs(first - second) <= HEARD_DB) & (np.minimum(first, second) > -100.0)
 
 
+def harmonic_chroma(signal: np.ndarray, rate: int, edges: np.ndarray) -> np.ndarray:
+    first, last = (int(round(edge * rate)) for edge in (edges[0], edges[-1]))
+    excerpt = np.asarray(signal[first:last], dtype=np.float64)
+    frequencies, times, spectrum = stft(excerpt, fs=rate, nperseg=CHROMA_SIZE, noverlap=CHROMA_SIZE - CHROMA_HOP)
+    rows = frequencies <= CHROMA_BAND[1] * 1.1
+    magnitude = np.abs(spectrum[rows])
+    sustained = median_filter(magnitude, size=(1, SUSTAIN_FRAMES), mode="nearest")
+    struck = median_filter(magnitude, size=(STRIKE_BINS, 1), mode="nearest")
+    kept = magnitude * sustained**2 / np.maximum(sustained**2 + struck**2, 1e-12)
+    band = (frequencies[rows] >= CHROMA_BAND[0]) & (frequencies[rows] <= CHROMA_BAND[1])
+    classes = np.round(12 * np.log2(frequencies[rows][band] / 440.0)).astype(int) % 12
+    folded = np.eye(12)[classes].T @ kept[band]
+    owners = np.searchsorted(edges - edges[0], times, side="right") - 1
+    return np.array([folded[:, owners == bar].sum(axis=1) for bar in range(len(edges) - 1)])
+
+
+def key_fit(chroma: np.ndarray) -> float:
+    spread = float(np.std(chroma))
+    if spread <= 0:
+        return 0.0
+    profiles = (KEY_PROFILES - KEY_PROFILES.mean(axis=1, keepdims=True)) / KEY_PROFILES.std(axis=1, keepdims=True)
+    return float(np.max(profiles @ ((chroma - chroma.mean()) / spread)) / len(chroma))
+
+
+def key_clash(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges: np.ndarray, heard: np.ndarray) -> float | None:
+    if int(np.sum(heard)) < MIN_HEARD:
+        return None
+    first, second = (harmonic_chroma(deck, rate, edges)[heard].sum(axis=0) for deck in (outgoing, incoming))
+    if min(float(first.sum()), float(second.sum())) <= 0:
+        return None
+    return round(min(key_fit(first), key_fit(second)) - key_fit(first + second), 2)
+
+
 def overlap_change(window: Window, beats: np.ndarray, origin: float, end: float) -> float:
     edges = bar_edges(beats, origin, end)
     if len(edges) < 2:
@@ -392,9 +439,16 @@ def judge(
     beat_rms_ms: float | None,
     overlap: bool = True,
     bass_holes: int = 0,
+    key_clash: float | None = None,
 ) -> tuple[Verdict, tuple[str, ...]]:
     measured = Limits(
-        abs(alignment_ms or 0.0), abs(drift_ms or 0.0), double_bass, abs(loudness_lu), beat_rms_ms or 0.0, bass_holes
+        abs(alignment_ms or 0.0),
+        abs(drift_ms or 0.0),
+        double_bass,
+        abs(loudness_lu),
+        beat_rms_ms or 0.0,
+        bass_holes,
+        key_clash or 0.0,
     )
     verdict: Verdict = next((name for name, limits in LIMITS.items() if within(measured, limits)), "poor")
     good = LIMITS["good"]
@@ -406,6 +460,7 @@ def judge(
         (measured.loudness_lu > good.loudness_lu, loudness_note(loudness_lu, overlap)),
         (measured.beat_rms_ms > good.beat_rms_ms, f"beat wanders {amount(measured.beat_rms_ms)} ms RMS"),
         (bass_holes > good.bass_hole_bars, f"bassline drops out for {bass_holes} bars after the swap"),
+        (measured.key_clash > good.key_clash, f"keys clash while both play (fit drops {measured.key_clash:.2f})"),
     )
     return verdict, tuple(note for flagged, note in reasons if flagged)
 
@@ -440,8 +495,10 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     shift = round(level_change(window, beats, origin, end), 2)
     wander = None if tracker is None else round(beat_wander(window.mix, window.rate, beats, tracker, scored(beats, origin, end)), 2)
     holes = bass_holes(window.mix, window.rate, beats, origin, window.swap - window.start)
-    heard = heard_together(window.outgoing, window.incoming, window.rate, bar_edges(beats, origin, end))
-    verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes)
+    edges = bar_edges(beats, origin, end)
+    heard = heard_together(window.outgoing, window.incoming, window.rate, edges)
+    clash = key_clash(window.outgoing, window.incoming, window.rate, edges, heard) if overlap else None
+    verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes, clash)
     return TransitionCheck(
         index=window.index,
         alignment_ms=aligned,
@@ -454,6 +511,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
         notes=notes,
         bass_hole_bars=holes,
         heard_bars=int(np.sum(heard)),
+        key_clash=clash,
     )
 
 
