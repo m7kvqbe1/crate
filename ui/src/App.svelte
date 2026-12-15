@@ -40,6 +40,7 @@
       updating: updater.running,
       welcome: sources.welcome,
       exploring: store.exploring !== null,
+      mixing: mixes.busy,
     }),
   );
   const status = $derived.by(() => {

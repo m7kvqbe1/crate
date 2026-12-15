@@ -82,7 +82,7 @@ export function skip(offset: number): void {
 
 async function mixFromRun(): Promise<void> {
   const run = store.playlist;
-  if (!run) {
+  if (!run || mixes.busy) {
     return;
   }
   store.setTab("mixes");

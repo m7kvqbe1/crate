@@ -131,6 +131,10 @@ export class Mixes {
   #poller: ReturnType<typeof setTimeout> | undefined;
   #started = false;
 
+  get busy(): boolean {
+    return this.job.state === "running";
+  }
+
   get document(): MixDocument | null {
     return this.documents[this.current] ?? null;
   }

@@ -1097,6 +1097,25 @@ group("mixes", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”");
   });
 
+  it("holds off making a mix from a run while another is being made", async () => {
+    const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
+      idleJob({ state: "running", stage: "planning" }),
+    );
+    server.use(
+      http.get("/api/mixes/job", () =>
+        HttpResponse.json(idleJob({ state: "running", stage: "rendering", share: 0.5 })),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "5Mix" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Make a mix from this run" })).toBeDisabled();
+    await user.keyboard("k{F5}");
+    await user.click(screen.getByRole("button", { name: "Make a mix from this run" }));
+    expect(screen.getByRole("button", { name: "Runs", current: "page" })).toBeInTheDocument();
+    expect(started).toEqual([]);
+  });
+
   it("keeps the form open when another mix is still being made", async () => {
     const busy = idleJob({ state: "running", stage: "rendering", share: 0.5 });
     const user = await openMixes();
@@ -1226,10 +1245,10 @@ group("mixes", () => {
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
       idleJob({ state: "running", stage: "planning" }),
     );
+    const user = await renderApp();
     server.use(
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "planning" }))),
     );
-    const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}{F5}");
     await waitFor(() => expect(started).toEqual([{ run: "run-1", minutes: 600 }]));
     const said = await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning");

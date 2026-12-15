@@ -32,6 +32,7 @@ export type Context = {
   updating: boolean;
   welcome: boolean;
   exploring: boolean;
+  mixing: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -41,6 +42,11 @@ const SETUP: Slot = { label: "Setup", action: "setup" };
 const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.playable };
 const SAVE: Slot = { label: "Save", action: "save", enabled: (context) => context.dirty };
 const QUIT: Slot = { label: "Quit", action: "quit", enabled: (context) => context.desktop };
+const RUN_MIX: Slot = {
+  label: "Mix",
+  action: "mix",
+  enabled: (context) => context.hasPlaylist && !context.mixing,
+};
 
 const CRATES: Record<Pane, (Slot | null)[]> = {
   lists: [
@@ -75,7 +81,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     SETUP,
     NEXT,
     { label: "Rename", action: "rename", enabled: (context) => context.hasPlaylist },
-    { label: "Mix", action: "mix", enabled: (context) => context.hasPlaylist },
+    RUN_MIX,
     null,
     null,
     { label: "Delete", action: "delete", enabled: (context) => context.hasPlaylist },
@@ -87,7 +93,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     SETUP,
     NEXT,
     { label: "Rename", action: "rename", enabled: (context) => context.hasPlaylist },
-    { label: "Mix", action: "mix", enabled: (context) => context.hasPlaylist },
+    RUN_MIX,
     null,
     null,
     { label: "Remove", action: "remove", enabled: (context) => context.hasTrack },

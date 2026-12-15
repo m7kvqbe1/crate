@@ -14,6 +14,7 @@
     trackHover,
     trackLabel,
   } from "../lib/format";
+  import { mixes } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
@@ -144,6 +145,7 @@
           <Button
             label="Ma&ke a mix from this run"
             title="Render this run as one DJ mix, in this order (K)"
+            disabled={mixes.busy}
             onclick={() => onaction("mix")}
           />
           <Button label="&Delete" onclick={() => onaction("delete")} />
