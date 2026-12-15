@@ -5,7 +5,16 @@
   import Dialog from "../components/Dialog.svelte";
   import { trackLabel } from "../lib/format";
   import type { KeyMap } from "../lib/keys";
-  import { ARCS, clampMinutes, defaultName, FAMILIES, jobLine, mixes, MINUTES } from "../lib/mixes.svelte";
+  import {
+    ARCS,
+    clampMinutes,
+    defaultName,
+    FAMILIES,
+    jobLine,
+    jobShare,
+    mixes,
+    MINUTES,
+  } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
 
   type Props = { onclose: () => void };
@@ -212,8 +221,9 @@
     <div class="error" role="alert">{mixes.problem}</div>
   {/if}
   {#if running}
-    <div class="busy" role="status">
-      {jobLine(mixes.job, mixes.making || "a mix")}. You can make the next one once it's done.
+    <div class="busy">
+      <span role="status">{jobLine(mixes.job, mixes.making || "a mix")}</span>{` · ${jobShare(mixes.job)}`}.
+      You can make the next one once it's done.
     </div>
   {/if}
   {#snippet buttons()}

@@ -2,7 +2,7 @@
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
   import { dated, groupBy, monthOf } from "../lib/format";
-  import { jobLine, mixes, NEW_MIX } from "../lib/mixes.svelte";
+  import { jobLine, jobShare, mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
   import type { JobState, MixJob, MixSummary, Verdict } from "../lib/types";
 
@@ -14,7 +14,7 @@
     poor: { glyph: "!", colour: "lred" },
   };
   const JOB_MARKS: Partial<Record<JobState, (job: MixJob) => string>> = {
-    running: (job) => `${Math.round(job.share * 100)}%`,
+    running: jobShare,
     failed: () => "failed",
   };
 

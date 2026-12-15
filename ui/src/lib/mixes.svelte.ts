@@ -88,11 +88,14 @@ function stageLabel(job: MixJob): string {
 
 export function jobLine(job: MixJob, making: string): string {
   const lines: Partial<Record<MixJob["state"], () => string>> = {
-    running: () =>
-      `${making ? `Making ${making} · ` : ""}${stageLabel(job)} · ${Math.round(job.share * 100)}%`,
+    running: () => `${making ? `Making ${making} · ` : ""}${stageLabel(job)}`,
     failed: () => `The last mix failed while ${job.stage || "starting"}: ${job.error ?? "unknown error"}`,
   };
   return lines[job.state]?.() ?? "";
+}
+
+export function jobShare(job: MixJob): string {
+  return `${Math.round(job.share * 100)}%`;
 }
 
 function startProblem(error: unknown): string {

@@ -8,6 +8,7 @@ import {
   defaultName,
   handover,
   jobLine,
+  jobShare,
   mixLength,
   mixPath,
   Mixes,
@@ -86,9 +87,9 @@ group("making mixes", () => {
   });
 
   it.each([
-    [job({ stage: "rendering", share: 0.424 }), "Techno peak", "Making Techno peak · Rendering · 42%"],
-    [job({ stage: "planning" }), "", "Planning · 0%"],
-    [job({}), "", "Starting · 0%"],
+    [job({ stage: "rendering", share: 0.424 }), "Techno peak", "Making Techno peak · Rendering"],
+    [job({ stage: "planning" }), "", "Planning"],
+    [job({}), "", "Starting"],
     [
       job({ state: "failed", stage: "rendering", error: "disk full" }),
       "",
@@ -99,6 +100,14 @@ group("making mixes", () => {
     [job({ state: "idle" }), "", ""],
   ])("describes %j", (state, making, expected) => {
     expect(jobLine(state, making)).toBe(expected);
+  });
+
+  it.each([
+    [0.424, "42%"],
+    [0, "0%"],
+    [1, "100%"],
+  ])("gives a share of %s as %s", (share, expected) => {
+    expect(jobShare(job({ share }))).toBe(expected);
   });
 
   it.each([

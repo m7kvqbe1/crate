@@ -1142,11 +1142,10 @@ group("mixes", () => {
     const dialog = screen.getByRole("dialog", { name: "Make a mix" });
     const make = within(dialog).getByRole("button", { name: "Make the mix" });
     expect(make).toBeDisabled();
-    expect(
-      within(dialog).getByText(
-        "Making House journey · Rendering · 50%. You can make the next one once it's done.",
-      ),
-    ).toHaveAttribute("role", "status");
+    expect(dialog).toHaveTextContent(
+      "Making House journey · Rendering · 50%. You can make the next one once it's done.",
+    );
+    expect(within(dialog).getByText("Making House journey · Rendering")).toHaveAttribute("role", "status");
     await user.keyboard("{Enter}");
     job.now = idleJob({ state: "failed", stage: "rendering", error: "disk full" });
     await vi.waitFor(async () => {
@@ -1210,9 +1209,9 @@ group("mixes", () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}{F5}");
     await waitFor(() => expect(started).toEqual([{ run: "run-1", minutes: 600 }]));
-    expect(
-      await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning · 0%"),
-    ).toBeInTheDocument();
+    const said = await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning");
+    expect(said).toHaveAttribute("role", "status");
+    expect(said.parentElement).toHaveTextContent("Making a mix of “Run from Shades of Jae” · Planning · 0%");
     expect(within(mixList()).getByRole("option", { name: /Make a mix/ })).toHaveAttribute(
       "aria-selected",
       "true",

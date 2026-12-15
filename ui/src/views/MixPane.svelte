@@ -7,7 +7,16 @@
   import { playOrPause, run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
   import { dated, litCells, monthOf, signed, stamp, VERDICT_COLOUR } from "../lib/format";
-  import { adjustments, checkOf, handover, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
+  import {
+    adjustments,
+    checkOf,
+    handover,
+    jobLine,
+    jobShare,
+    mixes,
+    mixLength,
+    NEW_MIX,
+  } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
   import type { MixDocument } from "../lib/types";
@@ -89,7 +98,9 @@
             {"■".repeat(40 - litCells(mixes.job.share, 40))}
           </span>
         </div>
-        <p class="job" role="status">{jobLine(mixes.job, mixes.making)}</p>
+        <p class="job">
+          <span role="status">{jobLine(mixes.job, mixes.making)}</span>{` · ${jobShare(mixes.job)}`}
+        </p>
       {:else if mixes.job.state === "failed"}
         <p class="failed" role="alert">{jobLine(mixes.job, mixes.making)}</p>
       {/if}
