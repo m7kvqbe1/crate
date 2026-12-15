@@ -29,6 +29,11 @@ CONTEXT_BARS = 4
 PAIRING = 1 / 2
 CUT_BEATS = 4 * BEATS_PER_BAR
 KICK_HEARD = 0.7
+BASSLINE_BAND = (30.0, 250.0)
+OFF_BEAT = (0.4, 0.95)
+HOLE_DB = 8.0
+HOLE_BARS = 16
+LEAD_BARS = 4
 PEAK_CEILING = -0.5
 RANKS: dict[Verdict, int] = {"good": 0, "fair": 1, "poor": 2}
 
@@ -40,9 +45,10 @@ class Limits:
     double_bass_beats: float
     loudness_lu: float
     beat_rms_ms: float
+    bass_hole_bars: float
 
 
-LIMITS: dict[Verdict, Limits] = {"good": Limits(5.0, 5.0, 2, 1.5, 15.0), "fair": Limits(12.0, 10.0, 6, 3.0, 25.0)}
+LIMITS: dict[Verdict, Limits] = {"good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2), "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6)}
 
 
 def eighths(beats: np.ndarray) -> np.ndarray:
@@ -227,6 +233,43 @@ def double_bass_beats(
     return int(np.sum(present & playing & (lead >= start) & (lead < end)))
 
 
+def band_totals(signal: np.ndarray, rate: int, band: tuple[float, float]) -> np.ndarray:
+    filtered = sosfiltfilt(butter(4, band, "bandpass", fs=rate, output="sos"), np.asarray(signal, dtype=np.float64))
+    return np.concatenate([[0.0], np.cumsum(filtered**2)])
+
+
+def portion_power(totals: np.ndarray, rate: int, beats: np.ndarray, portion: tuple[float, float]) -> np.ndarray:
+    gaps = np.diff(beats)
+    first, last = (np.clip(np.round((beats[:-1] + share * gaps) * rate).astype(int), 0, len(totals) - 1) for share in portion)
+    return (totals[last] - totals[first]) / np.maximum(last - first, 1)
+
+
+def bar_numbers(beats: np.ndarray, origin: float) -> np.ndarray:
+    return (np.arange(len(beats) - 1) - int(np.argmin(np.abs(beats - origin)))) // BEATS_PER_BAR
+
+
+def bar_means(values: np.ndarray, numbers: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    found, counts = np.unique(numbers, return_counts=True)
+    whole = found[counts == BEATS_PER_BAR]
+    return whole, np.array([float(np.mean(values[numbers == number])) for number in whole])
+
+
+def bass_holes(mix: np.ndarray, rate: int, beats: np.ndarray, origin: float, swap: float) -> int:
+    heard = beats[beats <= len(mix) / rate]
+    if len(heard) < 2:
+        return 0
+    numbers = bar_numbers(heard, origin)
+    bars, power = bar_means(portion_power(band_totals(mix, rate, BASSLINE_BAND), rate, heard, OFF_BEAT), numbers)
+    levels = decibels(power)
+    swap_bar = (int(np.argmin(np.abs(heard - swap))) - int(np.argmin(np.abs(heard - origin)))) // BEATS_PER_BAR
+    references = (levels[bars < 0], levels[(bars >= swap_bar - LEAD_BARS) & (bars < swap_bar)])
+    medians = [float(np.median(part)) for part in references if len(part)]
+    if not medians:
+        return 0
+    after = levels[(bars >= swap_bar) & (bars < swap_bar + HOLE_BARS)]
+    return int(np.sum(after < max(medians) - HOLE_DB))
+
+
 def k_weighted(mono: np.ndarray, rate: int) -> np.ndarray:
     shelf = IIRfilter(4.0, 1 / np.sqrt(2), 1500.0, rate, "high_shelf")
     rumble = IIRfilter(0.0, 0.5, 38.0, rate, "high_pass")
@@ -338,8 +381,11 @@ def judge(
     loudness_lu: float,
     beat_rms_ms: float | None,
     overlap: bool = True,
+    bass_holes: int = 0,
 ) -> tuple[Verdict, tuple[str, ...]]:
-    measured = Limits(abs(alignment_ms or 0.0), abs(drift_ms or 0.0), double_bass, abs(loudness_lu), beat_rms_ms or 0.0)
+    measured = Limits(
+        abs(alignment_ms or 0.0), abs(drift_ms or 0.0), double_bass, abs(loudness_lu), beat_rms_ms or 0.0, bass_holes
+    )
     verdict: Verdict = next((name for name, limits in LIMITS.items() if within(measured, limits)), "poor")
     good = LIMITS["good"]
     reasons = (
@@ -349,6 +395,7 @@ def judge(
         (double_bass > good.double_bass_beats, f"two basslines for {double_bass} beats"),
         (measured.loudness_lu > good.loudness_lu, loudness_note(loudness_lu, overlap)),
         (measured.beat_rms_ms > good.beat_rms_ms, f"beat wanders {amount(measured.beat_rms_ms)} ms RMS"),
+        (bass_holes > good.bass_hole_bars, f"bassline drops out for {bass_holes} bars after the swap"),
     )
     return verdict, tuple(note for flagged, note in reasons if flagged)
 
@@ -382,7 +429,8 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     double = double_bass_beats(window.outgoing, window.incoming, window.rate, beats, origin, end, basslines) if overlap else 0
     shift = round(level_change(window, beats, origin, end), 2)
     wander = None if tracker is None else round(beat_wander(window.mix, window.rate, beats, tracker, scored(beats, origin, end)), 2)
-    verdict, notes = judge(aligned, drift, double, shift, wander, overlap)
+    holes = bass_holes(window.mix, window.rate, beats, origin, window.swap - window.start)
+    verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes)
     return TransitionCheck(
         index=window.index,
         alignment_ms=aligned,
@@ -393,6 +441,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
         beat_rms_ms=wander,
         verdict=verdict,
         notes=notes,
+        bass_hole_bars=holes,
     )
 
 
