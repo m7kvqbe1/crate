@@ -204,7 +204,9 @@ def collect(future: Future, job: Job) -> Result | None:
         return Result(*job, error=f"took longer than {TIMEOUT_SECONDS} seconds")
 
 
-def run_round(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job], force_ffmpeg: bool, report: progress.Report) -> list[Job]:
+def run_round(
+    pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job], force_ffmpeg: bool, report: progress.Report, total: int
+) -> list[Job]:
     started = time.time()
     futures = {
         pool.schedule(analyse_file, args=(path, mtime, force_ffmpeg), timeout=TIMEOUT_SECONDS): (path, mtime)
@@ -220,7 +222,9 @@ def run_round(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job]
             connection.commit()
         elapsed = time.time() - started
         remaining = elapsed / index * (len(jobs) - index)
-        report(index / len(jobs), f"{STAGES[force_ffmpeg]} {index}/{len(jobs)}, ~{remaining / 60:.0f} min left")
+        retrying = 0 if force_ffmpeg else len(crashed)
+        done = total - len(jobs) + index - retrying
+        report(done / total, f"{STAGES[force_ffmpeg]} {index}/{len(jobs)}, ~{remaining / 60:.0f} min left")
         if index % 10 == 0 or index == len(jobs):
             print(f"[{index}/{len(jobs)}] {elapsed / 60:.1f} min elapsed, ~{remaining / 60:.0f} min left", flush=True)
     return crashed
@@ -228,10 +232,10 @@ def run_round(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job]
 
 def run_rounds(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job], report: progress.Report) -> list[Job]:
     try:
-        crashed = run_round(pool, connection, jobs, force_ffmpeg=False, report=report)
+        crashed = run_round(pool, connection, jobs, force_ffmpeg=False, report=report, total=len(jobs))
         if crashed:
             print(f"Retrying {len(crashed)} tracks that crashed the decoder, using ffmpeg", flush=True)
-        return run_round(pool, connection, crashed, force_ffmpeg=True, report=report)
+        return run_round(pool, connection, crashed, force_ffmpeg=True, report=report, total=len(jobs))
     except BaseException:
         pool.stop()
         raise

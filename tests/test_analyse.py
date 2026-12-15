@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from pebble import ProcessExpired
 
 from crate_sort import analyse, db, models
 from crate_sort.config import Config
@@ -55,12 +56,17 @@ def test_falls_back_to_ffmpeg_for_surround_files(tmp_path: Path) -> None:
 
 
 class InstantPool:
-    def __init__(self) -> None:
+    def __init__(self, crashing: frozenset[str] = frozenset()) -> None:
+        self.crashing = crashing
         self.stopped = False
 
     def schedule(self, function: Callable[..., analyse.Result], args: tuple[str, float, bool], timeout: float) -> Future[analyse.Result]:
+        path, mtime, force_ffmpeg = args
         finished: Future[analyse.Result] = Future()
-        finished.set_result(analyse.Result(args[0], args[1], error="not really audio"))
+        if path in self.crashing and not force_ffmpeg:
+            finished.set_exception(ProcessExpired("Abnormal termination", code=-11))
+            return finished
+        finished.set_result(analyse.Result(path, mtime, error="not really audio"))
         return finished
 
     def stop(self) -> None:
@@ -71,8 +77,20 @@ class InstantPool:
 def test_reports_progress_as_each_track_finishes(tmp_path: Path, force_ffmpeg: bool, stage: str) -> None:
     reports: list[tuple[float, str]] = []
     connection = db.connect(tmp_path / "state.db")
-    analyse.run_round(InstantPool(), connection, JOBS, force_ffmpeg, lambda share, message: reports.append((share, message)))
+    analyse.run_round(InstantPool(), connection, JOBS, force_ffmpeg, lambda share, message: reports.append((share, message)), len(JOBS))
     assert reports == [(index / 4, f"{stage} {index}/4, ~0 min left") for index in range(1, 5)]
+
+
+def test_keeps_progress_moving_forwards_through_the_ffmpeg_retries(tmp_path: Path) -> None:
+    reports: list[tuple[float, str]] = []
+    pool = InstantPool(crashing=frozenset({"/music/b.flac", "/music/d.flac"}))
+    analyse.run_rounds(pool, db.connect(tmp_path / "state.db"), JOBS, lambda share, message: reports.append((share, message)))
+    shares = [share for share, _ in reports]
+    assert (shares == sorted(shares), shares[3:]) == (True, [0.5, 0.75, 1.0])
+    assert [message for _, message in reports] == [
+        *(f"analysing {index}/4, ~0 min left" for index in range(1, 5)),
+        *(f"retrying with ffmpeg {index}/2, ~0 min left" for index in range(1, 3)),
+    ]
 
 
 @pytest.mark.parametrize("error", [BrokenPipeError(errno.EPIPE, "Broken pipe"), KeyboardInterrupt()], ids=["broken pipe", "ctrl-c"])
