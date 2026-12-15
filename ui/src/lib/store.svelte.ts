@@ -412,7 +412,7 @@ export class Store {
     }
     this.next = { trail, suggestions: null, cursor: 0, error: null };
     try {
-      const result = await api.next(path);
+      const result = await api.next(path, trail);
       if (this.next?.trail.at(-1) === path) {
         this.next = { ...this.next, suggestions: result.suggestions };
       }

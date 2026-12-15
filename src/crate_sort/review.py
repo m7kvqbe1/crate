@@ -394,7 +394,7 @@ class Handler(BaseHTTPRequestHandler):
             "/classic": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
             "/api/library": lambda: self.send_json(library(self.config)),
             "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query, keep_blank_values=True)),
-            "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
+            "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query)),
             "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
             "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
@@ -431,12 +431,13 @@ class Handler(BaseHTTPRequestHandler):
     def send_setup(self, status: HTTPStatus = HTTPStatus.OK) -> None:
         self.send_json(self.setup_status(), status)
 
-    def send_next(self, path: str) -> None:
+    def send_next(self, query: dict[str, list[str]]) -> None:
+        path = query.get("path", [""])[0]
         library = suggest.load(self.config)
         if path not in library.positions:
             self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
             return
-        self.send_json({"path": path, "suggestions": suggest.suggestions(library, path)})
+        self.send_json({"path": path, "suggestions": suggest.suggestions(library, path, leaving_out=frozenset(query.get("run", [])))})
 
     def send_snippet(self, query: dict[str, list[str]]) -> None:
         path = query.get("path", [""])[0]

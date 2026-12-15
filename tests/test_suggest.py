@@ -73,6 +73,11 @@ def test_suggests_mixable_tracks_best_first(library: Library) -> None:
     assert found[1]["energy"] == "drops"
 
 
+def test_leaves_out_the_tracks_already_in_the_run(library: Library) -> None:
+    found = suggest.suggestions(library, "/start", 2, leaving_out=frozenset({"/close-sound"}))
+    assert [item["path"] for item in found] == ["/half-time", "/same-key-far-sound"]
+
+
 @pytest.mark.parametrize(("query", "paths"), [("close", ["/close-sound"]), ("ARTIST far", ["/same-key-far-sound"]), ("nothing", [])])
 def test_searches_by_artist_title_and_path(library: Library, query: str, paths: list[str]) -> None:
     assert [track.path for track in suggest.search(library, query)] == paths

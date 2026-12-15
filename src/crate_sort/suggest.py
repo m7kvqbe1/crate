@@ -80,11 +80,11 @@ def suggestion(library: Library, current: int, candidate: int, sound: float) -> 
     }
 
 
-def suggestions(library: Library, path: str, count: int = 12) -> list[dict[str, object]]:
+def suggestions(library: Library, path: str, count: int = 12, leaving_out: frozenset[str] = frozenset()) -> list[dict[str, object]]:
     current = library.positions[path]
     sounds = library.matrix @ library.matrix[current]
     ranked = (suggestion(library, current, int(index), float(sounds[index])) for index in np.argsort(sounds)[::-1])
-    return sorted((found for found in ranked if found), key=lambda found: -found["score"])[:count]
+    return sorted((found for found in ranked if found and found["path"] not in leaving_out), key=lambda found: -found["score"])[:count]
 
 
 def fingerprint(config: Config) -> tuple[float, ...]:

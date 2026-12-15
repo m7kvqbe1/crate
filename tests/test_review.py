@@ -1038,6 +1038,17 @@ def test_a_second_signal_lets_the_server_finish_stopping(tmp_path: Path, name: s
     assert all(fake_steps.gone(pid) for pid in pids)
 
 
+def test_leaves_the_run_so_far_out_of_what_goes_next(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.style_model(config)
+    seeded.analysed(config, range(6))
+    with serving(config, review.Jobs(unused)) as port:
+        everything = [item["path"] for item in get_json(port, "/api/next?path=/music/0.flac")["suggestions"]]
+        query = urllib.parse.urlencode([("path", "/music/0.flac"), ("run", "/music/0.flac"), ("run", everything[0])])
+        rest = [item["path"] for item in get_json(port, f"/api/next?{query}")["suggestions"]]
+    assert (len(everything), rest) == (5, everything[1:])
+
+
 def test_counts_the_library_like_crate_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
     seeded.database(tmp_path / "state.db")

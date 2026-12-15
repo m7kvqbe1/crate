@@ -12,6 +12,7 @@ import {
   pipelineStatus,
   pipelineStep,
   setupStatus,
+  suggestions,
 } from "./test/fixtures";
 import { server } from "./test/server";
 
@@ -517,6 +518,25 @@ group("what goes next", () => {
       "Back to Moodymann — Shades of Jae",
       "Kerri Chandler — Rain",
     ]);
+  });
+
+  it("leaves the run so far out of what goes next", async () => {
+    const asked: string[][] = [];
+    server.use(
+      http.get("/api/next", ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query.getAll("run"));
+        return HttpResponse.json({ path: query.get("path"), suggestions: suggestions() });
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{F3}");
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.keyboard("f");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked).toEqual([["/music/a.mp3"], ["/music/a.mp3", "/music/c.mp3"]]);
   });
 
   it("shows each suggestion's tempo, key, styles and folder", async () => {

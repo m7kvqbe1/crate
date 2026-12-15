@@ -79,8 +79,10 @@ export const api = {
   saveCrates: (vibes: Playlist[]) => post<{ saved: number }>("/api/save", { vibes }),
   saveRuns: (runs: Run[], deleted: string[]) =>
     post<{ saved: number; runs: Run[] }>("/api/runs", { runs, deleted }),
-  next: (path: string) =>
-    get<{ path: string; suggestions: Suggestion[] }>(`/api/next?path=${encodeURIComponent(path)}`),
+  next: (path: string, run: string[]) =>
+    get<{ path: string; suggestions: Suggestion[] }>(
+      `/api/next?${new URLSearchParams([["path", path], ...run.map((each) => ["run", each])])}`,
+    ),
   mixes: () => get<MixSummary[]>("/api/mixes"),
   mix: (id: string) => get<MixDocument>(`/api/mixes/${encodeURIComponent(id)}`),
   mixJob: () => get<MixJob>("/api/mixes/job"),
