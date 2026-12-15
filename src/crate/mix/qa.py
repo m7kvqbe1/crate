@@ -55,8 +55,8 @@ class Limits:
 
 
 LIMITS: dict[Verdict, Limits] = {
-    "good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2, 0.1),
-    "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6, 0.2),
+    "good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2, 0.05),
+    "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6, 0.1),
 }
 
 
