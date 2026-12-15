@@ -1,6 +1,7 @@
 import math
+from contextlib import closing
 from dataclasses import dataclass, field
-from functools import cache
+from functools import lru_cache
 
 import numpy as np
 
@@ -86,10 +87,24 @@ def suggestions(library: Library, path: str, count: int = 12) -> list[dict[str, 
     return sorted((found for found in ranked if found), key=lambda found: -found["score"])[:count]
 
 
-@cache
-def load(config: Config) -> Library:
-    tracks = cluster.load_tracks(db.connect(config.database_path))
+def fingerprint(config: Config) -> tuple[float, ...]:
+    with closing(db.connect(config.database_path)) as connection:
+        found = connection.execute(
+            "SELECT (SELECT count(*) FROM tracks), (SELECT max(mtime) FROM tracks), (SELECT count(*) FROM analysis),"
+            " (SELECT max(rowid) FROM analysis)"
+        ).fetchone()
+    return tuple(float(value or 0) for value in found)
+
+
+@lru_cache(maxsize=1)
+def loaded(config: Config, version: tuple[float, ...]) -> Library:
+    with closing(db.connect(config.database_path)) as connection:
+        tracks = cluster.load_tracks(connection)
     return Library(tracks, cluster.features(tracks, style_classes(config.models_dir)), cluster.energies(tracks))
+
+
+def load(config: Config) -> Library:
+    return loaded(config, fingerprint(config))
 
 
 def search(library: Library, query: str) -> list[Track]:
