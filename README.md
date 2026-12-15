@@ -38,6 +38,18 @@ State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders 
 
 With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines as they go. With `CRATE_STOP_WITH_STDIN=1` set, they stop, with everything they started, once their standard input closes: the review server holds it open, so a step never outlives a server that crashes or is killed.
 
+## Desktop app
+
+Crate Sort also comes as a Mac app that starts `crate review` and shows the review page in its own window. Building it needs Rust, Node and uv, and the first build takes a few minutes. To build it and copy it into `/Applications`, replacing any older copy:
+
+```sh
+sh desktop/scripts/install.sh
+```
+
+The app runs `crate review` from the checkout it was built from, so run the script again if the checkout moves. Quitting the app (⌘Q, closing its window, or F10 on the review page) stops the review server and any mix being made. Files you download from the review page, such as a mix's MP3, go to your Downloads folder.
+
+The app logs what it does, and everything the review server prints, to `~/.crate-sort/app.log` (or `app.log` in `CRATE_SORT_HOME`). When the log passes 5 MB it moves to `app.log.1` and a new one starts.
+
 ## Mixes
 
 `crate mix` makes an actual DJ mix from the library:
