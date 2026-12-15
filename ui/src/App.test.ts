@@ -2188,7 +2188,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, mixes, roles and runs to TOMDJ? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.",
+      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));

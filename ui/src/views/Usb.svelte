@@ -114,7 +114,7 @@
 
   <Window title={volume ? `Write to ${volume.name}` : "Write"} focused>
     <p class="intro">
-      Writes your crates, mixes, roles and runs to the stick as a rekordbox library the XDJ-700 can
+      Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library the XDJ-700 can
       read, with waveforms and beat grids. Music the deck can't play, like FLAC, is converted on the way.
     </p>
     <div class="label" id="format-label">Sound</div>

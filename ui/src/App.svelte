@@ -285,7 +285,7 @@
     title="Write to {usb.volume.name}"
     message={store.unsaved
       ? `You have unsaved changes. Save them first so ${usb.volume.name} gets them?`
-      : `Write your crates, mixes, roles and runs to ${usb.volume.name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`}
+      : `Write your crates, tempo playlists, roles and runs to ${usb.volume.name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`}
     confirm={store.unsaved ? " Save and write " : " Write "}
     onconfirm={async () => {
       close();
