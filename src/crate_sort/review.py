@@ -22,7 +22,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate_sort import cluster, db, discogs, roles, runs, settings, setup, suggest
+from crate_sort import cluster, db, discogs, roles, runs, settings, setup, sticks, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
@@ -332,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         jobs: Jobs,
         pipeline: Pipeline,
         helpers: setup.Helpers,
+        usb: sticks.Sticks,
         request: socket.socket,
         client_address: tuple[str, int],
         server: socketserver.BaseServer,
@@ -340,6 +341,7 @@ class Handler(BaseHTTPRequestHandler):
         self.jobs = jobs
         self.pipeline = pipeline
         self.helpers = helpers
+        self.usb = usb
         super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -399,6 +401,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/setup": self.send_setup,
             "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
             "/api/status": lambda: self.send_json(library_status(self.config)),
+            "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -478,6 +481,33 @@ class Handler(BaseHTTPRequestHandler):
             return
         started = self.jobs.start(self.config, decode(MixOptions, payload))
         self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
+    def start_usb(self, payload: Json) -> None:
+        asked = sticks.request_from(payload)
+        if isinstance(asked, str):
+            self.send_json({"error": asked}, HTTPStatus.BAD_REQUEST)
+            return
+        target = self.usb.find(asked.target)
+        if target is None:
+            self.send_json({"error": sticks.NOT_PLUGGED_IN}, HTTPStatus.NOT_FOUND)
+            return
+        started = self.usb.start(self.config, target, asked.format, asked.check)
+        self.send_json(encode(started or self.usb.current()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
+    def eject_stick(self, payload: Json) -> None:
+        target = self.usb.find(payload.get("target") if isinstance(payload, dict) else None)
+        if target is None:
+            self.send_json({"error": sticks.NOT_PLUGGED_IN}, HTTPStatus.NOT_FOUND)
+            return
+        if self.usb.busy_with(target):
+            self.send_json({"error": "wait until the stick has been written before ejecting it"}, HTTPStatus.CONFLICT)
+            return
+        try:
+            sticks.eject(self.helpers.run, target)
+        except (setup.CommandFailed, subprocess.SubprocessError, OSError) as error:
+            self.send_json({"error": f"couldn't eject it: {error}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        self.send_json({"ejected": str(target)})
 
     def save_runs(self, payload: Json) -> None:
         merged = runs.update(self.config.runs_path, payload["runs"], payload.get("deleted", []))
@@ -559,6 +589,9 @@ class Handler(BaseHTTPRequestHandler):
             "/api/reveal": self.reveal,
             "/api/pipeline": self.start_pipeline,
             "/api/pipeline/stop": self.stop_pipeline,
+            "/api/usb": self.start_usb,
+            "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
+            "/api/usb/eject": self.eject_stick,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
@@ -574,8 +607,10 @@ class Handler(BaseHTTPRequestHandler):
         routes[self.path](payload)
 
 
-def server(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, helpers: setup.Helpers | None = None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers()))
+def server(
+    config: Config, port: int, jobs: Jobs, pipeline: Pipeline, helpers: setup.Helpers | None = None, usb: sticks.Sticks | None = None
+) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks()))
 
 
 def tell(message: str) -> None:
@@ -589,13 +624,16 @@ def stop_at_end_of(stream: int, running: ThreadingHTTPServer) -> None:
     running.shutdown()
 
 
-def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
+def wind_down(jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks) -> None:
     if pipeline.status().state == "running":
         tell("Stopping the pipeline…")
     pipeline.stop()
     if jobs.status().state == "running":
         tell("Stopping the mix being made…")
     jobs.stop()
+    if usb.current().state == "running":
+        tell("Stopping the stick being written, after the files in progress…")
+    usb.stop()
 
 
 def stop_on_signals(running: ThreadingHTTPServer) -> None:
@@ -612,11 +650,12 @@ def serve(
 ) -> None:
     mixing = jobs or Jobs()
     steps = pipeline or Pipeline()
-    running = server(config, port, mixing, steps)
+    writing = sticks.Sticks()
+    running = server(config, port, mixing, steps, usb=writing)
     stop_on_signals(running)
     if stop_with is not None:
         threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     running.serve_forever()
     running.server_close()
-    wind_down(mixing, steps)
+    wind_down(mixing, steps, writing)

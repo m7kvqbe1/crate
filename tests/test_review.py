@@ -17,13 +17,14 @@ from datetime import datetime
 from pathlib import Path
 
 import fake_steps
+import fake_sticks
 import numpy as np
 import pytest
 import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate_sort import cli, db, discogs, models, review, runs, settings, setup
+from crate_sort import cli, db, discogs, models, review, runs, settings, setup, sticks
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
@@ -139,8 +140,10 @@ def unused(config: Config, options: MixOptions, progress: review.Progress) -> Pa
 
 
 @contextmanager
-def serving(config: Config, jobs: review.Jobs, pipeline: Pipeline | None = None, helpers: setup.Helpers | None = None) -> Iterator[int]:
-    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers)
+def serving(
+    config: Config, jobs: review.Jobs, pipeline: Pipeline | None = None, helpers: setup.Helpers | None = None, usb: sticks.Sticks | None = None
+) -> Iterator[int]:
+    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers, usb)
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
@@ -911,13 +914,13 @@ def test_winding_down_stops_the_running_pipeline(capsys: pytest.CaptureFixture[s
     pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
     pipeline.start(["scan"])
     pids = [int(pid) for pid in fake_steps.logged(pipeline).log[0].split()]
-    review.wind_down(review.Jobs(unused), pipeline)
+    review.wind_down(review.Jobs(unused), pipeline, sticks.Sticks())
     assert (pipeline.status().state, capsys.readouterr().out) == ("stopped", "Stopping the pipeline…\n")
     assert all(fake_steps.gone(pid) for pid in pids)
 
 
 def test_winds_down_quietly_when_nothing_runs(capsys: pytest.CaptureFixture[str]) -> None:
-    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected))
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), sticks.Sticks())
     assert capsys.readouterr().out == ""
 
 
@@ -939,7 +942,7 @@ def test_winds_down_even_when_no_one_reads_its_output(mixes: Config, monkeypatch
     jobs = review.Jobs(endless)
     jobs.start(mixes, MixOptions())
     monkeypatch.setattr(sys, "stdout", ClosedPipe())
-    review.wind_down(jobs, pipeline)
+    review.wind_down(jobs, pipeline, sticks.Sticks())
     assert (pipeline.status().state, jobs.status().error) == ("stopped", review.STOPPED)
     assert all(fake_steps.gone(pid) for pid in pids)
 
@@ -1120,3 +1123,128 @@ def test_stops_the_mix_being_made_when_its_input_closes_with_no_one_reading(mixe
     os.close(reading)
     assert not serving.is_alive()
     assert (unwound.is_set(), jobs.status().error) == (True, review.STOPPED)
+
+
+def test_lists_the_sticks_plugged_in(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {"/music/a.mp3": (fake_sticks.MP3_BYTES, 240.0)})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    usb = sticks.Sticks(inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        found = get_json(port, "/api/usb")
+    assert isinstance(found, dict)
+    assert sorted(found) == ["estimates", "job", "last", "volumes"]
+    assert [(shown["name"], shown["usable"]) for shown in found["volumes"]] == [("TOMDJ", True)]
+    assert found["estimates"]["aiff"] == found["estimates"]["mp3"] > fake_sticks.MP3_BYTES
+    assert found["job"]["state"] == "idle"
+
+
+def test_checks_a_stick_from_the_page(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    fake.carry_on.set()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        status, started = post_json(port, "/api/usb", {"target": str(path), "format": "mp3", "check": True})
+        assert isinstance(started, dict)
+        assert (status, started["state"], started["check"], started["format"], started["target"]) == (202, "running", True, "mp3", str(path))
+        assert fake_sticks.settle(usb).state == "done"
+        job = get_json(port, "/api/usb")["job"]
+    assert (job["state"], job["plan"]["format"]) == ("done", "mp3")
+
+
+def test_writes_one_stick_at_a_time_from_the_page(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff"})[0] == 202
+        assert fake.reached.wait(5)
+        status, busy = post_json(port, "/api/usb", {"target": str(path), "format": "mp3", "check": True})
+        fake.carry_on.set()
+    assert isinstance(busy, dict)
+    assert (status, busy["state"], busy["check"], busy["format"]) == (409, "running", False, "aiff")
+    assert fake_sticks.settle(usb).state == "done"
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "error"),
+    [
+        ({"target": "/Volumes/ELSEWHERE", "format": "aiff"}, 404, sticks.NOT_PLUGGED_IN),
+        ({"target": "{stick}", "format": "wav"}, 400, "format must be one of aiff, mp3"),
+        ({"target": "{stick}/PIONEER", "format": "aiff"}, 404, sticks.NOT_PLUGGED_IN),
+    ],
+)
+def test_writes_only_to_sticks_that_are_plugged_in(tmp_path: Path, payload: dict[str, str], status: int, error: str) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        found = post_json(port, "/api/usb", {key: value.format(stick=path) for key, value in payload.items()})
+    assert found == (status, {"error": error})
+    assert (fake.ran, usb.current().state) == ([], "idle")
+
+
+def test_stops_writing_the_stick_from_the_page(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        post_json(port, "/api/usb", {"target": str(path), "format": "aiff"})
+        assert fake.reached.wait(5)
+        status, stopping = post_json(port, "/api/usb/stop", {})
+    assert isinstance(stopping, dict)
+    assert (status, stopping["state"], stopping["step"]) == (200, "running", sticks.STOPPING)
+    assert fake_sticks.settle(usb).state == "stopped"
+
+
+def test_ejects_a_stick_from_the_page(tmp_path: Path) -> None:
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    commands = Commands(subprocess.CompletedProcess(["diskutil"], 0, "Volume TOMDJ on disk4s1 ejected\n", ""))
+    usb = sticks.Sticks(inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), helpers=setup.Helpers(run=commands), usb=usb) as port:
+        found = post_json(port, "/api/usb/eject", {"target": str(path)})
+    assert found == (200, {"ejected": str(path)})
+    assert commands.ran == [(["diskutil", "eject", str(path)], sticks.EJECT_SECONDS)]
+
+
+def test_says_why_a_stick_would_not_eject(tmp_path: Path) -> None:
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    refused = "Unmount of disk4 failed: at least one volume could not be unmounted"
+    commands = Commands(subprocess.CompletedProcess(["diskutil"], 1, "", f"{refused}\n"))
+    usb = sticks.Sticks(inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), helpers=setup.Helpers(run=commands), usb=usb) as port:
+        found = post_json(port, "/api/usb/eject", {"target": str(path)})
+    assert found == (500, {"error": f"couldn't eject it: {refused}"})
+
+
+def test_ejects_only_sticks_that_are_plugged_in_and_not_being_written(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    commands = Commands(subprocess.CompletedProcess(["diskutil"], 0, "", ""))
+    fake = fake_sticks.FakeExport()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), helpers=setup.Helpers(run=commands), usb=usb) as port:
+        elsewhere = post_json(port, "/api/usb/eject", {"target": "/Volumes/ELSEWHERE"})
+        post_json(port, "/api/usb", {"target": str(path), "format": "aiff"})
+        assert fake.reached.wait(5)
+        writing = post_json(port, "/api/usb/eject", {"target": str(path)})
+        fake.carry_on.set()
+    assert elsewhere == (404, {"error": sticks.NOT_PLUGGED_IN})
+    assert writing == (409, {"error": "wait until the stick has been written before ejecting it"})
+    assert commands.ran == []
+    fake_sticks.settle(usb)
+
+
+def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    usb.start(config, path, "aiff", check=False)
+    assert fake.reached.wait(5)
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb)
+    assert (usb.current().state, capsys.readouterr().out) == ("stopped", "Stopping the stick being written, after the files in progress…\n")
