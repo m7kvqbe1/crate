@@ -56,6 +56,7 @@ FADE_BEATS = 64.0
 SWEEP_BEATS = 32.0
 CLOSING_HIGHPASS = 250.0
 REASON_FLOOR = 0.5
+HALF_OVERLAP_BARS = 8
 MAX_REASONS = 3
 
 Recipe = tuple[tuple[Lane, ...], tuple[Lane, ...]]
@@ -116,9 +117,9 @@ class Candidate:
 class Pair:
     a: Deck
     b: Deck
-    first_bar: int
+    landed: int
     solo_from: int
-    target_bars: int
+    carry_bars: int
     previous: Kind | None
     stems: bool
     key: float
@@ -545,7 +546,7 @@ def costs(candidate: Candidate, pair: Pair) -> dict[str, float]:
     b = pair.incoming
     mixable = pair.a.analysis.grid.mixable and pair.b.analysis.grid.mixable
     return {
-        "length": abs(candidate.exit - pair.first_bar - pair.target_bars) / PHRASE_BARS,
+        "length": abs(candidate.origin + candidate.swap - pair.landed - pair.carry_bars) / PHRASE_BARS,
         "groove": groove(candidate, pair),
         "outro": outro_bonus(candidate, pair),
         "salience": float(count(partial(bassless, b), candidate.landing, candidate.landing + SALIENCE_BARS)),
@@ -565,7 +566,7 @@ def kind_note(candidate: Candidate, value: float) -> str:
 
 
 def length_note(candidate: Candidate, pair: Pair) -> str:
-    return f"A plays {candidate.exit - pair.first_bar} bars of a {pair.target_bars}-bar slot"
+    return f"A carries the bass for {candidate.origin + candidate.swap - pair.landed} of {pair.carry_bars} bars"
 
 
 def outro_note(candidate: Candidate) -> str:
@@ -665,14 +666,14 @@ def key_score(a: Deck, b: Deck) -> float:
 def plan(
     a: Deck,
     b: Deck,
-    first_bar: int,
+    landed: int,
     solo_from: int,
-    target_bars: int,
+    carry: int,
     previous: Kind | None,
     stems: bool,
     rng: np.random.Generator,
 ) -> Transition:
-    pair = Pair(a, b, first_bar, solo_from, target_bars, previous, stems, key_score(a, b))
+    pair = Pair(a, b, landed, solo_from, carry, previous, stems, key_score(a, b))
     found = candidates(pair) or (fallback(pair),)
     terms = [costs(candidate, pair) for candidate in found]
     totals = np.array([sum(term.values()) for term in terms]) + rng.uniform(0.0, NOISE, len(found))
@@ -682,6 +683,14 @@ def plan(
 
 def target_bars(deck: Deck) -> int:
     return PHRASE_BARS * round(deck.choice.seconds / deck.analysis.grid.bar_seconds * deck.stretch / PHRASE_BARS)
+
+
+def carry_bars(deck: Deck, mixed_in: bool) -> int:
+    return target_bars(deck) - HALF_OVERLAP_BARS * (2 if mixed_in else 1)
+
+
+def landed_bar(previous: Transition | None, opening: int) -> int:
+    return opening if previous is None else previous.entry_bar + previous.swap_bar - previous.gap_bars
 
 
 def solo_start(previous: Transition | None, opening: int) -> tuple[int, int]:
@@ -696,9 +705,11 @@ def plan_all(decks: tuple[Deck, ...], stems: bool, seed: int) -> tuple[tuple[Tra
 
     def extend(done: tuple[Transition, ...], pair: tuple[Deck, Deck]) -> tuple[Transition, ...]:
         previous = done[-1] if done else None
-        first_bar, solo_from = solo_start(previous, opening)
+        _, solo_from = solo_start(previous, opening)
         a, b = pair
-        return (*done, plan(a, b, first_bar, solo_from, target_bars(a), previous.kind if previous else None, stems, rng))
+        carry = carry_bars(a, previous is not None)
+        kind = previous.kind if previous else None
+        return (*done, plan(a, b, landed_bar(previous, opening), solo_from, carry, kind, stems, rng))
 
     chain = reduce(extend, zip(decks, decks[1:]), ())
     first_bar, solo_from = solo_start(chain[-1] if chain else None, opening)

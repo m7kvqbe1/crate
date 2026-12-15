@@ -92,12 +92,12 @@ def deck(
     return Deck(choice, Analysis(path, bar_zero + shape.bars * grid.bar_seconds, grid, shape, -10.0, -1.0), tempo or bpm, 0, gain)
 
 
-def planned(a: Deck, b: Deck, target: int = 72, stems: bool = True, seed: int = 0, previous: Kind | None = None) -> Transition:
-    return transitions.plan(a, b, 0, 0, target, previous, stems, np.random.default_rng(seed))
+def planned(a: Deck, b: Deck, carry: int = 64, stems: bool = True, seed: int = 0, previous: Kind | None = None) -> Transition:
+    return transitions.plan(a, b, 0, 0, carry, previous, stems, np.random.default_rng(seed))
 
 
 def pair(a: Deck, b: Deck, solo_from: int = 0, stems: bool = True) -> Pair:
-    return Pair(a, b, 0, solo_from, 72, None, stems, transitions.key_score(a, b))
+    return Pair(a, b, 0, solo_from, 64, None, stems, transitions.key_score(a, b))
 
 
 def by_control(found: tuple[Lane, ...]) -> dict[str, tuple[Point, ...]]:
@@ -359,7 +359,7 @@ def test_gates_candidate_kinds(
 )
 def test_drop_swap_lines_up_both_drops(incoming: Structure, drop: int, lead: int) -> None:
     a = deck(structure(192, breaks=((120, 128),)))
-    found = planned(a, deck(incoming, phase="peak"), target=136)
+    found = planned(a, deck(incoming, phase="peak"), carry=128)
     origin = found.exit_bar - found.overlap_bars
     assert (found.kind, found.swap_bar, found.overlap_bars) == ("drop_swap", lead, lead + 8)
     assert (origin + found.swap_bar, found.entry_bar + found.swap_bar) == (128, drop)
@@ -372,7 +372,7 @@ def test_drop_swap_lines_up_both_drops(incoming: Structure, drop: int, lead: int
 def test_lands_bs_bass_on_the_swap(intro: int) -> None:
     found = planned(deck(structure()), deck(structure(intro=intro)))
     assert found.entry_bar + found.swap_bar == intro
-    assert found.exit_bar == 72
+    assert found.exit_bar - found.overlap_bars + found.swap_bar == 64
     assert "B's bass drops on the swap" in found.reasons
 
 
@@ -405,7 +405,7 @@ def test_only_bs_drop_earns_the_landing_bonus(kind: Kind, entry: int, gap: int, 
 def test_breaks_cut_or_echo_out_into_b(intro: int) -> None:
     a = deck(structure(), family="Electro & Breaks")
     found = planned(a, deck(structure(intro=intro), family="Electro & Breaks"))
-    assert (found.kind in STOP_KINDS, found.entry_bar, found.exit_bar) == (True, intro, 72)
+    assert (found.kind in STOP_KINDS, found.entry_bar, found.exit_bar) == (True, intro, 64)
 
 
 @pytest.mark.parametrize(("stems", "lane"), [(True, Lane("vocal", lane_points((28, 1.0), (32, 0.0)))), (False, None)])
@@ -432,7 +432,7 @@ def test_holds_back_the_incoming_vocal_until_the_swap_only_with_stems(stems: boo
 def test_vocal_clashes_cost_little_once_stems_can_hand_them_over(stems: bool, cost: float) -> None:
     a = deck(structure(vocals=((0, 128),)))
     b = deck(structure(intro=8, vocals=((0, 128),)))
-    pair = transitions.Pair(a, b, 0, 0, 72, None, stems, 1.0)
+    pair = transitions.Pair(a, b, 0, 0, 64, None, stems, 1.0)
     assert transitions.vocal_cost(Candidate("blend", 56, 0, 16, 8), pair) == pytest.approx(cost)
 
 
@@ -466,6 +466,18 @@ def test_drum_blend_holds_bs_bass_until_as_bass_ends(
     outgoing: Structure, incoming: Structure, candidate: Candidate, bar: int | None
 ) -> None:
     assert transitions.bass_bar(candidate, pair(deck(outgoing), deck(incoming))) == bar
+
+
+@pytest.mark.parametrize(("kind", "origin", "cost"), [("blend", 56, 0.0), ("long_blend", 48, 0.0), ("blend", 64, 1.0), ("cut", 64, 0.0)])
+def test_length_counts_the_bars_a_carries_the_bass_up_to_the_swap(kind: Kind, origin: int, cost: float) -> None:
+    overlap, swap = SHAPES[kind]
+    candidate = Candidate(kind, origin, 16, overlap, swap)
+    assert transitions.costs(candidate, pair(deck(structure()), deck(structure(intro=32))))["length"] == cost
+
+
+@pytest.mark.parametrize(("previous", "carry"), [(None, 64), ("blend", 56)])
+def test_a_deck_carries_the_bass_for_its_slot_less_half_of_each_planned_overlap(previous: Kind | None, carry: int) -> None:
+    assert transitions.carry_bars(deck(structure(), slot=72), previous is not None) == carry
 
 
 def test_unclear_downbeat_costs_one() -> None:
