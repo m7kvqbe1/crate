@@ -488,6 +488,12 @@ def test_a_long_blend_needs_bs_bass_from_the_swap_but_not_as_after_it(a_breaks: 
     assert transitions.allowed(Candidate("long_blend", 48, 0, 32, 16), pair(a, b)) == allowed
 
 
+@pytest.mark.parametrize(("entry", "missing"), [(0, 16), (8, 8), (16, 0)])
+def test_salience_counts_bs_bassless_bars_over_sixteen_bars_after_the_swap(entry: int, missing: int) -> None:
+    candidate = Candidate("blend", 56, entry, 16, 8)
+    assert transitions.costs(candidate, pair(deck(structure()), deck(structure(intro=24))))["salience"] == missing
+
+
 def test_unclear_downbeat_costs_one() -> None:
     clear = transitions.costs(Candidate("blend", 56, 8, 16, 8), pair(deck(structure()), deck(structure())))
     unclear = transitions.costs(Candidate("blend", 56, 8, 16, 8), pair(deck(structure()), deck(structure(), confidence=0.3)))
