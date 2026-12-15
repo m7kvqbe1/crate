@@ -1,0 +1,98 @@
+import pytest
+
+from crate_sort.device import paths
+from crate_sort.device.paths import Source
+
+
+@pytest.mark.parametrize(
+    ("file_path", "folder"),
+    [
+        ("/Contents/ARTISTTEST1/ALBUMTEST1/TITLETEST1.mp3", "P051/0001D603"),
+        ("/Contents/ARTISTTEST2/ALBUMTEST2/TITLETEST2.mp3", "P03C/0000A6CA"),
+        ("/Contents/ARTISTTEST3/ALBUMTEST3/TITLETEST3.mp3", "P045/0001096B"),
+        ("/Contents/Artist/🚀.flac", "P074/00012258"),
+        ("/Contents/A/B/one.mp3", "P03B/0002F797"),
+        ("/Contents/UnknownArtist/UnknownAlbum/SIREN.wav", "P017/00009B77"),
+        ("/Contents/Loopmasters/UnknownAlbum/Demo Track 1.mp3", "P016/0000875E"),
+        ("/Contents/Intapol/Afrovox EP/01_afrovox.mp3", "P049/00010C89"),
+    ],
+)
+def test_hashes_file_paths_to_the_folders_players_look_in(file_path: str, folder: str) -> None:
+    assert paths.anlz_folder(file_path) == folder
+
+
+def test_points_analyze_path_at_the_first_analysis_file() -> None:
+    assert paths.analyze_path("/Contents/A/B/one.mp3") == "/PIONEER/USBANLZ/P03B/0002F797/ANLZ0000.DAT"
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("Röyksopp", "Royksopp"),
+        ("Sigur Rós", "Sigur Ros"),
+        ("Straße", "Strasse"),
+        ("Mø – Final Song", "Mo - Final Song"),
+        ("AC/DC", "AC_DC"),
+        ('Who? "Me" <3 | * : \\', "Who_ _Me_ _3 _ _ _ _"),
+        ("Tab\there", "Tab_here"),
+        ("Melody A.M.", "Melody A.M"),
+        ("...And Justice for All ", "And Justice for All"),
+        ("東京", "__"),
+        ("x" * 60, "x" * 48),
+        ("x" * 47 + " tail", "x" * 47),
+        ("  ", "UnknownArtist"),
+        (None, "UnknownArtist"),
+    ],
+)
+def test_names_folders_in_fat_safe_ascii(text: str | None, name: str) -> None:
+    assert paths.component(text, paths.UNKNOWN_ARTIST) == name
+
+
+@pytest.mark.parametrize(
+    ("stem", "extension", "number", "name"),
+    [
+        ("Eple", ".aiff", 1, "Eple.aiff"),
+        ("Eple", ".mp3", 3, "Eple (3).mp3"),
+        ("y" * 60, ".mp3", 1, "y" * 44 + ".mp3"),
+        ("y" * 60, ".aiff", 2, "y" * 39 + " (2).aiff"),
+        ("...", ".wav", 1, "Track.wav"),
+    ],
+)
+def test_keeps_file_names_within_48_characters(stem: str, extension: str, number: int, name: str) -> None:
+    assert paths.file_name(stem, extension, number) == name
+    assert len(name) <= paths.MAX_NAME
+
+
+def test_lays_out_contents_by_artist_and_album() -> None:
+    planned = paths.plan(
+        [
+            Source("/Music/Röyksopp - Eple.flac", "Röyksopp", "Melody A.M.", ".aiff"),
+            Source("/Music/Untagged.mp3", None, "", ".mp3"),
+        ]
+    )
+    assert planned == {
+        "/Music/Röyksopp - Eple.flac": "/Contents/Royksopp/Melody A.M/Royksopp - Eple.aiff",
+        "/Music/Untagged.mp3": "/Contents/UnknownArtist/UnknownAlbum/Untagged.mp3",
+    }
+
+
+def test_keeps_paths_unique_ignoring_case() -> None:
+    planned = paths.plan(
+        [
+            Source("/Music/one/Intro.mp3", "Daft Punk", "Homework", ".mp3"),
+            Source("/Music/two/INTRO.mp3", "DAFT PUNK", "homework", ".mp3"),
+            Source("/Music/three/Intro.flac", "Daft punk", "Homework", ".mp3"),
+        ]
+    )
+    assert list(planned.values()) == [
+        "/Contents/Daft Punk/Homework/Intro.mp3",
+        "/Contents/Daft Punk/Homework/INTRO (2).mp3",
+        "/Contents/Daft Punk/Homework/Intro (3).mp3",
+    ]
+
+
+def test_renames_a_track_whose_analysis_folder_is_taken() -> None:
+    planned = paths.plan([Source("/Music/uehinq.mp3", "A", "B", ".mp3"), Source("/Music/euiqun.mp3", "A", "B", ".mp3")])
+    assert paths.anlz_folder("/Contents/A/B/uehinq.mp3") == paths.anlz_folder("/Contents/A/B/euiqun.mp3")
+    assert list(planned.values()) == ["/Contents/A/B/uehinq.mp3", "/Contents/A/B/euiqun (2).mp3"]
+    assert len({paths.anlz_folder(path) for path in planned.values()}) == 2
