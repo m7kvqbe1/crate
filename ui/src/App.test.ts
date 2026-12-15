@@ -589,6 +589,7 @@ group("first run", () => {
     await screen.findByRole("region", { name: "Welcome to Crate Sort" });
     expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
     expect(screen.getByText("not scanned yet")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Deck" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
     const downloading = {
       ...unready,
@@ -636,6 +637,7 @@ group("first run", () => {
     const user = await mountApp();
     await user.click(await screen.findByRole("button", { name: "Skip setup for now" }));
     expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Deck" })).toBeInTheDocument();
   });
 
   it("goes straight to the crates once the library is set up", async () => {

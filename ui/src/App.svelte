@@ -148,9 +148,11 @@
       <Library />
     {/if}
   </main>
-  <div inert={dialog !== null}>
-    <Deck />
-  </div>
+  {#if !sources.welcome}
+    <div inert={dialog !== null}>
+      <Deck />
+    </div>
+  {/if}
   <FKeyBar keys={functionKeys} onpress={press} />
 </div>
 
