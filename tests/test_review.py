@@ -437,6 +437,64 @@ def test_describes_an_install_that_is_set_up(tmp_path: Path) -> None:
     assert "AbCdEf" not in json.dumps(found)
 
 
+def post_json(port: int, path: str, payload: Json) -> tuple[int, Json]:
+    status, _, body = request(port, path, "POST", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+    return status, json.loads(body)
+
+
+def test_saves_the_music_folders_chosen_in_setup(tmp_path: Path) -> None:
+    config = setup_config(tmp_path)
+    tunes, crates = tmp_path / "Tunes", tmp_path / "Crates"
+    tunes.mkdir()
+    crates.mkdir()
+    settings.update(config.settings_path, {"clip": 60})
+    with serving(config, review.Jobs(unused)) as port:
+        status, found = post_json(port, "/api/setup/roots", {"roots": [f"{tunes}/", str(crates)]})
+        again = get_json(port, "/api/setup")
+    assert (status, found["using_defaults"], found["roots"]) == (
+        200,
+        False,
+        [{"path": str(tunes), "exists": True, "tracks": 0}, {"path": str(crates), "exists": True, "tracks": 0}],
+    )
+    assert again == found
+    assert settings.load(config.settings_path) == {"clip": 60, "roots": [str(tunes), str(crates)]}
+
+
+def test_goes_back_to_the_default_music_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+    config = setup_config(tmp_path)
+    settings.update(config.settings_path, {"roots": [str(tmp_path)]})
+    with serving(config, review.Jobs(unused)) as port:
+        status, found = post_json(port, "/api/setup/roots", {"roots": None})
+    music = tmp_path / "me" / "Music"
+    assert (status, found["using_defaults"], [root["path"] for root in found["roots"]]) == (200, True, [str(music / "Tunes"), str(music / "Soulseek")])
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        (
+            {"roots": ["{tmp}/Tunes", "{tmp}/Unplugged", "{tmp}/Tunes/a.flac"]},
+            "can't find the folder {tmp}/Unplugged; can't find the folder {tmp}/Tunes/a.flac",
+        ),
+        ({"roots": []}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"roots": ["Music/Tunes"]}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"roots": ["{tmp}/Tunes", "{tmp}/Tunes/"]}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"folders": ["{tmp}/Tunes"]}, 'send the music folders as {"roots": [...]}'),
+        (["{tmp}/Tunes"], 'send the music folders as {"roots": [...]}'),
+    ],
+)
+def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Json, error: str) -> None:
+    config = setup_config(tmp_path)
+    (tmp_path / "Tunes").mkdir()
+    (tmp_path / "Tunes" / "a.flac").write_bytes(b"")
+    body = json.dumps(payload).replace("{tmp}", str(tmp_path)).encode()
+    with serving(config, review.Jobs(unused)) as port:
+        status, _, answer = request(port, "/api/setup/roots", "POST", body, {"Content-Type": "application/json"})
+    assert (status, json.loads(answer)) == (400, {"error": error.replace("{tmp}", str(tmp_path))})
+    assert not config.settings_path.exists()
+
+
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/classic")

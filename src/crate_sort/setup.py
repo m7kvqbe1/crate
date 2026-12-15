@@ -14,6 +14,7 @@ from crate_sort.config import Config, roots_from
 
 MASK = "••••"
 SHOWN = 4
+ROOTS_SHAPE = 'send the music folders as {"roots": [...]}'
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
@@ -106,6 +107,17 @@ class Downloads:
 @dataclass(frozen=True)
 class Helpers:
     downloads: Downloads = field(default_factory=Downloads)
+
+
+def root_problems(payload: object) -> list[str]:
+    if not isinstance(payload, dict) or "roots" not in payload:
+        return [ROOTS_SHAPE]
+    roots = payload["roots"]
+    return settings.problems({"roots": roots}) or [f"can't find the folder {root}" for root in roots or [] if not Path(root).is_dir()]
+
+
+def save_roots(config: Config, roots: list[str] | None) -> None:
+    settings.update(config.settings_path, {"roots": None if roots is None else [str(Path(root)) for root in roots]})
 
 
 def masked(token: str | None) -> str | None:

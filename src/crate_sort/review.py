@@ -465,12 +465,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json(settings.update(self.config.settings_path, payload))
 
+    def save_roots(self, payload: Json) -> None:
+        problems = setup.root_problems(payload)
+        if problems:
+            self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
+            return
+        setup.save_roots(self.config, payload["roots"])
+        self.send_setup()
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
             "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
             "/api/settings": self.save_settings,
+            "/api/setup/roots": self.save_roots,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
