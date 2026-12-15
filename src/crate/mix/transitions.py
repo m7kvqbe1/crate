@@ -63,6 +63,7 @@ Recipe = tuple[tuple[Lane, ...], tuple[Lane, ...]]
 SWAPS: dict[Kind, tuple[int, int]] = {"blend": (16, 8), "long_blend": (32, 16), "filter": (16, 8)}
 STOPS: dict[Kind, int] = {"echo_out": 1, "cut": 0}
 GROOVE_KINDS = frozenset({"blend", "long_blend", "filter"})
+BUSY_COST = 0.1
 KEY_WEIGHTS: dict[str, float] = {"blend": 1.0, "long_blend": 1.0, "drop_swap": 1.0, "filter": 0.5}
 GROUPS: dict[str, str] = {
     "blend": "rolling",
@@ -535,6 +536,17 @@ def groove(candidate: Candidate, pair: Pair) -> float:
     return 0.5 * thin if candidate.kind in GROOVE_KINDS else 0.0
 
 
+def full(structure: Structure, bar: int) -> bool:
+    return structure.bass(bar) and tonal(structure, bar)
+
+
+def busy(candidate: Candidate, pair: Pair) -> float:
+    if candidate.kind not in GROOVE_KINDS:
+        return 0.0
+    early = partial(full, pair.incoming)
+    return BUSY_COST * count(early, candidate.entry, candidate.entry + candidate.swap)
+
+
 def outro_bonus(candidate: Candidate, pair: Pair) -> float:
     handover = candidate.origin + min(candidate.swap, candidate.overlap)
     ends = (pair.outgoing.outro_start, pair.outgoing.arrangement_end)
@@ -547,6 +559,7 @@ def costs(candidate: Candidate, pair: Pair) -> dict[str, float]:
     return {
         "length": abs(candidate.origin + candidate.swap - pair.landed - pair.carry_bars) / PHRASE_BARS,
         "groove": groove(candidate, pair),
+        "busy": busy(candidate, pair),
         "outro": outro_bonus(candidate, pair),
         "salience": float(count(partial(bassless, b), candidate.landing, candidate.landing + SALIENCE_BARS)),
         "landing": landing_bonus(b, candidate.landing),
@@ -579,6 +592,7 @@ def flow_note(candidate: Candidate, pair: Pair) -> str:
 NOTES: dict[str, Callable[[Candidate, Pair, float], str]] = {
     "length": lambda candidate, pair, value: length_note(candidate, pair),
     "groove": lambda candidate, pair, value: "A thins out before the swap",
+    "busy": lambda candidate, pair, value: "B is already full under A",
     "outro": lambda candidate, pair, value: outro_note(candidate),
     "salience": lambda candidate, pair, value: "B has no bass after the swap",
     "landing": lambda candidate, pair, value: "B's bass drops on the swap" if value <= -2 else "B's bass enters next to the swap",
