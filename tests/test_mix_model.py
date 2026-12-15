@@ -48,6 +48,7 @@ TRANSITION = Transition(
     [
         (Analysis, analysis()),
         (Analysis, replace(analysis(), grid=Grid(124.0, 0.25, True, 6.5, 0.8, ((10.0, 0.004), (70.0, -0.006)), (0, 1, 3)))),
+        (Analysis, replace(analysis(), structure=replace(analysis().structure, chroma=tuple((0.5, *[0.0] * 11) for _ in range(4))))),
         (Transition, TRANSITION),
         (MixOptions, MixOptions(family="Techno", minutes=30)),
     ],
