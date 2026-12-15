@@ -523,6 +523,21 @@ def test_salience_counts_bs_bassless_bars_over_sixteen_bars_after_the_swap(entry
     assert transitions.costs(candidate, pair(deck(structure()), deck(structure(intro=24))))["salience"] == missing
 
 
+def with_bassline(shape: Structure, levels: np.ndarray) -> Structure:
+    return replace(shape, bassline=tuple(levels.tolist()), kick_gap=(20.0,) * shape.bars)
+
+
+def building(bars: int = 128) -> Structure:
+    return with_bassline(structure(bars), np.select([np.arange(bars) < 16, np.arange(bars) < 28], [-30.0, -5.0], 0.0))
+
+
+@pytest.mark.parametrize(("lead_db", "entry", "thin"), [(0.0, 8, 6.0), (0.0, 20, 0.0), (-5.0, 8, 0.0)])
+def test_charges_bars_where_bs_bass_is_still_building_after_the_swap(lead_db: float, entry: int, thin: float) -> None:
+    outgoing = with_bassline(structure(192), np.where((np.arange(192) >= 60) & (np.arange(192) < 64), lead_db, 0.0))
+    candidate = Candidate("blend", 56, entry, 16, 8)
+    assert transitions.costs(candidate, pair(deck(outgoing), deck(building())))["thin"] == thin
+
+
 def test_key_clashes_cost_more_the_longer_both_decks_play() -> None:
     a, b = deck(structure(192), key="8A"), deck(structure(), key="3A")
     short = transitions.costs(Candidate("blend", 56, 0, 16, 8), pair(a, b))["key"]
