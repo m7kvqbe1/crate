@@ -145,7 +145,11 @@
           />
         {:else if isRun}
           <Button label="&Rename" onclick={() => onaction("rename")} />
-          <Button label="Ma&ke a mix" onclick={() => onaction("mix")} />
+          <Button
+            label="Ma&ke a mix from this run"
+            title="Render this run as one DJ mix, in this order (K)"
+            onclick={() => onaction("mix")}
+          />
           <Button label="&Delete" onclick={() => onaction("delete")} />
         {/if}
       </div>
@@ -275,6 +279,7 @@
               class="rm"
               tabindex="-1"
               aria-label="Take out of this run"
+              title="Take out of this run"
               onclick={(event) => {
                 event.stopPropagation();
                 store.moveCursor(index);

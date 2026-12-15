@@ -500,6 +500,20 @@ group("runs", () => {
     expect(row("Moodymann — Shades of Jae")).toHaveTextContent("√");
   });
 
+  it("says what the run buttons do on hover", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(screen.getByRole("button", { name: "Make a mix from this run" })).toHaveAttribute(
+      "title",
+      "Render this run as one DJ mix, in this order (K)",
+    );
+    expect(
+      within(screen.getByRole("listbox", { name: "Tracks" })).getAllByRole("button", {
+        name: "Take out of this run",
+      })[0],
+    ).toHaveAttribute("title", "Take out of this run");
+  });
+
   it("keeps saying runs aren't saved until F9 gets them through", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
