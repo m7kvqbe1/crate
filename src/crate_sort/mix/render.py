@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
 import numpy as np
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import resample_poly
 
-from crate_sort.mix import audio, dsp, lanes, stretch
+from crate_sort.mix import audio, dsp, lanes, qa, stretch
 from crate_sort.mix.model import (
     BEATS_PER_BAR,
     QA_RATE,
@@ -54,12 +55,17 @@ MASTERING = (0.85, 0.92)
 BANDS: tuple[Control, Control, Control] = ("low", "mid", "high")
 SWEEPS: tuple[dsp.FilterKind, dsp.FilterKind] = ("highpass", "lowpass")
 GATE_SHAPE = (0.0, 1.0, 1.0, 0.0)
+RIDE_ALLOWANCE_DB = 1.0
+RIDE_LIMIT_DB = 9.0
+RIDE_BARS = 3
 
 Progress = Callable[[str, float], None]
 Decoder = Callable[[str], np.ndarray]
 Separate = Callable[[np.ndarray], np.ndarray]
 Gain = np.ndarray | float
 Parts = dict[int, tuple[np.ndarray, np.ndarray]]
+Knots = tuple[np.ndarray, np.ndarray]
+NO_RIDE: Knots = (np.zeros(1), np.zeros(1))
 Stretched = tuple[np.ndarray, stretch.Predict]
 Stretcher = Callable[[np.ndarray, float | np.ndarray, float, bool], Stretched]
 
@@ -409,6 +415,46 @@ def rendered_decks(
             raise
 
 
+def excess(outgoing: tuple[np.ndarray, np.ndarray], incoming: tuple[np.ndarray, np.ndarray], edges: np.ndarray) -> np.ndarray:
+    both, early, late = (qa.bar_levels(signal, QA_RATE, edges) for signal in (outgoing[1] + incoming[1], outgoing[0], incoming[0]))
+    return qa.decibels(both) - qa.decibels(np.maximum(early, late))
+
+
+def ride(span: Span, outgoing: tuple[np.ndarray, np.ndarray], incoming: tuple[np.ndarray, np.ndarray]) -> Knots:
+    start = span.start / SAMPLE_RATE
+    beats = np.asarray(span.beats, dtype=np.float64) - start
+    edges = qa.bar_edges(beats, span.origin - start, span.end - start)
+    if len(edges) < 2:
+        return NO_RIDE
+    cut = -np.clip(excess(outgoing, incoming, edges) - RIDE_ALLOWANCE_DB, 0.0, RIDE_LIMIT_DB)
+    smooth = uniform_filter1d(minimum_filter1d(cut, RIDE_BARS, mode="nearest"), RIDE_BARS, mode="nearest")
+    beat = float(np.median(np.diff(beats)))
+    times = np.concatenate([[edges[0] - beat, edges[0]], (edges[:-1] + edges[1:]) / 2, [edges[-1], edges[-1] + beat]])
+    return times, np.concatenate([[0.0, smooth[0]], smooth, [smooth[-1], 0.0]])
+
+
+def ride_gain(knots: Knots, times: np.ndarray) -> np.ndarray:
+    return np.power(10.0, np.interp(times, *knots, left=0.0, right=0.0) / 20).astype(np.float32)
+
+
+def ride_mix(mix: np.ndarray, span: Span, knots: Knots) -> None:
+    if not np.any(knots[1]):
+        return
+    first = max(span.start + round(knots[0][0] * SAMPLE_RATE), 0)
+    stop = min(span.start + round(knots[0][-1] * SAMPLE_RATE), mix.shape[-1])
+    mix[:, first:stop] *= ride_gain(knots, (np.arange(first, stop) - span.start) / SAMPLE_RATE)
+
+
+def ridden(found: dict[int, Parts], ridden_spans: tuple[Span, ...], mix: np.ndarray) -> dict[int, Parts]:
+    knots = {span.index: ride(span, found[span.index - 1][span.index], found[span.index][span.index]) for span in ridden_spans}
+    for span in ridden_spans:
+        ride_mix(mix, span, knots[span.index])
+    return {
+        deck: {index: (dry, wet * ride_gain(knots[index], np.arange(len(wet)) / QA_RATE)) for index, (dry, wet) in parts.items()}
+        for deck, parts in found.items()
+    }
+
+
 def chunks(signal: np.ndarray) -> Iterator[np.ndarray]:
     return (signal[:, start : start + MASTER_CHUNK] for start in range(0, signal.shape[-1], MASTER_CHUNK))
 
@@ -506,7 +552,8 @@ def render(
     total = round(timeline.seconds * SAMPLE_RATE)
     with ExitStack() as files:
         mix, master = (scratch(files.enter_context(tempfile.TemporaryFile(dir=folder)), total) for _ in range(2))
-        found = rendered_decks(timeline, options, decoder, separator(timeline, options, models_dir), mix, report)
+        decks = rendered_decks(timeline, options, decoder, separator(timeline, options, models_dir), mix, report)
+        found = ridden(decks, spans(timeline), mix)
         report("levelling", MASTERING[0])
         gain = mastered(mix, master, options)
         report("encoding", share(MASTERING, 0.4))
