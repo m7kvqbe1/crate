@@ -1,0 +1,143 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from crate_sort import cli
+from crate_sort.mix import outputs
+from crate_sort.mix.model import MixOptions, encode
+
+
+def options(argv: list[str]) -> MixOptions:
+    return cli.mix_options(cli.parser().parse_args(["mix", *argv]))
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        ([], MixOptions()),
+        (["--family", "Electro & Breaks", "--arc", "warm-up"], MixOptions(family="Electro & Breaks", arc="warm-up")),
+        (["--start", "octave", "one", "black", "water"], MixOptions(start="octave one black water")),
+        (["--start", "/music/Deep/a b.flac"], MixOptions(start="/music/Deep/a b.flac")),
+        (["--run", "Friday warm-up", "--save-run"], MixOptions(run="Friday warm-up", save_run=True)),
+        (
+            ["--family", "Techno", "--minutes", "30", "--arc", "rise", "--seed", "3", "--name", "Late one", "--plan-only", "--preview",
+             "--no-stems", "--loudness", "-12"],
+            MixOptions(family="Techno", minutes=30.0, arc="rise", seed=3, name="Late one", plan_only=True, preview=True, stems=False,
+                       loudness=-12.0),
+        ),
+    ],
+)
+def test_turns_mix_arguments_into_options(argv: list[str], expected: MixOptions) -> None:
+    assert options(argv) == expected
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--family", "Disco"],
+        ["--minutes", "0"],
+        ["--minutes", "-5"],
+        ["--minutes", "inf"],
+        ["--minutes", "nan"],
+        ["--minutes", "1e309"],
+        ["--arc", "sideways"],
+        ["--seed", "one"],
+        ["--seed", "-1"],
+        ["--start"],
+        ["--run", "Friday warm-up", "--start", "burnin", "dub"],
+    ],
+)
+def test_rejects_bad_mix_arguments(argv: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        options(argv)
+
+
+@pytest.mark.parametrize(
+    ("argv", "family", "limit"),
+    [(["prepare"], None, None), (["prepare", "--family", "Techno", "--limit", "40"], "Techno", 40)],
+)
+def test_parses_prepare_arguments(argv: list[str], family: str | None, limit: int | None) -> None:
+    parsed = cli.parser().parse_args(argv)
+    assert (parsed.family, parsed.limit) == (family, limit)
+
+
+def document(mix_id: str, name: str, created: str, verdict: str | None) -> outputs.Document:
+    check = {"index": 1, "alignment_ms": 1.2, "drift_ms": 0.4, "double_bass_beats": 3, "loudness_dev_lu": 0.6, "peak_dbtp": -1.1,
+             "beat_rms_ms": None, "verdict": verdict, "notes": ["two basslines for 3 beats"]}
+    return {
+        "id": mix_id,
+        "name": name,
+        "created": created,
+        "options": encode(MixOptions(family=name.split()[0])),
+        "seconds": 612.5,
+        "file": "mix.mp3" if verdict else None,
+        "tracks": [
+            {"index": 1, "path": "/music/a.flac", "artist": "Artist A", "title": "Opener", "key": "8A", "played_key": "8A", "shift": 0,
+             "bpm": 124.0, "tempo": 124.0, "stretch": 0.0, "enters": 0.0, "start": 0.0, "leaves": 330.0, "phase": "warm-up",
+             "energy": 0.3, "reason": "start"},
+            {"index": 2, "path": "/music/b.flac", "artist": "Artist B", "title": "Lifter", "key": "10A", "played_key": "9A",
+             "shift": -1, "bpm": 124.6, "tempo": 124.0, "stretch": -0.48, "enters": 299.0, "start": 314.5, "leaves": 612.5,
+             "phase": "build", "energy": 0.5, "reason": "+1 key, sound 0.86, lifts"},
+        ],
+        "transitions": [
+            {"index": 1, "kind": "blend", "label": "bass swap", "origin": 299.0, "swap": 314.5, "end": 330.0, "bars": 16,
+             "reasons": ["B's bass drops on the swap"], "check": check if verdict else None},
+        ],
+        "report": {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": -1.1, "transitions": [check], "verdict": verdict} if verdict else None,
+    }
+
+
+def test_lists_the_mixes_newest_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    made = {
+        "20261213-2100-house-journey": ("House journey", "2026-12-13T21:00:00", "fair"),
+        "20261215-0900-techno-rise": ("Techno rise", "2026-12-15T09:00:00", None),
+    }
+    for mix_id, (name, created, verdict) in made.items():
+        (tmp_path / "mixes" / mix_id).mkdir(parents=True)
+        (tmp_path / "mixes" / mix_id / "mix.json").write_text(json.dumps(document(mix_id, name, created, verdict)))
+    cli.main(["mixes"])
+    assert capsys.readouterr().out.splitlines() == [
+        "2026-12-15 09:00  Techno rise  ·  10 min, 2 tracks, plan only  [20261215-0900-techno-rise]",
+        "2026-12-13 21:00  House journey  ·  10 min, 2 tracks, fair  [20261213-2100-house-journey]",
+    ]
+
+
+def test_says_when_there_are_no_mixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    cli.main(["mixes"])
+    assert capsys.readouterr().out == "No mixes yet: make one with crate mix\n"
+
+
+@pytest.mark.parametrize(
+    ("verdict", "quality"),
+    [
+        (None, ["Planned only: no audio was rendered."]),
+        ("fair", ["QA fair: -14.0 LUFS, peak -1.1 dBTP", "  1. bass swap, 16 bars: fair · two basslines for 3 beats"]),
+    ],
+)
+def test_sums_up_a_finished_mix(verdict: str | None, quality: list[str]) -> None:
+    found = document("20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", verdict)
+    assert cli.mix_summary(found, Path("/mixes/20261213-2100-house-journey")).splitlines() == [
+        "House journey: 10 min, 2 tracks",
+        "",
+        "00:00  Artist A – Opener  (8A, 124.0 BPM)",
+        "       ↳ bass swap, 16 bars · B's bass drops on the swap",
+        "05:15  Artist B – Lifter  (10A → 9A, 124.6 → 124.0 BPM)",
+        "",
+        *quality,
+        "Saved in /mixes/20261213-2100-house-journey",
+    ]
+
+
+def test_prints_every_progress_report(capsys: pytest.CaptureFixture[str]) -> None:
+    for stage, share in [("analysing 1/3", 0.05), ("analysing 2/3", 0.1), ("levelling", 0.85), ("encoding", 0.9)]:
+        cli.print_progress(stage, share)
+    assert capsys.readouterr().out.splitlines() == ["   5%  analysing 1/3", "  10%  analysing 2/3", "  85%  levelling", "  90%  encoding"]
+
+
+def test_tallies_what_prepare_found() -> None:
+    assert cli.prepare_line({"ready": 104, "unsteady": 9, "too short": 5, "unanalysable": 2}) == (
+        "120 tracks: 104 ready, 9 unsteady, 5 too short, 2 unanalysable"
+    )

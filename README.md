@@ -27,6 +27,35 @@ Every step is incremental. After new downloads land, `uv run crate all` reruns e
 
 State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`).
 
+## Mixes
+
+`crate mix` makes an actual DJ mix from the library:
+
+- **Tracklist**: follows an energy arc through compatible keys and tempos. It never plays the same tune twice (other mixes, remixes and featured-artist credits of a tune count as the same tune) and keeps an artist from coming back too soon. If the crate runs out before the mix is long enough, the mix comes out shorter and `crate mix` says why; a start track that nothing can follow is refused.
+- **Beatmatching**: every track is time-stretched onto one master tempo that drifts gently from track to track, at most 6% from its own tempo. Where two neighbours' keys would clash, one is pitched a semitone up or down, like nudging a turntable's pitch; planned energy boosts are left alone. Where a record's own timing wanders, or a section was edited in a few milliseconds early or late, the stretch follows its kick phrase by phrase, so the kicks stay locked. Transitions start on phrase lines.
+- **Transitions**: picked per pair from each track's structure (intro, breakdowns, outro, where the bass and the vocals are). The options are bass-swap blends, long blends, drop swaps, filter sweeps, drum blends, echo outs and cuts. Where two vocals would clash, Demucs splits out the vocals so they hand over at the swap: the incoming vocal waits until the swap, and the outgoing vocal stops there.
+- **Levels**: each track is levelled on its main section and trimmed to match at the handover, then the whole mix is mastered to −14 LUFS with a −1 dBTP limiter.
+- **QA**: afterwards every transition is checked for kick alignment and drift (timed only where both tracks' kicks are playing, with drift read from the kick drum itself, so a percussion-only intro or hand-played congas don't read as a slipped beat), a deck mixed in well off the beat, two basslines at once (only where both tracks have one), level bumps or holes, and how steadily a beat tracker can follow the mix through the handover, and rated good, fair or poor.
+
+A mix lands in `~/.crate-sort/mixes/<date>-<name>/`:
+- `mix.mp3`, with chapter markers;
+- `mix.cue`;
+- `tracklist.txt`, with timestamps and transition notes;
+- `mix.json`.
+
+```sh
+uv run crate prepare                     # analyse a family ahead of time: beat grids, structure, vocals
+uv run crate mix                         # a 60-minute House journey
+uv run crate mix --family Techno --minutes 90 --arc rise
+uv run crate mix --start floorplan never grow old   # open with a particular track
+uv run crate mix --run "Sunday"          # mix a saved run in its own order
+uv run crate mix --plan-only             # just the tracklist and transitions
+uv run crate mix --preview               # quicker render with a lower-quality stretch
+uv run crate mixes                       # list finished mixes
+```
+
+The first mix downloads the Beat This! and Demucs models into `~/.crate-sort/models`. Analysis is cached, so later mixes only analyse new tracks.
+
 ## rekordbox
 
 1. Preferences → Advanced → Database → rekordbox xml → Imported Library: choose `~/.crate-sort/rekordbox.xml`.
