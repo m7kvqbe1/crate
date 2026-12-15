@@ -26,6 +26,7 @@ MAX_BPM = 160
 SPLIT_BAND_OVER = 150
 MIN_BAND = 30
 UNNAMEABLE_GENRES = ("Non-Music", "Children's")
+LIST_COMMA = re.compile(r",\s+(?:&\s+)?")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 SAME_RECORDING_SECONDS = 5
 SAME_RECORDING_SOUND = 0.94
@@ -246,7 +247,7 @@ def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes:
     summary = ", ".join(f"{name} {weights[strongest[name]] / weights[top[0]]:.0%}" for name in shown)
     return (
         f"{' · '.join(names)} · {low:.0f}–{high:.0f}",
-        folder.replace(", ", " & "),
+        LIST_COMMA.sub(" & ", folder),
         f"{len(group)} tracks, {mood}. Styles: {summary}",
     )
 

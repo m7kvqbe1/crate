@@ -135,6 +135,13 @@ def test_leaves_spoken_word_styles_out_of_names() -> None:
     assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House · 120–120"
 
 
+def test_files_crates_of_a_genre_with_commas_under_one_ampersand_each() -> None:
+    rng = np.random.default_rng(5)
+    classes = ["Folk, World, & Country---Indian Classical", "Electronic---Techno", "Jazz---Fusion", "Funk / Soul---Disco"]
+    folk = [make_track(f"/{n}.flac", 0, 140, rng) for n in range(12)]
+    assert cluster.vibe_playlists(folk, classes, [])[0]["folder"] == "Folk & World & Country"
+
+
 def test_lists_a_style_once_when_two_genres_share_its_name() -> None:
     rng = np.random.default_rng(4)
     classes = ["Electronic---Electro", "Electronic---Techno", "Hip Hop---Electro", "Jazz---Fusion"]
