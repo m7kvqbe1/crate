@@ -10,10 +10,15 @@ QA_RATE = 22050
 BEATS_PER_BAR = 4
 KICK_BLOCK_BEATS = 4 * BEATS_PER_BAR
 PHRASE_BARS = 8
+KILL_DB = -80.0
 FULL_DB = -3.0
 BREAKDOWN_DB = -6.0
 CLEAR_DOWNBEAT = 0.5
+OPEN_HIGHPASS = 20.0
+OPEN_LOWPASS = 20000.0
 
+Control = Literal["fader", "trim", "low", "mid", "high", "highpass", "lowpass", "echo", "vocal"]
+Curve = Literal["linear", "sine", "cosine", "log"]
 SectionKind = Literal["breakdown", "break", "bass_drop"]
 
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
@@ -109,6 +114,19 @@ class Analysis:
     structure: Structure
     lufs: float
     peak_db: float
+
+
+@dataclass(frozen=True)
+class Point:
+    beat: float
+    value: float
+    curve: Curve = "linear"
+
+
+@dataclass(frozen=True)
+class Lane:
+    control: Control
+    points: tuple[Point, ...]
 
 
 def encode(value: object) -> Json:
