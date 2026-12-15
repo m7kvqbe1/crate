@@ -333,7 +333,7 @@ BASS_OUTRO = replace(structure(192), low=(GROOVE_DB,) * 192)
         (structure(192), structure(), {}, {}, 0, ALL_KINDS - {"drop_swap"}),
         (structure(192, outro=0), structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend"}),
         (BASS_OUTRO, structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend"}),
-        (structure(192, breaks=BROKEN), structure(), {}, {}, 0, ALL_KINDS - {"long_blend"}),
+        (structure(192, breaks=BROKEN), structure(), {}, {}, 0, ALL_KINDS),
         (structure(192, breaks=((120, 128),)), structure(), {}, {}, 100, ALL_KINDS - {"drop_swap"}),
         (structure(192, breaks=((120, 128),)), structure(44, intro=8, outro=4), {}, {}, 0, STOP_KINDS),
     ],
@@ -478,6 +478,14 @@ def test_length_counts_the_bars_a_carries_the_bass_up_to_the_swap(kind: Kind, or
 @pytest.mark.parametrize(("previous", "carry"), [(None, 64), ("blend", 56)])
 def test_a_deck_carries_the_bass_for_its_slot_less_half_of_each_planned_overlap(previous: Kind | None, carry: int) -> None:
     assert transitions.carry_bars(deck(structure(), slot=72), previous is not None) == carry
+
+
+@pytest.mark.parametrize(
+    ("a_breaks", "b_breaks", "allowed"), [((), (), True), (((60, 64),), (), True), (((68, 72),), (), True), ((), ((20, 24),), False)]
+)
+def test_a_long_blend_needs_bs_bass_from_the_swap_but_not_as_after_it(a_breaks: Ranges, b_breaks: Ranges, allowed: bool) -> None:
+    a, b = deck(structure(192, breaks=a_breaks)), deck(structure(intro=16, breaks=b_breaks))
+    assert transitions.allowed(Candidate("long_blend", 48, 0, 32, 16), pair(a, b)) == allowed
 
 
 def test_unclear_downbeat_costs_one() -> None:
