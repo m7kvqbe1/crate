@@ -2,6 +2,7 @@ import contextlib
 import hashlib
 import json
 import re
+import signal
 import socket
 import socketserver
 import subprocess
@@ -593,6 +594,7 @@ def serve(config: Config, port: int, pipeline: Pipeline | None = None) -> None:
     steps = pipeline or Pipeline()
     running = server(config, port, jobs, steps)
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         running.serve_forever()
     except KeyboardInterrupt:

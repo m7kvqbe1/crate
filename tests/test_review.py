@@ -977,7 +977,7 @@ def review_server(home: Path) -> Iterator[subprocess.Popen[str]]:
             process.kill()
 
 
-@pytest.mark.parametrize("name", ["SIGINT"])
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
 def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, name: str) -> None:
     with review_server(tmp_path) as server:
         assert server.stdout is not None
