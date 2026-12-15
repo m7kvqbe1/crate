@@ -146,3 +146,37 @@ export type MixDocument = {
   transitions: Transition[];
   report: MixReport | null;
 };
+
+export type StepName = "scan" | "discogs" | "analyse" | "cluster" | "export";
+
+export type StepState = "waiting" | "running" | "done" | "failed" | "skipped" | "stopped";
+
+export type PipelineState = "idle" | "running" | "done" | "failed" | "stopped";
+
+export type PipelineStep = {
+  name: StepName;
+  label: string;
+  state: StepState;
+  share: number | null;
+  message: string | null;
+  summary: string | null;
+  started: string | null;
+  finished: string | null;
+};
+
+export type PipelineStatus = {
+  state: PipelineState;
+  steps: PipelineStep[];
+  log: string[];
+  error: string | null;
+};
+
+export type LibraryStatus = {
+  tracks: number;
+  releases: number;
+  releases_with_styles: number;
+  analysed: number;
+  analysis_errors: number;
+  playlists: boolean;
+  last_export: string | null;
+};

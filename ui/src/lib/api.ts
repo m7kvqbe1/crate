@@ -1,13 +1,16 @@
 import type {
   ClipLength,
   Library,
+  LibraryStatus,
   MixDocument,
   MixJob,
   MixOptions,
   MixSummary,
+  PipelineStatus,
   Playlist,
   Run,
   Settings,
+  StepName,
   Suggestion,
 } from "./types";
 
@@ -76,4 +79,8 @@ export const api = {
   mix: (id: string) => get<MixDocument>(`/api/mixes/${encodeURIComponent(id)}`),
   mixJob: () => get<MixJob>("/api/mixes/job"),
   startMix: (options: Partial<MixOptions>) => post<MixJob>("/api/mixes", options),
+  status: () => get<LibraryStatus>("/api/status"),
+  pipeline: () => get<PipelineStatus>("/api/pipeline"),
+  startPipeline: (steps: StepName[]) => post<PipelineStatus>("/api/pipeline", { steps }),
+  stopPipeline: () => post<PipelineStatus>("/api/pipeline/stop", {}),
 };

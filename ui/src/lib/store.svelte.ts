@@ -14,8 +14,8 @@ import {
 import { crateName } from "./format";
 import type { ClipLength, Library, Playlist, Run, Settings, Suggestion, Track } from "./types";
 
-export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes";
-export type ListTab = Exclude<Tab, "mixes">;
+export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library";
+export type ListTab = Exclude<Tab, "mixes" | "library">;
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
 
@@ -25,7 +25,12 @@ export const TABS: { id: Tab; label: string; hotkey: number }[] = [
   { id: "roles", label: "Roles", hotkey: 0 },
   { id: "runs", label: "Runs", hotkey: 1 },
   { id: "mixes", label: "Mixes", hotkey: 0 },
+  { id: "library", label: "Library", hotkey: 0 },
 ];
+
+function isListTab(tab: Tab): tab is ListTab {
+  return tab !== "mixes" && tab !== "library";
+}
 
 export const REBUILT: Partial<Record<ListTab, string>> = {
   tempo: "Tempo playlists are rebuilt from BPM, energy and key every time the pipeline runs.",
@@ -44,6 +49,7 @@ export type Dialog =
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
   | { kind: "make-mix" }
+  | { kind: "update-unsaved" }
   | { kind: "quit" };
 
 export type Next = {
@@ -96,7 +102,7 @@ export class Store {
   }
 
   get listTab(): ListTab | null {
-    return this.tab === "mixes" ? null : this.tab;
+    return isListTab(this.tab) ? this.tab : null;
   }
 
   get editable(): boolean {

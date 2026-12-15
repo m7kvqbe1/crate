@@ -1,6 +1,17 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { idleJob, library, mixDocument, mixSummaries, settings, suggestions } from "./fixtures";
+import type { StepName } from "../lib/types";
+import {
+  idleJob,
+  library,
+  libraryStatus,
+  mixDocument,
+  mixSummaries,
+  pipelineStatus,
+  pipelineStep,
+  settings,
+  suggestions,
+} from "./fixtures";
 
 export const handlers = [
   http.get("/api/library", () => HttpResponse.json(library())),
@@ -25,6 +36,16 @@ export const handlers = [
   http.post("/api/mixes", () =>
     HttpResponse.json(idleJob({ state: "running", stage: "planning" }), { status: 202 }),
   ),
+  http.get("/api/status", () => HttpResponse.json(libraryStatus())),
+  http.get("/api/pipeline", () => HttpResponse.json(pipelineStatus())),
+  http.post("/api/pipeline", async ({ request }) => {
+    const body = (await request.json()) as { steps: StepName[] };
+    return HttpResponse.json(
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+      { status: 202 },
+    );
+  }),
+  http.post("/api/pipeline/stop", () => HttpResponse.json(pipelineStatus({ state: "stopped" }))),
 ];
 
 export const server = setupServer(...handlers);

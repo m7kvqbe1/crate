@@ -2,8 +2,8 @@ import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
-import type { MixOptions, MixSummary, Playlist, Run } from "./lib/types";
-import { idleJob, mixDocument, mixSummaries } from "./test/fixtures";
+import type { MixOptions, MixSummary, Playlist, Run, StepName } from "./lib/types";
+import { idleJob, library, mixDocument, mixSummaries, pipelineStatus, pipelineStep } from "./test/fixtures";
 import { server } from "./test/server";
 
 type Saved = { vibes: Playlist[] };
@@ -367,6 +367,163 @@ group("mixes", () => {
       "aria-selected",
       "true",
     );
+  });
+});
+
+async function openLibrary() {
+  const user = await renderApp();
+  await user.keyboard("{Alt>}l{/Alt}");
+  await screen.findByText("3,412");
+  return user;
+}
+
+function facts(): Record<string, string> {
+  const terms = [...document.querySelectorAll(".facts dt")];
+  return Object.fromEntries(
+    terms.map((term) => [term.textContent ?? "", term.nextElementSibling?.textContent ?? ""]),
+  );
+}
+
+group("library", () => {
+  it("shows what's in the library", async () => {
+    await openLibrary();
+    expect(facts()).toEqual({
+      Tracks: "3,412",
+      Analysed: "3,390",
+      "Couldn't analyse": "22",
+      Releases: "1,850",
+      "With Discogs styles": "1,620",
+      Crates: "Built",
+      "rekordbox library": "15 Dec, 19:00",
+    });
+  });
+
+  it("updates the chosen steps, shows their progress and reloads the crates", async () => {
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    const user = await openLibrary();
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "running",
+            steps: [
+              pipelineStep("scan", { state: "running", share: 0.5, message: "Reading tags 120/240" }),
+              pipelineStep("analyse"),
+            ],
+            log: ["Scanning /music"],
+          }),
+        ),
+      ),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Discogs" }));
+    await user.click(screen.getByRole("checkbox", { name: "Cluster" }));
+    await user.click(screen.getByRole("checkbox", { name: "Export" }));
+    await user.click(screen.getByRole("checkbox", { name: "Cluster" }));
+    await user.click(screen.getByRole("button", { name: "Update the library" }));
+    expect(started).toEqual([{ steps: ["scan", "analyse", "cluster"] }]);
+    expect(await screen.findByText("Reading tags 120/240")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByRole("log", { name: "Output" })).toHaveTextContent("Scanning /music");
+    expect(screen.getByRole("checkbox", { name: "Scan" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled();
+    const grown = library();
+    grown.vibes = [
+      ...grown.vibes,
+      {
+        id: "vibe-9",
+        name: "Fresh · Disco · 120",
+        folder: "Fresh",
+        description: "1 tracks, mid energy",
+        tracks: ["/music/b.mp3"],
+      },
+    ];
+    server.use(
+      http.get("/api/library", () => HttpResponse.json(grown)),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [
+              pipelineStep("scan", { state: "done", summary: "Found 3,412 tracks" }),
+              pipelineStep("analyse", { state: "done", summary: "Analysed 12 tracks" }),
+              pipelineStep("cluster", { state: "done", summary: "Built 38 crates" }),
+            ],
+          }),
+        ),
+      ),
+    );
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Library updated"), {
+      timeout: 3000,
+    });
+    expect(screen.getByText("Built 38 crates")).toBeInTheDocument();
+    await user.keyboard("{Alt>}c{/Alt}");
+    expect(await within(list()).findByRole("option", { name: /Disco/ })).toBeInTheDocument();
+  });
+
+  it("offers to save crate changes before rebuilding the crates", async () => {
+    const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Tab}{F8}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Dissolve" })).getByRole("button", { name: "Dissolve" }),
+    );
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Update" });
+    expect(dialog).toHaveTextContent("You have unsaved changes to your crates.");
+    expect(started).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Save and update" }));
+    await waitFor(() => expect(started).toHaveLength(1));
+    expect(saved).toHaveLength(1);
+  });
+
+  it("stops an update", async () => {
+    const stopped = capture<object>("post", "/api/pipeline/stop", () => pipelineStatus({ state: "stopped" }));
+    const user = await openLibrary();
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "running",
+            steps: [pipelineStep("analyse", { state: "running", share: 0.1 })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await screen.findByText("10%");
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "stopped",
+            steps: [pipelineStep("analyse", { state: "stopped", share: 0.1 })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F8}");
+    expect(stopped).toEqual([{}]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Update stopped"));
+    expect(screen.getByRole("button", { name: "Update the library" })).toBeEnabled();
+  });
+
+  it("explains when the library is already being updated", async () => {
+    const busy = pipelineStatus({ state: "running", steps: [pipelineStep("scan", { state: "running" })] });
+    const user = await openLibrary();
+    server.use(
+      http.post("/api/pipeline", () => HttpResponse.json(busy, { status: 409 })),
+      http.get("/api/pipeline", () => HttpResponse.json(busy)),
+    );
+    await user.keyboard("u");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The library is already being updated.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled());
   });
 });
 

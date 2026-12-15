@@ -14,6 +14,8 @@ export type Action =
   | "delete"
   | "remove"
   | "save"
+  | "update"
+  | "stop"
   | "quit";
 
 export type FKey = { key: number; label: string; action: Action; enabled: boolean };
@@ -26,6 +28,7 @@ export type Context = {
   hasTrack: boolean;
   unsorted: boolean;
   desktop: boolean;
+  updating: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -103,12 +106,26 @@ const MIXES: (Slot | null)[] = [
   QUIT,
 ];
 
+const LIBRARY: (Slot | null)[] = [
+  HELP,
+  SETUP,
+  null,
+  null,
+  { label: "Update", action: "update", enabled: (context) => !context.updating },
+  null,
+  null,
+  { label: "Stop", action: "stop", enabled: (context) => context.updating },
+  null,
+  QUIT,
+];
+
 const LAYOUTS: Record<Tab, (pane: Pane) => (Slot | null)[]> = {
   crates: (pane) => CRATES[pane],
   tempo: () => READ_ONLY,
   roles: () => READ_ONLY,
   runs: (pane) => RUNS[pane],
   mixes: () => MIXES,
+  library: () => LIBRARY,
 };
 
 export function fkeys(context: Context): (FKey | null)[] {

@@ -36,6 +36,13 @@
         ["F9", "Save your changes"],
       ],
     ],
+    [
+      "Mixes and the library",
+      [
+        ["F5", "Make a mix, or update the library"],
+        ["F8", "Stop a library update"],
+      ],
+    ],
   ];
 
   const { onclose }: Props = $props();

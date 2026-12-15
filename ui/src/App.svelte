@@ -14,10 +14,12 @@
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
   import { keys, PRIORITY, type KeyMap } from "./lib/keys";
+  import { updater } from "./lib/pipeline.svelte";
   import { prefs } from "./lib/prefs.svelte";
   import { desktop, player, quitApp } from "./lib/session.svelte";
   import { store, TABS } from "./lib/store.svelte";
   import Deck from "./views/Deck.svelte";
+  import Library from "./views/Library.svelte";
   import Mixes from "./views/Mixes.svelte";
   import Playlists from "./views/Playlists.svelte";
 
@@ -31,6 +33,7 @@
       hasTrack: Boolean(store.cursorPath),
       unsorted: store.playlist?.id === UNSORTED,
       desktop: inDesktop,
+      updating: updater.running,
     }),
   );
   const status = $derived.by(() => {
@@ -108,7 +111,7 @@
   });
 
   $effect(() => {
-    if (store.tab === "mixes") {
+    if (!store.listTab) {
       store.next = null;
     }
   });
@@ -128,8 +131,10 @@
       {#key store.listTab}
         <Playlists tab={store.listTab} />
       {/key}
-    {:else}
+    {:else if store.tab === "mixes"}
       <Mixes />
+    {:else}
+      <Library />
     {/if}
   </main>
   <div inert={dialog !== null}>
@@ -222,6 +227,20 @@
   />
 {:else if dialog?.kind === "make-mix"}
   <MakeMixDialog onclose={close} />
+{:else if dialog?.kind === "update-unsaved"}
+  <ConfirmDialog
+    title="Update"
+    message="You have unsaved changes to your crates. Save them first so the update keeps them?"
+    confirm=" Save and update "
+    onconfirm={async () => {
+      close();
+      await store.save();
+      if (!store.dirty) {
+        void updater.start();
+      }
+    }}
+    onclose={close}
+  />
 {:else if dialog?.kind === "quit"}
   <ConfirmDialog
     title="Quit"

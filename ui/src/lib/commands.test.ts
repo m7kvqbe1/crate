@@ -10,6 +10,7 @@ function context(overrides: Partial<Context> = {}): Context {
     hasTrack: true,
     unsorted: false,
     desktop: true,
+    updating: false,
     ...overrides,
   };
 }
@@ -41,6 +42,11 @@ it.each([
     ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Delete", "", "10Quit"],
   ],
   [context({ tab: "mixes", desktop: false }), ["1Help", "2Setup", "", "", "5Mix", "", "", "", "", "10Quit-"]],
+  [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "", "10Quit"]],
+  [
+    context({ tab: "library", updating: true }),
+    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "", "10Quit"],
+  ],
 ])("lays out the function keys for %j", (given, expected) => {
   expect(labels(fkeys(given))).toEqual(expected);
 });

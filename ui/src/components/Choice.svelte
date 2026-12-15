@@ -5,18 +5,20 @@
     kind: "radio" | "check";
     onchange: () => void;
     name?: string;
+    disabled?: boolean;
   };
 
-  const { label, checked, kind, onchange, name }: Props = $props();
+  const { label, checked, kind, onchange, name, disabled = false }: Props = $props();
   const mark = $derived(kind === "radio" ? `(${checked ? "•" : " "})` : `[${checked ? "X" : " "}]`);
 </script>
 
-<label class="opt" class:on={checked}>
+<label class="opt" class:on={checked} class:disabled>
   <input
     class="visually-hidden"
     type={kind === "radio" ? "radio" : "checkbox"}
     {name}
     {checked}
+    {disabled}
     onchange={() => onchange()}
   />
   <span aria-hidden="true">{mark}</span>
@@ -39,5 +41,11 @@
 
   .opt.on {
     color: var(--white);
+  }
+
+  .opt.disabled {
+    cursor: default;
+    background: none;
+    color: var(--dgrey);
   }
 </style>

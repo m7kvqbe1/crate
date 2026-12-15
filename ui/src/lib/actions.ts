@@ -1,6 +1,7 @@
 import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
 import { mixes } from "./mixes.svelte";
+import { updater } from "./pipeline.svelte";
 import { player, quitApp } from "./session.svelte";
 import { store } from "./store.svelte";
 
@@ -22,6 +23,17 @@ async function mixFromRun(): Promise<void> {
   }
   store.setTab("mixes");
   await mixes.start({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
+}
+
+function update(): void {
+  if (updater.running) {
+    return;
+  }
+  if (store.dirty && updater.rebuildsCrates) {
+    store.dialog = { kind: "update-unsaved" };
+    return;
+  }
+  void updater.start();
 }
 
 function crateId(): string | null {
@@ -85,6 +97,8 @@ const COMMANDS: Record<Command, () => void> = {
       void store.save();
     }
   },
+  update,
+  stop: () => void updater.stop(),
   quit: () => {
     if (store.dirty) {
       store.dialog = { kind: "quit" };

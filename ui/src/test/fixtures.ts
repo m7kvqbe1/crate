@@ -1,10 +1,14 @@
 import type {
   Library,
+  LibraryStatus,
   MixDocument,
   MixJob,
   MixSummary,
+  PipelineStatus,
+  PipelineStep,
   Playlist,
   Settings,
+  StepName,
   Suggestion,
   Track,
 } from "../lib/types";
@@ -219,4 +223,43 @@ export function mixDocument(): MixDocument {
     ],
     report: { seconds: 480, lufs: -14.16, peak_dbtp: -0.93, transitions: [], verdict: "fair" },
   };
+}
+
+const STEP_LABELS: Record<StepName, string> = {
+  scan: "Scan",
+  discogs: "Discogs",
+  analyse: "Analyse",
+  cluster: "Cluster",
+  export: "Export",
+};
+
+export function libraryStatus(overrides: Partial<LibraryStatus> = {}): LibraryStatus {
+  return {
+    tracks: 3412,
+    releases: 1850,
+    releases_with_styles: 1620,
+    analysed: 3390,
+    analysis_errors: 22,
+    playlists: true,
+    last_export: "2026-12-15T19:00:00",
+    ...overrides,
+  };
+}
+
+export function pipelineStep(name: StepName, overrides: Partial<PipelineStep> = {}): PipelineStep {
+  return {
+    name,
+    label: STEP_LABELS[name],
+    state: "waiting",
+    share: null,
+    message: null,
+    summary: null,
+    started: null,
+    finished: null,
+    ...overrides,
+  };
+}
+
+export function pipelineStatus(overrides: Partial<PipelineStatus> = {}): PipelineStatus {
+  return { state: "idle", steps: [], log: [], error: null, ...overrides };
 }
