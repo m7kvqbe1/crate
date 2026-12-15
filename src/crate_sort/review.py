@@ -1,12 +1,10 @@
 import contextlib
 import hashlib
 import json
-import os
 import re
 import socket
 import socketserver
 import subprocess
-import tempfile
 import threading
 import traceback
 import types
@@ -26,6 +24,7 @@ from crate_sort import cluster, db, roles, runs, settings, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
+from crate_sort.files import staged
 from crate_sort.mix.model import Json, MixOptions, decode, encode
 from crate_sort.settings import DEFAULT_LENGTH, LENGTHS, Length
 
@@ -143,18 +142,13 @@ def window(duration: float, length: Length) -> list[str]:
 
 
 def transcode(path: str, duration: float, target: Path, length: Length) -> None:
-    handle, staged = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".mp3")
-    os.close(handle)
-    try:
+    with staged(target, ".mp3") as temp:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", *window(duration, length), "-i", path,
-             "-vn", "-ac", "2", "-b:a", "160k", "-f", "mp3", staged],
+             "-vn", "-ac", "2", "-b:a", "160k", "-f", "mp3", str(temp)],
             check=True,
             timeout=TRANSCODE_SECONDS if length != "full" else max(TRANSCODE_SECONDS, duration),
         )
-        os.replace(staged, target)
-    finally:
-        Path(staged).unlink(missing_ok=True)
 
 
 def snippet(config: Config, path: str, duration: float, length: Length = DEFAULT_LENGTH) -> Path:
