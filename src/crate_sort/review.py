@@ -28,8 +28,11 @@ from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, decode, encode
 
-SNIPPET_SECONDS = 30
 SNIPPET_START = 0.35
+CLIP_LENGTHS = (15, 30, 60, 120)
+DEFAULT_LENGTH = 30
+TRANSCODE_SECONDS = 60
+BROWSER_TYPES = {".mp3": "audio/mpeg", ".flac": "audio/flac", ".wav": "audio/wav"}
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
 FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found", HTTPStatus.FORBIDDEN: "wrong host"}
@@ -48,6 +51,8 @@ OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "seed": (lambda value: isinstance(value, int) and value >= 0, "seed must be 0 or more"),
 }
 
+Length = int | Literal["full"]
+LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
 JobState = Literal["idle", "running", "done", "failed"]
 Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
@@ -100,29 +105,42 @@ def save(config: Config, vibes: list[Playlist]) -> int:
     return len(curated)
 
 
-def transcode(path: str, duration: float, target: Path) -> None:
-    start = max(duration * SNIPPET_START, 0) if duration > SNIPPET_SECONDS * 2 else 0
+def window(duration: float, length: Length) -> list[str]:
+    if length == "full":
+        return []
+    start = max(duration * SNIPPET_START, 0) if duration > length * 2 else 0
+    return ["-ss", f"{start:.1f}", "-t", str(length)]
+
+
+def transcode(path: str, duration: float, target: Path, length: Length) -> None:
     handle, staged = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".mp3")
     os.close(handle)
     try:
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.1f}", "-t", str(SNIPPET_SECONDS), "-i", path,
+            ["ffmpeg", "-v", "error", "-y", *window(duration, length), "-i", path,
              "-vn", "-ac", "2", "-b:a", "160k", "-f", "mp3", staged],
             check=True,
-            timeout=60,
+            timeout=TRANSCODE_SECONDS if length != "full" else max(TRANSCODE_SECONDS, duration),
         )
         os.replace(staged, target)
     finally:
         Path(staged).unlink(missing_ok=True)
 
 
-def snippet(config: Config, path: str, duration: float) -> Path:
+def snippet(config: Config, path: str, duration: float, length: Length = DEFAULT_LENGTH) -> Path:
     config.snippets_dir.mkdir(parents=True, exist_ok=True)
     stat = Path(path).stat()
-    target = config.snippets_dir / f"{hashlib.sha1(f'{path}:{stat.st_mtime}'.encode()).hexdigest()}.mp3"
+    target = config.snippets_dir / f"{hashlib.sha1(f'{path}:{stat.st_mtime}:{length}'.encode()).hexdigest()}.mp3"
     if not target.exists():
-        transcode(path, duration, target)
+        transcode(path, duration, target, length)
     return target
+
+
+def playable(config: Config, path: str, duration: float, length: Length) -> tuple[Path, str]:
+    native = BROWSER_TYPES.get(Path(path).suffix.lower())
+    if length == "full" and native:
+        return Path(path), native
+    return snippet(config, path, duration, length), "audio/mpeg"
 
 
 def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
@@ -327,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
             "/api/library": lambda: self.send_json(library(self.config)),
-            "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
+            "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query, keep_blank_values=True)),
             "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
             "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
@@ -346,7 +364,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json({"path": path, "suggestions": suggest.suggestions(library, path)})
 
-    def send_snippet(self, path: str) -> None:
+    def send_snippet(self, query: dict[str, list[str]]) -> None:
+        path = query.get("path", [""])[0]
+        length = LENGTHS.get(query.get("length", [str(DEFAULT_LENGTH)])[0])
+        if length is None:
+            self.send_json({"error": f"length must be one of {', '.join(LENGTHS)}"}, HTTPStatus.BAD_REQUEST)
+            return
         row = db.connect(self.config.database_path).execute(
             "SELECT a.duration FROM tracks t JOIN analysis a ON a.path = t.path WHERE t.path = ?", (path,)
         ).fetchone()
@@ -354,11 +377,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
             return
         try:
-            target = snippet(self.config, path, row["duration"] or 0)
+            target, content_type = playable(self.config, path, row["duration"] or 0, length)
         except (subprocess.SubprocessError, OSError) as error:
             self.send_json({"error": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
-        self.send_file(target, "audio/mpeg")
+        self.send_file(target, content_type)
 
     def send_document(self, mix_id: str) -> None:
         found = locate(self.config.mixes_dir, mix_id, "mix.json")

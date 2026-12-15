@@ -312,6 +312,59 @@ def test_still_serves_snippets_with_byte_ranges(tmp_path: Path) -> None:
     assert (status, headers["content-range"], headers["content-type"], len(body), missing) == (206, f"bytes 0-9/{size}", "audio/mpeg", 10, 404)
 
 
+def listed_tune(config: Config, name: str, seconds: float = 3.0) -> Path:
+    source = config.home / name
+    wavfile.write(source, 44100, (0.3 * np.sin(np.arange(int(seconds * 44100)) * 2 * np.pi * 220 / 44100)).astype(np.float32))
+    connection = db.connect(config.database_path)
+    connection.execute("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 1, 0, 'r')", (str(source), str(config.home)))
+    connection.execute("INSERT INTO analysis (path, mtime, duration) VALUES (?, 0, ?)", (str(source), seconds))
+    connection.commit()
+    return source
+
+
+@pytest.mark.parametrize(
+    ("duration", "length", "window"),
+    [
+        (300.0, 30, ["-ss", "105.0", "-t", "30"]),
+        (300.0, 120, ["-ss", "105.0", "-t", "120"]),
+        (200.0, 120, ["-ss", "0.0", "-t", "120"]),
+        (300.0, "full", []),
+    ],
+)
+def test_cuts_clips_of_the_chosen_length(duration: float, length: review.Length, window: list[str]) -> None:
+    assert review.window(duration, length) == window
+
+
+def test_keeps_each_clip_length_apart_in_the_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = tmp_path / "tune.flac"
+    source.write_bytes(b"audio")
+    monkeypatch.setattr(review.subprocess, "run", lambda command, **_: Path(command[-1]).write_bytes(" ".join(command).encode()))
+    clips = {length: review.snippet(config, str(source), 300.0, length) for length in (30, 60, "full")}
+    assert len(set(clips.values())) == 3
+    assert [b"-t 60" in clip.read_bytes() for clip in clips.values()] == [False, True, False]
+
+
+@pytest.mark.parametrize(("name", "content_type", "cached"), [("tune.wav", "audio/wav", 0), ("tune.aiff", "audio/mpeg", 1)])
+def test_plays_whole_tracks_from_disk_when_the_browser_can(tmp_path: Path, name: str, content_type: str, cached: int) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = listed_tune(config, name, 70.0)
+    with serving(config, review.Jobs(unused)) as port:
+        status, headers, body = request(port, f"/snippet?path={urllib.parse.quote(str(source))}&length=full")
+    played = list(config.snippets_dir.glob("*.mp3")) if config.snippets_dir.exists() else []
+    assert (status, headers["content-type"], len(played)) == (200, content_type, cached)
+    assert body == (source.read_bytes() if cached == 0 else played[0].read_bytes())
+
+
+@pytest.mark.parametrize("length", ["45", "forever", ""])
+def test_refuses_clip_lengths_it_does_not_offer(tmp_path: Path, length: str) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = listed_tune(config, "tune.wav")
+    with serving(config, review.Jobs(unused)) as port:
+        status, _, answer = request(port, f"/snippet?path={urllib.parse.quote(str(source))}&length={length}")
+    assert (status, json.loads(answer)) == (400, {"error": "length must be one of 15, 30, 60, 120, full"})
+
+
 def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
