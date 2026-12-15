@@ -1,0 +1,157 @@
+<script lang="ts">
+  import Button from "../components/Button.svelte";
+  import Window from "../components/Window.svelte";
+  import { run } from "../lib/actions";
+  import { keys, PRIORITY } from "../lib/keys";
+  import { updater } from "../lib/pipeline.svelte";
+  import { sources } from "../lib/sources.svelte";
+  import { store } from "../lib/store.svelte";
+  import SourcesPanel from "./SourcesPanel.svelte";
+  import UpdatePanel from "./UpdatePanel.svelte";
+
+  const status = $derived(sources.status);
+  const hasMusic = $derived(Boolean(status?.roots.some((root) => root.exists)));
+  const modelsReady = $derived(Boolean(status?.models.ready));
+  const built = $derived(updater.status.state === "done");
+  const waitingFor = $derived(
+    [hasMusic ? "" : "a music folder that exists", modelsReady ? "" : "the analysis models"].filter(Boolean),
+  );
+
+  function finish(): void {
+    sources.welcome = false;
+    store.setTab("crates");
+    void sources.load();
+  }
+
+  function build(): void {
+    updater.chooseAll();
+    run("update");
+  }
+
+  $effect(() => {
+    void updater.boot();
+  });
+
+  $effect(() =>
+    keys.push(
+      () => ({
+        b: () => {
+          if (hasMusic && modelsReady && !updater.running) {
+            build();
+          }
+        },
+        ...(built ? { o: finish } : {}),
+      }),
+      PRIORITY.view,
+    ),
+  );
+</script>
+
+<div class="welcome">
+  <Window title="Welcome to Crate Sort" focused>
+    <div class="scroll body">
+      <p class="intro">
+        Crate Sort listens to your music and sorts it into crates you can browse, audition, mix and take to
+        rekordbox. Three things to set up, then it builds your crates.
+      </p>
+      <SourcesPanel numbered width={48} />
+      <section aria-labelledby="build-label">
+        <div class="label" id="build-label">4. Build your crates</div>
+        <p class="hint">
+          The first build analyses every track, so it can take a while. Later updates only look at what's new.
+        </p>
+        {#if waitingFor.length && !built}
+          <p class="waiting">Waiting for {waitingFor.join(" and ")}.</p>
+        {/if}
+        <div class="panel">
+          <UpdatePanel
+            choosable={false}
+            start="&Build my crates"
+            ready={hasMusic && modelsReady}
+            onstart={build}
+          />
+        </div>
+        {#if built}
+          <p class="done" role="status">Your crates are ready.</p>
+          <div class="buttons">
+            <Button label="&Open my crates" primary onclick={finish} />
+          </div>
+        {/if}
+      </section>
+    </div>
+    <div class="skip">
+      <button type="button" class="link" onclick={finish}>Skip setup for now</button>
+    </div>
+  </Window>
+</div>
+
+<style>
+  .welcome {
+    display: grid;
+    justify-items: center;
+    padding: 12px 6px 0;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .welcome > :global(.win) {
+    width: min(100%, 96ch);
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 1ch;
+  }
+
+  .intro {
+    margin: 8px 0 16px;
+    color: var(--white);
+  }
+
+  .label {
+    color: var(--yellow);
+  }
+
+  .hint {
+    color: var(--cyan);
+    margin: 0 0 8px;
+    padding-left: 2ch;
+  }
+
+  .waiting {
+    color: var(--yellow);
+    margin: 0 0 8px;
+    padding-left: 2ch;
+  }
+
+  .panel {
+    padding-left: 2ch;
+  }
+
+  .done {
+    color: var(--lgreen);
+    margin: 0;
+    padding-left: 2ch;
+  }
+
+  .buttons {
+    padding: 8px 0 0 2ch;
+  }
+
+  .skip {
+    text-align: right;
+    padding-top: 8px;
+  }
+
+  .link {
+    color: var(--lcyan);
+    text-decoration: underline;
+  }
+
+  .link:hover,
+  .link:focus-visible {
+    color: var(--white);
+  }
+</style>

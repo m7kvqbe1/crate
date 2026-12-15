@@ -180,3 +180,28 @@ export type LibraryStatus = {
   playlists: boolean;
   last_export: string | null;
 };
+
+export type MusicFolder = { path: string; exists: boolean; tracks: number };
+
+export type ModelFile = { name: string; present: boolean; bytes: number | null };
+
+export type Download = {
+  state: JobState;
+  done: number;
+  total: number;
+  current: string | null;
+  error: string | null;
+};
+
+export type SetupStatus = {
+  roots: MusicFolder[];
+  using_defaults: boolean;
+  discogs: { configured: boolean; masked: string | null };
+  models: { ready: boolean; files: ModelFile[]; job: Download };
+  library: { tracks: number; analysed: number; playlists: boolean };
+  first_run: boolean;
+};
+
+export type TokenSaved = SetupStatus & { warning?: string };
+
+export type PickedFolder = { path: string } | { cancelled: true };

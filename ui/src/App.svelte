@@ -15,12 +15,14 @@
   import { crateName } from "./lib/format";
   import { keys, PRIORITY, type KeyMap } from "./lib/keys";
   import { updater } from "./lib/pipeline.svelte";
+  import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
   import { desktop, player, quitApp } from "./lib/session.svelte";
-  import { store, TABS } from "./lib/store.svelte";
+  import { store, TABS, type Tab } from "./lib/store.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
   import Mixes from "./views/Mixes.svelte";
+  import Welcome from "./views/Welcome.svelte";
   import Playlists from "./views/Playlists.svelte";
 
   const inDesktop = desktop();
@@ -34,6 +36,7 @@
       unsorted: store.playlist?.id === UNSORTED,
       desktop: inDesktop,
       updating: updater.running,
+      welcome: sources.welcome,
     }),
   );
   const status = $derived.by(() => {
@@ -59,6 +62,11 @@
     dialog?.kind === "delete-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
   );
 
+  function selectTab(tab: Tab): void {
+    sources.welcome = false;
+    store.setTab(tab);
+  }
+
   function close(): void {
     store.dialog = null;
   }
@@ -74,7 +82,7 @@
       functionKeys.flatMap((key) => (key ? [[`F${key.key}`, () => press(key)]] : [])),
     );
     const tabMap = Object.fromEntries(
-      TABS.map((tab) => [`Alt+${tab.label[tab.hotkey]?.toUpperCase()}`, () => store.setTab(tab.id)]),
+      TABS.map((tab) => [`Alt+${tab.label[tab.hotkey]?.toUpperCase()}`, () => selectTab(tab.id)]),
     );
     return {
       ...functionMap,
@@ -89,6 +97,7 @@
 
   $effect(() => {
     void store.load();
+    void sources.load();
     const remove = keys.push(appKeys, PRIORITY.app);
     const listen = (event: KeyboardEvent) => keys.handle(event);
     const guard = (event: BeforeUnloadEvent) => {
@@ -118,9 +127,11 @@
 </script>
 
 <div class="screen">
-  <MenuBar tab={store.tab} onselect={(tab) => store.setTab(tab)} {status} />
+  <MenuBar tab={store.tab} onselect={selectTab} {status} />
   <main class="desk" inert={dialog !== null}>
-    {#if store.loadError}
+    {#if sources.welcome}
+      <Welcome />
+    {:else if store.loadError}
       <div class="problem" role="alert">
         <p>{store.loadError}</p>
         <button type="button" class="btn" onclick={() => void store.load()}>Try again</button>

@@ -10,6 +10,7 @@ import {
   pipelineStatus,
   pipelineStep,
   settings,
+  setupStatus,
   suggestions,
 } from "./fixtures";
 
@@ -46,6 +47,7 @@ export const handlers = [
     );
   }),
   http.post("/api/pipeline/stop", () => HttpResponse.json(pipelineStatus({ state: "stopped" }))),
+  http.get("/api/setup", () => HttpResponse.json(setupStatus())),
 ];
 
 export const server = setupServer(...handlers);

@@ -41,6 +41,8 @@
       [
         ["F5", "Make a mix, or update the library"],
         ["F8", "Stop a library update"],
+        ["A", "Add a music folder (Library tab)"],
+        ["D", "Download the analysis models"],
       ],
     ],
   ];

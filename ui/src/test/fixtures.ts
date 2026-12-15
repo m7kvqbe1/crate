@@ -8,6 +8,7 @@ import type {
   PipelineStep,
   Playlist,
   Settings,
+  SetupStatus,
   StepName,
   Suggestion,
   Track,
@@ -262,4 +263,23 @@ export function pipelineStep(name: StepName, overrides: Partial<PipelineStep> = 
 
 export function pipelineStatus(overrides: Partial<PipelineStatus> = {}): PipelineStatus {
   return { state: "idle", steps: [], log: [], error: null, ...overrides };
+}
+
+export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
+  return {
+    roots: [{ path: "/Users/dj/Music/Tunes", exists: true, tracks: 3104 }],
+    using_defaults: false,
+    discogs: { configured: true, masked: "••••a1b2" },
+    models: {
+      ready: true,
+      files: [
+        { name: "discogs-effnet-bsdynamic-1.onnx", present: true, bytes: 18_000_000 },
+        { name: "discogs-effnet-bsdynamic-1.json", present: true, bytes: 9_000 },
+      ],
+      job: { state: "idle", done: 0, total: 0, current: null, error: null },
+    },
+    library: { tracks: 3412, analysed: 3390, playlists: true },
+    first_run: false,
+    ...overrides,
+  };
 }

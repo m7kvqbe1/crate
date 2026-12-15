@@ -84,6 +84,10 @@ export class Updater {
     return STEPS.map((step) => step.name).filter((name) => this.chosen[name]);
   }
 
+  chooseAll(): void {
+    this.chosen = { scan: true, discogs: true, analyse: true, cluster: true, export: true };
+  }
+
   get rebuildsCrates(): boolean {
     return this.chosen.cluster;
   }

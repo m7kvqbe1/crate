@@ -6,12 +6,15 @@ import type {
   MixJob,
   MixOptions,
   MixSummary,
+  PickedFolder,
   PipelineStatus,
   Playlist,
   Run,
   Settings,
+  SetupStatus,
   StepName,
   Suggestion,
+  TokenSaved,
 } from "./types";
 
 export class ApiError extends Error {
@@ -83,4 +86,10 @@ export const api = {
   pipeline: () => get<PipelineStatus>("/api/pipeline"),
   startPipeline: (steps: StepName[]) => post<PipelineStatus>("/api/pipeline", { steps }),
   stopPipeline: () => post<PipelineStatus>("/api/pipeline/stop", {}),
+  setup: () => get<SetupStatus>("/api/setup"),
+  saveRoots: (roots: string[] | null) => post<SetupStatus>("/api/setup/roots", { roots }),
+  saveToken: (token: string) => post<TokenSaved>("/api/setup/discogs", { token }),
+  downloadModels: () => post<SetupStatus>("/api/setup/models", {}),
+  pickFolder: () => post<PickedFolder>("/api/pick-folder", {}),
+  reveal: (path: string) => post<{ revealed: string }>("/api/reveal", { path }),
 };

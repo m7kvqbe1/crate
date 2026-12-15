@@ -29,6 +29,7 @@ export type Context = {
   unsorted: boolean;
   desktop: boolean;
   updating: boolean;
+  welcome: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -128,8 +129,11 @@ const LAYOUTS: Record<Tab, (pane: Pane) => (Slot | null)[]> = {
   library: () => LIBRARY,
 };
 
+const WELCOME: (Slot | null)[] = [HELP, SETUP, null, null, null, null, null, null, null, QUIT];
+
 export function fkeys(context: Context): (FKey | null)[] {
-  return LAYOUTS[context.tab](context.pane).map((slot, index) =>
+  const layout = context.welcome ? WELCOME : LAYOUTS[context.tab](context.pane);
+  return layout.map((slot, index) =>
     slot
       ? { key: index + 1, label: slot.label, action: slot.action, enabled: slot.enabled?.(context) ?? true }
       : null,

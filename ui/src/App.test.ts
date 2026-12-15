@@ -3,7 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
 import type { MixOptions, MixSummary, Playlist, Run, StepName } from "./lib/types";
-import { idleJob, library, mixDocument, mixSummaries, pipelineStatus, pipelineStep } from "./test/fixtures";
+import {
+  idleJob,
+  library,
+  mixDocument,
+  mixSummaries,
+  pipelineStatus,
+  pipelineStep,
+  setupStatus,
+} from "./test/fixtures";
 import { server } from "./test/server";
 
 type Saved = { vibes: Playlist[] };
@@ -524,6 +532,119 @@ group("library", () => {
     await user.keyboard("u");
     expect(await screen.findByRole("alert")).toHaveTextContent("The library is already being updated.");
     await waitFor(() => expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled());
+  });
+});
+
+group("first run", () => {
+  const unready = setupStatus({
+    first_run: true,
+    using_defaults: true,
+    library: { tracks: 0, analysed: 0, playlists: false },
+    models: {
+      ready: false,
+      files: [{ name: "discogs-effnet-bsdynamic-1.onnx", present: false, bytes: null }],
+      job: { state: "idle", done: 0, total: 0, current: null, error: null },
+    },
+  });
+
+  it("welcomes a first run, fetches the models and builds the crates", async () => {
+    server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
+    const user = await mountApp();
+    await screen.findByRole("region", { name: "Welcome to Crate Sort" });
+    expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
+    const downloading = {
+      ...unready,
+      models: {
+        ...unready.models,
+        job: {
+          state: "running" as const,
+          done: 0,
+          total: 1,
+          current: "discogs-effnet-bsdynamic-1",
+          error: null,
+        },
+      },
+    };
+    server.use(
+      http.post("/api/setup/models", () => HttpResponse.json(downloading, { status: 202 })),
+      http.get("/api/setup", () => HttpResponse.json({ ...unready, models: setupStatus().models })),
+    );
+    await user.keyboard("d");
+    expect(await screen.findByText("Downloading 1 of 1: discogs-effnet-bsdynamic-1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download the models" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Ready", {}, { timeout: 3000 })).toBeInTheDocument();
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Build my crates" }));
+    expect(await screen.findByText("Your crates are ready.", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(started).toEqual([{ steps: ["scan", "discogs", "analyse", "cluster", "export"] }]);
+    await user.click(screen.getByRole("button", { name: "Open my crates" }));
+    expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
+  });
+
+  it("lets you skip the setup", async () => {
+    server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
+    const user = await mountApp();
+    await user.click(await screen.findByRole("button", { name: "Skip setup for now" }));
+    expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
+  });
+
+  it("goes straight to the crates once the library is set up", async () => {
+    await renderApp();
+    expect(screen.queryByRole("region", { name: "Welcome to Crate Sort" })).not.toBeInTheDocument();
+  });
+});
+
+group("music sources", () => {
+  it("adds a music folder with the folder chooser", async () => {
+    const saved = capture<{ roots: string[] }>("post", "/api/setup/roots", (body) =>
+      setupStatus({ roots: body.roots.map((path) => ({ path, exists: true, tracks: 0 })) }),
+    );
+    server.use(http.post("/api/pick-folder", () => HttpResponse.json({ path: "/Volumes/Records/Music" })));
+    const user = await openLibrary();
+    expect(screen.getByRole("button", { name: "Stop using /Users/dj/Music/Tunes" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Add a folder…" }));
+    expect(await screen.findByText("/Volumes/Records/Music")).toBeInTheDocument();
+    expect(saved).toEqual([{ roots: ["/Users/dj/Music/Tunes", "/Volumes/Records/Music"] }]);
+    expect(screen.getByRole("button", { name: "Stop using /Users/dj/Music/Tunes" })).toBeEnabled();
+  });
+
+  it("keeps the folders as they were when the chooser is cancelled", async () => {
+    const saved = capture<{ roots: string[] }>("post", "/api/setup/roots", () => setupStatus());
+    server.use(http.post("/api/pick-folder", () => HttpResponse.json({ cancelled: true })));
+    const user = await openLibrary();
+    await user.click(screen.getByRole("button", { name: "Add a folder…" }));
+    expect(await screen.findByRole("button", { name: "Add a folder…" })).toBeEnabled();
+    expect(saved).toEqual([]);
+  });
+
+  it("explains a Discogs token that Discogs turns down", async () => {
+    server.use(
+      http.post("/api/setup/discogs", () =>
+        HttpResponse.json({ error: "Discogs didn't accept that token" }, { status: 400 }),
+      ),
+    );
+    const user = await openLibrary();
+    expect(screen.getByText("Token ••••a1b2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.type(screen.getByLabelText("Discogs token"), "abc123{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Discogs didn't accept that token");
+    server.use(http.post("/api/setup/discogs", () => HttpResponse.json(setupStatus())));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Discogs accepted the token.")).toHaveAttribute("role", "status");
+    expect(screen.queryByLabelText("Discogs token")).not.toBeInTheDocument();
   });
 });
 
