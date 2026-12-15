@@ -159,7 +159,7 @@ def features(tracks: list[Track], classes: list[str]) -> np.ndarray:
 
 
 def energies(tracks: list[Track]) -> np.ndarray:
-    measures = np.array([[track.rms_db, track.danceability, track.onset_rate] for track in tracks])
+    measures = np.array([[track.rms_db, track.danceability, track.onset_rate] for track in tracks], dtype=float).reshape(-1, 3)
     ranks = measures.argsort(axis=0).argsort(axis=0) / max(len(tracks) - 1, 1)
     return ranks.mean(axis=1)
 

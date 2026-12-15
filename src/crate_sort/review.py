@@ -82,8 +82,6 @@ Runner = Callable[[Config, MixOptions, Progress], Path]
 
 
 def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
-    if not tracks:
-        return {}
     energy = cluster.energies(tracks)
     return {
         track.path: {

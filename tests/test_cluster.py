@@ -119,6 +119,10 @@ def test_orders_mix_playlists_by_camelot_key() -> None:
     assert cluster.mix_playlists(keyed)[0]["tracks"] == ["/1A.flac", "/1B.flac", "/8A.flac", "/9A.flac", "/None.flac"]
 
 
+def test_ranks_no_energies_for_no_tracks() -> None:
+    assert cluster.energies([]).shape == (0,)
+
+
 def test_numbers_duplicate_names() -> None:
     playlists = [{"folder": "House", "name": "Deep"}, {"folder": "House", "name": "Deep"}, {"folder": "Techno", "name": "Deep"}]
     assert [p["name"] for p in cluster.unique_names(playlists)] == ["Deep (1)", "Deep (2)", "Deep"]
