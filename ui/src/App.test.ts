@@ -813,6 +813,22 @@ group("mixes", () => {
     expect(rain()).toHaveTextContent(/lifts the energy a notch$/);
   });
 
+  it("keeps a play button showing on the highlighted mix track", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openMixes();
+    const playButton = (name: string) =>
+      within(screen.getByRole("option", { name })).getByRole("button", { name: "Play from here" });
+    expect(playButton("Moodymann — Shades of Jae")).toHaveTextContent("►");
+    await user.click(screen.getByRole("option", { name: "Kerri Chandler — Rain" }));
+    expect(play).not.toHaveBeenCalled();
+    expect(playButton("Moodymann — Shades of Jae").textContent).toBe("");
+    expect(playButton("Kerri Chandler — Rain")).toHaveTextContent("►");
+    expect(playButton("Kerri Chandler — Rain")).toHaveAttribute("title", "Play from here (Enter)");
+    await user.click(playButton("Kerri Chandler — Rain"));
+    expect((play.mock.contexts[0] as HTMLAudioElement).currentTime).toBe(245);
+    expect(playButton("Kerri Chandler — Rain")).toHaveTextContent("♫");
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

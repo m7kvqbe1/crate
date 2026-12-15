@@ -53,6 +53,13 @@
     }
   }
 
+  function marker(index: number): string {
+    if (playingThis && index === player.mixIndex) {
+      return player.paused ? "♪" : "♫";
+    }
+    return index === mixes.cursor ? "►" : "";
+  }
+
   function tempo(bpm: number, played: number): string {
     return Math.abs(played - bpm) >= 0.05 ? `${bpm.toFixed(1)}→${played.toFixed(1)}` : bpm.toFixed(1);
   }
@@ -186,12 +193,13 @@
             class="mk"
             tabindex="-1"
             aria-label="Play from here"
+            title="Play from here (Enter)"
             onclick={(event) => {
               event.stopPropagation();
               playTrack(index);
             }}
           >
-            {playingThis && index === player.mixIndex ? (player.paused ? "♪" : "♫") : ""}
+            {marker(index)}
           </button>
           <span class="tm">{stamp(track.start)}</span>
           <span class="ar">{track.artist}</span>
@@ -361,6 +369,10 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
+  }
+
+  .row {
+    cursor: default;
   }
 
   .row > :global(*),
