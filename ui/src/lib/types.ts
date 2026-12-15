@@ -206,3 +206,56 @@ export type SetupStatus = {
 export type TokenSaved = SetupStatus & { warning?: string };
 
 export type PickedFolder = { path: string } | { cancelled: true };
+
+export type UsbFormat = "aiff" | "mp3";
+
+export type Volume = {
+  path: string;
+  name: string;
+  filesystem: string;
+  size: number;
+  free: number;
+  usable: boolean;
+  reason: string | null;
+  warnings: string[];
+};
+
+export type UsbPlan = {
+  format: UsbFormat;
+  tracks: number;
+  playlists: number;
+  copy: number;
+  transcode: number;
+  keep: number;
+  remove: number;
+  renamed: number;
+  bytes_needed: number;
+  free: number;
+  warnings: string[];
+  problems: string[];
+};
+
+export type UsbJob = {
+  state: PipelineState;
+  check: boolean;
+  target: string | null;
+  format: UsbFormat | null;
+  step: string | null;
+  done: number;
+  total: number;
+  current: string | null;
+  started: string | null;
+  finished: string | null;
+  error: string | null;
+  plan: UsbPlan | null;
+  log: string[];
+};
+
+export type LastWrite = { target: string; name: string; finished: string; tracks: number; format: UsbFormat };
+
+export type UsbStatus = {
+  volumes: Volume[];
+  estimates: Record<UsbFormat, number>;
+  last: LastWrite | null;
+  job: UsbJob;
+};

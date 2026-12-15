@@ -1,0 +1,187 @@
+import { api, ApiError } from "./api";
+import { problemText, type Note } from "./sources.svelte";
+import { store } from "./store.svelte";
+import type { PipelineState, UsbFormat, UsbJob, UsbStatus, Volume } from "./types";
+
+const POLL_MS = 1000;
+const UNITS = ["bytes", "KB", "MB", "GB", "TB"];
+
+export const FORMATS: { id: UsbFormat; label: string; about: string }[] = [
+  { id: "aiff", label: "Lossless", about: "FLAC and ALAC become AIFF. Best sound, biggest stick." },
+  { id: "mp3", label: "Smaller", about: "FLAC and ALAC become 320 kbps MP3. About a third of the space." },
+];
+
+export function size(bytes: number): string {
+  const power = Math.min(UNITS.length - 1, Math.max(0, Math.floor(Math.log10(Math.max(bytes, 1)) / 3)));
+  const value = bytes / 1000 ** power;
+  const digits = power > 0 && value < 10 ? 1 : 0;
+  return `${value.toFixed(digits)} ${UNITS[power]}`;
+}
+
+export function volumeLine(volume: Volume): string {
+  return [volume.filesystem, size(volume.size), `${size(volume.free)} free`].join(" · ");
+}
+
+export function fits(needed: number, volume: Volume): boolean {
+  return needed <= volume.free;
+}
+
+export function progressLine(job: UsbJob): string {
+  if (!job.step) {
+    return job.check ? "Checking…" : "Starting…";
+  }
+  const counted = job.total
+    ? ` · ${job.done.toLocaleString("en-GB")} of ${job.total.toLocaleString("en-GB")}`
+    : "";
+  return `${job.step}${counted}`;
+}
+
+export function outcome(job: UsbJob, name: string): Note | null {
+  const outcomes: Partial<Record<PipelineState, () => Note>> = {
+    done: () =>
+      job.check
+        ? { text: `Checked ${name}: see what a write would do below`, tone: "ok" }
+        : { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" },
+    failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
+    stopped: () => ({ text: `Stopped. ${name} still has its previous library.`, tone: "error" }),
+  };
+  return outcomes[job.state]?.() ?? null;
+}
+
+function startProblem(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return "A stick is already being written.";
+  }
+  return problemText(error);
+}
+
+export class Usb {
+  status = $state.raw<UsbStatus | null>(null);
+  target = $state<string | null>(null);
+  format = $state<UsbFormat>("aiff");
+  problem = $state<string | null>(null);
+  unreadable = $state(false);
+  #poller: ReturnType<typeof setTimeout> | undefined;
+
+  get job(): UsbJob | null {
+    return this.status?.job ?? null;
+  }
+
+  get running(): boolean {
+    return this.job?.state === "running";
+  }
+
+  get volumes(): Volume[] {
+    return this.status?.volumes ?? [];
+  }
+
+  get volume(): Volume | null {
+    return this.volumes.find((volume) => volume.path === this.target) ?? null;
+  }
+
+  get ready(): boolean {
+    return Boolean(this.volume?.usable) && !this.running;
+  }
+
+  choose(path: string): void {
+    this.target = path;
+    this.problem = null;
+  }
+
+  step(offset: number): void {
+    const paths = this.volumes.map((volume) => volume.path);
+    const index = paths.indexOf(this.target ?? "");
+    const next = paths[Math.max(0, Math.min(paths.length - 1, index + offset))];
+    if (next) {
+      this.choose(next);
+    }
+  }
+
+  async load(): Promise<void> {
+    clearTimeout(this.#poller);
+    const before = this.job?.state;
+    try {
+      this.status = await api.usb();
+      this.unreadable = false;
+    } catch {
+      this.unreadable = this.status === null;
+      return;
+    }
+    this.#keepTarget();
+    if (before === "running" && !this.running) {
+      this.#finish();
+    }
+    if (this.running) {
+      this.#poller = setTimeout(() => void this.load(), POLL_MS);
+    }
+  }
+
+  #keepTarget(): void {
+    const job = this.job;
+    if (job?.state === "running" && job.target) {
+      this.target = job.target;
+      this.format = job.format ?? this.format;
+      return;
+    }
+    if (!this.volume) {
+      this.target = (this.volumes.find((volume) => volume.usable) ?? this.volumes[0])?.path ?? null;
+    }
+  }
+
+  #finish(): void {
+    const job = this.job;
+    const name = this.volumes.find((volume) => volume.path === job?.target)?.name ?? "the stick";
+    const result = job ? outcome(job, name) : null;
+    if (result) {
+      store.flash(result.text, result.tone);
+    }
+  }
+
+  async start(check: boolean): Promise<boolean> {
+    const target = this.target;
+    if (!target || !this.ready) {
+      return false;
+    }
+    this.problem = null;
+    try {
+      const job = await api.startUsb(target, this.format, check);
+      this.status = this.status ? { ...this.status, job } : this.status;
+      void this.load();
+      return true;
+    } catch (error) {
+      this.problem = startProblem(error);
+      if (error instanceof ApiError && error.status === 409) {
+        void this.load();
+      }
+      return false;
+    }
+  }
+
+  async stop(): Promise<void> {
+    try {
+      await api.stopUsb();
+    } catch (error) {
+      this.problem = problemText(error);
+      return;
+    }
+    await this.load();
+  }
+
+  async eject(): Promise<void> {
+    const volume = this.volume;
+    if (!volume || this.running) {
+      return;
+    }
+    this.problem = null;
+    try {
+      await api.eject(volume.path);
+    } catch (error) {
+      this.problem = problemText(error);
+      return;
+    }
+    store.flash(`Ejected ${volume.name}. You can unplug it now.`);
+    await this.load();
+  }
+}
+
+export const usb = new Usb();

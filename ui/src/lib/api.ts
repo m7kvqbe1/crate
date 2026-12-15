@@ -15,6 +15,9 @@ import type {
   StepName,
   Suggestion,
   TokenSaved,
+  UsbFormat,
+  UsbJob,
+  UsbStatus,
 } from "./types";
 
 export class ApiError extends Error {
@@ -92,4 +95,9 @@ export const api = {
   downloadModels: () => post<SetupStatus>("/api/setup/models", {}),
   pickFolder: () => post<PickedFolder>("/api/pick-folder", {}),
   reveal: (path: string) => post<{ revealed: string }>("/api/reveal", { path }),
+  usb: () => get<UsbStatus>("/api/usb"),
+  startUsb: (target: string, format: UsbFormat, check: boolean) =>
+    post<UsbJob>("/api/usb", { target, format, check }),
+  stopUsb: () => post<UsbJob>("/api/usb/stop", {}),
+  eject: (target: string) => post<{ ejected: string }>("/api/usb/eject", { target }),
 };
