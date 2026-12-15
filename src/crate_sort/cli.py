@@ -253,7 +253,8 @@ def interruptible() -> Iterator[threading.Event]:
 
 
 def usb_options(args: argparse.Namespace) -> export.Options:
-    return export.Options(format=args.format, analysis=not args.no_analysis, workers=args.workers, stage=args.stage is not None)
+    stage = args.stage is not None
+    return export.Options(format=args.format, analysis=not args.no_analysis, workers=args.workers, stage=stage, prune=args.prune)
 
 
 def run_usb(config: Config, args: argparse.Namespace) -> None:
@@ -287,6 +288,7 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
     command.add_argument("--no-analysis", action="store_true", help="Leave out waveforms and beat grids")
     command.add_argument("--workers", type=at_least_one, default=export.DEFAULT_WORKERS, help="Files to work on at once")
+    command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
 
 
 def run_all(config: Config, _: argparse.Namespace) -> None:

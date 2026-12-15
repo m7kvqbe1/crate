@@ -317,6 +317,42 @@ def test_keeps_the_copy_on_the_stick_when_a_changed_source_cannot_be_read(config
     assert files(root) == before
 
 
+def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    playlists(config, music(config), without=frozenset(SOURCES))
+    refusal = f"this would remove 7 of the 7 tracks on {root}, with any cues set on the deck"
+
+    assert refusal in export.describe(export.preview(config, root, Options(stage=True))).split("Would refuse:\n")[1]
+    with pytest.raises(ExportError, match=refusal):
+        stage(config, root)
+    assert files(root) == before
+
+    summary = stage(config, root, prune=True)
+    assert (summary.tracks, summary.removed) == (0, 7)
+    assert not [path for path in files(root) if path.startswith(("/Contents/", "/PIONEER/USBANLZ/"))]
+    assert verify.tracks(database(root)) == []
+
+
+@pytest.mark.parametrize(
+    ("gone", "total", "refused"),
+    [
+        (0, 0, False),
+        (0, 7, False),
+        (1, 7, False),
+        (5, 7, False),
+        (6, 7, True),
+        (7, 7, True),
+        (1, 1, True),
+        (450, 4500, False),
+        (451, 4500, True),
+    ],
+)
+def test_refuses_to_remove_every_track_or_more_than_a_tenth(gone: int, total: int, refused: bool) -> None:
+    assert export.too_many(gone, total) == refused
+
+
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)

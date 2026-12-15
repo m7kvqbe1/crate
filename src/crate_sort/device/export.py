@@ -34,6 +34,8 @@ ANLZ_FILE_BYTES = 8192
 ANLZ_BYTES_PER_SECOND = 160
 PDB_BYTES = 256 * 1024
 PDB_BYTES_PER_TRACK = 1024
+DROP_SHARE = 0.1
+DROP_FLOOR = 5
 ARTWORK_BYTES = 64 * 1024
 DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
@@ -75,6 +77,7 @@ class Options:
     analysis: bool = True
     workers: int = DEFAULT_WORKERS
     stage: bool = False
+    prune: bool = False
 
 
 @dataclass(frozen=True)
@@ -396,6 +399,20 @@ def removable(root: Path, found: Manifest, planned: Sequence[Planned]) -> tuple[
     return tuple(sorted(path for path in found.audio if path.lower() not in keep and sync.location(root, path).is_file()))
 
 
+def too_many(gone: int, total: int) -> bool:
+    return gone > 0 and (gone == total or gone > max(DROP_FLOOR, total * DROP_SHARE))
+
+
+def pruning(destination: Destination, found: Manifest, planned: Sequence[Planned], options: Options) -> list[str]:
+    stuck = [delivery.source for delivery in found.deliveries if sync.location(destination.root, delivery.audio.path).is_file()]
+    wanted = {item.track.source for item in planned}
+    gone = sum(source not in wanted for source in stuck)
+    if options.prune or not too_many(gone, len(stuck)):
+        return []
+    check = "check the music is reachable and the playlists are the ones you meant, or pass --prune to remove them"
+    return [f"this would remove {gone} of the {len(stuck)} tracks on {destination.label}, with any cues set on the deck: {check}"]
+
+
 def foreign(destination: Destination, found: Manifest) -> list[str]:
     present = [path for path in FIXED if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
     move = "use another stick, or move its PIONEER folder aside first"
@@ -434,7 +451,7 @@ def layout(
     space = volume.space(destination.root, destination.cluster)
     needed = needed_bytes(planned, space, options)
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
-    refusals = (*foreign(destination, found), *short)
+    refusals = (*foreign(destination, found), *short, *pruning(destination, found, planned, options))
     warnings = (*unknown, *skipped(problems, stranded))
     return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals)
 

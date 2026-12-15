@@ -266,6 +266,7 @@ def test_tallies_what_prepare_found() -> None:
             export.Options(format="mp3", analysis=False, workers=2),
         ),
         (["--stage", "stick", "--dry-run"], Path("stick"), export.Options(stage=True)),
+        (["/Volumes/TOMDJ", "--prune"], Path("/Volumes/TOMDJ"), export.Options(prune=True)),
     ],
 )
 def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expected: export.Options) -> None:
