@@ -63,6 +63,7 @@ class Setup:
     drums: bool = False
     bpm: float = BPM
     incoming_intro: int = 0
+    incoming_tone: float = 330.0
 
 
 @cache
@@ -73,7 +74,7 @@ def window(setup: Setup) -> Window:
             ORIGIN + setup.lag / 1000,
             bpm=setup.bpm,
             seed=3,
-            tone=330.0,
+            tone=setup.incoming_tone,
             intro=16 if setup.drums else setup.incoming_intro,
             bars=25,
         )
@@ -263,6 +264,21 @@ def test_counts_the_bars_both_decks_are_heard(built: Callable[[], Window], fewes
     assert fewest <= qa.check(built()).heard_bars <= most
 
 
+@pytest.mark.parametrize(
+    ("tone", "verdict", "lowest", "highest"), [(330.0, "good", -1.0, 0.05), (311.13, "poor", 0.2, 1.0)], ids=["fifth", "tritone"]
+)
+def test_flags_keys_that_clash_while_both_decks_are_heard(tone: float, verdict: str, lowest: float, highest: float) -> None:
+    result = checked(Setup(incoming_tone=tone))
+    assert result.key_clash is not None
+    assert lowest <= result.key_clash <= highest
+    assert result.verdict == verdict
+    assert any(note.startswith("keys clash") for note in result.notes) == (verdict == "poor")
+
+
+def test_leaves_key_clash_unmeasured_without_an_overlap() -> None:
+    assert qa.check(cut(0.0)).key_clash is None
+
+
 def noise(seed: int) -> np.ndarray:
     return np.random.default_rng(seed).standard_normal(SAMPLES) * 0.1
 
@@ -354,6 +370,20 @@ def test_verdict_table(
     measured: tuple[float | None, float | None, int, float, float | None], overlap: bool, verdict: str, notes: tuple[str, ...]
 ) -> None:
     assert qa.judge(*measured, overlap=overlap) == (verdict, notes)
+
+
+@pytest.mark.parametrize(
+    ("clash", "verdict", "notes"),
+    [
+        (None, "good", ()),
+        (-0.2, "good", ()),
+        (0.1, "good", ()),
+        (0.15, "fair", ("keys clash while both play (fit drops 0.15)",)),
+        (0.35, "poor", ("keys clash while both play (fit drops 0.35)",)),
+    ],
+)
+def test_verdict_follows_the_key_clash(clash: float | None, verdict: str, notes: tuple[str, ...]) -> None:
+    assert qa.judge(0.0, 0.0, 0, 0.0, None, key_clash=clash) == (verdict, notes)
 
 
 def fake_tracker(jitter_ms: float, calls: list[tuple[str, int]]) -> qa.Tracker:
