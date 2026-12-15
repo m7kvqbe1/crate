@@ -26,7 +26,7 @@ const IDLE: PipelineStatus = { state: "idle", steps: [], log: [], error: null };
 export function stepLine(step: PipelineStep): string {
   const lines: Record<StepState, () => string> = {
     waiting: () => "Waiting",
-    running: () => step.message ?? "Starting…",
+    running: () => step.message ?? step.summary ?? "Starting…",
     done: () => step.summary ?? "Done",
     failed: () => step.summary ?? "Failed",
     skipped: () => "Skipped",

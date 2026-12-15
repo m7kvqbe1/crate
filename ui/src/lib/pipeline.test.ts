@@ -7,6 +7,21 @@ group("library updates", () => {
     [pipelineStep("scan"), "Waiting"],
     [pipelineStep("scan", { state: "running" }), "Starting…"],
     [pipelineStep("scan", { state: "running", message: "Reading tags 120/240" }), "Reading tags 120/240"],
+    [
+      pipelineStep("discogs", {
+        state: "running",
+        summary: "Discogs isn't answering, so trying again in 5 s",
+      }),
+      "Discogs isn't answering, so trying again in 5 s",
+    ],
+    [
+      pipelineStep("discogs", {
+        state: "running",
+        message: "looking up 3/48",
+        summary: "[3/48] Baaz - Beleaf: House",
+      }),
+      "looking up 3/48",
+    ],
     [pipelineStep("scan", { state: "done", summary: "Found 3,412 tracks" }), "Found 3,412 tracks"],
     [pipelineStep("scan", { state: "done" }), "Done"],
     [pipelineStep("analyse", { state: "failed", summary: "MemoryError" }), "MemoryError"],
