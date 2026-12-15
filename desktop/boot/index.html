@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate Sort</title>
+<link rel="stylesheet" href="boot.css">
+<script src="boot.js" defer></script>
+</head>
+<body>
+<main class="box" id="box">
+  <h1 class="title"><span>Crate Sort</span></h1>
+  <section id="starting">
+    <p class="status"><span class="spinner" id="spinner" aria-hidden="true">▀</span> Starting…</p>
+    <p class="progress" id="progress">Starting the review server</p>
+  </section>
+  <section id="failed" hidden>
+    <p class="problem" id="problem"></p>
+    <p class="advice" id="advice"></p>
+    <div class="log">
+      <h2 class="title"><span>Last lines of the log</span></h2>
+      <pre id="log"></pre>
+    </div>
+    <div class="buttons">
+      <button type="button" id="retry"><u>T</u>ry again</button>
+      <button type="button" id="open-log"><u>O</u>pen log</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>

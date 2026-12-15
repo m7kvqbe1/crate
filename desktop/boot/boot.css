@@ -1,0 +1,40 @@
+@font-face { font-family: "VGA"; src: url("vga.woff") format("woff"); font-display: block; }
+
+:root {
+  --black: #000000; --blue: #0000aa; --green: #00aa00; --cyan: #00aaaa; --grey: #aaaaaa;
+  --light-cyan: #55ffff; --light-red: #ff5555; --yellow: #ffff55; --white: #ffffff;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--blue); color: var(--grey);
+  font: 16px/16px "VGA", monospace; -webkit-font-smoothing: none;
+  display: grid; place-items: center; overflow: hidden; user-select: none; cursor: default;
+}
+h1, h2, p, pre { margin: 0; font: inherit; }
+[hidden] { display: none !important; }
+
+.box { position: relative; width: 50ch; max-width: calc(100vw - 4ch); border: 3px double var(--light-cyan); padding: 29px 3ch; }
+.box.wide { width: 100ch; }
+.title { position: absolute; top: -9.5px; left: 0; right: 0; text-align: center; white-space: pre; }
+.title span { background: var(--blue); color: var(--white); padding: 0 1ch; }
+
+.status { color: var(--white); text-align: center; white-space: pre; }
+.spinner { color: var(--yellow); }
+.progress { margin-top: 16px; color: var(--cyan); text-align: center; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+
+.problem { color: var(--light-red); }
+.advice { margin-top: 16px; white-space: pre-wrap; }
+.log { position: relative; margin-top: 32px; border: 3px double var(--cyan); padding: 13px 1ch; }
+.log .title span { color: var(--grey); }
+.log pre { max-height: calc(20 * 16px); overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--grey); user-select: text; scrollbar-width: none; }
+.log pre::-webkit-scrollbar { display: none; }
+
+.buttons { display: flex; justify-content: center; gap: 4ch; margin-top: 32px; padding-bottom: 8px; }
+button { font: inherit; line-height: 16px; border: 0; border-radius: 0; padding: 0 1ch; background: var(--green); color: var(--black); box-shadow: 8px 8px 0 var(--black); cursor: pointer; }
+button u { text-decoration: none; color: var(--yellow); }
+button:focus { outline: none; }
+button:focus-visible, button:hover { color: var(--white); }
+button:active { transform: translate(8px, 8px); box-shadow: none; }
+button:disabled { background: var(--grey); cursor: default; }

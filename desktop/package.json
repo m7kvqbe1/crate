@@ -1,0 +1,14 @@
+{
+  "name": "crate-sort-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Crate Sort as a macOS app: a Tauri shell around crate review",
+  "scripts": {
+    "build": "tauri build",
+    "dev": "tauri dev",
+    "icon": "tauri icon app-icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

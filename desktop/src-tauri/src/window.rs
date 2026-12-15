@@ -1,0 +1,153 @@
+use std::error::Error;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::{Url, WebviewWindow};
+
+use crate::applog::AppLog;
+use crate::boot::Status;
+use crate::lock;
+use crate::shell::Screen;
+
+#[derive(Debug, PartialEq)]
+pub enum Step {
+    Render(Status),
+    Open(Url),
+}
+
+pub struct MainWindow {
+    window: WebviewWindow,
+    boot: Url,
+    log: Arc<AppLog>,
+    latest: Mutex<Status>,
+    on_boot_page: AtomicBool,
+}
+
+impl MainWindow {
+    pub fn new(window: WebviewWindow, boot: Url, log: Arc<AppLog>) -> Self {
+        Self { window, boot, log, latest: Mutex::new(Status::starting("Starting the review server")), on_boot_page: AtomicBool::new(true) }
+    }
+
+    pub fn page_loaded(&self, payload: &PageLoadPayload<'_>) {
+        let on_boot_page = same_site(payload.url(), &self.boot);
+        self.on_boot_page.store(on_boot_page, Ordering::SeqCst);
+        if let PageLoadEvent::Finished = payload.event() {
+            self.log.write("shell", &format!("The window loaded {}", payload.url()));
+        }
+        let latest = lock(&self.latest).clone();
+        if let Some(step) = after_page_load(payload.event(), on_boot_page, &latest, &self.boot) {
+            self.take(&step);
+        }
+    }
+
+    fn take(&self, step: &Step) {
+        if let Err(error) = self.try_to_take(step) {
+            self.log.write("shell", &format!("Couldn't update the window: {error}"));
+        }
+    }
+
+    fn try_to_take(&self, step: &Step) -> Result<(), Box<dyn Error>> {
+        match step {
+            Step::Render(status) => Ok(self.window.eval(format!("window.boot && window.boot.show({})", serde_json::to_string(status)?))?),
+            Step::Open(url) => Ok(self.window.navigate(url.clone())?),
+        }
+    }
+}
+
+impl Screen for MainWindow {
+    fn show(&self, status: &Status) {
+        *lock(&self.latest) = status.clone();
+        after_status(status, self.on_boot_page.load(Ordering::SeqCst), &self.boot).iter().for_each(|step| self.take(step));
+    }
+}
+
+pub fn after_status(status: &Status, on_boot_page: bool, boot: &Url) -> Vec<Step> {
+    let render = on_boot_page.then(|| Step::Render(status.clone()));
+    let open = match status {
+        Status::Ready { url } => Some(Step::Open(url.clone())),
+        _ if !on_boot_page => Some(Step::Open(boot.clone())),
+        _ => None,
+    };
+    render.into_iter().chain(open).collect()
+}
+
+pub fn after_page_load(event: PageLoadEvent, on_boot_page: bool, latest: &Status, boot: &Url) -> Option<Step> {
+    match (event, on_boot_page, latest) {
+        (PageLoadEvent::Finished, true, _) => Some(Step::Render(latest.clone())),
+        (PageLoadEvent::Started, false, Status::Starting { .. } | Status::Failed { .. }) => Some(Step::Open(boot.clone())),
+        _ => None,
+    }
+}
+
+pub fn same_site(url: &Url, other: &Url) -> bool {
+    url.scheme() == other.scheme() && url.host_str() == other.host_str() && url.port_or_known_default() == other.port_or_known_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(text: &str) -> Url {
+        Url::parse(text).expect("url")
+    }
+
+    fn boot() -> Url {
+        url("tauri://localhost")
+    }
+
+    fn ready() -> Status {
+        Status::Ready { url: url("http://127.0.0.1:4321/") }
+    }
+
+    fn failed() -> Status {
+        Status::Failed {
+            problem: "The review server stopped unexpectedly (exit code 1).".to_owned(),
+            advice: String::new(),
+            log: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn shows_progress_on_the_boot_page() {
+        let starting = Status::starting("Resolved 3 packages");
+        assert_eq!(after_status(&starting, true, &boot()), [Step::Render(starting)]);
+    }
+
+    #[test]
+    fn opens_the_review_page_once_the_server_is_ready() {
+        assert_eq!(after_status(&ready(), true, &boot()), [Step::Render(ready()), Step::Open(url("http://127.0.0.1:4321/"))]);
+    }
+
+    #[test]
+    fn goes_back_to_the_boot_page_to_show_a_failure_after_the_review_page_opened() {
+        assert_eq!(after_status(&failed(), false, &boot()), [Step::Open(boot())]);
+    }
+
+    #[test]
+    fn shows_the_latest_news_whenever_the_boot_page_finishes_loading() {
+        assert_eq!(after_page_load(PageLoadEvent::Finished, true, &failed(), &boot()), Some(Step::Render(failed())));
+        assert_eq!(after_page_load(PageLoadEvent::Started, true, &failed(), &boot()), None);
+    }
+
+    #[test]
+    fn leaves_a_review_page_whose_server_has_gone() {
+        assert_eq!(after_page_load(PageLoadEvent::Started, false, &failed(), &boot()), Some(Step::Open(boot())));
+        assert_eq!(after_page_load(PageLoadEvent::Started, false, &ready(), &boot()), None);
+        assert_eq!(after_page_load(PageLoadEvent::Finished, false, &ready(), &boot()), None);
+    }
+
+    #[test]
+    fn recognises_the_boot_page_by_scheme_host_and_port() {
+        let cases = [
+            ("tauri://localhost/", "tauri://localhost", true),
+            ("tauri://localhost/index.html", "tauri://localhost", true),
+            ("http://127.0.0.1:4321/", "tauri://localhost", false),
+            ("http://127.0.0.1:1430/", "http://127.0.0.1:1430", true),
+            ("http://127.0.0.1:4321/", "http://127.0.0.1:1430", false),
+        ];
+        for (page, boot, expected) in cases {
+            assert_eq!(same_site(&url(page), &url(boot)), expected, "{page} against {boot}");
+        }
+    }
+}
