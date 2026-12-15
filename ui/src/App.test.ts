@@ -728,6 +728,8 @@ group("first run", () => {
   });
 
   it("says when the music folders hold no music", async () => {
+    const noMusic =
+      "Crate didn't find any music in your folders. Add the folder your music is in, then build again.";
     const ready = { ...unready, models: setupStatus().models };
     server.use(
       http.get("/api/setup", () => HttpResponse.json(ready)),
@@ -736,19 +738,19 @@ group("first run", () => {
           status: 202,
         }),
       ),
+    );
+    const user = await mountApp();
+    expect(await screen.findByText("not scanned yet")).toBeInTheDocument();
+    expect(screen.queryByText(noMusic)).not.toBeInTheDocument();
+    server.use(
       http.get("/api/pipeline", () =>
         HttpResponse.json(
           pipelineStatus({ state: "done", steps: [pipelineStep("scan", { state: "done" })] }),
         ),
       ),
     );
-    const user = await mountApp();
-    await user.click(await screen.findByRole("button", { name: "Build my crates" }));
-    expect(
-      await screen.findByText(
-        "Crate didn't find any music in your folders. Add the folder your music is in, then build again.",
-      ),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build my crates" }));
+    expect(await screen.findByText(noMusic)).toBeInTheDocument();
     expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeEnabled();
   });
