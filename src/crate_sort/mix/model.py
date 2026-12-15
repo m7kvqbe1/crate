@@ -114,6 +114,7 @@ class Structure:
     vocal: tuple[float, ...]
     bassline: tuple[float, ...] = ()
     kick_gap: tuple[float, ...] = ()
+    chroma: tuple[tuple[float, ...], ...] = ()
 
     def phrase_line(self, bar: int) -> bool:
         return (bar - self.phrase_offset) % PHRASE_BARS == 0

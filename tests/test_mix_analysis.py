@@ -119,6 +119,7 @@ def test_examines_a_track_with_injected_beats_and_voices() -> None:
     assert (found.path, found.duration, found.grid) == ("/music/synth.wav", made.audio.shape[1] / SAMPLE_RATE, grid)
     assert (shape.bars, shape.intro_end, shape.outro_start, shape.sections) == (40, 8, 32, (Section(16, 24, "breakdown"),))
     assert [round(value, 2) for value in shape.vocal[25:32]] == [0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0]
+    assert np.array(shape.chroma).shape == (40, 12)
     assert found.lufs == pytest.approx(audio.integrated_lufs(made.audio))
     assert found.peak_db == pytest.approx(20 * np.log10(0.8), abs=0.5)
 
