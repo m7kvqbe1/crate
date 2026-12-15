@@ -86,7 +86,8 @@ export function describe(description: string, count: number): Described {
   const styles = styleText
     .split(", ")
     .map((entry) => STYLE_SHARE.exec(entry.trim()))
-    .flatMap((found) => (found?.[1] ? [{ name: found[1], share: Number(found[2]) / 100 }] : []));
+    .flatMap((found) => (found?.[1] ? [{ name: found[1], share: Number(found[2]) / 100 }] : []))
+    .filter((style, index, all) => all.findIndex((other) => other.name === style.name) === index);
   return { summary, styles };
 }
 

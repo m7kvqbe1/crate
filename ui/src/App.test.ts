@@ -88,6 +88,20 @@ group("crates", () => {
     ]);
   });
 
+  it("shows a crate whose styles repeat a name", async () => {
+    const base = library();
+    const vibes = base.vibes.map((crate) =>
+      crate.id === "vibe-1"
+        ? { ...crate, description: "3 tracks, mid energy. Styles: Deep House 100%, Soul 40%, Deep House 30%" }
+        : crate,
+    );
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...base, vibes })));
+    await renderApp();
+    const styles = await screen.findByLabelText("Styles");
+    expect(within(styles).getAllByText("Deep House")).toHaveLength(1);
+    expect(within(styles).getByText("Soul")).toBeInTheDocument();
+  });
+
   it("plays the highlighted track at the saved clip length", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();

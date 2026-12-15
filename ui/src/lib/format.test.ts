@@ -118,6 +118,16 @@ group("describe", () => {
     });
   });
 
+  it("lists a style once when two genres share its name", () => {
+    expect(
+      describe("8 tracks, mid energy. Styles: Electro 100%, Techno 67%, Electro 60%, House 46%", 8).styles,
+    ).toEqual([
+      { name: "Electro", share: 1 },
+      { name: "Techno", share: 0.67 },
+      { name: "House", share: 0.46 },
+    ]);
+  });
+
   it.each([
     ["", 1, "1 track"],
     ["Made by hand", 3, "3 tracks, Made by hand"],
