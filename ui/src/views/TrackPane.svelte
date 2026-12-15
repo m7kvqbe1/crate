@@ -35,12 +35,12 @@
     if (!path) {
       return;
     }
-    if (event.metaKey || event.ctrlKey) {
+    if (store.markable && (event.metaKey || event.ctrlKey)) {
       store.toggleMark(path);
       store.moveCursor(index);
       return;
     }
-    if (event.shiftKey) {
+    if (store.markable && event.shiftKey) {
       store.markRange(store.cursor, index);
       store.moveCursor(index);
       return;
@@ -135,7 +135,7 @@
       role="listbox"
       tabindex="0"
       aria-label="Tracks"
-      aria-multiselectable={tab === "crates"}
+      aria-multiselectable={store.markable}
       aria-activedescendant={paths.length ? `row-${store.cursor}` : undefined}
       bind:this={scroller.value}
       onfocus={() => (store.pane = "tracks")}

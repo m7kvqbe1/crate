@@ -110,6 +110,10 @@ export class Store {
     return this.tab === "crates";
   }
 
+  get markable(): boolean {
+    return this.tab === "crates" || this.tab === "runs";
+  }
+
   get unsaved(): boolean {
     return this.dirty || this.runsUnsaved;
   }

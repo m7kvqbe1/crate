@@ -287,6 +287,25 @@ group("what goes next", () => {
 });
 
 group("runs", () => {
+  it("marks tracks in runs but not in tempo playlists", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}t{/Alt}");
+    const row = (name: string) =>
+      within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", { name });
+    await user.keyboard("[ControlLeft>]");
+    await user.click(row("Moodymann — Shades of Jae"));
+    await user.keyboard("[/ControlLeft][ShiftLeft>]");
+    await user.click(row("Theo Parrish — Falling Up"));
+    await user.keyboard("[/ShiftLeft]");
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+    expect(row("Moodymann — Shades of Jae")).not.toHaveTextContent("√");
+    expect(row("Theo Parrish — Falling Up")).not.toHaveTextContent("√");
+    await user.keyboard("{Alt>}u{/Alt}x");
+    expect(row("Moodymann — Shades of Jae")).toHaveTextContent("√");
+    await user.keyboard("{Control>}a{/Control}");
+    expect(screen.getByRole("region", { name: "Run" })).toHaveTextContent("2 marked");
+  });
+
   it("renames a run and saves it straight away", async () => {
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
       saved: body.runs.length,

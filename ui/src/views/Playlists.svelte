@@ -19,7 +19,7 @@
 
   function markAndMove(offset: number): void {
     const path = store.cursorPath;
-    if (path && store.tab !== "tempo" && store.tab !== "roles") {
+    if (path && store.markable) {
       store.marked.add(path);
       store.moveCursor(store.cursor + offset);
       const next = store.cursorPath;
@@ -31,9 +31,15 @@
 
   function toggleMark(): void {
     const path = store.cursorPath;
-    if (path && store.tab === "crates") {
+    if (path && store.markable) {
       store.toggleMark(path);
       store.moveCursor(store.cursor + 1);
+    }
+  }
+
+  function markAll(): void {
+    if (store.markable) {
+      store.markAll();
     }
   }
 
@@ -57,8 +63,8 @@
       Insert: toggleMark,
       "Shift+ArrowDown": () => markAndMove(1),
       "Shift+ArrowUp": () => markAndMove(-1),
-      "Meta+a": () => store.tab === "crates" && store.markAll(),
-      "Ctrl+a": () => store.tab === "crates" && store.markAll(),
+      "Meta+a": markAll,
+      "Ctrl+a": markAll,
       Escape: () => store.marked.clear(),
       Delete: () => run("remove"),
       Backspace: () => run("remove"),
