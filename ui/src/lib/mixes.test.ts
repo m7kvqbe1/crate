@@ -140,4 +140,17 @@ group("following a mix while it's made", () => {
     await vi.waitFor(() => expect(store.message?.text).toBe(message));
     expect(mixes.job.state).toBe(after.state);
   });
+
+  it("forgets that another mix was busy once that mix finishes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const busy = idleJob({ state: "running", stage: "rendering" });
+    server.use(http.post("/api/mixes", () => HttpResponse.json(busy, { status: 409 })));
+    const left = replies(HttpResponse.json(busy), HttpResponse.json(idleJob({ state: "done", mix: MADE })));
+    const mixes = new Mixes();
+    expect(await mixes.start({ family: "House" }, "House journey")).toBe(false);
+    expect(mixes.problem).toBe("Another mix is still being made. Wait for it to finish first.");
+    await vi.waitFor(() => expect(left).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.waitFor(() => expect(mixes.problem).toBeNull());
+  });
 });

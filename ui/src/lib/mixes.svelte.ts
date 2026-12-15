@@ -190,6 +190,7 @@ export class Mixes {
     };
     this.fresh = made?.id ?? this.fresh;
     this.making = "";
+    this.problem = null;
     store.flash(messages[job.state], job.state === "done" ? "ok" : "error");
     if (made && this.current === NEW_MIX) {
       await this.open(made.id);
