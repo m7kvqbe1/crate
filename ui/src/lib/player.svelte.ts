@@ -207,7 +207,7 @@ export class Player {
     const current = mixTrackAt(mix, this.time);
     const into = this.time - (mix.tracks[current]?.start ?? 0);
     const restart = offset < 0 && into > RESTART_AFTER;
-    const target = mix.tracks[Math.min(Math.max(current + (restart ? 0 : offset), 0), mix.tracks.length - 1)];
+    const target = mix.tracks[Math.max(current + (restart ? 0 : offset), 0)];
     if (target) {
       this.seek(target.start);
       this.#start();

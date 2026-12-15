@@ -1,4 +1,5 @@
 import { describe as group, expect, it, vi } from "vitest";
+import { mixDocument } from "../test/fixtures";
 import { Player } from "./player.svelte";
 
 const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
@@ -28,6 +29,22 @@ group("stepping through clips", () => {
     player.step(1);
     expect(player.path).toBe("/music/c.mp3");
     expect(audio.src).toMatch(/path=%2Fmusic%2Fc\.mp3&length=30$/);
+  });
+});
+
+group("stepping through a mix", () => {
+  it.each([
+    [100, 1, 245],
+    [400, 1, 400],
+    [246, -1, 0],
+    [300, -1, 245],
+  ])("from %is, stepping %i goes to %is", (from, offset, to) => {
+    const audio = new Audio();
+    const player = new Player(() => 30, audio);
+    player.playMix(mixDocument(), from);
+    player.step(offset);
+    expect(audio.currentTime).toBe(to);
+    expect(audio.paused).toBe(false);
   });
 });
 
