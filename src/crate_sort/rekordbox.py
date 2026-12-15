@@ -81,16 +81,22 @@ def document(
     return ET.ElementTree(root)
 
 
+def deck_notes(config: Config, connection: sqlite3.Connection, vibes: list[Playlist]) -> dict[str, Note]:
+    tracks = cluster.load_tracks(connection)
+    if not tracks:
+        return {}
+    vocals = heads.predict(config.models_dir, tracks, notes.VOCAL_HEAD)
+    return notes.build(tracks, style_classes(config.models_dir), vocals, vibes)
+
+
 def export(config: Config) -> dict[str, int]:
     report = progress.reporter(interval=0)
     report(0.0, "loading playlists")
     playlists = json.loads(config.playlists_path.read_text())
     connection = db.connect(config.database_path)
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
-    tracks = cluster.load_tracks(connection)
     report(0.3, "spotting vocals")
-    vocals = heads.predict(config.models_dir, tracks, notes.VOCAL_HEAD)
-    deck = notes.build(tracks, style_classes(config.models_dir), vocals, playlists["vibes"])
+    deck = deck_notes(config, connection, playlists["vibes"])
     saved = tree.saved_runs(config.runs_path)
     report(0.7, "writing rekordbox.xml")
     xml = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck)

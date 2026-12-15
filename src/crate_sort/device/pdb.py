@@ -363,7 +363,9 @@ def device_playlists(root: Node, ids: Mapping[str, int], tracks: Mapping[str, De
     )
 
 
-def device_track(path: str, row: sqlite3.Row, audio: DeviceAudio, catalogue: Catalogue, analysed: bool, note: "Note | None") -> DeviceTrack:
+def device_track(
+    path: str, row: sqlite3.Row, audio: DeviceAudio, catalogue: Catalogue, analysed: bool, note: "Note | None", tempo: int | None = None
+) -> DeviceTrack:
     known = catalogue.tracks[path]
     return DeviceTrack(
         id=known.id,
@@ -374,7 +376,7 @@ def device_track(path: str, row: sqlite3.Row, audio: DeviceAudio, catalogue: Cat
         genre_id=catalogue.genres.get(text(row["genre"]), 0),
         key_id=catalogue.keys.get(camelot.camelot(row["key"], row["scale"]) or "", 0),
         artwork_id=ARTWORK_ID,
-        tempo=round((row["bpm"] or 0) * 100),
+        tempo=round((row["bpm"] or 0) * 100) if tempo is None else tempo,
         year=row["year"] or 0,
         colour=DECK_COLOURS.get(note.colour, 0) if note else 0,
         comment=text(note.comment) if note else "",
@@ -391,6 +393,7 @@ def from_db(
     now: float,
     analysed: Collection[str] = frozenset(),
     deck: "Mapping[str, Note] | None" = None,
+    tempos: Mapping[str, int] | None = None,
 ) -> Library:
     rows = {row["path"]: row for row in connection.execute(TRACK_QUERY) if row["path"] in audio}
     wanted = [path for path in dict.fromkeys(tree.paths(root)) if path in rows]
@@ -406,10 +409,13 @@ def from_db(
     catalogue = Catalogue(tracks, artists, albums, genres, keys)
     owners = album_artists((row for row in ordered if text(row["album"])), artists)
     notes = deck or {}
+    beats = tempos or {}
     return Library(
         date=day(now),
         tracks=tuple(
-            device_track(row["path"], row, audio[row["path"]], catalogue, row["path"] in analysed, notes.get(row["path"]))
+            device_track(
+                row["path"], row, audio[row["path"]], catalogue, row["path"] in analysed, notes.get(row["path"]), beats.get(row["path"])
+            )
             for row in ordered
         ),
         artists=tuple(Named(number, name) for name, number in sorted(artists.items(), key=lambda item: item[1])),

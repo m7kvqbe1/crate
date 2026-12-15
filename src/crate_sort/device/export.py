@@ -1,0 +1,776 @@
+import fcntl
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import threading
+import time
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, replace
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+from typing import Literal
+
+from crate_sort import db, rekordbox, tree
+from crate_sort.config import Config
+from crate_sort.device import anlz, anlzverify, manifest, media, paths, pdb, sync, verify, volume
+from crate_sort.device.manifest import Delivery, Manifest
+from crate_sort.device.model import DeviceAudio
+from crate_sort.device.volume import Space, Volume
+from crate_sort.mix.model import Grid, encode
+from crate_sort.tree import Node
+
+PDB_PATH = "/PIONEER/rekordbox/export.pdb"
+ARTWORK_PATHS = tuple(str(PurePosixPath(pdb.ARTWORK_PATH).parent / name) for name in pdb.ARTWORK_SIZES)
+FIXED = (*ARTWORK_PATHS, PDB_PATH)
+FILE_TYPE_NAMES = {number: name for name, number in pdb.FILE_TYPES.items()}
+ANLZ_VERSION = 1
+BACKUPS_KEPT = 10
+SAVE_EVERY = 20
+ANLZ_FILE_BYTES = 8192
+ANLZ_BYTES_PER_SECOND = 160
+PDB_BYTES = 256 * 1024
+PDB_BYTES_PER_TRACK = 1024
+ARTWORK_BYTES = 64 * 1024
+DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
+UNITS = ("bytes", "KB", "MB", "GB", "TB")
+RUNNING = "rekordbox is running: quit it first, because it rewrites any device library it can see"
+MISSING = object()
+
+Action = Literal["copy", "transcode", "keep"]
+
+
+class ExportError(Exception):
+    def __init__(self, problems: Sequence[str]) -> None:
+        super().__init__("\n".join(problems))
+        self.problems = tuple(problems)
+
+
+class Stopped(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Progress:
+    step: str
+    file: str
+    done: int
+    total: int
+
+
+Report = Callable[[Progress], None]
+
+
+def quiet(_: Progress) -> None:
+    return None
+
+
+@dataclass(frozen=True)
+class Options:
+    format: media.Target = "aiff"
+    analysis: bool = True
+    workers: int = DEFAULT_WORKERS
+    stage: bool = False
+
+
+@dataclass(frozen=True)
+class Destination:
+    root: Path
+    workspace: Path
+    label: str
+    cluster: int = 0
+    refusals: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+    stick: bool = True
+
+    @property
+    def manifest_path(self) -> Path:
+        return self.workspace / "manifest.json"
+
+    @property
+    def staging(self) -> Path:
+        return self.workspace / "staging"
+
+    @property
+    def backups(self) -> Path:
+        return self.workspace / "backups"
+
+
+@dataclass(frozen=True)
+class Track:
+    source: str
+    artist: str | None
+    album: str | None
+    size: int
+    mtime: float
+
+
+@dataclass(frozen=True)
+class Planned:
+    track: Track
+    path: str
+    action: Action
+    plan: media.Plan | None = None
+    delivery: Delivery | None = None
+    renamed: bool = False
+
+    @property
+    def reason(self) -> str:
+        return self.plan.reason if self.plan else ""
+
+
+@dataclass(frozen=True)
+class Layout:
+    planned: tuple[Planned, ...]
+    removed: tuple[str, ...]
+    skipped: tuple[str, ...]
+    needed: int
+    free: int
+    refusals: tuple[str, ...]
+
+    def of(self, action: Action) -> list[Planned]:
+        return [item for item in self.planned if item.action == action]
+
+
+@dataclass(frozen=True)
+class Preview:
+    destination: Destination
+    layout: Layout
+
+    @property
+    def refusals(self) -> tuple[str, ...]:
+        return (*self.destination.refusals, *self.layout.refusals)
+
+
+@dataclass(frozen=True)
+class Summary:
+    root: Path
+    label: str
+    stick: bool
+    tracks: int
+    copied: int
+    transcoded: int
+    kept: int
+    removed: int
+    analysed: int
+    warnings: tuple[str, ...]
+
+
+class Ledger:
+    def __init__(self, path: Path, found: Manifest) -> None:
+        self.path = path
+        self.deliveries = found.tracks
+        self.claims = set(found.audio)
+        self.files = dict(found.files)
+        self.changes = 0
+
+    def manifest(self) -> Manifest:
+        return Manifest(tuple(self.deliveries.values()), tuple(sorted(self.claims)), dict(sorted(self.files.items())))
+
+    def save(self) -> None:
+        manifest.save(self.path, self.manifest())
+        self.changes = 0
+
+    def note(self) -> None:
+        self.changes += 1
+        if self.changes >= SAVE_EVERY:
+            self.save()
+
+
+def size_text(count: int) -> str:
+    power = next((power for power in reversed(range(len(UNITS))) if count >= 1000**power), 0)
+    return f"{count} bytes" if power == 0 else f"{count / 1000**power:.1f} {UNITS[power]}"
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def halted(stop: threading.Event | None) -> bool:
+    return stop is not None and stop.is_set()
+
+
+def folder_key(target: Path) -> str:
+    return "folder-" + hashlib.sha256(str(target).encode()).hexdigest()[:12]
+
+
+def workspace(config: Config, target: Path, found: Volume | None) -> Path:
+    return config.home / "device" / (found.uuid if found and found.uuid else folder_key(target))
+
+
+def stick(config: Config, target: Path) -> Destination:
+    found = volume.inspect(target)
+    return Destination(
+        root=target,
+        workspace=workspace(config, target, found),
+        label=found.label if found else str(target),
+        cluster=found.cluster if found else 0,
+        refusals=(*([RUNNING] if volume.rekordbox_running() else []), *volume.refusals(target, found)),
+        warnings=tuple(volume.warnings(found)) if found else (),
+    )
+
+
+def staged_folder(config: Config, target: Path) -> Destination:
+    found = volume.inspect(target)
+    mounted = found is not None and Path(found.mount_point) == target
+    refusals = (f"{target} is the root of {found.label}: export to it with crate usb {target}",) if found and mounted else ()
+    return Destination(target, config.home / "device" / folder_key(target), str(target), refusals=refusals, stick=False)
+
+
+def destination(config: Config, target: Path, options: Options) -> Destination:
+    resolved = target.expanduser().resolve()
+    return staged_folder(config, resolved) if options.stage else stick(config, resolved)
+
+
+def previous(destination: Destination) -> Manifest:
+    try:
+        return manifest.load(destination.manifest_path)
+    except manifest.ManifestError as error:
+        raise ExportError([str(error)]) from error
+
+
+def library(config: Config) -> Node:
+    if not config.playlists_path.exists():
+        raise ExportError(["there are no playlists yet: run crate cluster first"])
+    return tree.load(config)
+
+
+@contextmanager
+def locked(folder: Path) -> Iterator[None]:
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "lock").open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ExportError(["another export to this stick is already running"]) from error
+        yield
+
+
+def run_all[T, R](
+    step: str,
+    items: Sequence[T],
+    work: Callable[[T], R],
+    name: Callable[[T], str],
+    options: Options,
+    report: Report,
+    stop: threading.Event | None,
+) -> Iterator[tuple[T, R]]:
+    queue = iter(items)
+    workers = max(options.workers, 1)
+    finished = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = {}
+        while True:
+            while len(pending) < workers and not halted(stop) and (item := next(queue, MISSING)) is not MISSING:
+                pending[pool.submit(work, item)] = item
+            if not pending:
+                break
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                item = pending.pop(future)
+                finished += 1
+                report(Progress(step, name(item), finished, len(items)))
+                yield item, future.result()
+    if finished < len(items):
+        raise Stopped(f"stopped after {finished} of {len(items)} files ({step})")
+
+
+def stat(path: str) -> os.stat_result | None:
+    try:
+        return os.stat(path)
+    except OSError:
+        return None
+
+
+def track(path: str, row: sqlite3.Row, found: os.stat_result) -> Track:
+    return Track(path, row["artist"], row["album"], found.st_size, found.st_mtime)
+
+
+def wanted(connection: sqlite3.Connection, root: Node) -> tuple[list[Track], list[str]]:
+    order = list(dict.fromkeys(tree.paths(root)))
+    rows = {row["path"]: row for row in connection.execute("SELECT path, artist, album FROM tracks")}
+    known = paths.stored(connection, "track")
+    position = {path: index for index, path in enumerate(order)}
+    ranked = sorted(order, key=lambda path: (path not in known, known[path].id if path in known else position[path]))
+    found = {path: stat(path) for path in ranked if path in rows}
+    tracks = [track(path, rows[path], found[path]) for path in ranked if found.get(path)]
+    missing = [f"{path} is missing" if path in rows else f"{path} isn't in the library" for path in ranked if not found.get(path)]
+    return tracks, missing
+
+
+def presence(root: Path) -> Callable[[DeviceAudio], bool]:
+    exact = sync.entries(root)
+
+    def present(audio: DeviceAudio) -> bool:
+        return exact(audio.path) and sync.size(root, audio.path) == audio.size
+
+    return present
+
+
+def current(delivery: Delivery | None, track: Track, options: Options, present: Callable[[DeviceAudio], bool]) -> bool:
+    return (
+        delivery is not None
+        and (delivery.size, delivery.mtime) == (track.size, track.mtime)
+        and delivery.format in ("", options.format)
+        and present(delivery.audio)
+    )
+
+
+def read_plan(track: Track, options: Options) -> media.Plan | str:
+    try:
+        return media.plan(media.source(Path(track.source)), options.format)
+    except (media.MediaError, OSError) as error:
+        return f"can't read {track.source}: {error}"
+
+
+def read_plans(
+    tracks: Sequence[Track], options: Options, report: Report, stop: threading.Event | None
+) -> tuple[dict[str, media.Plan], list[str]]:
+    found = dict(run_all("planning", tracks, lambda track: read_plan(track, options), lambda track: track.source, options, report, stop))
+    plans = {track.source: plan for track, plan in found.items() if isinstance(plan, media.Plan)}
+    return plans, [problem for problem in found.values() if isinstance(problem, str)]
+
+
+def reusable(delivery: Delivery | None, plan: media.Plan) -> str | None:
+    return delivery.audio.path if delivery and PurePosixPath(delivery.audio.path).suffix.lower() == plan.extension else None
+
+
+def reused_paths(tracks: Sequence[Track], plans: Mapping[str, media.Plan], known: Mapping[str, Delivery]) -> dict[str, str]:
+    found = {track.source: reusable(known.get(track.source), plans[track.source]) for track in tracks if track.source in plans}
+    return {source: path for source, path in found.items() if path}
+
+
+def anlz_folder_of(path: str) -> str:
+    return "/".join(PurePosixPath(path).parts[3:5]).upper()
+
+
+def fresh_paths(
+    fresh: Sequence[tuple[Track, media.Plan]], existing: sync.Existing, owned: Collection[str], fixed: Sequence[str]
+) -> dict[str, str]:
+    foreign = {key: path for key, path in existing.files.items() if key not in owned}
+    analysis = f"{paths.USBANLZ.lower()}/"
+    folders = [*(anlz_folder_of(path) for key, path in foreign.items() if key.startswith(analysis)), *map(paths.anlz_folder, fixed)]
+    sources = [paths.Source(track.source, track.artist, track.album, plan.extension) for track, plan in fresh]
+    return paths.plan(sources, taken=[*foreign.values(), *fixed], folders=folders, spellings={**existing.files, **existing.folders})
+
+
+def planned_track(track: Track, plan: media.Plan, path: str, delivery: Delivery | None) -> Planned:
+    expected = paths.file_name(PurePosixPath(track.source).stem, plan.extension)
+    renamed = PurePosixPath(path).name.lower() != expected.lower()
+    return Planned(track, path, "copy" if plan.copy else "transcode", plan, delivery, renamed)
+
+
+def analysis_bytes(seconds: float, space: Space) -> int:
+    return 2 * space.footprint(ANLZ_FILE_BYTES + round(seconds * ANLZ_BYTES_PER_SECOND))
+
+
+def needed_bytes(planned: Sequence[Planned], space: Space, options: Options) -> int:
+    plans = [item.plan for item in planned if item.plan]
+    audio = sum(space.footprint(media.delivered_size(plan)) for plan in plans)
+    analysis = sum(analysis_bytes(plan.source.duration, space) for plan in plans) if options.analysis else 0
+    fixed = space.footprint(PDB_BYTES + PDB_BYTES_PER_TRACK * len(planned)) + len(ARTWORK_PATHS) * space.footprint(ARTWORK_BYTES)
+    return audio + analysis + fixed
+
+
+def removable(root: Path, found: Manifest, planned: Sequence[Planned]) -> tuple[str, ...]:
+    keep = {item.path.lower() for item in planned}
+    return tuple(sorted(path for path in found.audio if path.lower() not in keep and sync.location(root, path).is_file()))
+
+
+def foreign(destination: Destination, found: Manifest) -> list[str]:
+    present = [path for path in FIXED if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
+    move = "use another stick, or move its PIONEER folder aside first"
+    return [f"{destination.label} already has {', '.join(present)}, which crate-sort didn't write: {move}"] if present else []
+
+
+def layout(
+    destination: Destination,
+    options: Options,
+    connection: sqlite3.Connection,
+    root: Node,
+    found: Manifest,
+    report: Report,
+    stop: threading.Event | None,
+) -> Layout:
+    tracks, missing = wanted(connection, root)
+    known = found.tracks
+    present = presence(destination.root)
+    kept = {track.source for track in tracks if current(known.get(track.source), track, options, present)}
+    stale = [track for track in tracks if track.source not in kept]
+    plans, unreadable = read_plans(stale, options, report, stop)
+    reused = reused_paths(stale, plans, known)
+    fixed = [*(known[source].audio.path for source in kept), *reused.values()]
+    fresh = [(track, plans[track.source]) for track in stale if track.source in plans and track.source not in reused]
+    chosen = {**fresh_paths(fresh, sync.existing(destination.root), found.owned, fixed), **reused}
+    planned = tuple(
+        Planned(track, known[track.source].audio.path, "keep", delivery=known[track.source])
+        if track.source in kept
+        else planned_track(track, plans[track.source], chosen[track.source], known.get(track.source))
+        for track in tracks
+        if track.source in kept or track.source in plans
+    )
+    space = volume.space(destination.root, destination.cluster)
+    needed = needed_bytes(planned, space, options)
+    short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
+    refusals = (*foreign(destination, found), *short)
+    return Layout(planned, removable(destination.root, found, planned), (*missing, *unreadable), needed, space.free, refusals)
+
+
+def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
+    place = destination(config, target, options)
+    with closing(db.connect(config.database_path)) as connection:
+        return Preview(place, layout(place, options, connection, library(config), previous(place), report, None))
+
+
+def device_audio(path: str, found: media.Probe) -> DeviceAudio:
+    kind = FILE_TYPE_NAMES[found.file_type]
+    frames = found.frames if found.header else None
+    return DeviceAudio(path, kind, found.sample_rate, found.sample_depth, found.bitrate, float(int(found.duration)), found.size, frames)
+
+
+def delivered(root: Path, item: Planned, plan: media.Plan) -> Delivery | str:
+    if not Path(item.track.source).is_file():
+        return f"{item.track.source} is missing"
+    target = sync.location(root, item.path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if plan.copy:
+            sync.copy(Path(item.track.source), target)
+            found = media.probed(plan.source)
+        else:
+            media.transcode(plan, target)
+            found = media.probe(target)
+    except media.MediaError as error:
+        return str(error)
+    return Delivery(item.track.source, item.track.size, item.track.mtime, "" if plan.copy else plan.format, device_audio(item.path, found))
+
+
+def deliver_all(
+    destination: Destination, options: Options, planned: Sequence[Planned], ledger: Ledger, report: Report, stop: threading.Event | None
+) -> tuple[dict[str, Delivery], list[str]]:
+    jobs = [(item, item.plan) for item in planned if item.plan]
+    fresh: dict[str, Delivery] = {}
+    failures: list[str] = []
+
+    def work(job: tuple[Planned, media.Plan]) -> Delivery | str:
+        return delivered(destination.root, *job)
+
+    for (item, _), outcome in run_all("audio", jobs, work, lambda job: job[0].path, options, report, stop):
+        if isinstance(outcome, str):
+            failures.append(outcome)
+            continue
+        fresh[item.track.source] = outcome
+        ledger.deliveries[item.track.source] = outcome
+        ledger.note()
+    return fresh, failures
+
+
+def fingerprint(delivery: Delivery, grid: Grid | None) -> str:
+    facts = [ANLZ_VERSION, encode(delivery.audio), delivery.size, delivery.mtime, delivery.format, encode(grid)]
+    return digest(json.dumps(facts, sort_keys=True).encode())[:24]
+
+
+def cached(staging: Path, delivery: Delivery, grid: Grid | None) -> bool:
+    return delivery.anlz == fingerprint(delivery, grid) and all(path.is_file() for path in anlz.locations(staging, delivery.audio.path))
+
+
+def analysed_audio(root: Path, delivery: Delivery) -> Path:
+    return Path(delivery.source) if delivery.format == "" else sync.location(root, delivery.audio.path)
+
+
+def analysed(destination: Destination, delivery: Delivery, grid: Grid | None) -> Delivery | str:
+    audio = analysed_audio(destination.root, delivery)
+    try:
+        anlz.write(destination.staging, anlz.analyse(audio, delivery.audio.path, media.probe(audio), grid))
+    except (media.MediaError, subprocess.SubprocessError, OSError, ValueError) as error:
+        return f"couldn't analyse {delivery.audio.path}: {error}"
+    return replace(delivery, anlz=fingerprint(delivery, grid))
+
+
+def analyse_all(
+    destination: Destination,
+    options: Options,
+    deliveries: Mapping[str, Delivery],
+    grids: Mapping[str, Grid],
+    ledger: Ledger,
+    report: Report,
+    stop: threading.Event | None,
+) -> tuple[dict[str, Delivery], list[str]]:
+    stale = [delivery for delivery in deliveries.values() if not cached(destination.staging, delivery, grids.get(delivery.source))]
+    fresh: dict[str, Delivery] = {}
+    failures: list[str] = []
+
+    def work(delivery: Delivery) -> Delivery | str:
+        return analysed(destination, delivery, grids.get(delivery.source))
+
+    for delivery, outcome in run_all("analysis", stale, work, lambda delivery: delivery.audio.path, options, report, stop):
+        if isinstance(outcome, str):
+            failures.append(outcome)
+            continue
+        fresh[delivery.source] = outcome
+        ledger.deliveries[delivery.source] = outcome
+        ledger.note()
+    return fresh, failures
+
+
+def tempos(grids: Mapping[str, Grid], sources: Collection[str]) -> dict[str, int]:
+    return {source: anlz.tempo(grids[source]) for source in sources if source in grids and grids[source].mixable}
+
+
+def build(config: Config, connection: sqlite3.Connection, root: Node, outcome: "Outcome", staging: Path) -> bytes:
+    vibes = json.loads(config.playlists_path.read_text())["vibes"]
+    deck = rekordbox.deck_notes(config, connection, vibes)
+    audio = {source: delivery.audio for source, delivery in outcome.deliveries.items()}
+    data = pdb.export(pdb.from_db(connection, root, audio, time.time(), outcome.analysed, deck, outcome.tempos))
+    sync.put(sync.location(staging, PDB_PATH), data)
+    if not all(sync.location(staging, path).is_file() for path in ARTWORK_PATHS):
+        pdb.write_artwork(staging)
+    return data
+
+
+def analysis_problems(staging: Path, row: verify.TrackRow) -> list[str]:
+    if not row.analyze_path:
+        return []
+    dat = sync.location(staging, row.analyze_path)
+    ext = dat.with_suffix(anlz.EXT)
+    if not (dat.is_file() and ext.is_file()):
+        return [f"{row.file_path} has no analysis files at {row.analyze_path}"]
+    return [f"{row.file_path}: {problem}" for problem in anlzverify.problems(dat.read_bytes(), ext.read_bytes(), row.file_path)]
+
+
+def track_problems(root: Path, staging: Path, exact: Callable[[str], bool], row: verify.TrackRow) -> list[str]:
+    if not exact(row.file_path):
+        return [f"{row.file_path} isn't on the stick under exactly that name"]
+    found = sync.size(root, row.file_path)
+    wrong = [f"{row.file_path} is {found} bytes on the stick, but export.pdb says {row.size}"] if found != row.size else []
+    return [*wrong, *analysis_problems(staging, row)]
+
+
+def problems(root: Path, staging: Path, data: bytes, count: int) -> list[str]:
+    found = verify.problems(data)
+    if found:
+        return found
+    rows = verify.tracks(data)
+    exact = sync.entries(root)
+    counted = [f"export.pdb has {len(rows)} tracks, but {count} were delivered"] if len(rows) != count else []
+    return [*counted, *(problem for row in rows for problem in track_problems(root, staging, exact, row))]
+
+
+def anlz_paths(file_path: str) -> tuple[str, str]:
+    dat = paths.analyze_path(file_path)
+    return dat, str(PurePosixPath(dat).with_suffix(anlz.EXT))
+
+
+def changed(destination: Destination, ledger: Ledger, path: str) -> bool:
+    data = sync.location(destination.staging, path).read_bytes()
+    return ledger.files.get(path) != digest(data) or not sync.location(destination.root, path).is_file()
+
+
+def publish(destination: Destination, ledger: Ledger, files: Sequence[str], report: Report, stop: threading.Event | None) -> int:
+    writes = [path for path in files if changed(destination, ledger, path)]
+    for index, path in enumerate(writes, 1):
+        if halted(stop):
+            raise Stopped(f"stopped after {index - 1} of {len(writes)} files (writing)")
+        data = sync.location(destination.staging, path).read_bytes()
+        sync.put(sync.location(destination.root, path), data)
+        ledger.files[path] = digest(data)
+        ledger.note()
+        report(Progress("writing", path, index, len(writes)))
+    return len(writes)
+
+
+def backup(destination: Destination, current_pdb: Path) -> Path:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    copy = destination.backups / f"export-{stamp}.pdb"
+    sync.copy(current_pdb, copy)
+    for old in sorted(destination.backups.glob("export-*.pdb"))[:-BACKUPS_KEPT]:
+        old.unlink()
+    return copy
+
+
+def publish_library(destination: Destination, ledger: Ledger, data: bytes, report: Report) -> None:
+    target = sync.location(destination.root, PDB_PATH)
+    if not (target.is_file() and target.read_bytes() == data):
+        kept = backup(destination, target) if target.is_file() else None
+        sync.put(target, data)
+        if target.read_bytes() != data:
+            raise ExportError(["export.pdb didn't read back as written" + (f"; the previous one is in {kept}" if kept else "")])
+        report(Progress("writing", PDB_PATH, 1, 1))
+    ledger.files[PDB_PATH] = digest(data)
+
+
+def tidy(destination: Destination, ledger: Ledger, deliveries: Mapping[str, Delivery], files: Collection[str]) -> list[str]:
+    root = destination.root
+    audio = {delivery.audio.path.lower() for delivery in deliveries.values()}
+    keep = {path.lower() for path in files}
+    owned = ledger.claims | {delivery.audio.path for delivery in ledger.deliveries.values()}
+    unwanted = sorted(path for path in owned if path.lower() not in audio)
+    stale = sorted(path for path in ledger.files if path.lower() not in keep)
+    removed = sync.remove(root, unwanted)
+    sync.remove(root, stale)
+    sync.prune(root, [*unwanted, *stale])
+    sync.clean(root)
+    ledger.deliveries = dict(deliveries)
+    ledger.claims = set()
+    ledger.files = {path: ledger.files[path] for path in files}
+    return removed
+
+
+def tidy_staging(staging: Path, files: Collection[str]) -> None:
+    keep = {path.lower() for path in files}
+    stale = [path for key, path in sync.existing(staging).files.items() if key not in keep]
+    sync.remove(staging, stale)
+    sync.prune(staging, stale)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    deliveries: dict[str, Delivery]
+    fresh: frozenset[str]
+    reanalysed: int
+    analysed: frozenset[str]
+    tempos: dict[str, int]
+    warnings: tuple[str, ...]
+
+
+def final_deliveries(planned: Sequence[Planned], fresh: Mapping[str, Delivery]) -> dict[str, Delivery]:
+    found = {**{item.track.source: item.delivery for item in planned if item.action == "keep" and item.delivery}, **fresh}
+    return {item.track.source: found[item.track.source] for item in planned if item.track.source in found}
+
+
+def prepare(
+    config: Config, place: Destination, options: Options, plan: Layout, ledger: Ledger, report: Report, stop: threading.Event | None
+) -> Outcome:
+    fresh, failed = deliver_all(place, options, plan.planned, ledger, report, stop)
+    delivered_now = final_deliveries(plan.planned, fresh)
+    grids = anlz.stored_grids(config, delivered_now) if options.analysis else {}
+    reanalysed, unanalysed = analyse_all(place, options, delivered_now, grids, ledger, report, stop) if options.analysis else ({}, [])
+    deliveries = {source: reanalysed.get(source, delivery) for source, delivery in delivered_now.items()}
+    ready = (source for source, delivery in deliveries.items() if cached(place.staging, delivery, grids.get(source)))
+    sources = frozenset(ready) if options.analysis else frozenset()
+    return Outcome(deliveries, frozenset(fresh), len(reanalysed), sources, tempos(grids, sources), (*failed, *unanalysed))
+
+
+def publish_all(
+    config: Config,
+    place: Destination,
+    options: Options,
+    connection: sqlite3.Connection,
+    root: Node,
+    outcome: Outcome,
+    ledger: Ledger,
+    report: Report,
+    stop: threading.Event | None,
+) -> list[str]:
+    report(Progress("library", PDB_PATH, 0, 1))
+    data = build(config, connection, root, outcome, place.staging)
+    report(Progress("checking", PDB_PATH, 0, 1))
+    wrong = problems(place.root, place.staging, data, len(outcome.deliveries))
+    if wrong:
+        raise ExportError(["the new library failed its checks, so export.pdb and the analysis files were left as they were:", *wrong])
+    files = [*(path for source in outcome.analysed for path in anlz_paths(outcome.deliveries[source].audio.path)), *ARTWORK_PATHS]
+    ledger.files.update({path: ledger.files.get(path, "") for path in (*files, PDB_PATH)})
+    ledger.save()
+    publish(place, ledger, sorted(files), report, stop)
+    publish_library(place, ledger, data, report)
+    report(Progress("tidying", str(place.root), 0, 1))
+    if options.analysis:
+        tidy_staging(place.staging, files)
+    return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH))
+
+
+def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str]) -> Summary:
+    def delivered_by(action: Action) -> int:
+        return sum(item.track.source in outcome.fresh for item in plan.of(action))
+
+    return Summary(
+        root=place.root,
+        label=place.label,
+        stick=place.stick,
+        tracks=len(outcome.deliveries),
+        copied=delivered_by("copy"),
+        transcoded=delivered_by("transcode"),
+        kept=len(plan.of("keep")),
+        removed=len(removed),
+        analysed=outcome.reanalysed,
+        warnings=(*place.warnings, *plan.skipped, *outcome.warnings),
+    )
+
+
+def run(
+    config: Config,
+    place: Destination,
+    options: Options,
+    connection: sqlite3.Connection,
+    root: Node,
+    found: Manifest,
+    plan: Layout,
+    report: Report,
+    stop: threading.Event | None,
+) -> Summary:
+    place.root.mkdir(parents=True, exist_ok=True)
+    sync.clean(place.root)
+    ledger = Ledger(place.manifest_path, found)
+    ledger.claims |= {item.path for item in plan.planned if item.plan}
+    ledger.save()
+    try:
+        outcome = prepare(config, place, options, plan, ledger, report, stop)
+        removed = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
+    finally:
+        ledger.save()
+    return summary(place, plan, outcome, removed)
+
+
+def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
+    place = destination(config, target, options)
+    if place.refusals:
+        raise ExportError(place.refusals)
+    with locked(place.workspace), closing(db.connect(config.database_path)) as connection:
+        root = library(config)
+        found = previous(place)
+        plan = layout(place, options, connection, root, found, report, stop)
+        if plan.refusals:
+            raise ExportError(plan.refusals)
+        return run(config, place, options, connection, root, found, plan, report, stop)
+
+
+def listed(items: Sequence[str]) -> list[str]:
+    return [f"  {item}" for item in items]
+
+
+def describe(found: Preview) -> str:
+    plan, place = found.layout, found.destination
+    kind = f"{place.label}" if place.stick else "a staging folder"
+    head = [
+        f"Export to {place.root} ({kind})",
+        f"  copy {len(plan.of('copy'))}, transcode {len(plan.of('transcode'))}, keep {len(plan.of('keep'))}, remove {len(plan.removed)}",
+        f"  needs {size_text(plan.needed)}, {size_text(plan.free)} free",
+    ]
+    sections = {
+        "Copy": [f"{item.track.source} -> {item.path}" for item in plan.of("copy")],
+        "Transcode": [f"{item.track.source} -> {item.path} ({item.reason})" for item in plan.of("transcode")],
+        "Remove": list(plan.removed),
+        "Renamed to avoid a collision": [f"{item.track.source} -> {item.path}" for item in plan.planned if item.renamed],
+        "Warnings": [*place.warnings, *plan.skipped],
+        "Would refuse": list(found.refusals),
+    }
+    return "\n".join([*head, *(line for title, items in sections.items() if items for line in (f"{title}:", *listed(items)))])
+
+
+def summarise(summary: Summary) -> str:
+    counts = ", ".join(
+        f"{number} {name}"
+        for name, number in (
+            ("copied", summary.copied),
+            ("transcoded", summary.transcoded),
+            ("kept", summary.kept),
+            ("removed", summary.removed),
+            ("analysed", summary.analysed),
+        )
+    )
+    warnings = ["Warnings:", *listed(summary.warnings)] if summary.warnings else []
+    eject = [f"Eject {summary.label} before unplugging it."] if summary.stick else []
+    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *warnings, *eject])

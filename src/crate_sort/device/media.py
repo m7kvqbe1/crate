@@ -292,11 +292,14 @@ def pcm_probe(found: Source) -> Probe:
     return Probe(file_type, rate, depth, rate * depth * channels // 1000, found.duration, found.size, 0, channels, None)
 
 
-def probe(path: Path) -> Probe:
-    found = source(path)
+def probed(found: Source) -> Probe:
     if found.kind not in FORMATS:
-        raise MediaError(f"the deck can't play {path.name} ({KIND_NAMES[found.kind]})")
+        raise MediaError(f"the deck can't play {found.path.name} ({KIND_NAMES[found.kind]})")
     return mp3_probe(found, found.header) if found.header else pcm_probe(found)
+
+
+def probe(path: Path) -> Probe:
+    return probed(source(path))
 
 
 SIZES: dict[Format, Callable[[Plan], int]] = {

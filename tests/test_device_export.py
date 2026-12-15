@@ -1,0 +1,356 @@
+import json
+import os
+import shutil
+import threading
+from contextlib import closing
+from pathlib import Path, PurePosixPath
+
+import audio_files
+import fakes
+import pytest
+
+from crate_sort import db
+from crate_sort.config import Config
+from crate_sort.device import anlzverify, export, manifest, sync, verify
+from crate_sort.device.export import ExportError, Options, Progress, Stopped
+from crate_sort.mix import analysis as mix_analysis
+from crate_sort.mix.model import Analysis, Grid, Structure
+
+SOURCES = {
+    "Röyksopp - Eple.flac": ("flac44_16.flac", "Röyksopp", "Melody A.M.", 118.0),
+    "a/Track.mp3": ("cbr_lavc.mp3", "Daft Punk", "Homework", 124.2),
+    "b/TRACK.mp3": ("cbr_lavc.mp3", "Daft Punk", "Homework", 126.0),
+    "Moodymann - Shades.mp3": ("vbr.mp3", "Moodymann", None, 120.0),
+    "untagged.wav": ("wav16_44.wav", None, None, None),
+    "uehinq.mp3": ("cbr_lavc.mp3", "A", "B", 128.0),
+    "euiqun.mp3": ("cbr_lavc.mp3", "A", "B", 128.0),
+}
+GRIDDED = "a/Track.mp3"
+CRATES = {("House", "Deep"): ["Röyksopp - Eple.flac", "a/Track.mp3", "b/TRACK.mp3"], ("House", "Empty"): [], ("Techno", "Dark"): [
+    "Moodymann - Shades.mp3", "untagged.wav", "uehinq.mp3", "euiqun.mp3"
+]}
+MIXES = {"120 BPM": ["a/Track.mp3", "Röyksopp - Eple.flac"]}
+RUNS = {"Friday": ["untagged.wav", "Röyksopp - Eple.flac"]}
+TRANSCODED = {"Röyksopp - Eple.flac", "Moodymann - Shades.mp3"}
+
+
+def stick_paths(extension: str) -> dict[str, str]:
+    return {
+        "Röyksopp - Eple.flac": f"/Contents/Royksopp/Melody A.M/Royksopp - Eple{extension}",
+        "a/Track.mp3": "/Contents/Daft Punk/Homework/Track.mp3",
+        "b/TRACK.mp3": "/Contents/Daft Punk/Homework/TRACK (2).mp3",
+        "Moodymann - Shades.mp3": f"/Contents/Moodymann/UnknownAlbum/Moodymann - Shades{extension}",
+        "untagged.wav": "/Contents/UnknownArtist/UnknownAlbum/untagged.wav",
+        "uehinq.mp3": "/Contents/A/B/uehinq.mp3",
+        "euiqun.mp3": "/Contents/A/B/euiqun (2).mp3",
+    }
+
+
+@pytest.fixture(scope="module")
+def sounds(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    folder = tmp_path_factory.mktemp("sounds")
+    return {name: audio_files.RECIPES[name](folder / name) for name in {recipe for recipe, *_ in SOURCES.values()}}
+
+
+def grid_analysis(path: str) -> Analysis:
+    bars = 2
+    shape = Structure(bars, 0, 0, 2, 2, 0, (), (0.0,) * bars, (0.0,) * bars, (0.0,) * bars, (-9.0,) * bars, (0.0,) * bars)
+    found = Grid(bpm=124.0, bar_zero=0.25, steady=True, residual_ms=4.0, downbeat_confidence=0.9)
+    return Analysis(path, 3.0, found, shape, -9.0, -0.5)
+
+
+def playlists(config: Config, music: Path, without: frozenset[str] = frozenset()) -> None:
+    def tracks(names: list[str]) -> list[str]:
+        return [str(music / name) for name in names if name not in without]
+
+    vibes = [{"name": name, "folder": folder, "tracks": tracks(names)} for (folder, name), names in CRATES.items()]
+    mixes = [{"name": name, "folder": "Mix", "tracks": tracks(names)} for name, names in MIXES.items()]
+    config.playlists_path.write_text(json.dumps({"vibes": vibes, "mixes": mixes, "roles": []}))
+    config.runs_path.write_text(json.dumps([{"id": name, "name": name, "tracks": tracks(names)} for name, names in RUNS.items()]))
+
+
+@pytest.fixture
+def config(tmp_path: Path, sounds: dict[str, Path]) -> Config:
+    music = tmp_path / "music"
+    found = Config(home=tmp_path / "home", roots=(music,))
+    with closing(db.connect(found.database_path)) as connection:
+        for name, (recipe, artist, album, bpm) in SOURCES.items():
+            path = music / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(sounds[recipe], path)
+            stat = path.stat()
+            row = (str(path), str(music), stat.st_size, stat.st_mtime, artist, PurePosixPath(name).stem, album, "House", str(path))
+            connection.execute("INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+            if bpm:
+                connection.execute(
+                    "INSERT INTO analysis (path, mtime, duration, bpm, key, scale) VALUES (?, ?, 3.0, ?, 'A', 'minor')",
+                    (str(path), stat.st_mtime, bpm),
+                )
+        connection.commit()
+        gridded = music / GRIDDED
+        mix_analysis.store(connection, str(gridded), gridded.stat().st_mtime, grid_analysis(str(gridded)))
+    playlists(found, music)
+    return found
+
+
+def music(config: Config) -> Path:
+    return config.roots[0]
+
+
+def files(root: Path) -> dict[str, tuple[int, int, int]]:
+    return {sync.stick_path(root, path): identity(path) for path in root.rglob("*") if path.is_file()}
+
+
+def identity(path: Path) -> tuple[int, int, int]:
+    found = path.stat()
+    return found.st_ino, found.st_mtime_ns, found.st_size
+
+
+def database(root: Path) -> bytes:
+    return (root / "PIONEER/rekordbox/export.pdb").read_bytes()
+
+
+def workspace(config: Config) -> Path:
+    return next((config.home / "device").iterdir())
+
+
+def stage(config: Config, root: Path, **changes: object) -> export.Summary:
+    return export.export(config, root, Options(**{"workers": 2, "stage": True, **changes}))
+
+
+@pytest.mark.parametrize("target", ["aiff", "mp3"])
+def test_stages_a_stick_layout_that_passes_every_check(config: Config, tmp_path: Path, target: str) -> None:
+    root = tmp_path / "stick"
+    summary = stage(config, root, format=target)
+    expected = stick_paths(f".{target}")
+    assert (summary.tracks, summary.copied, summary.transcoded, summary.kept, summary.removed, summary.analysed) == (7, 5, 2, 0, 0, 7)
+    assert summary.warnings == ()
+    data = database(root)
+    assert verify.problems(data) == []
+    rows = {row.file_path: row for row in verify.tracks(data)}
+    assert sorted(rows) == sorted(expected.values())
+    for row in rows.values():
+        dat = sync.location(root, row.analyze_path)
+        assert row.analyze_path == f"/PIONEER/USBANLZ/{verify.anlz_folder(row.file_path)}/ANLZ0000.DAT"
+        assert anlzverify.problems(dat.read_bytes(), dat.with_suffix(".EXT").read_bytes(), row.file_path) == []
+        assert row.size == sync.location(root, row.file_path).stat().st_size
+    beats = {path: anlzverify.beats(anlzverify.parse(sync.location(root, rows[path].analyze_path).read_bytes())) for path in rows}
+    assert [path for path, found in beats.items() if found] == [expected[GRIDDED]]
+    assert {path: row.tempo for path, row in rows.items()} == {
+        expected["Röyksopp - Eple.flac"]: 11800,
+        expected[GRIDDED]: 12400,
+        expected["b/TRACK.mp3"]: 12600,
+        expected["Moodymann - Shades.mp3"]: 12000,
+        expected["untagged.wav"]: 0,
+        expected["uehinq.mp3"]: 12800,
+        expected["euiqun.mp3"]: 12800,
+    }
+    assert {row.file_path: row.file_type for row in rows.values() if row.file_path.endswith(".wav")} == {expected["untagged.wav"]: 11}
+    stuck = files(root)
+    assert sorted(path for path in stuck if not path.startswith(("/Contents/", "/PIONEER/USBANLZ/"))) == [
+        "/PIONEER/Artwork/00001/a1.jpg",
+        "/PIONEER/Artwork/00001/a1_m.jpg",
+        "/PIONEER/rekordbox/export.pdb",
+    ]
+    assert len([path for path in stuck if path.startswith("/PIONEER/USBANLZ/")]) == 14
+
+
+def test_builds_the_crate_sort_playlist_tree(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    data = database(root)
+    tree = {row.id: row for row in verify.playlist_tree(data)}
+    named = {row.name: row for row in tree.values()}
+    counts = {tree[playlist].name: 0 for playlist in tree if not tree[playlist].is_folder}
+    for _, _, playlist in verify.playlist_entries(data):
+        counts[tree[playlist].name] += 1
+    assert {name: tree[row.parent_id].name if row.parent_id else "" for name, row in named.items()} == {
+        "Crate Sort": "",
+        "Crates": "Crate Sort",
+        "House": "Crates",
+        "Deep": "House",
+        "Empty": "House",
+        "Techno": "Crates",
+        "Dark": "Techno",
+        "Mix": "Crate Sort",
+        "120 BPM": "Mix",
+        "Runs": "Crate Sort",
+        "Friday": "Runs",
+    }
+    assert counts == {"Deep": 3, "Empty": 0, "Dark": 4, "120 BPM": 2, "Friday": 2}
+
+
+def test_previews_the_plan_without_writing_anything(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    found = export.preview(config, root, Options(stage=True))
+    text = export.describe(found)
+    assert not root.exists()
+    assert not (config.home / "device").exists()
+    assert found.refusals == ()
+    assert text.splitlines()[:2] == [f"Export to {root} (a staging folder)", "  copy 5, transcode 2, keep 0, remove 0"]
+    assert f"  {music(config) / 'Röyksopp - Eple.flac'} -> /Contents/Royksopp/Melody A.M/Royksopp - Eple.aiff (FLAC)" in text
+    assert f"  {music(config) / 'Moodymann - Shades.mp3'} -> /Contents/Moodymann/UnknownAlbum/Moodymann - Shades.aiff (VBR MP3)" in text
+    assert text.split("Renamed to avoid a collision:\n")[1].splitlines() == [
+        f"  {music(config) / 'b/TRACK.mp3'} -> /Contents/Daft Punk/Homework/TRACK (2).mp3",
+        f"  {music(config) / 'euiqun.mp3'} -> /Contents/A/B/euiqun (2).mp3",
+    ]
+
+
+def test_reexports_rewrite_nothing_and_removed_tracks_leave_the_stick(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    foreign = {
+        "/Contents/Mine/song.mp3": b"mine",
+        "/PIONEER/CDJ/history.dat": b"deck",
+        "/PIONEER/rekordbox/export.pdb.bak": b"deck",
+        "/RBFLTR.DAT": b"deck",
+    }
+    for path, data in foreign.items():
+        sync.location(root, path).parent.mkdir(parents=True, exist_ok=True)
+        sync.location(root, path).write_bytes(data)
+    first = files(root)
+
+    steps: list[str] = []
+    again = export.export(config, root, Options(workers=2, stage=True), lambda progress: steps.append(progress.step))
+    assert (again.copied, again.transcoded, again.kept, again.removed, again.analysed) == (0, 0, 7, 0, 0)
+    assert files(root) == first
+    assert sorted(set(steps)) == ["checking", "library", "tidying"]
+
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    fewer = stage(config, root)
+    assert (fewer.tracks, fewer.kept, fewer.removed) == (6, 6, 1)
+    after = files(root)
+    gone = {path for path in first if path not in after}
+    assert "/Contents/UnknownArtist/UnknownAlbum/untagged.wav" in gone
+    assert len(gone) == 3
+    assert not (root / "Contents/UnknownArtist").exists()
+    assert {path: first[path] for path in after if path != "/PIONEER/rekordbox/export.pdb"} == {
+        path: after[path] for path in after if path != "/PIONEER/rekordbox/export.pdb"
+    }
+    assert all(sync.location(root, path).read_bytes() == data for path, data in foreign.items())
+    assert [path.name.startswith("export-") for path in (workspace(config) / "backups").iterdir()] == [True]
+    assert {delivery.source for delivery in manifest.load(workspace(config) / "manifest.json").deliveries} == {
+        str(music(config) / name) for name in SOURCES if name != "untagged.wav"
+    }
+
+
+def counts(summary: export.Summary) -> tuple[int, int, int, int, int]:
+    return summary.copied, summary.transcoded, summary.kept, summary.removed, summary.analysed
+
+
+def test_follows_a_changed_source_and_a_new_format(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    source = music(config) / "uehinq.mp3"
+    os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
+    assert counts(stage(config, root)) == (1, 0, 6, 0, 1)
+
+    assert counts(stage(config, root, format="mp3")) == (0, 2, 5, 2, 2)
+    data = database(root)
+    assert sorted(row.file_path for row in verify.tracks(data)) == sorted(stick_paths(".mp3").values())
+    assert verify.problems(data) == []
+    assert not list(root.rglob("*.aiff"))
+
+
+def test_leaves_the_analysis_out_and_brings_it_back_from_the_cache(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    assert counts(stage(config, root, analysis=False)) == (0, 0, 7, 0, 0)
+    data = database(root)
+    assert {row.analyze_path for row in verify.tracks(data)} == {""}
+    assert verify.problems(data) == []
+    assert not list((root / "PIONEER/USBANLZ").rglob("*"))
+
+    assert counts(stage(config, root)) == (0, 0, 7, 0, 0)
+    assert len(list((root / "PIONEER/USBANLZ").rglob("ANLZ0000.*"))) == 14
+    assert verify.problems(database(root)) == []
+
+
+def test_stops_between_files_and_carries_on_later(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stop = threading.Event()
+
+    def report(progress: Progress) -> None:
+        if progress.step == "audio":
+            stop.set()
+
+    with pytest.raises(Stopped):
+        export.export(config, root, Options(workers=1, stage=True), report, stop)
+    assert not [path for path in root.rglob("*") if path.name.startswith(".crate-sort-")]
+    assert not (root / "PIONEER").exists()
+    found = manifest.load(workspace(config) / "manifest.json")
+    assert len(found.deliveries) == 1
+    assert sorted(found.claims) == sorted(stick_paths(".aiff").values())
+
+    summary = stage(config, root)
+    assert (summary.tracks, summary.kept, summary.copied + summary.transcoded) == (7, 1, 6)
+    assert verify.problems(database(root)) == []
+
+
+def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    (root / "PIONEER/rekordbox").mkdir(parents=True)
+    (root / "PIONEER/rekordbox/export.pdb").write_bytes(b"someone else's library")
+    with pytest.raises(ExportError, match="already has /PIONEER/rekordbox/export.pdb, which crate-sort didn't write"):
+        stage(config, root)
+    assert (root / "PIONEER/rekordbox/export.pdb").read_bytes() == b"someone else's library"
+    assert not (root / "Contents").exists()
+
+
+def plugged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool = False, free: int = 10**10, **changes: object) -> Path:
+    root = tmp_path / "TOMDJ"
+    root.mkdir(exist_ok=True)
+    fakes.diskutil(tmp_path, monkeypatch, {**fakes.STICK, "MountPoint": str(root), **changes})
+    fakes.pgrep(tmp_path, monkeypatch, running)
+    fakes.statvfs(monkeypatch, free)
+    return root
+
+
+@pytest.mark.parametrize(
+    ("setting", "message"),
+    [
+        ({"running": True}, "rekordbox is running: quit it first"),
+        ({"FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}, "TOMDJ is ExFAT, and the XDJ-700 reads only FAT16"),
+        ({"WritableVolume": False}, "TOMDJ is read-only"),
+        ({"MountPoint": "/Volumes/OTHER"}, "is not the root of a volume: export to /Volumes/OTHER instead"),
+        ({"free": 1_024_000}, r"TOMDJ needs \d\.\d MB but has 1\.0 MB free"),
+    ],
+    ids=["rekordbox running", "exFAT", "read-only", "not the root", "too full"],
+)
+def test_refuses_to_write_to_an_unsafe_stick(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: dict[str, object], message: str
+) -> None:
+    root = plugged(tmp_path, monkeypatch, **setting)
+    with pytest.raises(ExportError, match=message):
+        export.export(config, root, Options(workers=2))
+    assert list(root.iterdir()) == []
+    assert not (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
+
+
+def test_refuses_a_path_that_is_not_a_mounted_volume(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fakes.diskutil(tmp_path, monkeypatch, None)
+    fakes.pgrep(tmp_path, monkeypatch, False)
+    with pytest.raises(ExportError, match="is not the root of a mounted volume"):
+        export.export(config, tmp_path / "nowhere", Options())
+    assert not (tmp_path / "nowhere").exists()
+
+
+def test_writes_to_a_stick_with_warnings_about_its_partition_and_missing_tracks(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = plugged(tmp_path, monkeypatch, Content="DOS_FAT_32")
+    (music(config) / "uehinq.mp3").unlink()
+    summary = export.export(config, root, Options(workers=2))
+    assert summary.warnings == (
+        "TOMDJ has partition type 0x0B (DOS_FAT_32); only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s",
+        f"{music(config) / 'uehinq.mp3'} is missing",
+    )
+    assert summary.tracks == 6
+    assert verify.problems(database(root)) == []
+    assert (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
+    assert export.summarise(summary).splitlines()[-1] == "Eject TOMDJ before unplugging it."
+
+
+def test_counts_bytes_the_way_finder_does() -> None:
+    counts = (0, 999, 1000, 1_500_000, 206_000_000_000)
+    assert [export.size_text(count) for count in counts] == ["0 bytes", "999 bytes", "1.0 KB", "1.5 MB", "206.0 GB"]

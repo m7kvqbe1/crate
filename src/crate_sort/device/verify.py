@@ -58,6 +58,8 @@ class TrackRow:
     key_id: int
     artwork_id: int
     file_type: int
+    size: int
+    tempo: int
 
 
 @dataclass(frozen=True)
@@ -177,6 +179,8 @@ def track(data: bytes, row: Row) -> TrackRow:
         key_id=values[1],
         artwork_id=values[0],
         file_type=u16(data, row.start + 0x5A),
+        size=u32(data, row.start + 0x10),
+        tempo=u32(data, row.start + 0x38),
     )
 
 
