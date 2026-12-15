@@ -415,9 +415,8 @@ def fits(candidate: Candidate, pair: Pair) -> bool:
     )
 
 
-def long_body(candidate: Candidate, pair: Pair) -> bool:
-    body = every(pair.outgoing.bass, candidate.origin, candidate.exit)
-    return body and every(pair.incoming.bass, candidate.entry + candidate.swap, candidate.entry + candidate.overlap)
+def bass_follows(candidate: Candidate, pair: Pair) -> bool:
+    return every(pair.incoming.bass, candidate.entry + candidate.swap, candidate.entry + candidate.overlap)
 
 
 def drop_lines_up(candidate: Candidate, pair: Pair) -> bool:
@@ -450,7 +449,7 @@ def ungated(candidate: Candidate, pair: Pair) -> bool:
 
 
 GATES: dict[str, Callable[[Candidate, Pair], bool]] = {
-    "long_blend": long_body,
+    "long_blend": bass_follows,
     "drop_swap": drop_lines_up,
     "drum_blend": drums_only,
 }
