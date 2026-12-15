@@ -125,7 +125,7 @@ def alignment(
     origin: float,
     end: float,
     kicks: np.ndarray | None = None,
-) -> tuple[float, float]:
+) -> tuple[float | None, float | None]:
     outgoing = onset_envelope(outgoing_dry, rate)
     incoming = onset_envelope(incoming_dry, rate)
     floors = clear_floor(outgoing), clear_floor(incoming)
@@ -143,7 +143,7 @@ def alignment(
         cycle_profiles(outgoing_dry, rate, beats, overlapping), cycle_profiles(incoming_dry, rate, beats, overlapping)
     )
     if lag is not None:
-        return lag * bar_seconds(beats) / BEATS_PER_BAR * 1000, 0.0
+        return lag * bar_seconds(beats) / BEATS_PER_BAR * 1000, None
 
     def between(start: float, stop: float) -> float | None:
         if shared is not None and int(np.sum(shared & (beats >= start) & (beats < stop))) < MIN_KICKS:
@@ -153,9 +153,9 @@ def alignment(
         return None if early is None or late is None else (late - early) * 1000
 
     whole, first, second = between(origin, end), between(origin, middle), between(middle, end)
-    onset_drift = 0.0 if first is None or second is None else second - first
+    onset_drift = None if first is None or second is None else second - first
     kicked = None if shared is None else kick_drift((outgoing_dry, incoming_dry), rate, beats, shared, origin, end)
-    return (0.0 if whole is None else whole), (onset_drift if kicked is None else kicked)
+    return whole, (onset_drift if kicked is None else kicked)
 
 
 def heard_kicks(dry: np.ndarray, rate: int, beats: np.ndarray, origin: float) -> np.ndarray:
@@ -332,9 +332,14 @@ def loudness_note(shift: float, overlap: bool) -> str:
 
 
 def judge(
-    alignment_ms: float, drift_ms: float, double_bass: int, loudness_lu: float, beat_rms_ms: float | None, overlap: bool = True
+    alignment_ms: float | None,
+    drift_ms: float | None,
+    double_bass: int,
+    loudness_lu: float,
+    beat_rms_ms: float | None,
+    overlap: bool = True,
 ) -> tuple[Verdict, tuple[str, ...]]:
-    measured = Limits(abs(alignment_ms), abs(drift_ms), double_bass, abs(loudness_lu), beat_rms_ms or 0.0)
+    measured = Limits(abs(alignment_ms or 0.0), abs(drift_ms or 0.0), double_bass, abs(loudness_lu), beat_rms_ms or 0.0)
     verdict: Verdict = next((name for name, limits in LIMITS.items() if within(measured, limits)), "poor")
     good = LIMITS["good"]
     reasons = (
@@ -352,6 +357,11 @@ def bar_seconds(beats: np.ndarray) -> float:
     return BEATS_PER_BAR * float(np.median(np.diff(beats))) if len(beats) > 1 else 2.0
 
 
+def rounded(values: tuple[float | None, float | None]) -> tuple[float | None, float | None]:
+    first, second = (None if value is None else round(value, 2) for value in values)
+    return first, second
+
+
 def ordered(basslines: tuple[tuple[bool, ...], tuple[bool, ...]], order: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     outgoing, incoming = (np.asarray(flags, dtype=bool)[order] for flags in basslines)
     return outgoing, incoming
@@ -365,16 +375,18 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     origin, end = window.origin - window.start, window.end - window.start
     overlap = end > origin
     aligned, drift = (
-        alignment(window.outgoing_dry, window.incoming_dry, window.rate, beats, origin, end, kicks) if overlap else (0.0, 0.0)
+        rounded(alignment(window.outgoing_dry, window.incoming_dry, window.rate, beats, origin, end, kicks))
+        if overlap
+        else (None, None)
     )
     double = double_bass_beats(window.outgoing, window.incoming, window.rate, beats, origin, end, basslines) if overlap else 0
     shift = round(level_change(window, beats, origin, end), 2)
     wander = None if tracker is None else round(beat_wander(window.mix, window.rate, beats, tracker, scored(beats, origin, end)), 2)
-    verdict, notes = judge(round(aligned, 2), round(drift, 2), double, shift, wander, overlap)
+    verdict, notes = judge(aligned, drift, double, shift, wander, overlap)
     return TransitionCheck(
         index=window.index,
-        alignment_ms=round(aligned, 2),
-        drift_ms=round(drift, 2),
+        alignment_ms=aligned,
+        drift_ms=drift,
         double_bass_beats=double,
         loudness_dev_lu=abs(shift),
         peak_dbtp=round(window.peak_dbtp, 2),

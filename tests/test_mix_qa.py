@@ -163,14 +163,14 @@ def percussion_intro(mapped: bool) -> Window:
 def test_a_kick_map_keeps_a_late_percussion_intro_from_reading_as_drift() -> None:
     result = qa.check(percussion_intro(mapped=True))
     assert result.alignment_ms == pytest.approx(0.0, abs=1.0)
-    assert result.drift_ms == 0.0
+    assert result.drift_ms is None
 
 
 def test_a_kick_map_is_checked_bar_by_bar_against_the_decks() -> None:
     whole = (MASTER >= ORIGIN) & (MASTER < END)
     result = qa.check(replace(percussion_intro(mapped=True), kicks=tuple(whole.tolist())))
     assert result.alignment_ms == pytest.approx(0.0, abs=1.0)
-    assert result.drift_ms == 0.0
+    assert result.drift_ms is None
 
 
 def test_without_a_kick_map_a_late_percussion_intro_reads_as_drift() -> None:
@@ -181,7 +181,12 @@ def test_drift_needs_both_halves_of_the_overlap() -> None:
     plain = window(Setup(lag=6.0))
     result = qa.check(replace(plain, incoming_dry=plain.incoming_dry * (TIMES >= SWAP)))
     assert result.alignment_ms == pytest.approx(6.0, abs=1.0)
-    assert result.drift_ms == 0.0
+    assert result.drift_ms is None
+
+
+def test_reports_kick_timing_as_unmeasured_without_shared_kicks() -> None:
+    result = qa.check(replace(window(Setup()), kicks=tuple([False] * len(MASTER))))
+    assert (result.alignment_ms, result.drift_ms, result.verdict) == (None, None, "good")
 
 
 @pytest.mark.parametrize("mapped", [False, True])
@@ -275,7 +280,7 @@ def test_level_change_measures_what_the_mixing_adds(
 )
 def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, verdict: str, word: str | None) -> None:
     result = qa.check(cut(step_db))
-    assert (result.alignment_ms, result.drift_ms, result.double_bass_beats) == (0.0, 0.0, 0)
+    assert (result.alignment_ms, result.drift_ms, result.double_bass_beats) == (None, None, 0)
     assert result.notes[0] == "no overlap"
     assert result.loudness_dev_lu == pytest.approx(abs(step_db), abs=0.5)
     assert result.verdict == verdict
@@ -286,6 +291,7 @@ def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, verdict: st
     ("measured", "overlap", "verdict", "notes"),
     [
         ((0.0, 0.0, 0, 0.0, None), True, "good", ()),
+        ((None, None, 0, 0.0, None), True, "good", ()),
         ((5.0, -5.0, 2, 1.5, 15.0), True, "good", ()),
         ((6.2, 0.0, 0, 0.0, None), True, "fair", ("kicks 6.2 ms apart",)),
         ((0.0, 7.0, 0, 0.0, None), True, "fair", ("kicks drift 7.0 ms across the overlap",)),
@@ -313,7 +319,7 @@ def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, verdict: st
     ],
 )
 def test_verdict_table(
-    measured: tuple[float, float, int, float, float | None], overlap: bool, verdict: str, notes: tuple[str, ...]
+    measured: tuple[float | None, float | None, int, float, float | None], overlap: bool, verdict: str, notes: tuple[str, ...]
 ) -> None:
     assert qa.judge(*measured, overlap=overlap) == (verdict, notes)
 
