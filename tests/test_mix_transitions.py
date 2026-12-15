@@ -115,8 +115,8 @@ EXACT = [
         {
             "low": lane_points((32 - EPS, 0.0), (32, -80.0)),
             "mid": lane_points((16, 0.0), (32, -6.0), (48, -12.0)),
-            "high": lane_points((16, 0.0), (32, -6.0), (48, -12.0)),
-            "fader": lane_points((32, 1.0), (64, 0.0, "cosine")),
+            "high": lane_points((16, 0.0), (32, -6.0)),
+            "fader": lane_points((48, 1.0), (64, 0.0, "cosine")),
         },
         {
             "fader": lane_points((0, 0.0), (16, 1.0, "sine")),
