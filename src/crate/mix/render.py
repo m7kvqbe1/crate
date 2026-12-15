@@ -252,6 +252,13 @@ def equalised(signal: np.ndarray, found: dict[str, Lane], positions: np.ndarray)
     return filtered(bands, found, positions) * level(found.get("trim"), "trim", positions)
 
 
+def trimmed(stretched: np.ndarray, start: int, timeline: Timeline, index: int) -> np.ndarray:
+    found = {lane.control: lane for lane in timeline.placements[index].lanes}
+    if "trim" not in found:
+        return stretched
+    return (stretched * level(found["trim"], "trim", beat_positions(timeline, start, stretched.shape[-1]))).astype(np.float32, copy=False)
+
+
 def processed(stretched: np.ndarray, start: int, timeline: Timeline, index: int) -> np.ndarray:
     placement = timeline.placements[index]
     found = {lane.control: lane for lane in placement.lanes}
@@ -298,7 +305,7 @@ def play(
     stretched, predict = stretcher(voiced, factor, float(deck.shift), options.high_quality)
     anchor = float(predict(np.float64(grid.bar_time(placement.first_bar) * SAMPLE_RATE - first)))
     start = round(timeline.clock[placement.start_beat] * SAMPLE_RATE - anchor - dsp.lag() * SAMPLE_RATE)
-    return Played(start, stretched, processed(stretched, start, timeline, index))
+    return Played(start, trimmed(stretched, start, timeline, index), processed(stretched, start, timeline, index))
 
 
 def source_beats(placement: Placement, beats: np.ndarray) -> np.ndarray:
