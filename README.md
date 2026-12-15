@@ -1,6 +1,6 @@
 # crate-sort
 
-Groups the music in `~/Music/Tunes` and `~/Music/Soulseek` into playlists and exports them to rekordbox.
+Groups the music in your music folders (`~/Music/Tunes` and `~/Music/Soulseek` unless you choose others) into playlists and exports them to rekordbox.
 
 - **Crates**: playlists of tracks that sound alike, using Discogs release styles plus the Essentia Discogs-EffNet style model.
 - **Mix playlists**: 4-BPM bands, split by energy when a band gets large, ordered by Camelot key.
@@ -25,7 +25,7 @@ uv run crate status
 
 Every step is incremental. After new downloads land, `uv run crate all` reruns everything, then `crate review` to check the new tracks. Playlists saved from the review page are kept, and new tracks join the closest one.
 
-State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`).
+State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders other than the defaults are saved as `roots` in `~/.crate-sort/settings.json`, and every command uses them.
 
 ## Mixes
 

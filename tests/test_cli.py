@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import cli
+from crate_sort import cli, settings
+from crate_sort.config import Config
 from crate_sort.mix import outputs
 from crate_sort.mix.model import MixOptions, encode
 
@@ -108,6 +109,15 @@ def test_says_when_there_are_no_mixes(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
     cli.main(["mixes"])
     assert capsys.readouterr().out == "No mixes yet: make one with crate mix\n"
+
+
+def test_runs_commands_with_the_saved_music_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    settings.update(tmp_path / "settings.json", {"roots": ["/Volumes/DJ USB/Music"]})
+    given: list[Config] = []
+    monkeypatch.setitem(cli.COMMANDS, "status", cli.Command("Show status", lambda config, _: given.append(config)))
+    cli.main(["status"])
+    assert [(config.home, config.roots) for config in given] == [(tmp_path, (Path("/Volumes/DJ USB/Music"),))]
 
 
 @pytest.mark.parametrize(

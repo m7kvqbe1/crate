@@ -224,4 +224,4 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(sys.argv[1:] if argv is None else argv)
-    COMMANDS[args.command].run(Config(), args)
+    COMMANDS[args.command].run(Config.load(), args)

@@ -1,6 +1,9 @@
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Self
+
+from crate_sort import settings
 
 AUDIO_EXTENSIONS = frozenset({".flac", ".mp3", ".aiff", ".aif", ".wav", ".m4a"})
 
@@ -10,6 +13,10 @@ def default_roots() -> tuple[Path, ...]:
     return (music / "Tunes", music / "Soulseek")
 
 
+def roots_from(saved: list[str] | None) -> tuple[Path, ...]:
+    return default_roots() if saved is None else tuple(Path(root) for root in saved)
+
+
 @dataclass(frozen=True)
 class Config:
     home: Path = field(default_factory=lambda: Path(os.environ.get("CRATE_SORT_HOME", Path.home() / ".crate-sort")))
@@ -17,6 +24,11 @@ class Config:
     slsk_db: Path = Path.home() / ".slsk-search" / "state.db"
     discogs_token: Path = Path.home() / ".config" / "discogs" / "token"
     web_root: Path = Path(__file__).parent / "web"
+
+    @classmethod
+    def load(cls) -> Self:
+        config = cls()
+        return replace(config, roots=roots_from(settings.load(config.settings_path).get("roots")))
 
     @property
     def database_path(self) -> Path:
