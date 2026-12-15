@@ -3,10 +3,10 @@ from dataclasses import astuple, dataclass
 
 import numpy as np
 from pyloudnorm import IIRfilter
-from scipy.ndimage import median_filter
-from scipy.signal import butter, lfilter, sosfiltfilt, stft
+from scipy.signal import butter, lfilter, sosfiltfilt
 
 from crate_sort.mix.grid import KICK_LEAD, KICK_STEP, KICK_TAIL, MIN_CORRELATION, Lags, kick_band, realigned_lags
+from crate_sort.mix.harmony import clash, harmonic_chroma
 from crate_sort.mix.model import BEATS_PER_BAR, Rendered, Report, TransitionCheck, Verdict, Window
 from crate_sort.mix.onsets import ON_BEAT, band_onsets, frame_times, nearest, onset_envelope, phase_offset, spacing
 
@@ -38,15 +38,7 @@ HOLE_BARS = 16
 LEAD_BARS = 4
 HEARD_DB = 12.0
 HEARD_HZ = 200.0
-CHROMA_SIZE = 4096
-CHROMA_HOP = 1024
-CHROMA_BAND = (100.0, 4000.0)
-SUSTAIN_FRAMES = 9
-STRIKE_BINS = 17
 MIN_HEARD = 2
-MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
-MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
-KEY_PROFILES = np.array([np.roll(shape, tonic) for shape in (MAJOR, MINOR) for tonic in range(12)])
 PEAK_CEILING = -0.5
 RANKS: dict[Verdict, int] = {"good": 0, "fair": 1, "poor": 2}
 
@@ -347,37 +339,13 @@ def heard_together(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges:
     return (np.abs(first - second) <= HEARD_DB) & (np.minimum(first, second) > -100.0)
 
 
-def harmonic_chroma(signal: np.ndarray, rate: int, edges: np.ndarray) -> np.ndarray:
-    first, last = (int(round(edge * rate)) for edge in (edges[0], edges[-1]))
-    excerpt = np.asarray(signal[first:last], dtype=np.float64)
-    frequencies, times, spectrum = stft(excerpt, fs=rate, nperseg=CHROMA_SIZE, noverlap=CHROMA_SIZE - CHROMA_HOP)
-    rows = frequencies <= CHROMA_BAND[1] * 1.1
-    magnitude = np.abs(spectrum[rows])
-    sustained = median_filter(magnitude, size=(1, SUSTAIN_FRAMES), mode="nearest")
-    struck = median_filter(magnitude, size=(STRIKE_BINS, 1), mode="nearest")
-    kept = magnitude * sustained**2 / np.maximum(sustained**2 + struck**2, 1e-12)
-    band = (frequencies[rows] >= CHROMA_BAND[0]) & (frequencies[rows] <= CHROMA_BAND[1])
-    classes = np.round(12 * np.log2(frequencies[rows][band] / 440.0)).astype(int) % 12
-    folded = np.eye(12)[classes].T @ kept[band]
-    owners = np.searchsorted(edges - edges[0], times, side="right") - 1
-    return np.array([folded[:, owners == bar].sum(axis=1) for bar in range(len(edges) - 1)])
-
-
-def key_fit(chroma: np.ndarray) -> float:
-    spread = float(np.std(chroma))
-    if spread <= 0:
-        return 0.0
-    profiles = (KEY_PROFILES - KEY_PROFILES.mean(axis=1, keepdims=True)) / KEY_PROFILES.std(axis=1, keepdims=True)
-    return float(np.max(profiles @ ((chroma - chroma.mean()) / spread)) / len(chroma))
-
-
 def key_clash(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges: np.ndarray, heard: np.ndarray) -> float | None:
     if int(np.sum(heard)) < MIN_HEARD:
         return None
     first, second = (harmonic_chroma(deck, rate, edges)[heard].sum(axis=0) for deck in (outgoing, incoming))
     if min(float(first.sum()), float(second.sum())) <= 0:
         return None
-    return round(min(key_fit(first), key_fit(second)) - key_fit(first + second), 2)
+    return round(clash(first, second), 2)
 
 
 def overlap_change(window: Window, beats: np.ndarray, origin: float, end: float) -> float:
