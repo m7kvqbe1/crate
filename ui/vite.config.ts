@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const SERVER = process.env.CRATE_SERVER ?? "http://127.0.0.1:8765";
-const PROXIED = ["/api", "/snippet", "/mixes", "/classic"];
+const PROXIED = ["/api", "/snippet", "/mixes"];
 
 const NODE_INTERCEPTOR = fileURLToPath(
   new URL("./node_modules/@mswjs/interceptors/lib/node/interceptors/ClientRequest/index.js", import.meta.url),

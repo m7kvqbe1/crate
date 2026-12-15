@@ -17,7 +17,6 @@ from datetime import datetime
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib import resources
 from pathlib import Path
 from typing import Literal, Union, get_args, get_origin, get_type_hints
 
@@ -60,7 +59,7 @@ UNBUILT = (
     "<h1 style=\"color:#ffffff;font-size:16px\">Crate's interface hasn't been built yet</h1>"
     "<p>From the crate-sort folder, run:</p>"
     "<pre style=\"color:#ffff55\">npm --prefix ui ci &amp;&amp; npm --prefix ui run build</pre>"
-    "<p>then reload this page. The classic page is still at <a style=\"color:#55ffff\" href=\"/classic\">/classic</a>.</p>"
+    "<p>then reload this page.</p>"
     "</body></html>"
 ).encode()
 STOPPED = "the review server stopped"
@@ -391,7 +390,6 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         routes = {
             "/": self.send_ui,
-            "/classic": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
             "/api/library": lambda: self.send_json(library(self.config)),
             "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query, keep_blank_values=True)),
             "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query)),
