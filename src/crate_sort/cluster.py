@@ -241,7 +241,9 @@ def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes:
     bpms = sorted(tracks[i].bpm for i in group)
     low, high = bpms[len(bpms) // 10], bpms[(len(bpms) * 9) // 10]
     mood = ENERGY_TIERS[min(int(float(np.mean(energy[group])) * 3), 2)]
-    summary = ", ".join(f"{classes[i].split('---')[-1]} {weights[i] / weights[top[0]]:.0%}" for i in top[:5])
+    shown = list(dict.fromkeys(classes[i].split("---")[-1] for i in top))[:5]
+    strongest = {name: next(i for i in top if classes[i].split("---")[-1] == name) for name in shown}
+    summary = ", ".join(f"{name} {weights[strongest[name]] / weights[top[0]]:.0%}" for name in shown)
     return (
         f"{' · '.join(names)} · {low:.0f}–{high:.0f}",
         folder.replace(", ", " & "),

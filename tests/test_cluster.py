@@ -131,6 +131,17 @@ def test_leaves_spoken_word_styles_out_of_names() -> None:
     assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House · 120–120"
 
 
+def test_lists_a_style_once_when_two_genres_share_its_name() -> None:
+    rng = np.random.default_rng(4)
+    classes = ["Electronic---Electro", "Electronic---Techno", "Hip Hop---Electro", "Jazz---Fusion"]
+    electro = [
+        Track(**{**make_track(f"/{n}.flac", 1, 125, rng).__dict__, "activations": np.array([0.9, 0.6, 0.5, 0.05], dtype=np.float32)})
+        for n in range(12)
+    ]
+    description = cluster.vibe_playlists(electro, classes, [])[0]["description"]
+    assert description.split("Styles: ")[1] == "Electro 100%, Techno 67%, Fusion 6%"
+
+
 def recording(path: str, title: str | None, duration: float, direction: list[float], size: int = 100) -> Track:
     return Track(
         path=path, artist="Drexciya", title=title, bpm=125, key="2A", rms_db=-10, danceability=1, onset_rate=4, styles=(),
