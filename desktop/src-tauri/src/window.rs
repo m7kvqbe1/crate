@@ -75,6 +75,7 @@ pub fn after_status(status: &Status, on_boot_page: bool, boot: &Url) -> Vec<Step
 
 pub fn after_page_load(event: PageLoadEvent, on_boot_page: bool, latest: &Status, boot: &Url) -> Option<Step> {
     match (event, on_boot_page, latest) {
+        (PageLoadEvent::Finished, true, Status::Ready { url }) => Some(Step::Open(url.clone())),
         (PageLoadEvent::Finished, true, _) => Some(Step::Render(latest.clone())),
         (PageLoadEvent::Started, false, Status::Starting { .. } | Status::Failed { .. }) => Some(Step::Open(boot.clone())),
         _ => None,
@@ -145,6 +146,12 @@ mod tests {
     fn shows_the_latest_news_whenever_the_boot_page_finishes_loading() {
         assert_eq!(after_page_load(PageLoadEvent::Finished, true, &failed(), &boot()), Some(Step::Render(failed())));
         assert_eq!(after_page_load(PageLoadEvent::Started, true, &failed(), &boot()), None);
+    }
+
+    #[test]
+    fn reopens_the_review_page_when_the_window_goes_back_to_the_boot_page() {
+        assert_eq!(after_page_load(PageLoadEvent::Finished, true, &ready(), &boot()), Some(Step::Open(url("http://127.0.0.1:4321/"))));
+        assert_eq!(after_page_load(PageLoadEvent::Started, true, &ready(), &boot()), None);
     }
 
     #[test]
