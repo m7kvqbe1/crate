@@ -160,6 +160,12 @@ CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "mix playlists": 3, "role pl
         (cli.analysis_line, {"analysed": 1, "errors": 1}, "Analysed 1 track, 1 couldn't be read"),
         (cli.analysis_line, {"analysed": 0, "errors": 0}, "No new tracks to analyse"),
         (cli.cluster_line, CRATES, "Sorted 54 tracks into 6 crates, 3 mix playlists and 1 role playlist"),
+        (cli.cluster_line, {**CRATES, "tracks": 0, "crates": 0, "mix playlists": 0, "role playlists": 0}, "No tracks to sort yet"),
+        (
+            cli.cluster_line,
+            {**CRATES, "tracks": 3, "crates": 0, "unsorted": 3},
+            "No crates yet, as too few tracks sound alike; made 3 mix playlists and 1 role playlist",
+        ),
         (
             cli.cluster_line,
             {**CRATES, "unsorted": 5},

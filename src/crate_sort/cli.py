@@ -50,8 +50,12 @@ def analysis_line(analysed: dict[str, int]) -> str:
 
 
 def cluster_line(proposed: dict[str, int]) -> str:
-    unsorted = f"; {plural(proposed['unsorted'], 'track')} left unsorted" if proposed["unsorted"] else ""
+    if not proposed["tracks"]:
+        return "No tracks to sort yet"
     playlists = f"{plural(proposed['mix playlists'], 'mix playlist')} and {plural(proposed['role playlists'], 'role playlist')}"
+    if not proposed["crates"]:
+        return f"No crates yet, as too few tracks sound alike; made {playlists}"
+    unsorted = f"; {plural(proposed['unsorted'], 'track')} left unsorted" if proposed["unsorted"] else ""
     return f"Sorted {plural(proposed['tracks'], 'track')} into {plural(proposed['crates'], 'crate')}, {playlists}{unsorted}"
 
 
