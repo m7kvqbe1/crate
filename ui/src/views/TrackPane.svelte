@@ -11,6 +11,7 @@
     litCells,
     ordinal,
     styleTags,
+    trackHover,
     trackLabel,
   } from "../lib/format";
   import { player } from "../lib/session.svelte";
@@ -32,11 +33,6 @@
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
   const clearing = $derived(store.marked.size > 0);
-
-  function hover(path: string): string {
-    const track = store.tracks[path];
-    return track ? `${trackLabel(track, path)}\nFolder: ${track.folder}` : path;
-  }
 
   function marker(path: string): string {
     if (player.path !== path) {
@@ -207,7 +203,7 @@
           class:marked={store.marked.has(path)}
           role="option"
           aria-selected={index === store.cursor}
-          title={hover(path)}
+          title={trackHover(track, path)}
           aria-label={track
             ? `${track.artist} — ${track.title}`
             : `${trackLabel(undefined, path)} (not in your library)`}

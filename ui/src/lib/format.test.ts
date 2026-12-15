@@ -9,6 +9,7 @@ import {
   groupBy,
   litCells,
   styleTags,
+  trackHover,
   trackLabel,
 } from "./format";
 import { track } from "../test/fixtures";
@@ -146,6 +147,17 @@ it.each([
   [undefined, "/music/Unknown.flac", "Unknown.flac"],
 ])("labels a track", (found, path, label) => {
   expect(trackLabel(found, path)).toBe(label);
+});
+
+it.each([
+  [
+    track({ artist: "Moodymann", title: "Shades", folder: "Tunes" }),
+    "/m/x.mp3",
+    "Moodymann — Shades\nFolder: Tunes",
+  ],
+  [undefined, "/music/Unknown.flac", "/music/Unknown.flac"],
+])("gives the full name and folder on hover", (found, path, hover) => {
+  expect(trackHover(found, path)).toBe(hover);
 });
 
 it.each([

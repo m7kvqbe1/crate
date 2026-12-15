@@ -115,6 +115,10 @@ export function trackLabel(track: Track | undefined, path: string): string {
   return track?.artist ? `${track.artist} — ${title}` : title;
 }
 
+export function trackHover(track: Track | undefined, path: string): string {
+  return track ? `${trackLabel(track, path)}\nFolder: ${track.folder}` : path;
+}
+
 export function monthOf(created: string | null): string {
   const date = new Date(created ?? "");
   return Number.isNaN(date.getTime())

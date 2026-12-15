@@ -420,6 +420,30 @@ group("what goes next", () => {
     ]);
   });
 
+  it("shows each suggestion's tempo, key, styles and folder", async () => {
+    server.use(
+      http.get("/api/next", () =>
+        HttpResponse.json({
+          path: "/music/c.mp3",
+          suggestions: [
+            { path: "/music/a.mp3", score: 0.8, sound: 0.76, key: "−1 key", tempo: "−4.7%", energy: "drops" },
+          ],
+        }),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{End}{F3}");
+    const panel = within(screen.getByRole("region", { name: "What goes next" }));
+    const row = await panel.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    expect(row).toHaveTextContent(/Shades of Jae\s*118\.2\s*8A\s*76%\s*−1 key\s*−4\.7%\s*drops/);
+    expect(row).toHaveAttribute("title", "Moodymann — Shades of Jae\nFolder: Tunes");
+    expect(panel.getByText("Styles").parentElement).toHaveTextContent(
+      /Folder Tunes Styles Deep House\s*Soul Family House/,
+    );
+    expect(panel.getByTitle("From Discogs")).toHaveTextContent("Deep House");
+    expect(panel.getByTitle("Heard in the audio")).toHaveTextContent("Soul");
+  });
+
   it("keeps the run you're building while you look at another tab", async () => {
     const user = await renderApp();
     await user.keyboard("{F3}");

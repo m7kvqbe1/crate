@@ -2,7 +2,7 @@
   import Button from "../components/Button.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { trackLabel } from "../lib/format";
+  import { styleTags, trackHover, trackLabel } from "../lib/format";
   import { keys, PRIORITY } from "../lib/keys";
   import { player } from "../lib/session.svelte";
   import { store, type Next } from "../lib/store.svelte";
@@ -19,6 +19,8 @@
   const suggestions = $derived(next.suggestions ?? []);
   const queue = $derived(suggestions.map((item) => item.path));
   const chosen = $derived(suggestions[next.cursor]);
+  const chosenTrack = $derived(chosen ? store.tracks[chosen.path] : undefined);
+  const styles = $derived(chosenTrack ? styleTags(chosenTrack) : []);
 
   function move(index: number): void {
     if (store.next) {
@@ -127,13 +129,16 @@
   </div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
-    <span class="th r">#</span><span class="th"></span><span class="th">Artist</span><span class="th">
-      Title
-    </span><span class="th r">Alike</span><span class="th">Key</span><span class="th">Tempo</span><span
-      class="th"
-    >
-      Energy
-    </span>
+    <span class="th r">#</span>
+    <span class="th"></span>
+    <span class="th">Artist</span>
+    <span class="th">Title</span>
+    <span class="th r">BPM</span>
+    <span class="th">Key</span>
+    <span class="th r">Alike</span>
+    <span class="th">Key move</span>
+    <span class="th">Tempo</span>
+    <span class="th">Energy</span>
   </div>
   <div
     class="scroll grid rows"
@@ -157,6 +162,7 @@
           role="option"
           aria-selected={index === next.cursor}
           aria-label={track ? `${track.artist} — ${track.title}` : item.path}
+          title={trackHover(track, item.path)}
           tabindex="-1"
           data-index={index}
           onclick={() => move(index)}
@@ -178,8 +184,10 @@
           </button>
           <span class="ar">{track?.artist ?? ""}</span>
           <span class="ti">{track?.title ?? item.path}</span>
+          <span class="bp">{track?.bpm.toFixed(1) ?? ""}</span>
+          <span class="ky">{track?.key ?? ""}</span>
           <span class="al">{Math.round(item.sound * 100)}%</span>
-          <span class="ky">{item.key}</span>
+          <span class="mv">{item.key}</span>
           <span class="tp">{item.tempo}</span>
           <span class="en">{item.energy}</span>
         </div>
@@ -189,6 +197,24 @@
     {/if}
   </div>
   <ScrollBar target={scroller.value} rows={suggestions.length} />
+  <div class="status" aria-live="polite">
+    {#if chosenTrack}
+      <span class="k">Folder</span> <span class="v">{chosenTrack.folder}</span>
+      {#if styles.length}<span class="k">Styles</span>
+        <span class="v">
+          {#each styles as tag, tagIndex (tagIndex)}
+            <span
+              class="tag"
+              class:discogs={tag.discogs}
+              title={tag.discogs ? "From Discogs" : "Heard in the audio"}
+            >
+              {tag.name}
+            </span>
+          {/each}
+        </span>{/if}
+      {#if chosenTrack.family}<span class="k">Family</span> <span class="v">{chosenTrack.family}</span>{/if}
+    {/if}
+  </div>
   <div class="buttons">
     <Button label="&Follow ►" onclick={follow} disabled={!chosen} />
     <Button label="◄ &Back" onclick={back} disabled={next.trail.length < 2} />
@@ -272,7 +298,9 @@
 
   .grid {
     display: grid;
-    grid-template-columns: 4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 10ch 19ch 7ch;
+    grid-template-columns:
+      4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 4ch 6ch minmax(9ch, 13ch) minmax(7ch, 18ch)
+      7ch;
     padding-right: 1ch;
   }
 
@@ -288,6 +316,7 @@
   }
 
   .r,
+  .bp,
   .al {
     text-align: right;
   }
@@ -318,10 +347,15 @@
     color: var(--lcyan);
   }
 
+  .bp {
+    color: var(--white);
+  }
+
   .ky {
     color: var(--lcyan);
   }
 
+  .mv,
   .tp,
   .en {
     color: var(--cyan);
@@ -336,6 +370,42 @@
   }
 
   .row.sel .mk.playing {
+    color: var(--white);
+  }
+
+  .status {
+    min-height: 25px;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: 8px;
+    margin: 0 -1ch;
+    padding-left: 1ch;
+    border-top: 1px solid var(--lcyan);
+  }
+
+  .k {
+    color: var(--cyan);
+  }
+
+  .k:not(:first-child) {
+    padding-left: 2ch;
+  }
+
+  .v {
+    color: var(--white);
+  }
+
+  .tag {
+    color: var(--cyan);
+  }
+
+  .tag + .tag::before {
+    content: " · ";
+    color: var(--cyan);
+  }
+
+  .discogs {
     color: var(--white);
   }
 
