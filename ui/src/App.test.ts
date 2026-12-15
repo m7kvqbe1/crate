@@ -835,7 +835,7 @@ group("mixes", () => {
     );
   });
 
-  it("draws the timeline of a mix that was only planned, without making it seekable", async () => {
+  it("draws the timeline of a mix that was only planned, without offering to play it", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     server.use(
       http.get("/api/mixes/20261102-2100-techno-peak", () =>
@@ -853,7 +853,10 @@ group("mixes", () => {
     const plan = await screen.findByRole("img", { name: "Mix timeline" });
     expect(within(plan).getByTitle(/^2\. Kerri Chandler/)).toHaveTextContent(/^▒▒▒█+$/);
     expect(screen.queryByRole("slider", { name: "Mix timeline" })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: "Play from here" })).toHaveLength(0);
+    expect(screen.queryAllByTitle("Jump to this transition")).toHaveLength(0);
     await user.click(plan);
+    await user.keyboard("{ArrowRight}{Enter}");
     expect(play).not.toHaveBeenCalled();
   });
 

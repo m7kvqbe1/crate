@@ -18,6 +18,7 @@
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
   const focused = $derived(store.pane === "tracks");
   const mix = $derived(mixes.document);
+  const playable = $derived(Boolean(mix?.file));
   const playingThis = $derived(mix !== null && player.mix?.id === mix.id);
   const facts = $derived(mix ? describe(mix) : "");
   const cursorTrack = $derived(mix?.tracks[mixes.cursor]);
@@ -203,19 +204,23 @@
           ondblclick={() => playTrack(index)}
         >
           <span class="n">{String(index + 1).padStart(3, "0")}</span>
-          <button
-            type="button"
-            class="mk"
-            tabindex="-1"
-            aria-label="Play from here"
-            title="Play from here (Enter)"
-            onclick={(event) => {
-              event.stopPropagation();
-              playTrack(index);
-            }}
-          >
-            {marker(index)}
-          </button>
+          {#if playable}
+            <button
+              type="button"
+              class="mk"
+              tabindex="-1"
+              aria-label="Play from here"
+              title="Play from here (Enter)"
+              onclick={(event) => {
+                event.stopPropagation();
+                playTrack(index);
+              }}
+            >
+              {marker(index)}
+            </button>
+          {:else}
+            <span></span>
+          {/if}
           <span class="tm">{stamp(track.start)}</span>
           <span class="ar">{track.artist}</span>
           <span class="ti">{track.title}</span>
@@ -228,7 +233,12 @@
         </div>
         {#if transition}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="handover" title="Jump to this transition" onclick={() => playFrom(transition.origin)}>
+          <div
+            class="handover"
+            class:seekable={playable}
+            title={playable ? "Jump to this transition" : undefined}
+            onclick={playable ? () => playFrom(transition.origin) : undefined}
+          >
             <span></span><span></span><span class="tm">{stamp(transition.origin)}</span>
             <span class="what">
               ↳ {handover(transition)}{#if check?.verdict}<span class="said {VERDICT_COLOUR[check.verdict]}">
@@ -441,15 +451,18 @@
   }
 
   .handover {
-    cursor: pointer;
     color: var(--lblue);
+  }
+
+  .handover.seekable {
+    cursor: pointer;
   }
 
   .handover .what {
     grid-column: 4 / -1;
   }
 
-  .handover:hover .what {
+  .handover.seekable:hover .what {
     color: var(--lcyan);
   }
 
