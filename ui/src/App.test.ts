@@ -1766,6 +1766,25 @@ group("deck", () => {
     expect(audio.volume).toBe(0.6);
   });
 
+  it("names Space, N and P on its buttons only while they do the same", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    const button = (name: string) => within(deck()).getByRole("button", { name });
+    const titles = () => ["Previous", "Pause", "Next"].map((name) => button(name).getAttribute("title"));
+    await user.keyboard("{Enter}");
+    expect(titles()).toEqual(["Previous track (P)", "Play or pause (Space)", "Next track (N)"]);
+    await user.keyboard("{Alt>}m{/Alt}");
+    await screen.findByRole("listbox", { name: "Tracks in this mix" });
+    expect(titles()).toEqual(["Previous track", "Play or pause", "Next track"]);
+    await user.click(button("Pause"));
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect(audio.src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
+    expect(audio.paused).toBe(true);
+    await user.keyboard(" ");
+    expect(audio.src).toMatch(/mix\.mp3$/);
+    expect(titles()).toEqual(["Previous track (P)", "Play or pause (Space)", "Next track (N)"]);
+  });
+
   it("starts at the volume you left it at", async () => {
     localStorage.setItem("crate-sort:prefs", JSON.stringify({ volume: 0.4, muted: true }));
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");

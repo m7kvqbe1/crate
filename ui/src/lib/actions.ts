@@ -43,6 +43,10 @@ function cuedMix(): MixDocument | null {
   return shown?.file && player.mix?.id !== shown.id ? shown : null;
 }
 
+export function keysDriveDeck(): boolean {
+  return !player.playing || !cuedMix();
+}
+
 export function playOrPause(): void {
   const mix = cuedMix();
   if (mix) {
