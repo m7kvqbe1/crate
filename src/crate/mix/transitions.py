@@ -63,6 +63,7 @@ Recipe = tuple[tuple[Lane, ...], tuple[Lane, ...]]
 SWAPS: dict[Kind, tuple[int, int]] = {"blend": (16, 8), "long_blend": (32, 16), "filter": (16, 8)}
 STOPS: dict[Kind, int] = {"echo_out": 1, "cut": 0}
 GROOVE_KINDS = frozenset({"blend", "long_blend", "filter"})
+LONG_FAMILIES = frozenset({"House", "Techno"})
 BUSY_COST = 0.1
 KEY_WEIGHTS: dict[str, float] = {"blend": 1.0, "long_blend": 1.0, "drop_swap": 1.0, "filter": 0.5}
 GROUPS: dict[str, str] = {
@@ -518,7 +519,7 @@ def family(pair: Pair) -> str | None:
 
 BASELINES: dict[str, Callable[[Pair], float]] = {
     "blend": lambda pair: 0.0,
-    "long_blend": lambda pair: -0.5 if family(pair) == "Techno" else 0.5,
+    "long_blend": lambda pair: -0.5 if family(pair) in LONG_FAMILIES else 0.5,
     "drop_swap": lambda pair: {"peak": -1.0, "build": -0.3}.get(pair.b.choice.phase, 0.0),
     "filter": lambda pair: -1.0 if pair.a.choice.family != pair.b.choice.family or pair.key < KEY_TARGET else 0.5,
     "drum_blend": lambda pair: -0.5 if pair.b.choice.phase == "warm-up" else 0.0,
