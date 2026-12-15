@@ -180,6 +180,7 @@ export type LibraryStatus = {
   analysis_errors: number;
   playlists: boolean;
   last_export: string | null;
+  rekordbox: string;
 };
 
 export type MusicFolder = { path: string; exists: boolean; tracks: number };

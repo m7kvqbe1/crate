@@ -61,10 +61,12 @@
         </p>
       {/if}
       <SourcesPanel />
-      <p class="hint">
-        rekordbox reads the library from <span class="path">~/.crate-sort/rekordbox.xml</span>. Point it there
-        once under Preferences › Advanced › Database.
-      </p>
+      {#if facts}
+        <p class="hint">
+          rekordbox reads the library from <span class="path">{facts.rekordbox}</span>. Point it there once
+          under Preferences › Advanced › Database.
+        </p>
+      {/if}
     </div>
   </Window>
 

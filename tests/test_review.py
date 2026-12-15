@@ -1033,8 +1033,24 @@ def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
         os.utime(config.rekordbox_xml_path, (1765836000, 1765836000))
         after = get_json(port, "/api/status")
     exported = datetime.fromisoformat(after["last_export"])
-    assert before == {**dict.fromkeys(seeded.COUNTS, 0), "playlists": False, "last_export": None}
+    assert before == {
+        **dict.fromkeys(seeded.COUNTS, 0),
+        "playlists": False,
+        "last_export": None,
+        "rekordbox": str(config.rekordbox_xml_path),
+    }
     assert (after["playlists"], exported.timestamp(), exported.utcoffset() is not None) == (True, 1765836000, True)
+
+
+@pytest.mark.parametrize(
+    ("path", "shown"),
+    [
+        (Path.home() / ".crate-sort" / "rekordbox.xml", "~/.crate-sort/rekordbox.xml"),
+        (Path("/Volumes/Music/rekordbox.xml"), "/Volumes/Music/rekordbox.xml"),
+    ],
+)
+def test_shows_paths_in_the_home_folder_with_a_tilde(path: Path, shown: str) -> None:
+    assert review.shown(path) == shown
 
 
 def test_stops_when_its_input_closes(tmp_path: Path) -> None:

@@ -244,6 +244,7 @@ export function libraryStatus(overrides: Partial<LibraryStatus> = {}): LibrarySt
     analysis_errors: 22,
     playlists: true,
     last_export: "2026-12-15T19:00:00",
+    rekordbox: "~/Music/crate/rekordbox.xml",
     ...overrides,
   };
 }

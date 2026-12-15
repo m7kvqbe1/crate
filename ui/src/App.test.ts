@@ -456,6 +456,11 @@ group("library", () => {
     });
   });
 
+  it("says where rekordbox finds the library", async () => {
+    await openLibrary();
+    expect(screen.getByText("~/Music/crate/rekordbox.xml")).toHaveClass("path");
+  });
+
   it("updates the chosen steps, shows their progress and reloads the crates", async () => {
     const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
       pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),

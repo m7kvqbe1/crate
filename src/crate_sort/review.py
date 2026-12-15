@@ -124,11 +124,16 @@ def modified(path: Path) -> str | None:
     return stamp(datetime.fromtimestamp(path.stat().st_mtime)) if path.exists() else None
 
 
+def shown(path: Path) -> str:
+    return f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else str(path)
+
+
 def library_status(config: Config) -> dict[str, Json]:
     return {
         **db.counts(db.connect(config.database_path)),
         "playlists": config.playlists_path.exists(),
         "last_export": modified(config.rekordbox_xml_path),
+        "rekordbox": shown(config.rekordbox_xml_path),
     }
 
 
