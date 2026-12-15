@@ -1,0 +1,318 @@
+<script lang="ts">
+  import Button from "../components/Button.svelte";
+  import ScrollBar from "../components/ScrollBar.svelte";
+  import Window from "../components/Window.svelte";
+  import { keys, PRIORITY } from "../lib/keys";
+  import { player } from "../lib/session.svelte";
+  import { store, type Next } from "../lib/store.svelte";
+
+  type Props = { next: Next };
+
+  const SPINNER = ["▖", "▘", "▝", "▗"];
+
+  const { next }: Props = $props();
+  const scroller = $state<{ value: HTMLElement | null }>({ value: null });
+  const spin = $state({ frame: 0 });
+  const current = $derived(next.trail.at(-1) ?? "");
+  const currentTrack = $derived(store.tracks[current]);
+  const suggestions = $derived(next.suggestions ?? []);
+  const queue = $derived(suggestions.map((item) => item.path));
+  const chosen = $derived(suggestions[next.cursor]);
+
+  function move(index: number): void {
+    if (store.next) {
+      store.next.cursor = Math.max(0, Math.min(suggestions.length - 1, index));
+    }
+  }
+
+  function play(index: number): void {
+    const item = suggestions[index];
+    if (item) {
+      move(index);
+      player.playTrack(item.path, queue);
+    }
+  }
+
+  function follow(): void {
+    if (chosen) {
+      void store.follow(chosen.path);
+    }
+  }
+
+  function back(): void {
+    if (next.trail.length > 1) {
+      void store.back();
+    }
+  }
+
+  function close(): void {
+    store.next = null;
+  }
+
+  $effect(() => {
+    if (next.suggestions !== null) {
+      return;
+    }
+    const timer = setInterval(() => {
+      spin.frame = (spin.frame + 1) % SPINNER.length;
+    }, 150);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    scroller.value?.querySelector(`[data-index="${next.cursor}"]`)?.scrollIntoView({ block: "nearest" });
+  });
+
+  $effect(() => {
+    scroller.value?.focus({ preventScroll: true });
+    return keys.push(
+      () => ({
+        ArrowDown: () => move(next.cursor + 1),
+        ArrowUp: () => move(next.cursor - 1),
+        PageDown: () => move(next.cursor + 8),
+        PageUp: () => move(next.cursor - 8),
+        Home: () => move(0),
+        End: () => move(suggestions.length - 1),
+        Enter: () => play(next.cursor),
+        ArrowRight: follow,
+        f: follow,
+        ArrowLeft: back,
+        Backspace: back,
+        b: back,
+        s: () => void store.saveTrailAsRun(),
+        Escape: close,
+        Tab: () => scroller.value?.focus(),
+        "Shift+Tab": () => scroller.value?.focus(),
+      }),
+      PRIORITY.panel,
+    );
+  });
+</script>
+
+<Window
+  title="What goes next"
+  foot={suggestions.length ? `${next.cursor + 1} / ${suggestions.length}` : ""}
+  focused
+  class="next-window"
+>
+  <div class="trail" aria-label="Your run so far">
+    {#each next.trail as path, index (`${index}:${path}`)}
+      <button
+        type="button"
+        class="step"
+        class:here={index === next.trail.length - 1}
+        onclick={() => void store.explore(next.trail.slice(0, index + 1))}
+      >
+        <b>{index + 1}</b>
+        {store.tracks[path]?.title ?? "?"}
+      </button>{#if index < next.trail.length - 1}<span class="arrow">►</span>{/if}
+    {/each}
+  </div>
+  <div class="after">
+    After <span class="ar">{currentTrack?.artist ?? ""}</span> — {currentTrack?.title ?? ""}
+    <span class="facts">· {currentTrack?.bpm.toFixed(1) ?? "?"} BPM · {currentTrack?.key ?? "?"}</span>
+  </div>
+  <div class="rule"></div>
+  <div class="grid header" aria-hidden="true">
+    <span class="th r">#</span><span class="th"></span><span class="th">Artist</span><span class="th">
+      Title
+    </span><span class="th r">Alike</span><span class="th">Key</span><span class="th">Tempo</span><span
+      class="th"
+    >
+      Energy
+    </span>
+  </div>
+  <div
+    class="scroll grid rows"
+    role="listbox"
+    tabindex="0"
+    aria-label="Suggestions"
+    aria-activedescendant={chosen ? `next-${next.cursor}` : undefined}
+    aria-busy={next.suggestions === null}
+    bind:this={scroller.value}
+  >
+    {#if next.suggestions === null}
+      <div class="empty">{SPINNER[spin.frame]} Listening through the library…</div>
+    {:else}
+      {#each suggestions as item, index (item.path)}
+        {@const track = store.tracks[item.path]}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div
+          id="next-{index}"
+          class="row"
+          class:sel={index === next.cursor}
+          role="option"
+          aria-selected={index === next.cursor}
+          aria-label={track ? `${track.artist} — ${track.title}` : item.path}
+          tabindex="-1"
+          data-index={index}
+          onclick={() => move(index)}
+          ondblclick={() => play(index)}
+        >
+          <span class="n">{String(index + 1).padStart(3, "0")}</span>
+          <button
+            type="button"
+            class="mk"
+            class:playing={player.path === item.path}
+            tabindex="-1"
+            aria-label={player.isPlaying(item.path) ? "Pause" : "Play"}
+            onclick={(event) => {
+              event.stopPropagation();
+              play(index);
+            }}
+          >
+            {player.path === item.path ? (player.paused ? "♪" : "♫") : ""}
+          </button>
+          <span class="ar">{track?.artist ?? ""}</span>
+          <span class="ti">{track?.title ?? item.path}</span>
+          <span class="al">{Math.round(item.sound * 100)}%</span>
+          <span class="ky">{item.key}</span>
+          <span class="tp">{item.tempo}</span>
+          <span class="en">{item.energy}</span>
+        </div>
+      {:else}
+        <div class="empty">{next.error ?? "Nothing mixable found for this one."}</div>
+      {/each}
+    {/if}
+  </div>
+  <ScrollBar target={scroller.value} rows={suggestions.length} />
+  <div class="buttons">
+    <Button label="&Follow ►" onclick={follow} disabled={!chosen} />
+    <Button label="◄ &Back" onclick={back} disabled={next.trail.length < 2} />
+    <Button label="&Save run" onclick={() => void store.saveTrailAsRun()} disabled={next.trail.length < 2} />
+    <Button label="Close" onclick={close} />
+  </div>
+</Window>
+
+<style>
+  :global(.next-window) {
+    grid-column: 2;
+    grid-row: 1;
+    z-index: 5;
+    margin: 32px 0 16px 10ch;
+    box-shadow: 16px 16px 0 rgba(0, 0, 0, 0.6);
+  }
+
+  .trail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: 8px;
+  }
+
+  .step b {
+    color: var(--white);
+  }
+
+  .step.here {
+    color: var(--yellow);
+  }
+
+  .arrow {
+    color: var(--cyan);
+    padding: 0 1ch;
+  }
+
+  .after {
+    padding-top: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ar {
+    color: var(--white);
+  }
+
+  .facts {
+    color: var(--cyan);
+  }
+
+  .rule {
+    border-top: 1px solid var(--lcyan);
+    margin: 8px -1ch 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 10ch 19ch 7ch;
+    padding-right: 1ch;
+  }
+
+  .rows {
+    grid-auto-rows: 16px;
+    align-content: start;
+  }
+
+  .th {
+    color: var(--yellow);
+    white-space: pre;
+    padding: 8px 1ch 8px 0;
+  }
+
+  .r,
+  .al {
+    text-align: right;
+  }
+
+  .row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .row > :global(*) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 1ch;
+  }
+
+  .n {
+    color: var(--cyan);
+  }
+
+  .mk.playing {
+    color: var(--yellow);
+  }
+
+  .row:hover .mk:empty::after {
+    content: "►";
+    color: var(--lcyan);
+  }
+
+  .ky {
+    color: var(--lcyan);
+  }
+
+  .tp,
+  .en {
+    color: var(--cyan);
+  }
+
+  .row.sel {
+    background: var(--cyan);
+  }
+
+  .row.sel > :global(*) {
+    color: var(--black);
+  }
+
+  .row.sel .mk.playing {
+    color: var(--white);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 3ch;
+    padding: 16px 0 8px;
+  }
+
+  .empty {
+    grid-column: 1 / -1;
+    padding-top: 16px;
+    color: var(--cyan);
+    white-space: pre;
+  }
+</style>

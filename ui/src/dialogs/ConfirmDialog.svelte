@@ -1,0 +1,33 @@
+<script lang="ts">
+  import Button from "../components/Button.svelte";
+  import Dialog from "../components/Dialog.svelte";
+
+  type Props = {
+    title: string;
+    message: string;
+    confirm: string;
+    onconfirm: () => void;
+    onclose: () => void;
+    alternative?: { label: string; run: () => void };
+  };
+
+  const { title, message, confirm, onconfirm, onclose, alternative }: Props = $props();
+</script>
+
+<Dialog {title} width={52} {onconfirm} oncancel={onclose}>
+  <p class="message">{message}</p>
+  {#snippet buttons()}
+    <Button label={confirm} primary onclick={onconfirm} />
+    {#if alternative}
+      <Button label={alternative.label} onclick={alternative.run} />
+    {/if}
+    <Button label=" Cancel " onclick={onclose} />
+  {/snippet}
+</Dialog>
+
+<style>
+  .message {
+    margin: 8px 0 0;
+    white-space: normal;
+  }
+</style>

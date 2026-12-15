@@ -1,0 +1,211 @@
+<script lang="ts">
+  import BigClock from "../components/BigClock.svelte";
+  import Meter from "../components/Meter.svelte";
+  import Window from "../components/Window.svelte";
+  import { clock } from "../lib/format";
+  import { prefs } from "../lib/prefs.svelte";
+  import { player } from "../lib/session.svelte";
+  import { store } from "../lib/store.svelte";
+
+  const CLIPS: Record<string, string> = {
+    "15": "15 second clips",
+    "30": "30 second clips",
+    "60": "1 minute clips",
+    "120": "2 minute clips",
+    full: "full tracks",
+  };
+
+  const track = $derived(player.path ? store.tracks[player.path] : undefined);
+  const mixTrack = $derived(player.mix ? player.mix.tracks[player.mixIndex] : undefined);
+  const share = $derived(player.duration ? Math.min(1, player.time / player.duration) : 0);
+  const progress = $state<{ value: HTMLElement | null }>({ value: null });
+  const cells = $state({ count: 60 });
+
+  $effect(() => {
+    const bar = progress.value;
+    if (!bar) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      cells.count = Math.max(1, Math.floor(bar.clientWidth / 8));
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  });
+
+  function seek(event: MouseEvent): void {
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    player.seekShare((event.clientX - box.left) / box.width);
+  }
+
+  function nudge(event: KeyboardEvent): void {
+    const steps: Record<string, number> = { ArrowLeft: -5, ArrowRight: 5 };
+    const step = steps[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      player.seek(player.time + step);
+    }
+  }
+
+  const lit = $derived(Math.round(share * cells.count));
+</script>
+
+<Window title="Deck" class="deck">
+  <div class="body">
+    <BigClock seconds={player.time} />
+    <div class="now">
+      <div class="what">
+        {#if mixTrack && player.mix}
+          <span class="mixname">{player.mix.name} ▸</span>
+          <span class="ar">{mixTrack.artist}</span> — {mixTrack.title}
+        {:else if track}
+          <span class="ar">{track.artist}</span> — {track.title}
+        {:else if player.error}
+          <span class="error">{player.error}</span>
+        {:else}
+          No track loaded. Pick one and press Enter.
+        {/if}
+      </div>
+      <div
+        class="progress"
+        role="slider"
+        tabindex="0"
+        aria-label="Position"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(player.duration)}
+        aria-valuenow={Math.round(player.time)}
+        aria-valuetext="{clock(player.time)} of {clock(player.duration)}"
+        bind:this={progress.value}
+        onclick={seek}
+        onkeydown={nudge}
+      >
+        <span class="lit">{"■".repeat(lit)}</span><span class="unlit">
+          {"■".repeat(Math.max(0, cells.count - lit))}
+        </span>
+      </div>
+      <div class="times">
+        {#if player.playing}
+          <b>{clock(player.time)}</b> of {clock(player.duration)} ·
+        {/if}
+        {player.mix ? "whole mix" : CLIPS[String(store.settings.clip)]}{prefs.auto && !player.mix
+          ? " · auto-advance"
+          : ""}
+      </div>
+    </div>
+    <div class="transport">
+      <button type="button" class="btn" aria-label="Previous" onclick={() => player.step(-1)}>◄◄</button>
+      <button
+        type="button"
+        class="btn"
+        aria-label={player.paused ? "Play" : "Pause"}
+        onclick={() => player.toggle()}
+      >
+        {player.paused ? " ► " : " ║ "}
+      </button>
+      <button type="button" class="btn" aria-label="Next" onclick={() => player.step(1)}>►►</button>
+    </div>
+    <div class="info">
+      {#if mixTrack}
+        <span class="k">BPM</span><span class="v">{mixTrack.tempo.toFixed(1)}</span>
+        <span class="k">Key</span><span class="v">{mixTrack.played_key ?? mixTrack.key ?? "?"}</span>
+        <span class="k">Energy</span><span class="v"><Meter level={mixTrack.energy} /></span>
+      {:else if track}
+        <span class="k">BPM</span><span class="v">{track.bpm.toFixed(1)}</span>
+        <span class="k">Key</span><span class="v">{track.key ?? "?"}</span>
+        <span class="k">Energy</span><span class="v"><Meter level={track.energy} /></span>
+      {:else}
+        <span class="k">Auto</span><span class="v">{prefs.auto ? "On" : "Off"}</span>
+      {/if}
+    </div>
+  </div>
+</Window>
+
+<style>
+  :global(.deck) {
+    margin: 20px 6px 12px;
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0 4ch;
+    align-items: start;
+    padding: 3px 0;
+  }
+
+  .now {
+    display: grid;
+    gap: 8px 0;
+    min-width: 0;
+  }
+
+  .what {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mixname {
+    color: var(--cyan);
+  }
+
+  .ar {
+    color: var(--white);
+  }
+
+  .error {
+    color: var(--yellow);
+  }
+
+  .progress {
+    white-space: pre;
+    overflow: hidden;
+    cursor: pointer;
+    height: 16px;
+  }
+
+  .lit {
+    color: var(--lcyan);
+  }
+
+  .unlit {
+    color: var(--lblue);
+  }
+
+  .progress:focus-visible .lit {
+    color: var(--white);
+  }
+
+  .times {
+    white-space: pre;
+    color: var(--cyan);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .times b {
+    color: var(--white);
+  }
+
+  .transport {
+    display: flex;
+    gap: 2ch;
+    padding-top: 16px;
+  }
+
+  .info {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 2ch;
+    white-space: pre;
+  }
+
+  .k {
+    color: var(--cyan);
+  }
+
+  .v {
+    color: var(--white);
+  }
+</style>

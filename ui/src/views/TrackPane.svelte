@@ -1,0 +1,443 @@
+<script lang="ts">
+  import Button from "../components/Button.svelte";
+  import Meter from "../components/Meter.svelte";
+  import ScrollBar from "../components/ScrollBar.svelte";
+  import Window from "../components/Window.svelte";
+  import { bpmRange, crateName, describe, litCells, ordinal } from "../lib/format";
+  import { player } from "../lib/session.svelte";
+  import { REBUILT, store, type ListTab } from "../lib/store.svelte";
+  import { UNSORTED } from "../lib/crates";
+  import type { Action } from "../lib/commands";
+
+  type Props = { tab: ListTab; onaction: (action: Action | "audition") => void };
+
+  const { tab, onaction }: Props = $props();
+  const scroller = $state<{ value: HTMLElement | null }>({ value: null });
+  const playlist = $derived(store.playlist);
+  const paths = $derived(store.paths);
+  const focused = $derived(store.pane === "tracks");
+  const described = $derived(playlist ? describe(playlist.description, paths.length) : null);
+  const range = $derived(bpmRange(paths, store.tracks));
+  const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
+  const isRun = $derived(tab === "runs");
+  const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
+
+  function marker(path: string): string {
+    if (player.path !== path) {
+      return "";
+    }
+    return player.paused ? "♪" : "♫";
+  }
+
+  function select(index: number, event: MouseEvent): void {
+    store.pane = "tracks";
+    const path = paths[index];
+    if (!path) {
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
+      store.toggleMark(path);
+      store.moveCursor(index);
+      return;
+    }
+    if (event.shiftKey) {
+      store.markRange(store.cursor, index);
+      store.moveCursor(index);
+      return;
+    }
+    store.moveCursor(index);
+  }
+
+  function play(index: number): void {
+    const path = paths[index];
+    if (path) {
+      store.moveCursor(index);
+      player.playTrack(path, paths);
+    }
+  }
+
+  $effect(() => {
+    const row = scroller.value?.querySelector(`[data-index="${store.cursor}"]`);
+    row?.scrollIntoView({ block: "nearest" });
+  });
+
+  $effect(() => {
+    void playlist?.id;
+    if (scroller.value) {
+      scroller.value.scrollTop = 0;
+    }
+  });
+</script>
+
+<Window
+  title={playlist ? `${titles[tab]}${store.dirty && tab === "crates" ? " *" : ""}` : titles[tab]}
+  foot={paths.length
+    ? `${store.cursor + 1} / ${paths.length}${store.marked.size ? ` · ${store.marked.size} marked` : ""}`
+    : ""}
+  {focused}
+  class="track-window"
+>
+  {#if playlist}
+    <div class="head">
+      <div class="crumb">
+        <span class="folder-name">{playlist.folder} ›</span>
+        <span class="name">{tab === "crates" ? crateName(playlist) : playlist.name}</span>
+      </div>
+      {#if described?.styles.length}
+        <div class="styles" aria-label="Styles">
+          {#each described.styles.slice(0, 5) as style (style.name)}
+            <span class="style-name">{style.name}</span>
+            <span class="bar" aria-hidden="true">
+              {"■".repeat(litCells(style.share, 16))}<b class="off">
+                {"■".repeat(16 - litCells(style.share, 16))}
+              </b>
+            </span>
+            <span class="pct">{Math.round(style.share * 100)}%</span>
+          {/each}
+        </div>
+      {/if}
+      <div class="meta">{described?.summary}{range && tab !== "tempo" ? ` · ${range} BPM` : ""}</div>
+      <div class="buttons">
+        <Button label="&Audition" onclick={() => onaction("audition")} disabled={!paths.length} />
+        {#if tab === "crates"}
+          <Button label="&Edit" onclick={() => onaction("edit")} />
+          <Button label="&Merge into…" onclick={() => onaction("merge")} />
+          <Button
+            label="&Dissolve"
+            onclick={() => onaction("dissolve")}
+            disabled={playlist.id === UNSORTED}
+          />
+        {:else if isRun}
+          <Button label="&Rename" onclick={() => onaction("rename")} />
+          <Button label="Ma&ke a mix" onclick={() => onaction("mix")} />
+          <Button label="&Delete" onclick={() => onaction("delete")} />
+        {/if}
+      </div>
+      {#if REBUILT[tab]}
+        <div class="hint">{REBUILT[tab]}</div>
+      {:else if isRun}
+        <div class="hint">Exported to rekordbox under Runs, in this order. Changes save straight away.</div>
+      {/if}
+    </div>
+    <div class="rule"></div>
+    <div class="grid header" class:run={isRun} aria-hidden="true">
+      <span class="th r">#</span><span class="th"></span><span class="th">Artist</span><span class="th">
+        Title
+      </span><span class="th r">BPM</span><span class="th">Key</span><span class="th">Energy</span><span
+        class="th"
+      >
+        Heard
+      </span>{#if isRun}<span class="th"></span>{/if}
+    </div>
+    <div
+      class="scroll grid tracks-grid"
+      class:run={isRun}
+      role="listbox"
+      tabindex="0"
+      aria-label="Tracks"
+      aria-multiselectable={tab === "crates"}
+      aria-activedescendant={paths.length ? `row-${store.cursor}` : undefined}
+      bind:this={scroller.value}
+      onfocus={() => (store.pane = "tracks")}
+    >
+      {#each paths as path, index (`${index}:${path}`)}
+        {@const track = store.tracks[path]}
+        {#if track}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div
+            id="row-{index}"
+            class="row"
+            class:sel={index === store.cursor}
+            class:marked={store.marked.has(path)}
+            role="option"
+            aria-selected={index === store.cursor}
+            aria-label="{track.artist} — {track.title}"
+            tabindex="-1"
+            data-index={index}
+            onclick={(event) => select(index, event)}
+            ondblclick={() => play(index)}
+          >
+            <span class="n">{store.marked.has(path) ? " √ " : ordinal(index)}</span>
+            <button
+              type="button"
+              class="mk"
+              class:playing={player.path === path}
+              tabindex="-1"
+              aria-label={player.isPlaying(path) ? "Pause" : "Play"}
+              onclick={(event) => {
+                event.stopPropagation();
+                play(index);
+              }}
+            >
+              {marker(path)}
+            </button>
+            <span class="ar">{track.artist}</span>
+            <span class="ti">{track.title}</span>
+            <span class="bp">{track.bpm.toFixed(1)}</span>
+            <span class="ky">{track.key ?? ""}</span>
+            <span class="en"><Meter level={track.energy} /></span>
+            <span class="hd">{track.heard.join(" · ")}</span>
+            {#if isRun}
+              <button
+                type="button"
+                class="rm"
+                tabindex="-1"
+                aria-label="Take out of this run"
+                onclick={(event) => {
+                  event.stopPropagation();
+                  store.moveCursor(index);
+                  onaction("remove");
+                }}
+              >
+                ✕
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {:else}
+        <div class="empty">No tracks here.</div>
+      {/each}
+    </div>
+    <ScrollBar target={scroller.value} rows={paths.length} />
+    <div class="status" aria-live="polite">
+      {#if cursorTrack}
+        <span class="k">Folder</span>
+        <span class="v">{cursorTrack.folder}</span>
+        {#if cursorTrack.styles.length}<span class="k">Discogs</span>
+          <span class="v">{cursorTrack.styles.join(", ")}</span>{/if}
+        {#if cursorTrack.family}<span class="k">Family</span> <span class="v">{cursorTrack.family}</span>{/if}
+      {/if}
+    </div>
+  {:else}
+    <div class="empty">
+      {tab === "runs"
+        ? "No runs yet. Pick a track, press F3 to see what goes next, follow the suggestions, then save the run."
+        : "Nothing here yet. Run the pipeline to sort your library."}
+    </div>
+  {/if}
+</Window>
+
+<style>
+  :global(.track-window) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 4ch;
+    padding: 8px 0 8px;
+  }
+
+  .crumb {
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folder-name {
+    color: var(--cyan);
+  }
+
+  .name {
+    color: var(--white);
+  }
+
+  .meta {
+    white-space: pre;
+    padding-top: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .styles {
+    grid-row: span 4;
+    display: grid;
+    grid-template-columns: 14ch 16ch 4ch;
+    gap: 0 1ch;
+    white-space: pre;
+    align-content: start;
+  }
+
+  .style-name {
+    color: var(--grey);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar {
+    color: var(--cyan);
+  }
+
+  .pct {
+    color: var(--yellow);
+    text-align: right;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 3ch;
+    padding-top: 16px;
+    padding-bottom: 8px;
+  }
+
+  .hint {
+    color: var(--cyan);
+    padding-top: 8px;
+    grid-column: 1;
+  }
+
+  .rule {
+    border-top: 1px solid var(--lcyan);
+    margin: 8px -1ch 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 4ch 9ch minmax(0, 40ch);
+    padding-right: 1ch;
+  }
+
+  .grid.run {
+    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 4ch 9ch minmax(0, 36ch) 2ch;
+  }
+
+  .tracks-grid {
+    grid-auto-rows: 16px;
+    align-content: start;
+  }
+
+  .th {
+    color: var(--yellow);
+    white-space: pre;
+    padding: 8px 1ch 8px 0;
+  }
+
+  .r {
+    text-align: right;
+  }
+
+  .row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    cursor: default;
+  }
+
+  .row > :global(*) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 1ch;
+  }
+
+  .n {
+    color: var(--cyan);
+  }
+
+  .mk {
+    cursor: pointer;
+  }
+
+  .mk.playing {
+    color: var(--yellow);
+  }
+
+  .row:hover .mk:empty::after {
+    content: "►";
+    color: var(--lcyan);
+  }
+
+  .ar {
+    color: var(--white);
+  }
+
+  .bp {
+    text-align: right;
+    color: var(--white);
+  }
+
+  .ky {
+    color: var(--lcyan);
+  }
+
+  .hd {
+    color: var(--cyan);
+  }
+
+  .rm {
+    color: var(--lcyan);
+    visibility: hidden;
+  }
+
+  .row:hover .rm,
+  .row.sel .rm {
+    visibility: visible;
+  }
+
+  .row.marked > :global(*) {
+    color: var(--yellow);
+  }
+
+  .row.marked .n {
+    color: var(--white);
+  }
+
+  .row.sel {
+    color: var(--yellow);
+  }
+
+  .row.sel > :global(*) {
+    color: var(--yellow);
+  }
+
+  :global(.focus) .row.sel {
+    background: var(--cyan);
+  }
+
+  :global(.focus) .row.sel > :global(*) {
+    color: var(--black);
+  }
+
+  :global(.focus) .row.sel.marked .n {
+    color: var(--white);
+  }
+
+  :global(.focus) .row.sel :global(.off) {
+    color: var(--blue);
+  }
+
+  :global(.focus) .row.sel .mk.playing {
+    color: var(--white);
+  }
+
+  .status {
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: 8px;
+    margin: 0 -1ch;
+    padding-left: 1ch;
+    border-top: 1px solid var(--lcyan);
+  }
+
+  .k {
+    color: var(--cyan);
+  }
+
+  .k:not(:first-child) {
+    padding-left: 2ch;
+  }
+
+  .v {
+    color: var(--white);
+  }
+
+  .empty {
+    padding-top: 16px;
+    color: var(--cyan);
+    white-space: normal;
+  }
+</style>

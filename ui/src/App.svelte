@@ -1,0 +1,265 @@
+<script lang="ts">
+  import FKeyBar from "./components/FKeyBar.svelte";
+  import MenuBar from "./components/MenuBar.svelte";
+  import TextMouse from "./components/TextMouse.svelte";
+  import ConfirmDialog from "./dialogs/ConfirmDialog.svelte";
+  import CrateDialog from "./dialogs/CrateDialog.svelte";
+  import HelpDialog from "./dialogs/HelpDialog.svelte";
+  import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
+  import RenameDialog from "./dialogs/RenameDialog.svelte";
+  import SetupDialog from "./dialogs/SetupDialog.svelte";
+  import { run } from "./lib/actions";
+  import { fkeys, type FKey } from "./lib/commands";
+  import { UNSORTED } from "./lib/crates";
+  import { crateName } from "./lib/format";
+  import { keys, PRIORITY, type KeyMap } from "./lib/keys";
+  import { prefs } from "./lib/prefs.svelte";
+  import { desktop, player, quitApp } from "./lib/session.svelte";
+  import { store, TABS } from "./lib/store.svelte";
+  import Deck from "./views/Deck.svelte";
+  import Playlists from "./views/Playlists.svelte";
+
+  const inDesktop = desktop();
+  const functionKeys = $derived(
+    fkeys({
+      tab: store.tab,
+      pane: store.pane,
+      dirty: store.dirty,
+      hasPlaylist: Boolean(store.playlist),
+      hasTrack: Boolean(store.cursorPath),
+      unsorted: store.playlist?.id === UNSORTED,
+      desktop: inDesktop,
+    }),
+  );
+  const status = $derived.by(() => {
+    if (store.message) {
+      return store.message;
+    }
+    if (store.dirty) {
+      return { text: "Unsaved changes · F9 saves", tone: "dirty" as const };
+    }
+    return null;
+  });
+  const dialog = $derived(store.dialog);
+  const editing = $derived(
+    dialog?.kind === "edit-crate" ? store.crates.find((crate) => crate.id === dialog.id) : undefined,
+  );
+  const renaming = $derived(
+    dialog?.kind === "rename-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
+  );
+  const dissolving = $derived(
+    dialog?.kind === "dissolve" ? store.crates.find((crate) => crate.id === dialog.id) : undefined,
+  );
+  const deleting = $derived(
+    dialog?.kind === "delete-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
+  );
+
+  function close(): void {
+    store.dialog = null;
+  }
+
+  function press(key: FKey): void {
+    if (key.enabled) {
+      run(key.action);
+    }
+  }
+
+  function appKeys(): KeyMap {
+    const functionMap = Object.fromEntries(
+      functionKeys.flatMap((key) => (key ? [[`F${key.key}`, () => press(key)]] : [])),
+    );
+    const tabMap = Object.fromEntries(
+      TABS.map((tab) => [`Alt+${tab.label[tab.hotkey]?.toUpperCase()}`, () => store.setTab(tab.id)]),
+    );
+    return {
+      ...functionMap,
+      ...tabMap,
+      " ": () => player.toggle(),
+      n: () => player.step(1),
+      p: () => player.step(-1),
+      ",": () => run("setup"),
+      "?": () => run("help"),
+    };
+  }
+
+  $effect(() => {
+    void store.load();
+    const remove = keys.push(appKeys, PRIORITY.app);
+    const listen = (event: KeyboardEvent) => keys.handle(event);
+    const guard = (event: BeforeUnloadEvent) => {
+      if (store.dirty) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", listen);
+    window.addEventListener("beforeunload", guard);
+    return () => {
+      remove();
+      window.removeEventListener("keydown", listen);
+      window.removeEventListener("beforeunload", guard);
+    };
+  });
+
+  $effect(() => {
+    document.body.classList.toggle("crt", prefs.crt);
+    document.body.classList.toggle("text-mouse", prefs.textMouse);
+  });
+
+  $effect(() => {
+    if (store.tab === "mixes") {
+      store.next = null;
+    }
+  });
+</script>
+
+<div class="screen">
+  <MenuBar tab={store.tab} onselect={(tab) => store.setTab(tab)} {status} />
+  <main class="desk" inert={dialog !== null}>
+    {#if store.loadError}
+      <div class="problem" role="alert">
+        <p>{store.loadError}</p>
+        <button type="button" class="btn" onclick={() => void store.load()}>Try again</button>
+      </div>
+    {:else if !store.library}
+      <div class="problem" aria-busy="true">Reading your library…</div>
+    {:else if store.listTab}
+      {#key store.listTab}
+        <Playlists tab={store.listTab} />
+      {/key}
+    {:else}
+      <div class="problem">Mixes are coming in the next step.</div>
+    {/if}
+  </main>
+  <div inert={dialog !== null}>
+    <Deck />
+  </div>
+  <FKeyBar keys={functionKeys} onpress={press} />
+</div>
+
+{#if dialog?.kind === "setup"}
+  <SetupDialog onclose={close} />
+{:else if dialog?.kind === "help"}
+  <HelpDialog onclose={close} />
+{:else if dialog?.kind === "move"}
+  <PickCrateDialog
+    title="Move {dialog.paths.length === 1 ? 'track' : `${dialog.paths.length} tracks`} to"
+    exclude={store.playlist?.id ?? null}
+    offerNew
+    onpick={(id) => {
+      store.moveTo(dialog.paths, id);
+      close();
+    }}
+    onnew={() => (store.dialog = { kind: "new-crate", paths: dialog.paths })}
+    onclose={close}
+  />
+{:else if dialog?.kind === "merge"}
+  <PickCrateDialog
+    title="Merge into"
+    exclude={dialog.source}
+    offerNew={false}
+    onpick={(id) => {
+      store.merge(dialog.source, id);
+      close();
+    }}
+    onnew={close}
+    onclose={close}
+  />
+{:else if dialog?.kind === "new-crate"}
+  <CrateDialog
+    title="New crate"
+    initial={{ name: "", folder: store.playlist?.folder ?? "Unfiled" }}
+    count={dialog.paths.length}
+    onsave={(fields) => {
+      store.createCrate(dialog.paths, fields);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "edit-crate" && editing}
+  <CrateDialog
+    title="Edit crate"
+    initial={{ name: crateName(editing), folder: editing.folder }}
+    count={null}
+    onsave={(fields) => {
+      store.editCrate(editing.id, fields);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "dissolve" && dissolving}
+  <ConfirmDialog
+    title="Dissolve"
+    message="Dissolve {crateName(dissolving)}? Its {dissolving.tracks.length} tracks move to Unsorted."
+    confirm=" Dissolve "
+    onconfirm={() => {
+      store.dissolve(dissolving.id);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "rename-run" && renaming}
+  <RenameDialog
+    title="Rename run"
+    initial={renaming.name}
+    onsave={(name) => {
+      void store.renameRun(renaming.id, name);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "delete-run" && deleting}
+  <ConfirmDialog
+    title="Delete run"
+    message="Delete {deleting.name}? This can't be undone."
+    confirm=" Delete "
+    onconfirm={() => {
+      void store.deleteRun(deleting.id);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "quit"}
+  <ConfirmDialog
+    title="Quit"
+    message="You have unsaved changes to your crates. Save them before you go?"
+    confirm=" Save and quit "
+    onconfirm={async () => {
+      close();
+      await store.save();
+      if (!store.dirty) {
+        quitApp();
+      }
+    }}
+    alternative={{ label: " Don't save ", run: quitApp }}
+    onclose={close}
+  />
+{/if}
+
+{#if prefs.textMouse}
+  <TextMouse />
+{/if}
+
+<style>
+  .screen {
+    display: grid;
+    grid-template-rows: 16px minmax(0, 1fr) auto 16px;
+    height: 100vh;
+  }
+
+  .desk {
+    min-height: 0;
+  }
+
+  .problem {
+    display: grid;
+    place-content: center;
+    gap: 16px;
+    height: 100%;
+    color: var(--white);
+    text-align: center;
+  }
+
+  .problem p {
+    margin: 0;
+  }
+</style>

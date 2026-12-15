@@ -1,0 +1,177 @@
+<script lang="ts">
+  import ScrollBar from "../components/ScrollBar.svelte";
+  import Window from "../components/Window.svelte";
+  import { bpmRange, crateName, groupBy } from "../lib/format";
+  import type { Playlist } from "../lib/types";
+  import { store, type ListTab } from "../lib/store.svelte";
+
+  type Props = { tab: ListTab };
+
+  const TITLES: Record<ListTab, string> = { crates: "Crates", tempo: "Tempo", roles: "Roles", runs: "Runs" };
+  const FOLDERS: Record<string, string> = { Mix: "By tempo" };
+
+  const { tab }: Props = $props();
+  const scroller = $state<{ value: HTMLElement | null }>({ value: null });
+  const all = $derived(store.playlists(tab));
+  const groups = $derived(groupBy(store.visible, (playlist) => playlist.folder));
+  const currentId = $derived(store.playlist?.id ?? null);
+  const focused = $derived(store.pane === "lists");
+
+  function label(playlist: Playlist): string {
+    return tab === "crates" ? crateName(playlist) : playlist.name;
+  }
+
+  function range(playlist: Playlist): string {
+    return tab === "crates" ? bpmRange(playlist.tracks, store.tracks) : "";
+  }
+
+  function choose(id: string): void {
+    store.pane = "lists";
+    store.open(id);
+  }
+
+  $effect(() => {
+    const items = scroller.value?.querySelectorAll<HTMLElement>("[data-id]") ?? [];
+    [...items].find((item) => item.dataset.id === currentId)?.scrollIntoView({ block: "nearest" });
+  });
+</script>
+
+<Window title={TITLES[tab]} foot="{store.visible.length} of {all.length}" {focused}>
+  <div class="filter">
+    <label for="filter">Filter:</label>
+    <input
+      id="filter"
+      class="filter-input"
+      bind:value={store.filter}
+      spellcheck="false"
+      autocomplete="off"
+      onfocus={() => (store.pane = "lists")}
+    />
+  </div>
+  <div
+    class="scroll list-scroll"
+    role="listbox"
+    tabindex="0"
+    aria-label={TITLES[tab]}
+    aria-activedescendant={currentId ? `list-${currentId}` : undefined}
+    bind:this={scroller.value}
+    onfocus={() => (store.pane = "lists")}
+  >
+    {#each groups as [folder, playlists] (folder)}
+      <div class="folder" role="presentation">■ {FOLDERS[folder] ?? folder}</div>
+      {#each playlists as playlist (playlist.id)}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div
+          id="list-{playlist.id}"
+          class="item"
+          class:on={playlist.id === currentId}
+          role="option"
+          aria-selected={playlist.id === currentId}
+          tabindex="-1"
+          data-id={playlist.id}
+          onclick={() => choose(playlist.id)}
+        >
+          <span class="name">{label(playlist)}</span>
+          {#if range(playlist)}<span class="range">{range(playlist)}</span>{/if}
+          <span class="leader"></span>
+          <span class="count">{playlist.tracks.length}</span>
+        </div>
+      {/each}
+    {:else}
+      <div class="empty">{store.filter ? "Nothing matches that filter." : "Nothing here yet."}</div>
+    {/each}
+  </div>
+  <ScrollBar target={scroller.value} rows={store.visible.length} />
+</Window>
+
+<style>
+  .filter {
+    display: flex;
+    gap: 1ch;
+    white-space: pre;
+    padding: 0 1ch 8px;
+    margin: 0 -1ch;
+    border-bottom: 1px solid var(--lcyan);
+  }
+
+  .filter label {
+    color: var(--yellow);
+  }
+
+  .filter-input {
+    flex: 1;
+    min-width: 0;
+    color: var(--white);
+    background: transparent;
+    border: 0;
+    outline: 0;
+    padding: 0;
+    caret-color: var(--yellow);
+  }
+
+  .folder {
+    color: var(--yellow);
+    padding-top: 16px;
+    white-space: pre;
+  }
+
+  .folder:first-child {
+    padding-top: 8px;
+  }
+
+  .item {
+    display: flex;
+    white-space: pre;
+    cursor: pointer;
+    padding: 0 1ch;
+    margin: 0 -1ch;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .range {
+    color: var(--cyan);
+    padding-left: 1ch;
+  }
+
+  .leader {
+    flex: 1;
+    overflow: hidden;
+    color: var(--lblue);
+    padding: 0 1ch;
+  }
+
+  .leader::after {
+    content: "··································································";
+  }
+
+  .count {
+    color: var(--white);
+  }
+
+  .item.on {
+    color: var(--yellow);
+  }
+
+  :global(.focus) .item.on {
+    background: var(--cyan);
+    color: var(--black);
+  }
+
+  :global(.focus) .item.on .range,
+  :global(.focus) .item.on .count {
+    color: var(--black);
+  }
+
+  :global(.focus) .item.on .leader {
+    color: var(--blue);
+  }
+
+  .empty {
+    padding-top: 16px;
+    color: var(--cyan);
+  }
+</style>

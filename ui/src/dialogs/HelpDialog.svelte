@@ -1,0 +1,74 @@
+<script lang="ts">
+  import Button from "../components/Button.svelte";
+  import Dialog from "../components/Dialog.svelte";
+
+  type Props = { onclose: () => void };
+
+  const SECTIONS: [string, [string, string][]][] = [
+    [
+      "Moving around",
+      [
+        ["Tab", "Switch between the list and the tracks"],
+        ["↑ ↓ PgUp PgDn", "Move the highlight"],
+        ["Home End", "Jump to the top or bottom"],
+        ["/", "Filter the list"],
+        ["Alt+letter", "Open a section from the menu bar"],
+      ],
+    ],
+    [
+      "Listening",
+      [
+        ["Enter", "Play the highlighted track"],
+        ["Space", "Play or pause"],
+        ["n  p", "Next or previous track"],
+        ["A", "Audition the whole list from the top"],
+        ["F3  →", "What goes next after this track"],
+      ],
+    ],
+    [
+      "Sorting crates",
+      [
+        ["X  Ins", "Mark or unmark a track"],
+        ["Shift+↑ ↓", "Mark as you move"],
+        ["Ctrl+A", "Mark or unmark everything"],
+        ["F6", "Move marked tracks, or merge a crate"],
+        ["F7", "New crate from the marked tracks"],
+        ["F9", "Save your changes"],
+      ],
+    ],
+  ];
+
+  const { onclose }: Props = $props();
+</script>
+
+<Dialog title="Help" width={64} onconfirm={onclose} oncancel={onclose}>
+  {#each SECTIONS as [heading, rows] (heading)}
+    <div class="label">{heading}</div>
+    <dl>
+      {#each rows as [key, meaning] (key)}
+        <dt>{key}</dt>
+        <dd>{meaning}</dd>
+      {/each}
+    </dl>
+  {/each}
+  {#snippet buttons()}
+    <Button label="   OK   " primary onclick={onclose} />
+  {/snippet}
+</Dialog>
+
+<style>
+  dl {
+    display: grid;
+    grid-template-columns: 16ch 1fr;
+    margin: 0;
+    padding: 0 2ch;
+  }
+
+  dt {
+    color: var(--white);
+  }
+
+  dd {
+    margin: 0;
+  }
+</style>
