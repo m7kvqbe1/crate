@@ -9,10 +9,12 @@ Length = int | Literal["full"]
 CLIP_LENGTHS = (15, 30, 60, 120)
 LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
 DEFAULT_LENGTH = 30
+MAX_ROOTS = 20
 
 
-class Settings(TypedDict):
+class Settings(TypedDict, total=False):
     clip: Length
+    roots: list[str] | None
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -22,8 +24,18 @@ def clip_length(value: object) -> bool:
     return value == "full" or (type(value) is int and value in CLIP_LENGTHS)
 
 
+def folder_paths(value: object) -> bool:
+    return value is None or (
+        isinstance(value, list)
+        and 1 <= len(value) <= MAX_ROOTS
+        and all(isinstance(root, str) and Path(root).is_absolute() for root in value)
+        and len({Path(root) for root in value}) == len(value)
+    )
+
+
 RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "clip": (clip_length, f"clip must be one of {', '.join(LENGTHS)}"),
+    "roots": (folder_paths, f"roots must be a list of 1 to {MAX_ROOTS} different absolute folder paths"),
 }
 
 
