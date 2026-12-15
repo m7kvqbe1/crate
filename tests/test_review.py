@@ -1,11 +1,27 @@
+import http.client
 import json
+import threading
+import time
+import urllib.parse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+import numpy as np
 import pytest
+from scipy.io import wavfile
 
-from crate_sort import review
-from crate_sort.cluster import Playlist
+from crate_sort import db, review
+from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
+from crate_sort.mix.model import Json, MixOptions, encode
+
+MP3 = bytes(range(256)) * 8192
+CUE = 'PERFORMER "crate-sort"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
+TRACKLIST = "00:00  Artist A – Opener  (8A, 124.0 → 124.0 BPM)\n"
+HOUSE = "20261213-2100-house-journey"
+TECHNO = "20261214-2315-techno-rise"
+Response = tuple[int, dict[str, str], bytes]
 
 
 @pytest.mark.parametrize(
@@ -37,3 +53,287 @@ def test_saves_edited_vibes_as_curated_playlists(tmp_path: Path) -> None:
     assert review.save(config, vibes) == 1
     assert json.loads(config.curated_path.read_text()) == [{"name": "Sunday Dub", "folder": "Unfiled", "tracks": ["/a.flac"]}]
     assert json.loads(config.playlists_path.read_text())["mixes"] == [{"name": "120–123 BPM"}]
+
+
+def track(path: str, activations: list[float]) -> Track:
+    return Track(
+        path=path, artist="Artist", title=path, bpm=124, key="8A", rms_db=-10, danceability=1, onset_rate=4,
+        styles=(), activations=np.array(activations, dtype=np.float32), embedding=np.zeros(2, dtype=np.float32),
+    )
+
+
+def test_tags_each_track_with_its_dance_family() -> None:
+    classes = ["Electronic---Techno", "Electronic---Ambient", "Electronic---Deep House"]
+    tracks = [track("/a", [0.9, 0.1, 0.0]), track("/b", [0.1, 0.8, 0.1]), track("/c", [0.0, 0.2, 0.7])]
+    info = review.track_info(tracks, classes, {})
+    assert [info[path]["family"] for path in ("/a", "/b", "/c")] == ["Techno", None, "House"]
+
+
+def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[str, Json]:
+    check = {
+        "index": 1, "alignment_ms": 1.2, "drift_ms": 0.4, "double_bass_beats": 3, "loudness_dev_lu": 0.6, "peak_dbtp": -1.1,
+        "beat_rms_ms": None, "verdict": verdict, "notes": ["two basslines for 3 beats"],
+    }
+    report = {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": -1.1, "transitions": [check], "verdict": verdict}
+    return {
+        "id": mix_id,
+        "name": name,
+        "created": created,
+        "options": encode(MixOptions(family=name.split()[0])),
+        "seconds": 612.5,
+        "file": "mix.mp3" if verdict else None,
+        "tracks": [
+            {"index": 1, "path": "/music/a.flac", "artist": "Artist A", "title": "Opener", "key": "8A", "played_key": "8A", "shift": 0,
+             "bpm": 124.0, "tempo": 124.0, "stretch": 0.0, "enters": 0.0, "start": 0.0, "leaves": 330.0, "phase": "warm-up",
+             "energy": 0.3, "reason": "start"},
+            {"index": 2, "path": "/music/b.flac", "artist": "Artist B", "title": "Lifter", "key": "10A", "played_key": "9A", "shift": -1,
+             "bpm": 124.6, "tempo": 124.0, "stretch": -0.5, "enters": 299.0, "start": 314.5, "leaves": 612.5, "phase": "build",
+             "energy": 0.5, "reason": "+1 key, sound 0.86, lifts"},
+        ],
+        "transitions": [
+            {"index": 1, "kind": "blend", "label": "bass swap", "origin": 299.0, "swap": 314.5, "end": 330.0, "bars": 16,
+             "reasons": ["B's bass drops on the swap"], "check": check if verdict else None},
+        ],
+        "report": report if verdict else None,
+    }
+
+
+@pytest.fixture
+def mixes(tmp_path: Path) -> Config:
+    config = Config(home=tmp_path, roots=())
+    folders = {name: config.mixes_dir / name for name in (HOUSE, TECHNO, "20261214-2330-broken", "20261214-2340-rendering", "not a mix")}
+    for folder in folders.values():
+        folder.mkdir(parents=True)
+    (folders[HOUSE] / "mix.json").write_text(json.dumps(document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair")))
+    (folders[HOUSE] / "mix.mp3").write_bytes(MP3)
+    (folders[HOUSE] / "mix.cue").write_text(CUE)
+    (folders[HOUSE] / "tracklist.txt").write_text(TRACKLIST)
+    (folders[TECHNO] / "mix.json").write_text(json.dumps(document(TECHNO, "Techno rise", "2026-12-14T23:15:00", None)))
+    (folders["20261214-2330-broken"] / "mix.json").write_text('{"id": "20261214-2330-broken", "name": ')
+    (folders["not a mix"] / "mix.json").write_text(json.dumps(document("not a mix", "House peak", "2026-12-15T09:00:00", "good")))
+    (tmp_path / "secret.txt").write_text("not for the page")
+    return config
+
+
+def unused(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+    raise AssertionError("no mix should be made")
+
+
+@contextmanager
+def serving(config: Config, jobs: review.Jobs) -> Iterator[int]:
+    server = review.server(config, 0, jobs)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    try:
+        yield server.server_port
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(5)
+
+
+def request(port: int, path: str, method: str = "GET", body: bytes | None = None, headers: dict[str, str] | None = None) -> Response:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request(method, path, body, headers or {})
+        response = connection.getresponse()
+        return response.status, {name.lower(): value for name, value in response.getheaders()}, response.read()
+    finally:
+        connection.close()
+
+
+def get_json(port: int, path: str) -> Json:
+    return json.loads(request(port, path)[2])
+
+
+def post(port: int, payload: Json) -> tuple[int, Json]:
+    status, _, body = request(port, "/api/mixes", "POST", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+    return status, json.loads(body)
+
+
+def settled(port: int) -> Json:
+    for _ in range(500):
+        job = get_json(port, "/api/mixes/job")
+        if job["state"] != "running":
+            return job
+        time.sleep(0.01)
+    raise AssertionError("the mix job never finished")
+
+
+def test_lists_mixes_newest_first(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        assert get_json(port, "/api/mixes") == [
+            {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "verdict": None, "file": None},
+            {"id": HOUSE, "name": "House journey", "created": "2026-12-13T21:00:00", "seconds": 612.5, "tracks": 2, "verdict": "fair", "file": "mix.mp3"},
+        ]
+
+
+def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
+    assert review.mix_list(tmp_path / "mixes") == []
+
+
+def test_sends_a_mix_document(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        assert get_json(port, f"/api/mixes/{HOUSE}") == document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair")
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("/api/mixes/20261201-0000-missing", 404),
+        ("/api/mixes/20261214-2330-broken", 404),
+        ("/api/mixes/20261214-2340-rendering", 404),
+        ("/api/mixes/bad.id", 400),
+        ("/api/mixes/..", 400),
+        ("/api/mixes/not%20a%20mix", 400),
+        (f"/api/mixes/{HOUSE}/tracks", 404),
+        (f"/mixes/{HOUSE}/mix.json", 404),
+        (f"/mixes/{HOUSE}/..%2F..%2Fsecret.txt", 404),
+        (f"/mixes/{HOUSE}/mix.mp3/more", 404),
+        ("/mixes/../mix.mp3", 400),
+        ("/mixes/%2E%2E/mix.mp3", 400),
+        ("/mixes/..%2F..%2Fsecret.txt/mix.mp3", 400),
+        ("/mixes/20261201-0000-missing/mix.mp3", 404),
+        (f"/mixes/{TECHNO}/mix.mp3", 404),
+    ],
+)
+def test_rejects_bad_mix_paths(mixes: Config, path: str, status: int) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        found, _, body = request(port, path)
+    assert found == status
+    assert "error" in json.loads(body)
+
+
+@pytest.mark.parametrize(
+    ("header", "status", "span", "content_range"),
+    [
+        (None, 200, slice(None), None),
+        ("bytes=0-99", 206, slice(0, 100), "bytes 0-99/2097152"),
+        ("bytes=2000000-", 206, slice(2000000, None), "bytes 2000000-2097151/2097152"),
+        ("bytes=-240", 206, slice(-240, None), "bytes 2096912-2097151/2097152"),
+        ("bytes=1048576-1048576", 206, slice(1048576, 1048577), "bytes 1048576-1048576/2097152"),
+        ("bytes=3000000-", 200, slice(None), None),
+    ],
+)
+def test_streams_the_mix_with_byte_ranges(mixes: Config, header: str | None, status: int, span: slice, content_range: str | None) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        found, headers, body = request(port, f"/mixes/{HOUSE}/mix.mp3", headers={"Range": header} if header else {})
+    assert (found, headers.get("content-range"), headers["content-type"], headers["accept-ranges"]) == (status, content_range, "audio/mpeg", "bytes")
+    assert int(headers["content-length"]) == len(MP3[span])
+    assert body == MP3[span]
+
+
+@pytest.mark.parametrize(("name", "text"), [("mix.cue", CUE), ("tracklist.txt", TRACKLIST)])
+def test_serves_the_cue_sheet_and_tracklist_as_text(mixes: Config, name: str, text: str) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        status, headers, body = request(port, f"/mixes/{HOUSE}/{name}")
+    assert (status, headers["content-type"], body.decode()) == (200, "text/plain; charset=utf-8", text)
+
+
+def test_runs_one_mix_job_at_a_time(mixes: Config) -> None:
+    reported = threading.Event()
+    release = threading.Event()
+    received: list[tuple[Config, MixOptions]] = []
+
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        received.append((config, options))
+        progress("rendering 3/15", 0.5)
+        reported.set()
+        release.wait(5)
+        return config.mixes_dir / "20261215-0100-techno-rise"
+
+    with serving(mixes, review.Jobs(runner)) as port:
+        assert get_json(port, "/api/mixes/job") == {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None}
+        assert post(port, {"family": "Techno", "minutes": 30, "arc": "rise"}) == (
+            202,
+            {"state": "running", "stage": "starting", "share": 0.0, "mix": None, "error": None},
+        )
+        assert reported.wait(5)
+        running = {"state": "running", "stage": "rendering 3/15", "share": 0.5, "mix": None, "error": None}
+        assert get_json(port, "/api/mixes/job") == running
+        assert post(port, {"family": "House"}) == (409, running)
+        release.set()
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-techno-rise", "error": None}
+        assert post(port, {"run": "run-1734210000000", "minutes": 600})[0] == 202
+        assert settled(port)["state"] == "done"
+    assert received == [(mixes, MixOptions(family="Techno", minutes=30.0, arc="rise")), (mixes, MixOptions(run="run-1734210000000", minutes=600.0))]
+    assert all(isinstance(options.minutes, float) for _, options in received)
+
+
+def test_reports_a_failed_mix_job(mixes: Config) -> None:
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        progress("analysing 2/15", 0.12)
+        raise RuntimeError("no House tracks left to mix")
+
+    with serving(mixes, review.Jobs(runner)) as port:
+        assert post(port, {"family": "House", "start": "/music/a.flac", "seed": 3, "preview": True, "name": "Friday"})[0] == 202
+        assert settled(port) == {"state": "failed", "stage": "analysing 2/15", "share": 0.12, "mix": None, "error": "no House tracks left to mix"}
+        assert post(port, {})[0] == 202
+        assert settled(port)["state"] == "failed"
+
+
+@pytest.mark.parametrize(
+    ("body", "content_type", "status", "error"),
+    [
+        (b'{"arc": "sideways"}', "application/json", 400, 'arc can\'t be "sideways"'),
+        (b'{"minutes": "long"}', "application/json", 400, 'minutes can\'t be "long"'),
+        (b'{"minutes": 0}', "application/json", 400, "minutes must be more than 0"),
+        (b'{"family": "Jazz"}', "application/json", 400, "family must be one of House, Techno, Electro & Breaks"),
+        (b'{"seed": 1.5}', "application/json", 400, "seed can't be 1.5"),
+        (b'{"seed": -1}', "application/json", 400, "seed must be 0 or more"),
+        (b'{"preview": "yes", "plan_only": 1}', "application/json", 400, 'preview can\'t be "yes"; plan_only can\'t be 1'),
+        (b'{"bpm": 128}', "application/json", 400, "unknown option bpm"),
+        (b"[1, 2]", "application/json", 400, "send the mix options as a JSON object"),
+        (b'{"family": ', "application/json", 400, "send a JSON body"),
+        (b"{}", "text/plain", 415, "send JSON"),
+    ],
+)
+def test_rejects_bad_mix_options(mixes: Config, body: bytes, content_type: str, status: int, error: str) -> None:
+    jobs = review.Jobs(unused)
+    with serving(mixes, jobs) as port:
+        found, _, answer = request(port, "/api/mixes", "POST", body, {"Content-Type": content_type})
+    assert (found, json.loads(answer)) == (status, {"error": error})
+    assert jobs.status() == review.Job()
+
+
+def test_still_serves_snippets_with_byte_ranges(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = tmp_path / "tune.wav"
+    wavfile.write(source, 44100, (0.3 * np.sin(np.arange(3 * 44100) * 2 * np.pi * 220 / 44100)).astype(np.float32))
+    connection = db.connect(config.database_path)
+    connection.execute("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 1, 0, 'r')", (str(source), str(tmp_path)))
+    connection.execute("INSERT INTO analysis (path, mtime, duration) VALUES (?, 0, 3.0)", (str(source),))
+    connection.commit()
+    with serving(config, review.Jobs(unused)) as port:
+        status, headers, body = request(port, f"/snippet?path={urllib.parse.quote(str(source))}", headers={"Range": "bytes=0-9"})
+        missing = request(port, "/snippet?path=/nowhere.flac")[0]
+    size = next(config.snippets_dir.glob("*.mp3")).stat().st_size
+    assert (status, headers["content-range"], headers["content-type"], len(body), missing) == (206, f"bytes 0-9/{size}", "audio/mpeg", 10, 404)
+
+
+def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        status, headers, body = request(port, "/")
+    assert (status, headers["content-type"]) == (200, "text/html; charset=utf-8")
+    assert all(part in body for part in (b'data-tab="made"', b'id="mix-run"', b"/api/mixes/job"))
+
+
+def test_stopping_cancels_a_running_mix_and_waits_for_it_to_clean_up(mixes: Config) -> None:
+    started = threading.Event()
+    unwound = threading.Event()
+
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        started.set()
+        try:
+            while True:
+                progress("rendering 1/15", 0.4)
+                time.sleep(0.01)
+        finally:
+            unwound.set()
+
+    jobs = review.Jobs(runner)
+    jobs.start(mixes, MixOptions())
+    assert started.wait(5)
+    jobs.stop()
+    assert unwound.is_set()
+    assert (jobs.status().state, jobs.status().error) == ("failed", "the review server stopped")

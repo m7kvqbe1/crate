@@ -43,6 +43,8 @@ A mix lands in `~/.crate-sort/mixes/<date>-<name>/`:
 - `tracklist.txt`, with timestamps and transition notes;
 - `mix.json`.
 
+The review page's Mixes tab plays finished mixes and starts new ones.
+
 ```sh
 uv run crate prepare                     # analyse a family ahead of time: beat grids, structure, vocals
 uv run crate mix                         # a 60-minute House journey

@@ -1,23 +1,53 @@
+import contextlib
 import hashlib
 import json
 import re
+import socket
+import socketserver
 import subprocess
+import threading
+import traceback
+import types
 import urllib.parse
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
+from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate_sort import cluster, db, runs, suggest
+from crate_sort import cluster, db, roles, runs, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
+from crate_sort.mix.model import Json, MixOptions, decode, encode
 
 SNIPPET_SECONDS = 30
 SNIPPET_START = 0.35
+MIX_ID = re.compile(r"[0-9A-Za-z-]+")
+MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
+FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found"}
+STOPPED = "the review server stopped"
+TYPE_CHECKS: dict[object, Callable[[object], bool]] = {
+    bool: lambda value: isinstance(value, bool),
+    int: lambda value: isinstance(value, int) and not isinstance(value, bool),
+    float: lambda value: isinstance(value, int | float) and not isinstance(value, bool),
+    str: lambda value: isinstance(value, str),
+    type(None): lambda value: value is None,
+}
+OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
+    "family": (lambda value: value is None or value in roles.FAMILIES, f"family must be one of {', '.join(roles.FAMILIES)}"),
+    "minutes": (lambda value: isinstance(value, int | float) and value > 0, "minutes must be more than 0"),
+    "seed": (lambda value: isinstance(value, int) and value >= 0, "seed must be 0 or more"),
+}
+
+JobState = Literal["idle", "running", "done", "failed"]
+Progress = Callable[[str, float], None]
+Runner = Callable[[Config, MixOptions, Progress], Path]
 
 
 def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
@@ -31,6 +61,7 @@ def track_info(tracks: list[Track], classes: list[str], durations: dict[str, flo
             "energy": round(float(level), 2),
             "styles": list(track.styles),
             "heard": [classes[i].split("---")[-1] for i in np.argsort(track.activations)[::-1][:3]],
+            "family": roles.family(track, classes),
             "folder": Path(track.path).parent.name,
             "duration": durations.get(track.path, 0),
         }
@@ -90,25 +121,181 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
     return (start, end) if start <= end else None
 
 
+def read_document(path: Path) -> dict[str, Json] | None:
+    try:
+        document = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+    return document if isinstance(document, dict) else None
+
+
+def summary(mix_id: str, document: dict[str, Json]) -> dict[str, Json]:
+    report = document.get("report")
+    tracks = document.get("tracks")
+    return {
+        "id": mix_id,
+        "name": document.get("name") or mix_id,
+        "created": document.get("created"),
+        "seconds": document.get("seconds"),
+        "tracks": len(tracks) if isinstance(tracks, list) else 0,
+        "verdict": report.get("verdict") if isinstance(report, dict) else None,
+        "file": document.get("file"),
+    }
+
+
+def mix_list(mixes_dir: Path) -> list[dict[str, Json]]:
+    documents = {path.parent.name: read_document(path) for path in mixes_dir.glob("*/mix.json") if MIX_ID.fullmatch(path.parent.name)}
+    summaries = [summary(mix_id, document) for mix_id, document in documents.items() if document is not None]
+    return sorted(summaries, key=lambda item: (str(item["created"] or ""), str(item["id"])), reverse=True)
+
+
+def locate(mixes_dir: Path, mix_id: str, name: str) -> Path | HTTPStatus:
+    if not MIX_ID.fullmatch(mix_id):
+        return HTTPStatus.BAD_REQUEST
+    path = mixes_dir / mix_id / name
+    return path if path.is_file() else HTTPStatus.NOT_FOUND
+
+
+def fits(kind: object, value: object) -> bool:
+    if get_origin(kind) is Literal:
+        return value in get_args(kind)
+    if get_origin(kind) in (Union, types.UnionType):
+        return any(fits(option, value) for option in get_args(kind))
+    return TYPE_CHECKS.get(kind, lambda _: False)(value)
+
+
+def option_problem(name: str, value: object, kind: object) -> str | None:
+    if not fits(kind, value):
+        return f"{name} can't be {json.dumps(value)}"
+    check, message = OPTION_RULES.get(name, (lambda _: True, ""))
+    return None if check(value) else message
+
+
+def option_errors(payload: Json) -> list[str]:
+    if not isinstance(payload, dict):
+        return ["send the mix options as a JSON object"]
+    hints = get_type_hints(MixOptions)
+    unknown = [f"unknown option {name}" for name in payload if name not in hints]
+    problems = (option_problem(name, value, hints[name]) for name, value in payload.items() if name in hints)
+    return unknown + [problem for problem in problems if problem]
+
+
+@dataclass(frozen=True)
+class Job:
+    state: JobState = "idle"
+    stage: str = ""
+    share: float = 0.0
+    mix: str | None = None
+    error: str | None = None
+
+
+def generate_mix(config: Config, options: MixOptions, progress: Progress) -> Path:
+    from crate_sort.mix.generate import generate
+
+    return generate(config, options, progress)
+
+
+class Cancelled(Exception):
+    pass
+
+
+class Jobs:
+    def __init__(self, runner: Runner = generate_mix) -> None:
+        self.runner = runner
+        self.lock = threading.Lock()
+        self.job = Job()
+        self.cancelled = threading.Event()
+        self.worker: threading.Thread | None = None
+
+    def status(self) -> Job:
+        with self.lock:
+            return self.job
+
+    def update(self, change: Callable[[Job], Job]) -> None:
+        with self.lock:
+            self.job = change(self.job)
+
+    def start(self, config: Config, options: MixOptions) -> Job | None:
+        with self.lock:
+            if self.job.state == "running":
+                return None
+            self.job = Job("running", "starting")
+            started = self.job
+            self.worker = threading.Thread(target=self.work, args=(config, options), name="mix-job", daemon=True)
+        self.worker.start()
+        return started
+
+    def progress(self, stage: str, share: float) -> None:
+        if self.cancelled.is_set():
+            raise Cancelled(STOPPED)
+        level = round(min(max(float(share), 0.0), 1.0), 3)
+        self.update(lambda job: replace(job, stage=stage, share=level) if job.state == "running" else job)
+
+    def stop(self) -> None:
+        self.cancelled.set()
+        with self.lock:
+            worker = self.worker
+        if worker is not None:
+            worker.join()
+
+    def work(self, config: Config, options: MixOptions) -> None:
+        try:
+            folder = self.runner(config, options, self.progress)
+        except Cancelled:
+            self.update(lambda job: replace(job, state="failed", error=STOPPED))
+            return
+        except Exception as error:
+            traceback.print_exc()
+            message = str(error) or type(error).__name__
+            self.update(lambda job: replace(job, state="failed", error=message))
+            return
+        self.update(lambda _: Job("done", "done", 1.0, Path(folder).name))
+
+
 class Handler(BaseHTTPRequestHandler):
-    def __init__(self, config: Config, *args, **kwargs) -> None:
+    def __init__(
+        self,
+        config: Config,
+        jobs: Jobs,
+        request: socket.socket,
+        client_address: tuple[str, int],
+        server: socketserver.BaseServer,
+    ) -> None:
         self.config = config
-        super().__init__(*args, **kwargs)
+        self.jobs = jobs
+        super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
         return None
 
-    def send_body(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK, headers: dict[str, str] | None = None) -> None:
+    def send_headers(self, status: HTTPStatus, content_type: str, length: int, headers: dict[str, str] | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(length))
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
+
+    def send_body(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK, headers: dict[str, str] | None = None) -> None:
+        self.send_headers(status, content_type, len(body), headers)
         self.wfile.write(body)
 
     def send_json(self, payload: object, status: HTTPStatus = HTTPStatus.OK) -> None:
         self.send_body(json.dumps(payload).encode(), "application/json", status)
+
+    def send_failure(self, status: HTTPStatus) -> None:
+        self.send_json({"error": FAILURES[status]}, status)
+
+    def send_file(self, path: Path, content_type: str) -> None:
+        size = path.stat().st_size
+        requested = byte_range(self.headers.get("Range"), size)
+        start, end = requested or (0, size - 1)
+        ranged = {"Content-Range": f"bytes {start}-{end}/{size}"} if requested else {}
+        status = HTTPStatus.PARTIAL_CONTENT if requested else HTTPStatus.OK
+        self.send_headers(status, content_type, end - start + 1, {"Accept-Ranges": "bytes", **ranged})
+        if end >= start:
+            with path.open("rb") as handle, contextlib.suppress(ConnectionError):
+                self.connection.sendfile(handle, start, end - start + 1)
 
     def do_GET(self) -> None:
         url = urllib.parse.urlparse(self.path)
@@ -117,8 +304,15 @@ class Handler(BaseHTTPRequestHandler):
             "/api/library": lambda: self.send_json(library(self.config)),
             "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
             "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
+            "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
+            "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
         }
-        routes.get(url.path, lambda: self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND))()
+        patterns = {
+            r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
+            r"/mixes/([^/]+)/([^/]+)": lambda found: self.send_mix_file(found[1], found[2]),
+        }
+        matched = [partial(handler, found) for pattern, handler in patterns.items() for found in [re.fullmatch(pattern, url.path)] if found]
+        routes.get(url.path, matched[0] if matched else lambda: self.send_failure(HTTPStatus.NOT_FOUND))()
 
     def send_next(self, path: str) -> None:
         library = suggest.load(self.config)
@@ -135,38 +329,67 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
             return
         try:
-            body = snippet(self.config, path, row["duration"] or 0).read_bytes()
+            target = snippet(self.config, path, row["duration"] or 0)
         except (subprocess.SubprocessError, OSError) as error:
             self.send_json({"error": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
-        requested = byte_range(self.headers.get("Range"), len(body))
-        if requested is None:
-            self.send_body(body, "audio/mpeg", headers={"Accept-Ranges": "bytes"})
+        self.send_file(target, "audio/mpeg")
+
+    def send_document(self, mix_id: str) -> None:
+        found = locate(self.config.mixes_dir, mix_id, "mix.json")
+        document = read_document(found) if isinstance(found, Path) else None
+        if document is None:
+            self.send_failure(found if isinstance(found, HTTPStatus) else HTTPStatus.NOT_FOUND)
             return
-        start, end = requested
-        self.send_body(
-            body[start : end + 1],
-            "audio/mpeg",
-            HTTPStatus.PARTIAL_CONTENT,
-            {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{len(body)}"},
-        )
+        self.send_json(document)
+
+    def send_mix_file(self, mix_id: str, name: str) -> None:
+        found = locate(self.config.mixes_dir, mix_id, name) if name in MIX_FILES else HTTPStatus.NOT_FOUND
+        if isinstance(found, HTTPStatus):
+            self.send_failure(found)
+            return
+        self.send_file(found, MIX_FILES[name])
+
+    def start_mix(self, payload: Json) -> None:
+        problems = option_errors(payload)
+        if problems:
+            self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
+            return
+        started = self.jobs.start(self.config, decode(MixOptions, payload))
+        self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
     def do_POST(self) -> None:
-        routes = {
-            "/api/save": lambda payload: save(self.config, payload["vibes"]),
-            "/api/runs": lambda payload: runs.save(self.config.runs_path, payload["runs"]),
+        routes: dict[str, Callable[[Json], None]] = {
+            "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
+            "/api/runs": lambda payload: self.send_json({"saved": runs.save(self.config.runs_path, payload["runs"])}),
+            "/api/mixes": self.start_mix,
         }
         if self.path not in routes:
-            self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            self.send_failure(HTTPStatus.NOT_FOUND)
             return
-        payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
-        self.send_json({"saved": routes[self.path](payload)})
+        if self.headers.get_content_type() != "application/json":
+            self.send_json({"error": "send JSON"}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            return
+        try:
+            payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+        except ValueError:
+            self.send_json({"error": "send a JSON body"}, HTTPStatus.BAD_REQUEST)
+            return
+        routes[self.path](payload)
+
+
+def server(config: Config, port: int, jobs: Jobs) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs))
 
 
 def serve(config: Config, port: int) -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config))
-    print(f"Review page: http://127.0.0.1:{port}/  (Ctrl+C to stop)", flush=True)
+    jobs = Jobs()
+    running = server(config, port, jobs)
+    print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     try:
-        server.serve_forever()
+        running.serve_forever()
     except KeyboardInterrupt:
-        server.server_close()
+        running.server_close()
+        if jobs.status().state == "running":
+            print("Stopping the mix being made…", flush=True)
+        jobs.stop()

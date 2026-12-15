@@ -6,22 +6,25 @@
 <title>Crate Sort</title>
 <style>
 :root {
+  color-scheme: light dark;
   --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e3e1db;
   --accent: #d2491f; --accent-ink: #ffffff; --chip: #efede8; --heard: #e8eef6; --hover: #f0eee9; --playing: #fdeee7;
   --energy-low: #5b8def; --energy-mid: #e0a526; --energy-high: #d2491f;
+  --good: #26804a; --fair: #a86a00; --poor: #c62828;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #141413; --panel: #1c1c1a; --ink: #ecebe6; --muted: #9a9892; --line: #2e2d2a;
     --accent: #f06a3c; --accent-ink: #141413; --chip: #2a2926; --heard: #1f2836; --hover: #242421; --playing: #3a2219;
+    --good: #5ccf8a; --fair: #f0b545; --poor: #ff7a6b;
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; height: 100vh; display: grid; grid-template-rows: 1fr auto; }
 main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
 aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-.tabs { display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid var(--line); }
-.tabs button { flex: 1; }
+.tabs { display: flex; gap: 2px; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; padding: 5px 2px; white-space: nowrap; }
 .filter { margin: 12px 12px 4px; }
 nav { overflow-y: auto; padding: 4px 8px 16px; }
 nav h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 8px 4px; }
@@ -30,16 +33,22 @@ nav a:hover { background: var(--hover); }
 nav a.active { background: var(--accent); color: var(--accent-ink); }
 nav a .count { opacity: .7; font-variant-numeric: tabular-nums; }
 nav a .new { font-size: 10px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .8; }
+nav a.mix { align-items: center; }
+nav a .meta { display: block; font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
+nav a.new-mix { font-weight: 600; margin-top: 4px; }
+nav .hint { display: block; padding: 8px; }
 section { overflow-y: auto; min-height: 0; }
 header { position: sticky; top: 0; background: var(--bg); padding: 16px 24px 12px; border-bottom: 1px solid var(--line); z-index: 1; }
 .title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .title-row input.name { font-size: 20px; font-weight: 600; flex: 1 1 320px; }
+.view-title { font-size: 20px; font-weight: 600; margin: 0; padding: 6px 10px; }
 .desc { color: var(--muted); margin: 6px 0 10px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-input, select, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+input, select, button, a.button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
 input[readonly] { border-color: transparent; background: transparent; }
-button { cursor: pointer; }
-button:hover { background: var(--hover); }
+button, a.button { cursor: pointer; }
+a.button { display: inline-block; text-decoration: none; }
+button:hover, a.button:hover { background: var(--hover); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.primary:disabled { opacity: .45; cursor: default; }
 button.active { background: var(--ink); color: var(--bg); }
@@ -48,12 +57,18 @@ th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacin
 td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr:hover { background: var(--hover); }
 tbody tr.playing { background: var(--playing); }
+tbody tr[data-seek] { cursor: pointer; }
+tr.handover td { color: var(--muted); font-size: 12px; padding-top: 3px; padding-bottom: 3px; }
 td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .track .artist { font-weight: 600; }
-.track .folder { color: var(--muted); font-size: 12px; }
+.track .folder, .track .note { color: var(--muted); font-size: 12px; }
 .play { width: 30px; height: 30px; border-radius: 50%; padding: 0; }
 .chip { display: inline-block; background: var(--chip); border-radius: 4px; padding: 0 6px; margin: 1px 2px 1px 0; font-size: 12px; white-space: nowrap; }
 .chip.heard { background: var(--heard); }
+.badge { display: inline-block; flex: none; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 600; line-height: 16px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--panel); white-space: nowrap; }
+.badge.good { color: var(--good); }
+.badge.fair { color: var(--fair); }
+.badge.poor { color: var(--poor); }
 .energy { width: 54px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
 .energy span { display: block; height: 100%; }
 .bulk { display: none; gap: 8px; align-items: center; margin-top: 10px; }
@@ -63,9 +78,41 @@ footer .now { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text
 footer progress { width: 160px; accent-color: var(--accent); }
 .dirty { color: var(--accent); font-weight: 600; }
 .hint { color: var(--muted); font-size: 12px; }
+.error { color: var(--poor); }
 .empty { padding: 48px 24px; color: var(--muted); }
 .cue { white-space: nowrap; }
 .cue .play + .play { margin-left: 4px; }
+.mix-form { display: grid; grid-template-columns: max-content minmax(0, 460px); gap: 12px 16px; align-items: center; padding: 20px 24px 32px; }
+.mix-form > label { color: var(--muted); }
+.mix-form .field { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.mix-form .wide { grid-column: 2; }
+.mix-form input[type="number"] { width: 84px; }
+.mix-form select { max-width: 100%; }
+.picker { position: relative; flex: 1; }
+.picker input { width: 100%; }
+.picks { position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); z-index: 2; }
+.picks button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 6px 10px; }
+.picks .hint { display: block; }
+.job { display: grid; gap: 6px; }
+.job progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.player audio { flex: 1 1 320px; max-width: 560px; height: 36px; }
+.timeline { position: relative; height: 58px; margin-top: 14px; background: var(--chip); border-radius: 6px; overflow: hidden; cursor: pointer; }
+.timeline .segment { position: absolute; top: 4px; height: 24px; padding: 0 5px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 4px; color: var(--muted); font-size: 11px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline .segment.lower { top: 30px; }
+.timeline .segment.playing { background: var(--playing); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.timeline .mark { position: absolute; top: 0; bottom: 0; min-width: 3px; background: color-mix(in srgb, var(--muted) 30%, transparent); z-index: 1; }
+.timeline .mark .swap { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--muted); }
+.timeline .mark.good { background: color-mix(in srgb, var(--good) 35%, transparent); }
+.timeline .mark.fair { background: color-mix(in srgb, var(--fair) 40%, transparent); }
+.timeline .mark.poor { background: color-mix(in srgb, var(--poor) 40%, transparent); }
+.timeline .mark.good .swap { background: var(--good); }
+.timeline .mark.fair .swap { background: var(--fair); }
+.timeline .mark.poor .swap { background: var(--poor); }
+.timeline .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); z-index: 2; pointer-events: none; }
+.ruler { position: relative; height: 16px; margin-top: 2px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ruler span { position: absolute; transform: translateX(-50%); }
+.ruler span:first-child { transform: none; }
 #drawer { position: fixed; top: 0; right: 0; bottom: 57px; width: min(460px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .12); display: none; flex-direction: column; z-index: 5; }
 #drawer.on { display: flex; }
 #drawer .head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
@@ -83,8 +130,11 @@ footer progress { width: 160px; accent-color: var(--accent); }
   main { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
   aside { border-right: 0; border-bottom: 1px solid var(--line); }
   header { padding: 12px 16px; }
+  header.mix-head { position: static; }
   .hide-narrow { display: none; }
   footer progress { display: none; }
+  .mix-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .mix-form .wide { grid-column: 1; }
 }
 </style>
 </head>
@@ -93,9 +143,10 @@ footer progress { width: 160px; accent-color: var(--accent); }
   <aside>
     <div class="tabs">
       <button data-tab="vibes" class="active">Vibes</button>
-      <button data-tab="mixes">Mix</button>
+      <button data-tab="mixes" title="BPM-band playlists (the Mix folder in rekordbox)">Tempo</button>
       <button data-tab="roles">Roles</button>
       <button data-tab="runs">Runs</button>
+      <button data-tab="made" title="DJ mixes made by crate mix">Mixes</button>
     </div>
     <input class="filter" id="filter" placeholder="Filter playlists…" type="search">
     <nav id="nav"></nav>
@@ -121,7 +172,21 @@ footer progress { width: 160px; accent-color: var(--accent); }
 </div>
 <audio id="audio" preload="none"></audio>
 <script>
-const state = { vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [], roles: [] };
+const FAMILIES = ["House", "Techno", "Electro & Breaks"];
+const ARCS = {
+  journey: "Journey: warm up, build, peak, then release",
+  rise: "Rise: a steady climb",
+  peak: "Peak: high energy from the start",
+  "warm-up": "Warm-up: relaxed, with room to build",
+  closing: "Closing: bring the floor down gently",
+  flat: "Flat: hold the start track's energy",
+};
+const state = {
+  vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [], roles: [],
+  made: [], documents: {}, shown: null, positions: {}, fresh: null, poller: null, making: "", formError: "", startQuery: "",
+  job: { state: "idle", stage: "", share: 0, mix: null, error: null },
+  form: { family: "House", minutes: 60, arc: "journey", start: null, seed: 0, preview: false, name: "" },
+};
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 
@@ -130,7 +195,7 @@ function escape(text) {
 }
 
 function playlists() {
-  return { vibes: state.vibes, mixes: state.mixes, roles: state.roles, runs: state.runs }[state.tab];
+  return { vibes: state.vibes, mixes: state.mixes, roles: state.roles, runs: state.runs }[state.tab] ?? [];
 }
 
 function currentPlaylist() {
@@ -148,6 +213,10 @@ function markDirty() {
 }
 
 function renderNav() {
+  if (state.tab === "made") {
+    renderMixNav();
+    return;
+  }
   const filter = state.filter.toLowerCase();
   const visible = playlists().filter((p) => !filter || `${p.folder} ${p.name}`.toLowerCase().includes(filter));
   const folders = [...new Set(visible.map((p) => p.folder))];
@@ -169,11 +238,17 @@ function moveOptions(excludeId) {
 }
 
 const rebuiltHint = {
-  mixes: "Mix playlists are rebuilt from BPM, energy and key each run.",
+  mixes: "Tempo playlists (the Mix folder in rekordbox) are rebuilt from BPM, energy and key each run.",
   roles: "Rebuilt each run within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
 };
 
 function renderContent() {
+  if (state.tab === "made") {
+    renderMixes();
+    return;
+  }
+  $("mix-audio")?.pause();
+  state.shown = null;
   const playlist = currentPlaylist();
   if (!playlist) {
     $("content").innerHTML = state.tab === "runs"
@@ -205,7 +280,7 @@ function renderContent() {
         <button id="bulk-new">New playlist from selected</button>
         <button id="bulk-clear">Clear selection</button>
       </div>` : isRun
-        ? '<div class="actions"><button id="play-all">▶ Audition run</button><button id="delete-run">Delete run</button><span class="hint">Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.</span></div>'
+        ? '<div class="actions"><button id="play-all">▶ Audition run</button><button id="delete-run">Delete run</button><button id="mix-run" title="Render this run as one DJ mix, in this order">Make a mix from this run</button><span class="hint">Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.</span></div>'
         : `<div class="actions"><button id="play-all">▶ Audition playlist</button><span class="hint">${rebuiltHint[state.tab]}</span></div>`}
     </header>
     <table>
@@ -238,6 +313,424 @@ function row(path, playlist, editable) {
 function trackLabel(path) {
   const track = state.tracks[path] ?? {};
   return `${track.artist ?? ""} — ${track.title ?? path.split("/").pop()}`;
+}
+
+function pad(value) {
+  return String(value).padStart(2, "0");
+}
+
+function clock(seconds) {
+  const whole = Math.max(Math.round(Number(seconds) || 0), 0);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  return hours ? `${hours}:${pad(minutes)}:${pad(whole % 60)}` : `${minutes}:${pad(whole % 60)}`;
+}
+
+function dated(created) {
+  const date = new Date(created);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function monthOf(mix) {
+  const date = new Date(mix.created);
+  return Number.isNaN(date.getTime()) ? "Undated" : date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+}
+
+function badge(verdict, fallback = "") {
+  const label = verdict ?? fallback;
+  return label ? `<span class="badge ${escape(verdict ?? "")}">${escape(label)}</span>` : "";
+}
+
+function defaultName() {
+  return `${state.form.family} ${state.form.arc}`;
+}
+
+function jobShare() {
+  return state.job.state === "running" ? `${Math.round(state.job.share * 100)}%` : "";
+}
+
+function currentMix() {
+  if (state.current === "new" || state.made.some((mix) => mix.id === state.current)) {
+    return state.current;
+  }
+  return state.job.state === "running" || !state.made.length ? "new" : state.made[0].id;
+}
+
+function renderMixNav() {
+  const filter = state.filter.toLowerCase();
+  const visible = state.made.filter((mix) => !filter || mix.name.toLowerCase().includes(filter));
+  const view = currentMix();
+  const months = [...new Set(visible.map(monthOf))];
+  $("nav").innerHTML = `
+    <a data-id="new" class="new-mix ${view === "new" ? "active" : ""}"><span>+ Make a mix</span><span class="count" id="job-share">${jobShare()}</span></a>
+    ${months.map((month) => `
+      <h3>${escape(month)}</h3>
+      ${visible.filter((mix) => monthOf(mix) === month).map((mix) => `
+        <a data-id="${escape(mix.id)}" class="mix ${mix.id === view ? "active" : ""}">
+          <span><span>${escape(mix.name)}${mix.id === state.fresh ? '<span class="new">new</span>' : ""}</span>
+          <span class="meta">${escape(dated(mix.created))} · ${Math.round((Number(mix.seconds) || 0) / 60)} min · ${Number(mix.tracks) || 0} tracks</span></span>
+          ${badge(mix.verdict, mix.file ? "" : "plan")}
+        </a>`).join("")}`).join("")}
+    ${state.made.length ? "" : '<span class="hint">Mixes you make show up here, newest first.</span>'}`;
+}
+
+function renderMixes() {
+  const view = currentMix();
+  if (view !== "new" && $("mix-audio")?.dataset.mix === view) {
+    return;
+  }
+  $("mix-audio")?.pause();
+  state.shown = view;
+  if (view === "new") {
+    renderMakeForm();
+    return;
+  }
+  const mix = state.documents[view];
+  if (!mix) {
+    $("content").innerHTML = '<div class="empty">Loading mix…</div>';
+    loadMix(view);
+    return;
+  }
+  renderMix(view, mix);
+}
+
+function jobMarkup() {
+  const job = state.job;
+  const stage = job.stage ? `${job.stage[0].toUpperCase()}${job.stage.slice(1)}` : "Starting";
+  const parts = {
+    running: () => `<progress max="1" value="${Number(job.share) || 0}"></progress>
+      <span class="hint">${state.making ? `Making ${escape(state.making)} · ` : ""}${escape(stage)} · ${Math.round((Number(job.share) || 0) * 100)}%</span>`,
+    failed: () => `<span class="error">The last mix failed while ${escape(job.stage || "starting")}: ${escape(job.error ?? "unknown error")}</span>`,
+  };
+  return `${state.formError ? `<span class="error">${escape(state.formError)}</span>` : ""}${parts[job.state]?.() ?? ""}`;
+}
+
+function showJob() {
+  const share = $("job-share");
+  if (share) {
+    share.textContent = jobShare();
+  }
+  const panel = $("mix-job");
+  if (panel) {
+    panel.innerHTML = jobMarkup();
+    $("mix-make").disabled = state.job.state === "running";
+  }
+}
+
+function renderMakeForm() {
+  const form = state.form;
+  const start = form.start ? state.tracks[form.start] ?? { artist: "", title: form.start.split("/").pop() } : null;
+  $("content").innerHTML = `
+    <header>
+      <div class="title-row"><h2 class="view-title">Make a mix</h2></div>
+      <div class="desc">Picks tracks from one dance family, orders them along an energy arc, beatmatches every transition and renders one MP3 with a cue sheet and tracklist.</div>
+    </header>
+    <div class="mix-form">
+      <label for="mix-family">Family</label>
+      <div class="field"><select id="mix-family" data-option="family">${FAMILIES.map((family) => `<option ${family === form.family ? "selected" : ""}>${escape(family)}</option>`).join("")}</select></div>
+      <label for="mix-minutes">Length</label>
+      <div class="field"><input id="mix-minutes" data-option="minutes" type="number" min="20" max="120" step="10" value="${Number(form.minutes) || 60}"><span class="hint">minutes</span></div>
+      <label for="mix-arc">Arc</label>
+      <div class="field"><select id="mix-arc" data-option="arc">${Object.entries(ARCS).map(([arc, label]) => `<option value="${arc}" ${arc === form.arc ? "selected" : ""}>${escape(label)}</option>`).join("")}</select></div>
+      <label for="mix-start">Start with</label>
+      <div class="field">${start
+        ? `<span class="chip"><strong>${escape(start.artist)}</strong> — ${escape(start.title)}${start.bpm ? ` · ${start.bpm} BPM` : ""}${start.key ? ` · ${escape(start.key)}` : ""}</span><button data-unpick title="Let the arc choose the opener">✕</button>`
+        : `<div class="picker"><input id="mix-start" type="search" autocomplete="off" placeholder="Optional: search the library for an opener…" value="${escape(state.startQuery)}"><div class="picks" id="mix-picks" hidden></div></div>`}</div>
+      <label for="mix-seed">Seed</label>
+      <div class="field"><input id="mix-seed" data-option="seed" type="number" min="0" step="1" value="${Number(form.seed) || 0}"><span class="hint">another seed gives another mix from the same settings</span></div>
+      <label for="mix-name">Name</label>
+      <div class="field"><input id="mix-name" data-option="name" value="${escape(form.name)}" placeholder="${escape(defaultName())}"></div>
+      <div class="field wide"><label class="hint"><input type="checkbox" data-option="preview" ${form.preview ? "checked" : ""}> Quick preview: faster, lower-quality time-stretch</label></div>
+      <div class="field wide"><button id="mix-make" class="primary" ${state.job.state === "running" ? "disabled" : ""}>Make the mix</button><span class="hint">New tracks are analysed once and cached, so the first mix from a crate takes longest.</span></div>
+      <div class="job wide" id="mix-job">${jobMarkup()}</div>
+    </div>`;
+  renderPicks();
+}
+
+function renderPicks() {
+  const picks = $("mix-picks");
+  if (!picks) {
+    return;
+  }
+  const words = state.startQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length
+    ? Object.entries(state.tracks).filter(([path, track]) => words.every((word) => `${track.artist} ${track.title} ${path}`.toLowerCase().includes(word))).slice(0, 8)
+    : [];
+  picks.hidden = !found.length;
+  picks.innerHTML = found.map(([path, track]) => `
+    <button data-pick="${escape(path)}"><strong>${escape(track.artist)}</strong> — ${escape(track.title)}
+      <span class="hint">${track.bpm} BPM · ${escape(track.key ?? "?")}${track.family ? ` · ${escape(track.family)}` : ""} · ${escape(track.folder)}</span></button>`).join("");
+}
+
+function pickStart(path) {
+  state.form.start = path;
+  state.form.family = state.tracks[path]?.family ?? state.form.family;
+  state.startQuery = "";
+  renderMakeForm();
+}
+
+function clearStart() {
+  state.form.start = null;
+  renderMakeForm();
+  $("mix-start")?.focus();
+}
+
+const readers = { checkbox: (field) => field.checked, number: (field) => Number(field.value) };
+
+function setOption(field) {
+  state.form[field.dataset.option] = (readers[field.type] ?? ((other) => other.value))(field);
+  const name = $("mix-name");
+  if (name) {
+    name.placeholder = defaultName();
+  }
+}
+
+async function loadMixes() {
+  const response = await fetch("/api/mixes").catch(() => null);
+  state.made = response?.ok ? await response.json() : state.made;
+}
+
+async function loadMix(id) {
+  const response = await fetch(`/api/mixes/${encodeURIComponent(id)}`).catch(() => null);
+  const mix = response?.ok ? await response.json() : null;
+  state.documents[id] = mix ?? state.documents[id];
+  if (state.tab !== "made" || state.shown !== id) {
+    return;
+  }
+  if (!mix) {
+    $("content").innerHTML = '<div class="empty">Couldn\'t load this mix.</div>';
+    return;
+  }
+  renderMix(id, mix);
+}
+
+async function refreshJob() {
+  clearTimeout(state.poller);
+  const response = await fetch("/api/mixes/job").catch(() => null);
+  const job = response?.ok ? await response.json() : null;
+  const finished = Boolean(job) && state.job.state === "running" && job.state !== "running";
+  state.job = job ?? state.job;
+  showJob();
+  if (finished) {
+    await finishJob(job);
+  }
+  if (state.job.state === "running") {
+    state.poller = setTimeout(refreshJob, 2000);
+  }
+}
+
+async function finishJob(job) {
+  await loadMixes();
+  const made = state.made.find((mix) => mix.id === job.mix);
+  const messages = {
+    done: made ? `Made “${made.name}”` : "The mix is ready",
+    failed: "The mix failed: see Mixes",
+    idle: "The review server restarted before the mix was finished",
+  };
+  state.fresh = made ? made.id : state.fresh;
+  state.formError = "";
+  $("status").textContent = messages[job.state] ?? "";
+  if (made && state.tab === "made" && state.shown === "new") {
+    state.current = made.id;
+  }
+  if (state.tab === "made") {
+    render();
+  }
+}
+
+async function startMix(options, making) {
+  const response = await fetch("/api/mixes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(options) }).catch(() => null);
+  const result = (await response?.json().catch(() => null)) ?? {};
+  const outcomes = {
+    202: () => { state.job = result; state.making = making; state.formError = ""; },
+    409: () => { state.job = result; state.making = ""; state.formError = "Another mix is still being made. Wait for it to finish first."; },
+  };
+  (outcomes[response?.status] ?? (() => { state.formError = result.error ?? "The review server isn't answering."; }))();
+  showJob();
+  renderNav();
+  refreshJob();
+}
+
+function makeMix() {
+  const form = state.form;
+  const name = form.name.trim();
+  startMix({
+    family: form.family,
+    minutes: Math.min(Math.max(Math.round(Number(form.minutes) / 10) * 10 || 60, 20), 120),
+    arc: form.arc,
+    start: form.start,
+    seed: Math.max(Math.trunc(Number(form.seed)) || 0, 0),
+    preview: form.preview,
+    name: name || null,
+  }, name || defaultName());
+}
+
+function mixFromRun() {
+  const run = currentPlaylist();
+  showTab("made", "new");
+  startMix({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
+}
+
+function mixLength(mix) {
+  return Number(mix.seconds) || Math.max(0, ...(mix.tracks ?? []).map((track) => Number(track.leaves) || 0)) || 1;
+}
+
+function checkOf(mix, index) {
+  return mix.transitions[index]?.check ?? mix.report?.transitions?.[index] ?? null;
+}
+
+function handoverText(transition) {
+  return `${transition.label ?? transition.kind}${transition.bars ? `, ${Number(transition.bars)} bars` : ""}`;
+}
+
+function markTitle(mix, index, check) {
+  const transition = mix.transitions[index];
+  return [
+    `${mix.tracks[index]?.title ?? "?"} → ${mix.tracks[index + 1]?.title ?? "?"}`,
+    `${handoverText(transition)} · ${check?.verdict ?? "not checked"}`,
+    ...(check?.notes ?? []),
+    ...(transition.reasons ?? []),
+  ].join("\n");
+}
+
+function percent(seconds, total) {
+  return `${(Math.min(Math.max((Number(seconds) || 0) / total, 0), 1) * 100).toFixed(3)}%`;
+}
+
+function placed(from, to, total) {
+  return `left:${percent(from, total)};width:${percent((Number(to) || 0) - (Number(from) || 0), total)}`;
+}
+
+function timelineMarkup(mix, total) {
+  const segments = (mix.tracks ?? []).map((track, index) => `
+    <div class="segment ${index % 2 ? "lower" : ""}" data-segment="${index}" style="${placed(track.enters, track.leaves, total)};border-top-color:${energyColour(Number(track.energy) || 0)}"
+      title="${escape(`${index + 1}. ${track.artist} — ${track.title}\n${clock(track.enters)} – ${clock(track.leaves)}`)}">${index + 1} ${escape(track.title)}</div>`);
+  const marks = (mix.transitions ?? []).map((transition, index) => {
+    const check = checkOf(mix, index);
+    const length = (Number(transition.end) || 0) - (Number(transition.origin) || 0);
+    const swap = length > 0 ? ((Number(transition.swap) - Number(transition.origin)) / length) * 100 : 0;
+    return `<div class="mark ${escape(check?.verdict ?? "")}" style="${placed(transition.origin, transition.end, total)}" title="${escape(markTitle(mix, index, check))}"><span class="swap" style="left:${Math.min(Math.max(swap, 0), 100).toFixed(2)}%"></span></div>`;
+  });
+  return `${segments.join("")}${marks.join("")}${mix.file ? '<div class="playhead" id="mix-playhead"></div>' : ""}`;
+}
+
+function rulerMarkup(total) {
+  const step = [300, 600, 900, 1800, 3600, 7200].find((seconds) => total / seconds <= 8) ?? 14400;
+  return Array.from({ length: Math.floor(total / step) + 1 }, (_, index) => `<span style="left:${(((index * step) / total) * 100).toFixed(3)}%">${clock(index * step)}</span>`).join("");
+}
+
+function signed(value) {
+  return (Number(value) || 0).toFixed(1).replace("-", "−");
+}
+
+function trackRow(track, index) {
+  const bpm = Number(track.bpm) || 0;
+  const tempo = Number(track.tempo) || bpm;
+  const stretch = Number(track.stretch) || 0;
+  const shift = Number(track.shift) || 0;
+  const start = Number(track.start) || 0;
+  return `
+    <tr data-seek="${start}" data-track="${index}">
+      <td class="cue"><button class="play" data-seek="${start}" title="Play from here">▶</button></td>
+      <td class="num">${clock(start)}</td>
+      <td class="track"><div><span class="artist">${escape(track.artist)}</span> — ${escape(track.title)}</div><div class="note">${escape(track.reason)}</div></td>
+      <td class="num" title="${stretch ? `${stretch > 0 ? "+" : ""}${stretch.toFixed(1)}% time-stretch` : "no time-stretch"}">${Math.abs(tempo - bpm) >= 0.05 ? `${bpm.toFixed(1)} → ${tempo.toFixed(1)}` : bpm.toFixed(1)}</td>
+      <td class="num" title="${shift ? `pitched ${shift > 0 ? "up" : "down"} ${Math.abs(shift)} semitone` : ""}">${escape(shift && track.played_key ? `${track.key} → ${track.played_key}` : track.key ?? "")}</td>
+      <td class="hide-narrow"><div class="energy" title="${Number(track.energy) || 0}"><span style="width:${(Number(track.energy) || 0) * 100}%;background:${energyColour(Number(track.energy) || 0)}"></span></div></td>
+      <td class="hide-narrow"><span class="chip">${escape(track.phase)}</span></td>
+    </tr>`;
+}
+
+function handoverRow(mix, index) {
+  const transition = mix.transitions[index];
+  const check = checkOf(mix, index);
+  const notes = [...(check?.notes ?? []), ...(transition.reasons ?? [])];
+  const origin = Number(transition.origin) || 0;
+  return `
+    <tr class="handover" data-seek="${origin}" title="Jump to this transition">
+      <td></td>
+      <td class="num">${clock(origin)}</td>
+      <td colspan="5">↳ ${escape(handoverText(transition))} ${badge(check?.verdict)} ${notes.length ? `· ${notes.map(escape).join(" · ")}` : ""}</td>
+    </tr>`;
+}
+
+function renderMix(id, mix) {
+  const total = mixLength(mix);
+  const report = mix.report;
+  const options = mix.options ?? {};
+  const files = `/mixes/${encodeURIComponent(id)}`;
+  const facts = [
+    dated(mix.created), `${Math.round(total / 60)} min`, `${(mix.tracks ?? []).length} tracks`, options.family, options.run ? "from a saved run" : options.arc && `${options.arc} arc`,
+    report && `${signed(report.lufs)} LUFS`, report && `peak ${signed(report.peak_dbtp)} dBTP`,
+  ].filter(Boolean);
+  $("content").innerHTML = `
+    <header class="mix-head">
+      <div class="title-row"><h2 class="view-title">${escape(mix.name)}</h2>${badge(report?.verdict, mix.file ? "" : "plan only")}</div>
+      <div class="desc">${facts.map(escape).join(" · ")}</div>
+      <div class="player">
+        ${mix.file ? `<audio id="mix-audio" data-mix="${escape(id)}" controls preload="metadata" src="${files}/mix.mp3"></audio>
+        <a class="button" href="${files}/mix.mp3" download="${escape(mix.name)}.mp3">MP3</a>
+        <a class="button" href="${files}/mix.cue" download="${escape(mix.name)}.cue">Cue sheet</a>` : '<span class="hint">Planned only: no audio was rendered.</span>'}
+        <a class="button" href="${files}/tracklist.txt" download="${escape(mix.name)}.txt">Tracklist</a>
+        ${mix.file ? '<span class="hint">space play/pause · n next track · p previous</span>' : ""}
+      </div>
+      <div class="timeline" id="mix-timeline">${timelineMarkup(mix, total)}</div>
+      <div class="ruler">${rulerMarkup(total)}</div>
+    </header>
+    <table>
+      <thead><tr><th></th><th>Time</th><th>Track</th><th>BPM</th><th>Key</th><th class="hide-narrow">Energy</th><th class="hide-narrow">Phase</th></tr></thead>
+      <tbody>${(mix.tracks ?? []).map((track, index) => trackRow(track, index) + ((mix.transitions ?? [])[index] ? handoverRow(mix, index) : "")).join("")}</tbody>
+    </table>`;
+  const player = $("mix-audio");
+  if (!player) {
+    return;
+  }
+  player.currentTime = state.positions[id] ?? 0;
+  player.addEventListener("play", () => audio.pause());
+  player.addEventListener("timeupdate", () => {
+    state.positions[id] = player.currentTime;
+    followMix(mix, total, player.currentTime);
+  });
+  followMix(mix, total, player.currentTime);
+}
+
+function currentTrack(mix, time) {
+  return (mix?.tracks ?? []).findLastIndex((track) => (Number(track.start) || 0) <= time + 0.05);
+}
+
+function followMix(mix, total, time) {
+  const current = currentTrack(mix, time);
+  const playhead = $("mix-playhead");
+  if (playhead) {
+    playhead.style.left = `${Math.min(time / total, 1) * 100}%`;
+  }
+  document.querySelectorAll("[data-track]").forEach((item) => item.classList.toggle("playing", Number(item.dataset.track) === current));
+  document.querySelectorAll("[data-segment]").forEach((item) => item.classList.toggle("playing", Number(item.dataset.segment) === current));
+}
+
+function seekMix(seconds) {
+  const player = $("mix-audio");
+  if (!player) {
+    return;
+  }
+  player.currentTime = Math.max(Number(seconds) || 0, 0);
+  player.play().catch(() => {});
+}
+
+function seekTimeline(bar, event) {
+  const box = bar.getBoundingClientRect();
+  seekMix(((event.clientX - box.left) / box.width) * mixLength(state.documents[state.shown]));
+}
+
+function jumpTrack(offset) {
+  const player = $("mix-audio");
+  const tracks = state.documents[state.shown]?.tracks ?? [];
+  const current = currentTrack(state.documents[state.shown], player.currentTime);
+  const restart = offset < 0 && player.currentTime - (Number(tracks[current]?.start) || 0) > 3;
+  const target = tracks[Math.min(Math.max(current + (restart ? 0 : offset), 0), tracks.length - 1)];
+  if (target) {
+    seekMix(target.start);
+  }
 }
 
 function renderDrawer() {
@@ -291,15 +784,21 @@ function describeRun(run) {
   return run;
 }
 
+function showTab(tab, current = null) {
+  state.tab = tab;
+  state.current = current;
+  state.selected.clear();
+  document.querySelectorAll("[data-tab]").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
+  $("filter").placeholder = tab === "made" ? "Filter mixes…" : "Filter playlists…";
+  render();
+}
+
 function saveRun() {
   const first = state.tracks[state.trail[0]] ?? {};
   const run = describeRun({ id: `run-${Date.now()}`, name: `Run from ${first.title ?? "here"}`, folder: "Runs", tracks: [...state.trail] });
   state.runs.push(run);
   closeDrawer();
-  state.tab = "runs";
-  state.current = run.id;
-  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === "runs"));
-  render();
+  showTab("runs", run.id);
   $("name").select();
   saveRuns(`Saved “${run.name}”`);
 }
@@ -404,7 +903,7 @@ function step(offset) {
 }
 
 function refreshPlayingRows() {
-  document.querySelectorAll("tbody tr, .sug").forEach((item) => {
+  document.querySelectorAll("tbody tr[data-path], .sug").forEach((item) => {
     const active = item.dataset.path === state.playing;
     item.classList.toggle("playing", active);
     item.querySelector("[data-play]").textContent = active && !audio.paused ? "❚❚" : "▶";
@@ -420,14 +919,15 @@ document.addEventListener("click", (event) => {
   const followButton = event.target.closest("[data-follow]");
   const trailButton = event.target.closest("[data-trail]");
   const removeButton = event.target.closest("[data-remove]");
+  const seekTarget = event.target.closest("[data-seek]");
+  const pickButton = event.target.closest("[data-pick]");
+  const unpickButton = event.target.closest("[data-unpick]");
+  const timeline = event.target.closest("#mix-timeline");
+  if (!event.target.closest(".picker") && $("mix-picks")) {
+    $("mix-picks").hidden = true;
+  }
   const actions = {
-    tab: () => {
-      state.tab = tab.dataset.tab;
-      state.current = null;
-      state.selected.clear();
-      document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
-      render();
-    },
+    tab: () => showTab(tab.dataset.tab),
     link: () => { state.current = link.dataset.id; state.selected.clear(); render(); $("content").scrollTop = 0; },
     play: () => play(playButton.closest("[data-path]").dataset.path),
     next: () => explore([nextButton.closest("[data-path]").dataset.path]),
@@ -437,13 +937,19 @@ document.addEventListener("click", (event) => {
     saveRun,
     deleteRun,
     remove: () => removeFromRun(removeButton.closest("[data-path]").dataset.path),
+    seek: () => seekMix(seekTarget.dataset.seek),
+    pick: () => pickStart(pickButton.dataset.pick),
+    unpick: clearStart,
+    timeline: () => seekTimeline(timeline, event),
     playAll: () => play(currentPlaylist().tracks[0]),
     dissolve: () => move([...currentPlaylist().tracks], "unsorted"),
     bulkNew: () => newPlaylist([...state.selected]),
     bulkClear: () => { state.selected.clear(); render(); },
+    makeMix,
+    mixFromRun,
   };
-  const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"], [removeButton, "remove"]].find(([hit]) => hit)?.[1]
-    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close", "save-run": "saveRun", "delete-run": "deleteRun" }[event.target.id];
+  const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"], [removeButton, "remove"], [seekTarget, "seek"], [pickButton, "pick"], [unpickButton, "unpick"], [timeline, "timeline"]].find(([hit]) => hit)?.[1]
+    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close", "save-run": "saveRun", "delete-run": "deleteRun", "mix-make": "makeMix", "mix-run": "mixFromRun" }[event.target.id];
   if (action) {
     actions[action]();
   }
@@ -459,6 +965,10 @@ document.addEventListener("change", (event) => {
     const path = target.closest("tr").dataset.path;
     target.checked ? state.selected.add(path) : state.selected.delete(path);
     renderBulk();
+    return;
+  }
+  if (target.dataset.option) {
+    setOption(target);
     return;
   }
   const handlers = {
@@ -479,19 +989,35 @@ document.addEventListener("change", (event) => {
   handlers[target.id]?.();
 });
 
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (target.id === "mix-start") {
+    state.startQuery = target.value;
+    renderPicks();
+    return;
+  }
+  if (target.dataset.option) {
+    setOption(target);
+  }
+});
+
 $("filter").addEventListener("input", (event) => { state.filter = event.target.value; renderNav(); });
 $("toggle").addEventListener("click", () => (state.playing ? (audio.paused ? audio.play() : audio.pause()) : step(0)));
 $("next").addEventListener("click", () => step(1));
 audio.addEventListener("play", refreshPlayingRows);
+audio.addEventListener("play", () => $("mix-audio")?.pause());
 audio.addEventListener("pause", refreshPlayingRows);
 audio.addEventListener("timeupdate", () => { $("progress").value = audio.duration ? audio.currentTime / audio.duration : 0; });
 audio.addEventListener("ended", () => ($("auto").checked ? step(1) : refreshPlayingRows()));
 
 document.addEventListener("keydown", (event) => {
-  if (event.target.matches("input, select, textarea")) {
+  if (event.target.matches("input, select, textarea, audio")) {
     return;
   }
-  const keys = { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1), Escape: closeDrawer };
+  const player = state.tab === "made" ? $("mix-audio") : null;
+  const keys = player
+    ? { " ": () => (player.paused ? player.play().catch(() => {}) : player.pause()), n: () => jumpTrack(1), p: () => jumpTrack(-1), Escape: closeDrawer }
+    : { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1), Escape: closeDrawer };
   if (keys[event.key]) {
     event.preventDefault();
     keys[event.key]();
@@ -517,6 +1043,12 @@ window.addEventListener("beforeunload", (event) => {
 fetch("/api/library").then((r) => r.json()).then((data) => {
   Object.assign(state, { vibes: data.vibes, mixes: data.mixes, roles: data.roles ?? [], runs: data.runs ?? [], tracks: data.tracks });
   render();
+});
+
+Promise.all([loadMixes(), refreshJob()]).then(() => {
+  if (state.tab === "made") {
+    render();
+  }
 });
 </script>
 </body>
