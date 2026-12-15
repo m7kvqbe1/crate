@@ -1404,6 +1404,22 @@ group("setup", () => {
     expect(deck()).toHaveTextContent("full tracks");
   });
 
+  it("turns auto-advance off and on from the Deck or with C", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    await user.click(within(deck()).getByRole("button", { name: "auto-advance on" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Auto-advance off");
+    audio.dispatchEvent(new Event("ended"));
+    expect(play).toHaveBeenCalledTimes(1);
+    await user.keyboard("c");
+    expect(within(deck()).getByRole("button", { name: "auto-advance on" })).toBeInTheDocument();
+    audio.dispatchEvent(new Event("ended"));
+    expect(audio.src).toMatch(/path=%2Fmusic%2Fb\.mp3/);
+    expect(JSON.parse(localStorage.getItem("crate-sort:prefs") ?? "{}")).toMatchObject({ auto: true });
+  });
+
   it("changes nothing when cancelled", async () => {
     const posted = capture<{ clip: string }>("post", "/api/settings", (body) => body);
     const user = await renderApp();

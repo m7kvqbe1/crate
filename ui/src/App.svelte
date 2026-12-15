@@ -95,6 +95,7 @@
       " ": playOrPause,
       n: () => skip(1),
       p: () => skip(-1),
+      c: () => run("auto"),
       ",": () => run("setup"),
       "?": () => run("help"),
     };

@@ -2,7 +2,7 @@
   import BigClock from "../components/BigClock.svelte";
   import Meter from "../components/Meter.svelte";
   import Window from "../components/Window.svelte";
-  import { playOrPause, skip } from "../lib/actions";
+  import { playOrPause, run, skip } from "../lib/actions";
   import { clock } from "../lib/format";
   import { prefs } from "../lib/prefs.svelte";
   import { player } from "../lib/session.svelte";
@@ -91,7 +91,14 @@
           {#if player.playing}
             <b>{clock(player.time)}</b> of {clock(player.duration)} ·
           {/if}
-          {length}{prefs.auto && !player.mix ? " · auto-advance" : ""}
+          {length}{#if !player.mix}<span class="sep">·</span><button
+              type="button"
+              class="auto"
+              title="Turn auto-advance {prefs.auto ? 'off' : 'on'} (C)"
+              onclick={() => run("auto")}
+            >
+              auto-advance {prefs.auto ? "on" : "off"}
+            </button>{/if}
         {/if}
       </div>
     </div>
@@ -133,8 +140,6 @@
         <span class="k">BPM</span><span class="v">{track.bpm.toFixed(1)}</span>
         <span class="k">Key</span><span class="v">{track.key ?? "?"}</span>
         <span class="k">Energy</span><span class="v"><Meter level={track.energy} /></span>
-      {:else}
-        <span class="k">Auto</span><span class="v">{prefs.auto ? "On" : "Off"}</span>
       {/if}
     </div>
   </div>
@@ -205,6 +210,21 @@
 
   .times b {
     color: var(--white);
+  }
+
+  .sep {
+    padding: 0 1ch;
+  }
+
+  .auto {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+
+  .auto:hover,
+  .auto:focus-visible {
+    background: var(--cyan);
+    color: var(--black);
   }
 
   .transport {

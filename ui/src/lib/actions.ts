@@ -2,12 +2,13 @@ import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
 import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
+import { prefs, savePrefs } from "./prefs.svelte";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store } from "./store.svelte";
 import type { MixDocument } from "./types";
 
-export type Command = Action | "audition" | "reveal";
+export type Command = Action | "audition" | "reveal" | "auto";
 
 function audition(): void {
   const paths = store.playable;
@@ -156,6 +157,10 @@ const COMMANDS: Record<Command, () => void> = {
   },
   audition,
   reveal: () => void reveal(),
+  auto: () => {
+    savePrefs({ auto: !prefs.auto });
+    store.flash(prefs.auto ? "Auto-advance on" : "Auto-advance off");
+  },
 };
 
 export function run(command: Command): void {

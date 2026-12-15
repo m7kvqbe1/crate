@@ -22,6 +22,7 @@
         ["Space", "Play or pause"],
         ["n  p", "Next or previous track"],
         ["A", "Audition the whole list from the top"],
+        ["C", "Turn auto-advance on or off"],
         ["F3  →", "What goes next after this track"],
       ],
     ],
