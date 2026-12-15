@@ -33,13 +33,21 @@ def scan_line(found: dict[str, int]) -> str:
     return f"Found {plural(found['tracks'], 'track')}{removed}{missing}"
 
 
+HELD_BACK = {"skipped": "No Discogs token yet", "unreachable": "Couldn't reach Discogs", "refused": "Discogs turned down your token"}
+CUT_SHORT = {"unreachable": "Discogs stopped answering", "refused": "Discogs turned down your token"}
+
+
 def lookup_line(looked: dict[str, int]) -> str:
-    skipped = looked.get("skipped", 0)
-    if skipped:
-        return f"No Discogs token yet, so {plural(skipped, 'release')} {'wasn' if skipped == 1 else 'weren'}'t looked up"
-    if not looked["looked up"]:
+    reason = next((reason for reason in HELD_BACK if looked.get(reason)), None)
+    done, matched = looked["looked up"], looked["matched"]
+    if reason and done:
+        return f"Looked up {done:,} of {plural(done + looked[reason], 'release')} before {CUT_SHORT[reason]}: {matched:,} found"
+    if reason:
+        left = looked[reason]
+        return f"{HELD_BACK[reason]}, so {plural(left, 'release')} {'wasn' if left == 1 else 'weren'}'t looked up"
+    if not done:
         return "No new releases to look up"
-    return f"Looked up {plural(looked['looked up'], 'release')}: {looked['matched']:,} found on Discogs"
+    return f"Looked up {plural(done, 'release')}: {matched:,} found on Discogs"
 
 
 def analysis_line(analysed: dict[str, int]) -> str:

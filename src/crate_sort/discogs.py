@@ -23,6 +23,16 @@ CHECK_SECONDS = 10
 
 Verdict = Literal["accepted", "rejected", "unchecked"]
 VERDICTS: dict[int, Verdict] = {200: "accepted", 401: "rejected", 403: "rejected"}
+Reason = Literal["unreachable", "refused"]
+ATTEMPTS = 5
+REFUSED = (401, 403)
+BUSY = 429
+
+
+class Unavailable(Exception):
+    def __init__(self, reason: Reason) -> None:
+        super().__init__(reason)
+        self.reason: Reason = reason
 
 
 class SearchResult(TypedDict, total=False):
@@ -90,24 +100,35 @@ def find(release: sqlite3.Row, search: Search) -> Match | None:
     )
 
 
+def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
+        remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", "60"))
+        time.sleep(1.0 if remaining > 5 else 10.0)
+        return json.load(response).get("results", [])
+
+
+def pause(attempt: int, seconds: int) -> None:
+    if attempt < ATTEMPTS - 1:
+        time.sleep(seconds * (attempt + 1))
+
+
 def http_search(token: str) -> Search:
     headers = {"Authorization": f"Discogs token={token}", "User-Agent": "CrateSort/0.1"}
 
     def search(params: dict[str, str]) -> list[SearchResult]:
         url = f"{API}/database/search?" + urllib.parse.urlencode({**params, "type": "release", "per_page": 10})
-        for attempt in range(5):
+        for attempt in range(ATTEMPTS):
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
-                    remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", "60"))
-                    time.sleep(1.0 if remaining > 5 else 10.0)
-                    return json.load(response).get("results", [])
+                return fetch(url, headers)
             except urllib.error.HTTPError as error:
-                if error.code != 429:
+                if error.code in REFUSED:
+                    raise Unavailable("refused") from error
+                if error.code != BUSY and error.code < 500:
                     raise
-                time.sleep(15 * (attempt + 1))
-            except (urllib.error.URLError, TimeoutError):
-                time.sleep(5 * (attempt + 1))
-        raise RuntimeError(f"Discogs search kept failing: {params}")
+                pause(attempt, 15 if error.code == BUSY else 5)
+            except (OSError, http.client.HTTPException, ValueError):
+                pause(attempt, 5)
+        raise Unavailable("unreachable")
 
     return search
 
@@ -156,9 +177,13 @@ def lookup(config: Config, retry_missing: bool = False, search: Search | None = 
     if searcher is None:
         return {"looked up": 0, "matched": 0, "skipped": len(pending)}
     report = progress.reporter()
-    outcomes = [
-        store(connection, release, find(release, searcher), index, len(pending), report) for index, release in enumerate(pending, 1)
-    ]
+    outcomes: list[bool] = []
+    for index, release in enumerate(pending, 1):
+        try:
+            match = find(release, searcher)
+        except Unavailable as error:
+            return {"looked up": len(outcomes), "matched": sum(outcomes), error.reason: len(pending) - len(outcomes)}
+        outcomes.append(store(connection, release, match, index, len(pending), report))
     return {"looked up": len(pending), "matched": sum(outcomes)}
 
 

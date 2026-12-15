@@ -156,6 +156,18 @@ CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "mix playlists": 3, "role pl
         (cli.lookup_line, {"looked up": 0, "matched": 0, "skipped": 2}, "No Discogs token yet, so 2 releases weren't looked up"),
         (cli.lookup_line, {"looked up": 0, "matched": 0, "skipped": 1}, "No Discogs token yet, so 1 release wasn't looked up"),
         (cli.lookup_line, {"looked up": 0, "matched": 0, "skipped": 0}, "No new releases to look up"),
+        (cli.lookup_line, {"looked up": 0, "matched": 0, "unreachable": 48}, "Couldn't reach Discogs, so 48 releases weren't looked up"),
+        (cli.lookup_line, {"looked up": 0, "matched": 0, "refused": 1}, "Discogs turned down your token, so 1 release wasn't looked up"),
+        (
+            cli.lookup_line,
+            {"looked up": 12, "matched": 10, "unreachable": 36},
+            "Looked up 12 of 48 releases before Discogs stopped answering: 10 found",
+        ),
+        (
+            cli.lookup_line,
+            {"looked up": 1, "matched": 0, "refused": 1},
+            "Looked up 1 of 2 releases before Discogs turned down your token: 0 found",
+        ),
         (cli.analysis_line, {"analysed": 54, "errors": 0}, "Analysed 54 tracks"),
         (cli.analysis_line, {"analysed": 1, "errors": 1}, "Analysed 1 track, 1 couldn't be read"),
         (cli.analysis_line, {"analysed": 0, "errors": 0}, "No new tracks to analyse"),

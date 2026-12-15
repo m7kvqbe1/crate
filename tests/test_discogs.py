@@ -98,6 +98,98 @@ def test_only_retries_unmatched_releases_when_asked(config: Config) -> None:
     assert discogs.lookup(config, retry_missing=True, search=search)["looked up"] == 2
 
 
+def test_keeps_what_it_found_when_discogs_stops_answering_part_way(config: Config) -> None:
+    found = fake_search({json.dumps({"artist": "Anton Zap", "catno": "ES 001"}, sort_keys=True): [DEEP]}, [])
+
+    def search(params: dict[str, str]) -> list[SearchResult]:
+        if params.get("artist") == "Christopher Ledger":
+            raise discogs.Unavailable("unreachable")
+        return found(params)
+
+    assert discogs.lookup(config, search=search) == {"looked up": 1, "matched": 1, "unreachable": 1}
+    assert (release(config, "slsk:1")["discogs_id"], release(config, "tags:a|b")["looked_up_at"]) == (1, None)
+
+
+@pytest.mark.parametrize("reason", ["unreachable", "refused"])
+def test_stops_asking_once_discogs_cannot_help(config: Config, reason: discogs.Reason) -> None:
+    calls: list[dict[str, str]] = []
+
+    def search(params: dict[str, str]) -> list[SearchResult]:
+        calls.append(params)
+        raise discogs.Unavailable(reason)
+
+    assert discogs.lookup(config, search=search) == {"looked up": 0, "matched": 0, reason: 2}
+    assert len(calls) == 1
+    assert [release(config, key)["looked_up_at"] for key in ("slsk:1", "tags:a|b")] == [None, None]
+
+
+class Page(io.BytesIO):
+    headers = {"X-Discogs-Ratelimit-Remaining": "50"}
+
+
+Outcome = int | Exception
+
+
+def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    waits: list[float] = []
+    replies = iter(outcomes)
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> Page:
+        asked.append(request.full_url)
+        outcome = next(replies)
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome != 200:
+            raise urllib.error.HTTPError(request.full_url, outcome, "refused", Message(), None)
+        return Page(json.dumps({"results": [DEEP]}).encode())
+
+    monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(discogs.time, "sleep", waits.append)
+    return waits
+
+
+OFFLINE = urllib.error.URLError("nodename nor servname provided, or not known")
+DROPPED = http.client.RemoteDisconnected("Remote end closed connection without response")
+
+
+@pytest.mark.parametrize(
+    ("outcomes", "waits"),
+    [
+        ([200], [1.0]),
+        ([502, 200], [5, 1.0]),
+        ([429, 200], [15, 1.0]),
+        ([OFFLINE, TimeoutError("timed out"), DROPPED, 503, 200], [5, 10, 15, 20, 1.0]),
+    ],
+)
+def test_tries_again_while_discogs_is_busy_or_out_of_reach(
+    monkeypatch: pytest.MonkeyPatch, outcomes: list[Outcome], waits: list[float]
+) -> None:
+    asked: list[str] = []
+    slept = answering(outcomes, asked, monkeypatch)
+    assert discogs.http_search("s3cr3t")({"q": "Pepper Exchange"}) == [DEEP]
+    assert (slept, len(asked)) == (waits, len(outcomes))
+
+
+@pytest.mark.parametrize(
+    ("outcomes", "reason", "waits"),
+    [
+        ([401], "refused", []),
+        ([403], "refused", []),
+        ([OFFLINE] * 5, "unreachable", [5, 10, 15, 20]),
+        ([502] * 5, "unreachable", [5, 10, 15, 20]),
+        ([429] * 5, "unreachable", [15, 30, 45, 60]),
+    ],
+)
+def test_gives_up_when_discogs_cannot_help(
+    monkeypatch: pytest.MonkeyPatch, outcomes: list[Outcome], reason: discogs.Reason, waits: list[float]
+) -> None:
+    asked: list[str] = []
+    slept = answering(outcomes, asked, monkeypatch)
+    with pytest.raises(discogs.Unavailable) as raised:
+        discogs.http_search("s3cr3t")({"q": "Pepper Exchange"})
+    assert (raised.value.reason, slept, len(asked)) == (reason, waits, len(outcomes))
+
+
 class Identity(io.BytesIO):
     status = 200
 
