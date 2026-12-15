@@ -763,6 +763,21 @@ group("mixes", () => {
     expect(screen.getByTitle("Jump to this transition")).toHaveTextContent("03:50");
   });
 
+  it("names each track and transition on the timeline and shades the blends", async () => {
+    await openMixes();
+    const timeline = screen.getByRole("slider", { name: "Mix timeline" });
+    const first = within(timeline).getByTitle(/^1\. Moodymann/);
+    expect(first).toHaveAttribute("title", "1. Moodymann — Shades of Jae\n00:00 – 04:20");
+    expect(first).toHaveTextContent(/^█+▒▒▒$/);
+    const second = within(timeline).getByTitle(/^2\. Kerri Chandler/);
+    expect(second).toHaveAttribute("title", "2. Kerri Chandler — Rain\n03:50 – 08:00");
+    expect(second).toHaveTextContent(/^▒▒▒█+$/);
+    expect(within(timeline).getByTitle(/^Shades of Jae → Rain/)).toHaveAttribute(
+      "title",
+      "Shades of Jae → Rain\nbass swap, 16 bars · good\n03:50 – 04:20\nA's outro starts after the swap",
+    );
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

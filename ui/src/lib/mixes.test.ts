@@ -6,6 +6,7 @@ import {
   adjustments,
   clampMinutes,
   defaultName,
+  handover,
   jobLine,
   mixLength,
   mixPath,
@@ -14,9 +15,17 @@ import {
   type MixForm,
 } from "./mixes.svelte";
 import { store } from "./store.svelte";
-import type { MixJob } from "./types";
+import type { MixJob, Transition } from "./types";
 
 const MADE = "20261215-0556-house-journey";
+
+function transition(): Transition {
+  const [first] = mixDocument().transitions;
+  if (!first) {
+    throw new Error("The mix fixture has no transitions");
+  }
+  return first;
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -105,6 +114,13 @@ group("making mixes", () => {
     [{ stretch: 0, shift: 2 }, [{ label: "Pitch", value: "+2 semitones" }]],
   ])("explains the adjustments in %j", (track, expected) => {
     expect(adjustments(track)).toEqual(expected);
+  });
+
+  it.each([
+    [{ label: "bass swap", bars: 16 }, "bass swap, 16 bars"],
+    [{ label: null, kind: "cut", bars: null }, "cut"],
+  ])("names the handover %j as %s", (overrides, expected) => {
+    expect(handover({ ...transition(), ...overrides })).toBe(expected);
   });
 
   it.each([

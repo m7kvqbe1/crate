@@ -7,10 +7,10 @@
   import { playOrPause, run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
   import { dated, litCells, monthOf, signed, stamp, VERDICT_COLOUR } from "../lib/format";
-  import { adjustments, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
+  import { adjustments, checkOf, handover, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
-  import type { Check, MixDocument, Transition } from "../lib/types";
+  import type { MixDocument } from "../lib/types";
 
   type Props = { onmake: () => void };
 
@@ -37,14 +37,6 @@
     ]
       .filter(Boolean)
       .join(" · ");
-  }
-
-  function checkOf(document: MixDocument, index: number): Check | null {
-    return document.transitions[index]?.check ?? document.report?.transitions[index] ?? null;
-  }
-
-  function handover(transition: Transition): string {
-    return `${transition.label ?? transition.kind}${transition.bars ? `, ${transition.bars} bars` : ""}`;
   }
 
   function playFrom(seconds: number): void {

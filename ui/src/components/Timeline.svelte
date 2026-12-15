@@ -1,9 +1,9 @@
 <script lang="ts">
   import { clock, groupBy, stamp, VERDICT_COLOUR } from "../lib/format";
-  import { mixLength } from "../lib/mixes.svelte";
+  import { checkOf, handover, mixLength } from "../lib/mixes.svelte";
   import { mixTrackAt } from "../lib/player.svelte";
   import { scrub } from "../lib/scrub";
-  import type { Check, MixDocument } from "../lib/types";
+  import type { MixDocument, Transition } from "../lib/types";
 
   type Props = { mix: MixDocument; time: number | null; onseek: (seconds: number) => void };
 
@@ -17,8 +17,11 @@
   const playing = $derived(time === null ? -1 : mixTrackAt(mix, time));
   const runs = $derived(
     groupBy(
-      Array.from({ length: box.cells }, (_, cell) => Math.max(0, mixTrackAt(mix, (cell + 0.5) * perCell))),
-      (index) => String(index),
+      Array.from({ length: box.cells }, (_, cell) => ({
+        index: Math.max(0, mixTrackAt(mix, (cell + 0.5) * perCell)),
+        blend: blends(cell * perCell, (cell + 1) * perCell),
+      })),
+      (cell) => String(cell.index),
     ),
   );
   const step = $derived(STEPS.find((seconds) => total / seconds <= 8) ?? 14400);
@@ -28,8 +31,30 @@
     ),
   );
 
-  function checkOf(index: number): Check | null {
-    return mix.transitions[index]?.check ?? mix.report?.transitions[index] ?? null;
+  function blends(from: number, to: number): boolean {
+    return mix.transitions.some(
+      (transition) => transition.end > transition.origin && transition.origin < to && transition.end > from,
+    );
+  }
+
+  function trackTitle(index: number): string {
+    const track = mix.tracks[index];
+    if (!track) {
+      return "";
+    }
+    const name = [track.artist, track.title].filter(Boolean).join(" — ");
+    return `${index + 1}. ${name}\n${stamp(track.enters)} – ${stamp(track.leaves)}`;
+  }
+
+  function markTitle(transition: Transition, index: number): string {
+    const check = checkOf(mix, index);
+    return [
+      `${mix.tracks[index]?.title ?? "?"} → ${mix.tracks[index + 1]?.title ?? "?"}`,
+      `${handover(transition)} · ${check?.verdict ?? "not checked"}`,
+      `${stamp(transition.origin)} – ${stamp(transition.end)}`,
+      ...(check?.notes ?? []),
+      ...transition.reasons,
+    ].join("\n");
   }
 
   function cellOf(seconds: number): number {
@@ -74,20 +99,26 @@
 >
   <div class="marks" aria-hidden="true">
     {#each mix.transitions as transition, index (transition.index)}
-      {@const verdict = checkOf(index)?.verdict}
+      {@const verdict = checkOf(mix, index)?.verdict}
       <span
         class="mark {verdict ? VERDICT_COLOUR[verdict] : 'unchecked'}"
         style:left="{cellOf(transition.swap) * CELL}px"
+        title={markTitle(transition, index)}
       >
         ▼
       </span>
     {/each}
   </div>
   <div class="segments" aria-hidden="true">
-    {#each runs as [key, cells], order (order)}
+    {#each runs as [key, cells] (key)}
       {@const index = Number(key)}
-      <span class="segment" class:alt={index % 2 === 1} class:now={index === playing}>
-        {"█".repeat(cells.length)}
+      <span
+        class="segment"
+        class:alt={index % 2 === 1}
+        class:now={index === playing}
+        title={trackTitle(index)}
+      >
+        {cells.map((cell) => (cell.blend ? "▒" : "█")).join("")}
       </span>
     {/each}
     {#if time !== null}

@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import { api, ApiError } from "./api";
 import { store } from "./store.svelte";
-import type { Arc, MixDocument, MixJob, MixOptions, MixSummary, MixTrack } from "./types";
+import type { Arc, Check, MixDocument, MixJob, MixOptions, MixSummary, MixTrack, Transition } from "./types";
 
 export const NEW_MIX = "new";
 export const FAMILIES = ["House", "Techno", "Electro & Breaks"] as const;
@@ -72,6 +72,14 @@ export function mixPath(mix: Pick<MixDocument, "file" | "folder">): string {
 
 export function mixLength(mix: MixDocument): number {
   return mix.seconds || Math.max(0, ...mix.tracks.map((track) => track.leaves)) || 1;
+}
+
+export function checkOf(mix: MixDocument, index: number): Check | null {
+  return mix.transitions[index]?.check ?? mix.report?.transitions[index] ?? null;
+}
+
+export function handover(transition: Transition): string {
+  return `${transition.label ?? transition.kind}${transition.bars ? `, ${transition.bars} bars` : ""}`;
 }
 
 function stageLabel(job: MixJob): string {
