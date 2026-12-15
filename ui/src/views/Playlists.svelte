@@ -103,21 +103,23 @@
     }
   });
 
-  $effect(() =>
-    keys.push(
-      () => ({
-        Tab: () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
-        "Shift+Tab": () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
-        "/": () => {
-          store.pane = "lists";
-          document.getElementById("filter")?.focus();
-        },
-        ...buttonKeys(),
-        ...(store.pane === "lists" ? listKeys() : trackKeys()),
-      }),
-      PRIORITY.view,
-    ),
-  );
+  function viewKeys(): KeyMap {
+    if (store.next) {
+      return {};
+    }
+    return {
+      Tab: () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
+      "Shift+Tab": () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
+      "/": () => {
+        store.pane = "lists";
+        document.getElementById("filter")?.focus();
+      },
+      ...buttonKeys(),
+      ...(store.pane === "lists" ? listKeys() : trackKeys()),
+    };
+  }
+
+  $effect(() => keys.push(viewKeys, PRIORITY.view));
 </script>
 
 <div class="playlists">

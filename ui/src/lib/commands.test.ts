@@ -12,6 +12,7 @@ function context(overrides: Partial<Context> = {}): Context {
     desktop: true,
     updating: false,
     welcome: false,
+    exploring: false,
     ...overrides,
   };
 }
@@ -48,6 +49,10 @@ it.each([
   ],
   [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "9Save-", "10Quit"]],
   [context({ welcome: true }), ["1Help", "2Setup", "", "", "", "", "", "", "", "10Quit"]],
+  [
+    context({ tab: "runs", exploring: true, dirty: true }),
+    ["1Help", "2Setup", "", "", "", "", "", "", "9Save", "10Quit"],
+  ],
   [
     context({ tab: "roles", dirty: true }),
     ["1Help", "2Setup", "3Next", "", "", "", "", "", "9Save", "10Quit"],

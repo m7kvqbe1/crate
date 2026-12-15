@@ -37,6 +37,7 @@
       desktop: inDesktop,
       updating: updater.running,
       welcome: sources.welcome,
+      exploring: store.next !== null,
     }),
   );
   const status = $derived.by(() => {

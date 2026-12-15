@@ -248,6 +248,25 @@ group("what goes next", () => {
     });
     expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
   });
+
+  it("keeps keys away from the run underneath", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{F3}");
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.keyboard("f");
+    const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "8Remove" })).not.toBeInTheDocument();
+    await user.keyboard("{Delete}{Shift>}{ArrowDown}{/Shift}{F8}{F3}kr");
+    expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(steps()).toHaveLength(2);
+    await user.keyboard("{Escape}");
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
+  });
 });
 
 group("runs", () => {
