@@ -8,6 +8,7 @@ import {
   energyCells,
   groupBy,
   litCells,
+  styleTags,
   trackLabel,
 } from "./format";
 import { track } from "../test/fixtures";
@@ -145,6 +146,16 @@ it.each([
   [undefined, "/music/Unknown.flac", "Unknown.flac"],
 ])("labels a track", (found, path, label) => {
   expect(trackLabel(found, path)).toBe(label);
+});
+
+it.each([
+  [["Deep House"], ["Deep House", "Soul"], ["Deep House", "+Soul"]],
+  [[], ["Techno", "Minimal"], ["+Techno", "+Minimal"]],
+  [["Dub", "Dub Techno"], ["dub techno"], ["Dub", "Dub Techno"]],
+])("tags Discogs styles %j before the heard %j", (styles, heard, shown) => {
+  expect(styleTags(track({ styles, heard })).map((tag) => `${tag.discogs ? "" : "+"}${tag.name}`)).toEqual(
+    shown,
+  );
 });
 
 it("groups in first-seen order", () => {

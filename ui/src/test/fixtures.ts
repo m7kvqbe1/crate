@@ -38,7 +38,7 @@ const tracks: Record<string, Track> = {
     key: "8A",
     energy: 0.31,
     styles: ["Deep House"],
-    heard: ["deep house", "soul"],
+    heard: ["Deep House", "Soul"],
   }),
   "/music/b.mp3": track({ artist: "Theo Parrish", title: "Falling Up", bpm: 121.4, key: "9A", energy: 0.55 }),
   "/music/c.mp3": track({ artist: "Kerri Chandler", title: "Rain", bpm: 124, key: "10A", energy: 0.72 }),

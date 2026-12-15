@@ -104,6 +104,23 @@ group("crates", () => {
     expect(within(styles).getByText("Soul")).toBeInTheDocument();
   });
 
+  it("shows each track's Discogs styles before the ones only heard", async () => {
+    await renderApp();
+    const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {
+      name: "Moodymann — Shades of Jae",
+    });
+    expect(
+      within(row)
+        .getAllByTitle("From Discogs")
+        .map((tag) => tag.textContent),
+    ).toEqual(["Deep House"]);
+    expect(
+      within(row)
+        .getAllByTitle("Heard in the audio")
+        .map((tag) => tag.textContent),
+    ).toEqual(["Soul"]);
+  });
+
   it("plays the highlighted track at the saved clip length", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();

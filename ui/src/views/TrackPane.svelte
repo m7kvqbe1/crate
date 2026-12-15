@@ -3,7 +3,7 @@
   import Meter from "../components/Meter.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { bpmRange, crateName, describe, litCells, ordinal, trackLabel } from "../lib/format";
+  import { bpmRange, crateName, describe, litCells, ordinal, styleTags, trackLabel } from "../lib/format";
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
@@ -161,7 +161,7 @@
       <span class="th r" aria-hidden="true">BPM</span>
       <span class="th" aria-hidden="true">Key</span>
       <span class="th" aria-hidden="true">Energy</span>
-      <span class="th" aria-hidden="true">Heard</span>
+      <span class="th" aria-hidden="true">Styles</span>
       {#if isRun}<span class="th" aria-hidden="true"></span>{/if}
     </div>
     <div
@@ -230,7 +230,17 @@
             <span class="bp">{track.bpm.toFixed(1)}</span>
             <span class="ky">{track.key ?? ""}</span>
             <span class="en"><Meter level={track.energy} /></span>
-            <span class="hd">{track.heard.join(" · ")}</span>
+            <span class="hd">
+              {#each styleTags(track) as tag, tagIndex (tagIndex)}
+                <span
+                  class="tag"
+                  class:discogs={tag.discogs}
+                  title={tag.discogs ? "From Discogs" : "Heard in the audio"}
+                >
+                  {tag.name}
+                </span>
+              {/each}
+            </span>
           {:else}
             <span></span>
             <span class="ar"></span>
@@ -443,6 +453,22 @@
 
   .hd {
     color: var(--cyan);
+  }
+
+  .tag + .tag::before {
+    content: " · ";
+    color: var(--cyan);
+  }
+
+  .discogs {
+    color: var(--white);
+  }
+
+  .row.marked .tag,
+  .row.marked .tag::before,
+  .row.sel .tag,
+  .row.sel .tag::before {
+    color: inherit;
   }
 
   .missing {

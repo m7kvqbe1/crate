@@ -93,6 +93,18 @@ export function describe(description: string, count: number): Described {
   return { summary, styles };
 }
 
+export type StyleTag = { name: string; discogs: boolean };
+
+export function styleTags(track: Pick<Track, "styles" | "heard">): StyleTag[] {
+  const listed = new Set(track.styles.map((style) => style.toLowerCase()));
+  return [
+    ...track.styles.map((name) => ({ name, discogs: true })),
+    ...track.heard
+      .filter((name) => !listed.has(name.toLowerCase()))
+      .map((name) => ({ name, discogs: false })),
+  ];
+}
+
 export function trackLabel(track: Track | undefined, path: string): string {
   const title = track?.title || path.split("/").pop() || path;
   return track?.artist ? `${track.artist} — ${title}` : title;
