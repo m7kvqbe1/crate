@@ -1,11 +1,10 @@
 import math
-from dataclasses import replace
 from itertools import groupby
 
 import numpy as np
 import pytest
 
-from crate_sort import cluster, roles, suggest
+from crate_sort import cluster, roles, suggest, tunes
 from crate_sort.cluster import Track
 from crate_sort.mix import plan
 from crate_sort.mix.keys import shift_key
@@ -68,63 +67,6 @@ def test_plays_about_half_of_each_track_in_whole_phrases(
     duration: float, bpm: float, phase: str, bars: float, folded: float
 ) -> None:
     assert plan.slot_seconds(duration, bpm, phase) == pytest.approx(bars * 240 / folded)
-
-
-@pytest.mark.parametrize(
-    ("artist", "title", "tune"),
-    [
-        ("Davina", "Don't You Want It (Original Mix)", "dont you want it"),
-        ("DAVINA", "Don't You Want It (Dub)", "dont you want it"),
-        ("Octave One", "Black Water [430 West] (Extended Vocal Mix)", "black water"),
-        ("Chez Damier", "Forever Monna (Oracy's Extended Factory Mornings Edit)", "forever monna"),
-        ("Chez Damier & Stacey Pullen", "Forever Monna Mix 2", "forever monna"),
-        ("DJ Garth & E.T.I.", "Twenty Minutes Of Disco Glory (Ye Olde Organ Grinder Mix)", "twenty minutes of disco glory"),
-        ("DJ Garth & ETI", "Twenty Minutes Of Disco Glory (The Light Of The Moon Dub)", "twenty minutes of disco glory"),
-        ("Adesse Versions", "Pride Dub", "pride"),
-        ("Slam", "Positive Education - Original Mix", "positive education"),
-        ("Ability II", "Pressure – Luca Lozano Remix", "pressure"),
-        ("Chaos In The CBD", "8A - Observe", "8a observe"),
-        ("Artist", "Journey - Part 2", "journey part 2"),
-        ("DJ Buck", "Release The Tension V2", "release the tension"),
-        ("Format", "Dance 1992", "dance"),
-        ("Seven Davis Jr", "Leave A Message - Remix (Bonus Track)", "leave a message"),
-        ("Steve O'Sullivan", "Geist II", "geist ii"),
-        ("Artist", "2001", "2001|artist"),
-        ("Roman Flügel", "Wilkie", "wilkie"),
-        (None, "Miniluv", "miniluv"),
-        ("Artist", "Tune 2", "tune 2"),
-        ("Artist", "(Untitled)", "untitled|artist"),
-        ("Artist & Other", "A1", "a1|artist|other"),
-        ("Artist", "Dub", "dub|artist"),
-        ("Artist", "Untitled Dub", "untitled|artist"),
-        ("Artist & Other", "A1 Remix", "a1|artist|other"),
-        ("Artist", "Shine On feat. Singer", "shine on"),
-        ("Artist", "Shine On Ft Singer - Dub", "shine on"),
-        ("Artist", "Shine On featuring Singer", "shine on"),
-        ("Artist", "Left Behind", "left behind"),
-        ("Artist", None, "/music/file.flac"),
-    ],
-)
-def test_names_a_tune_without_its_version(artist: str | None, title: str | None, tune: str) -> None:
-    assert plan.tune(replace(make_track("/music/file.flac"), artist=artist, title=title)) == tune
-
-
-@pytest.mark.parametrize(
-    ("credit", "names"),
-    [
-        ("Chez Damier & Stacey Pullen", {"chez damier", "stacey pullen"}),
-        ("DJ Garth & E.T.I.", {"dj garth", "eti"}),
-        ("Kerri Chandler feat. Arnold Jarvis", {"kerri chandler", "arnold jarvis"}),
-        ("Mount Rushmore and The Knack", {"mount rushmore", "the knack"}),
-        ("Tronco Traxx, Peter Presta", {"tronco traxx", "peter presta"}),
-        ("Larry Heard presents Mr. White", {"larry heard", "mr white"}),
-        ("X-Press 2", {"xpress 2"}),
-        ("Onur Özer", {"onur ozer"}),
-        (None, set()),
-    ],
-)
-def test_splits_joint_credits_into_artists(credit: str | None, names: set[str]) -> None:
-    assert plan.artists(credit) == names
 
 
 def test_counts_a_joint_credit_as_an_artist_repeat() -> None:
@@ -224,8 +166,8 @@ def test_never_repeats_a_track_or_tune_and_keeps_artists_apart() -> None:
     choices = plan.sequence(crate, MixOptions(minutes=60, arc="flat"), excluded=excluded)
     paths = [choice.path for choice in choices]
     artists = [choice.artist for choice in choices]
-    tunes = {plan.tune(make_track(choice.path, artist=choice.artist, title=choice.title)) for choice in choices}
-    assert len(tunes) == len(choices)
+    played = {tunes.tune(make_track(choice.path, artist=choice.artist, title=choice.title)) for choice in choices}
+    assert len(played) == len(choices)
     assert len(set(paths)) == len(paths)
     assert not excluded & set(paths)
     assert all(artist not in artists[max(0, index - 5) : index] for index, artist in enumerate(artists))
