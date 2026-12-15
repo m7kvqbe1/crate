@@ -540,6 +540,42 @@ def test_refuses_what_cannot_be_a_discogs_token(tmp_path: Path, payload: Json) -
     assert (refused, check.checked, config.discogs_token.exists()) == ((400, {"error": "that doesn't look like a Discogs token"}), [], False)
 
 
+def settled_setup(port: int) -> Json:
+    for _ in range(500):
+        found = get_json(port, "/api/setup")
+        if found["models"]["job"]["state"] != "running":
+            return found
+        time.sleep(0.01)
+    raise AssertionError("the model download never finished")
+
+
+def test_downloads_the_missing_models_in_the_background(tmp_path: Path) -> None:
+    config = setup_config(tmp_path)
+    release = threading.Event()
+    fetched: list[str] = []
+
+    def fetch(models_dir: Path, name: str) -> Path:
+        release.wait(5)
+        fetched.append(name)
+        models_dir.mkdir(parents=True, exist_ok=True)
+        for suffix in models.SUFFIXES:
+            (models_dir / f"{name}{suffix}").write_bytes(b"weights")
+        return models_dir / f"{name}.onnx"
+
+    with serving(config, review.Jobs(unused), setup.Helpers(downloads=setup.Downloads(fetch))) as port:
+        started = post_json(port, "/api/setup/models", {})
+        again = post_json(port, "/api/setup/models", {})
+        release.set()
+        finished = settled_setup(port)
+    first = {"state": "running", "done": 0, "total": len(models.SOURCES), "current": models.EXTRACTOR, "error": None}
+    assert [(status, found["models"]["job"]) for status, found in (started, again)] == [(202, first), (409, first)]
+    assert (finished["models"]["ready"], finished["models"]["job"]) == (
+        True,
+        {"state": "done", "done": len(models.SOURCES), "total": len(models.SOURCES), "current": None, "error": None},
+    )
+    assert fetched == list(models.SOURCES)
+
+
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/classic")

@@ -488,6 +488,10 @@ class Handler(BaseHTTPRequestHandler):
         discogs.save_token(self.config.discogs_token, token)
         self.send_json({**self.setup_status(), **setup.WARNINGS.get(verdict, {})})
 
+    def download_models(self, payload: Json) -> None:
+        started = self.helpers.downloads.start(self.config.models_dir)
+        self.send_setup(HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
@@ -496,6 +500,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/settings": self.save_settings,
             "/api/setup/roots": self.save_roots,
             "/api/setup/discogs": self.save_token,
+            "/api/setup/models": self.download_models,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
