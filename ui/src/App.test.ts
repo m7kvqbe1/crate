@@ -641,6 +641,13 @@ group("first run", () => {
           }),
         ),
       ),
+      http.get("/api/setup", () =>
+        HttpResponse.json({
+          ...unready,
+          models: setupStatus().models,
+          library: { tracks: 3104, analysed: 3104, playlists: true },
+        }),
+      ),
     );
     await user.click(screen.getByRole("button", { name: "Build my crates" }));
     expect(await screen.findByText("Your crates are ready.", {}, { timeout: 3000 })).toBeInTheDocument();
@@ -704,6 +711,32 @@ group("first run", () => {
     expect(await screen.findByText("3,104", {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Welcome to Crate Sort" })).toBeInTheDocument();
     expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
+  });
+
+  it("says when the music folders hold no music", async () => {
+    const ready = { ...unready, models: setupStatus().models };
+    server.use(
+      http.get("/api/setup", () => HttpResponse.json(ready)),
+      http.post("/api/pipeline", () =>
+        HttpResponse.json(pipelineStatus({ state: "running", steps: [pipelineStep("scan")] }), {
+          status: 202,
+        }),
+      ),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "done", steps: [pipelineStep("scan", { state: "done" })] }),
+        ),
+      ),
+    );
+    const user = await mountApp();
+    await user.click(await screen.findByRole("button", { name: "Build my crates" }));
+    expect(
+      await screen.findByText(
+        "Crate didn't find any music in your folders. Add the folder your music is in, then build again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build my crates" })).toBeEnabled();
   });
 
   it("lets you skip the setup", async () => {

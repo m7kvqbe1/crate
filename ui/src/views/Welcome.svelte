@@ -12,7 +12,9 @@
   const status = $derived(sources.status);
   const hasMusic = $derived(Boolean(status?.roots.some((root) => root.exists)));
   const modelsReady = $derived(Boolean(status?.models.ready));
-  const built = $derived(updater.status.state === "done");
+  const finished = $derived(updater.status.state === "done");
+  const empty = $derived(finished && !status?.library.tracks);
+  const built = $derived(finished && !empty);
   const waitingFor = $derived(
     [hasMusic ? "" : "a music folder that exists", modelsReady ? "" : "the analysis models"].filter(Boolean),
   );
@@ -70,6 +72,12 @@
             ready={hasMusic && modelsReady && !built}
             onstart={build}
           >
+            {#if empty}
+              <p class="waiting" role="status">
+                Crate didn't find any music in your folders. Add the folder your music is in, then build
+                again.
+              </p>
+            {/if}
             {#if built}
               <p class="done" role="status">Your crates are ready.</p>
               <div class="buttons">
