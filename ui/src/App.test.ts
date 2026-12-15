@@ -2,7 +2,8 @@ import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
-import type { Playlist, Run } from "./lib/types";
+import type { MixOptions, MixSummary, Playlist, Run } from "./lib/types";
+import { idleJob, mixDocument, mixSummaries } from "./test/fixtures";
 import { server } from "./test/server";
 
 type Saved = { vibes: Playlist[] };
@@ -62,6 +63,7 @@ function highlighted(): string | null {
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   vi.restoreAllMocks();
+  localStorage.clear();
   Reflect.deleteProperty(window, "__TAURI__");
 });
 
@@ -223,6 +225,148 @@ group("runs", () => {
     await user.keyboard("{Delete}");
     await waitFor(() => expect(posted[1]).toEqual({ runs: [], deleted: ["run-1"] }));
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
+  });
+});
+
+async function openMixes() {
+  const user = await renderApp();
+  await user.keyboard("{Alt>}m{/Alt}");
+  await screen.findByRole("listbox", { name: "Tracks in this mix" });
+  return user;
+}
+
+function mixList(): HTMLElement {
+  return screen.getByRole("listbox", { name: "Mixes" });
+}
+
+const SUNDAY: MixSummary = {
+  id: "20261215-2000-sunday",
+  name: "Sunday",
+  created: "2026-12-15T20:00:00",
+  seconds: 4200,
+  tracks: 2,
+  verdict: "good",
+  file: "mix.mp3",
+};
+
+group("mixes", () => {
+  it("lists mixes by month and opens the newest", async () => {
+    await openMixes();
+    expect(screen.getByText("■ December 2026")).toBeInTheDocument();
+    expect(screen.getByText("■ November 2026")).toBeInTheDocument();
+    expect(within(mixList()).getByRole("option", { name: /House journey/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      within(screen.getByRole("listbox", { name: "Tracks in this mix" }))
+        .getAllByRole("option")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    expect(
+      screen.getByText(
+        "15 Dec, 05:56 · 8 min · 2 tracks · House · journey arc · −14.2 LUFS · peak −0.9 dBTP",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/bass swap, 16 bars/)).toHaveTextContent(/good.*A's outro starts after the swap/);
+  });
+
+  it("plays the mix from the highlighted track", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openMixes();
+    await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    expect(play).toHaveBeenCalledTimes(1);
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect(audio.src).toMatch(/\/mixes\/20261215-0556-house-journey\/mix\.mp3$/);
+    expect(audio.currentTime).toBe(245);
+    expect(screen.getByRole("region", { name: "Deck" })).toHaveTextContent(
+      /House journey ▸ Kerri Chandler — Rain/,
+    );
+    expect(screen.getByText("Pitch").nextElementSibling).toHaveTextContent("−1 semitone");
+  });
+
+  it("makes a mix with the chosen settings and opens it when it's done", async () => {
+    const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
+      idleJob({ state: "running", stage: "planning" }),
+    );
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    await user.click(within(dialog).getByRole("radio", { name: "Techno" }));
+    await user.click(within(dialog).getByRole("button", { name: "Longer" }));
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(within(dialog).getByRole("radio", { name: /^Journey/ })).toHaveFocus();
+    await user.click(within(dialog).getByRole("radio", { name: /^Peak/ }));
+    await user.keyboard("{Alt>}s{/Alt}rain{Enter}");
+    expect(within(dialog).getByRole("button", { name: "Let the arc choose the opener" })).toHaveFocus();
+    expect(within(dialog).getByRole("radio", { name: "House" })).toBeChecked();
+    await user.type(within(dialog).getByLabelText("Name"), "Sunday");
+    await user.click(within(dialog).getByRole("checkbox", { name: /Quick preview/ }));
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "done", mix: SUNDAY.id }))),
+      http.get("/api/mixes", () => HttpResponse.json([SUNDAY, ...mixSummaries()])),
+      http.get(`/api/mixes/${SUNDAY.id}`, () =>
+        HttpResponse.json({ ...mixDocument(), id: SUNDAY.id, name: "Sunday" }),
+      ),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
+    expect(started).toEqual([
+      {
+        family: "House",
+        minutes: 70,
+        arc: "peak",
+        start: "/music/c.mp3",
+        seed: 0,
+        preview: true,
+        name: "Sunday",
+      },
+    ]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toHaveTextContent(/new/);
+  });
+
+  it("keeps the form open when another mix is still being made", async () => {
+    const busy = idleJob({ state: "running", stage: "rendering", share: 0.5 });
+    const user = await openMixes();
+    server.use(
+      http.post("/api/mixes", () => HttpResponse.json(busy, { status: 409 })),
+      http.get("/api/mixes/job", () => HttpResponse.json(busy)),
+    );
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Another mix is still being made. Wait for it to finish first.",
+    );
+    await waitFor(() =>
+      expect(within(mixList()).getByRole("option", { name: /Make a mix/ })).toHaveTextContent("50%"),
+    );
+  });
+
+  it("makes a mix from a saved run", async () => {
+    const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
+      idleJob({ state: "running", stage: "planning" }),
+    );
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "planning" }))),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{F5}");
+    await waitFor(() => expect(started).toEqual([{ run: "run-1", minutes: 600 }]));
+    expect(
+      await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning · 0%"),
+    ).toBeInTheDocument();
+    expect(within(mixList()).getByRole("option", { name: /Make a mix/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });
 

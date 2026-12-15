@@ -15,6 +15,33 @@
   const { title, width = 50, onconfirm, oncancel, extraKeys, children, buttons }: Props = $props();
   const element = $state<{ value: HTMLElement | null }>({ value: null });
 
+  function hotkeyTarget(root: HTMLElement, underline: Element): HTMLElement | null {
+    const label = underline.closest<HTMLElement>("label, .label");
+    if (label instanceof HTMLLabelElement) {
+      return label.control;
+    }
+    const group = label?.id ? root.querySelector<HTMLElement>(`[aria-labelledby~="${label.id}"]`) : null;
+    return (
+      group?.querySelector<HTMLElement>("input:checked") ??
+      group?.querySelector<HTMLElement>("input, button:enabled") ??
+      null
+    );
+  }
+
+  function hotkeys(): KeyMap {
+    const root = element.value;
+    if (!root) {
+      return {};
+    }
+    return Object.fromEntries(
+      [...root.querySelectorAll("label u, .label u")].flatMap((underline) => {
+        const target = hotkeyTarget(root, underline);
+        const letter = underline.textContent?.trim().toUpperCase();
+        return target && letter ? [[`Alt+${letter}`, () => target.focus()]] : [];
+      }),
+    );
+  }
+
   $effect(() => {
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const first = element.value?.querySelector<HTMLElement>("input, [data-autofocus], button");
@@ -29,6 +56,7 @@
           }
           event.target.click();
         },
+        ...hotkeys(),
         ...extraKeys?.(),
       }),
       PRIORITY.dialog,

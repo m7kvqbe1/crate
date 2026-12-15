@@ -1,6 +1,6 @@
-import { api, ApiError } from "./api";
 import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
+import { mixes } from "./mixes.svelte";
 import { player, quitApp } from "./session.svelte";
 import { store } from "./store.svelte";
 
@@ -20,18 +20,8 @@ async function mixFromRun(): Promise<void> {
   if (!run) {
     return;
   }
-  try {
-    await api.startMix({ run: run.id, minutes: 600 });
-    store.flash(`Making a mix of ${run.name}`);
-  } catch (error) {
-    store.flash(
-      error instanceof ApiError && error.status === 409
-        ? "Another mix is still being made. Wait for it to finish first."
-        : "Couldn't start the mix. Is crate still running?",
-      "error",
-    );
-  }
   store.setTab("mixes");
+  await mixes.start({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
 }
 
 function crateId(): string | null {
@@ -60,11 +50,11 @@ const COMMANDS: Record<Command, () => void> = {
   edit: () => openFor(crateId(), (id) => (store.dialog = { kind: "edit-crate", id })),
   rename: () => openFor(runId(), (id) => (store.dialog = { kind: "rename-run", id })),
   mix: () => {
-    if (store.tab === "runs") {
-      void mixFromRun();
-      return;
-    }
-    store.setTab("mixes");
+    const routes: Partial<Record<typeof store.tab, () => void>> = {
+      runs: () => void mixFromRun(),
+      mixes: () => (store.dialog = { kind: "make-mix" }),
+    };
+    (routes[store.tab] ?? (() => store.setTab("mixes")))();
   },
   move: () => {
     if (store.pane === "lists") {

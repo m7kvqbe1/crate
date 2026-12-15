@@ -5,6 +5,7 @@
   import ConfirmDialog from "./dialogs/ConfirmDialog.svelte";
   import CrateDialog from "./dialogs/CrateDialog.svelte";
   import HelpDialog from "./dialogs/HelpDialog.svelte";
+  import MakeMixDialog from "./dialogs/MakeMixDialog.svelte";
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
@@ -17,6 +18,7 @@
   import { desktop, player, quitApp } from "./lib/session.svelte";
   import { store, TABS } from "./lib/store.svelte";
   import Deck from "./views/Deck.svelte";
+  import Mixes from "./views/Mixes.svelte";
   import Playlists from "./views/Playlists.svelte";
 
   const inDesktop = desktop();
@@ -127,7 +129,7 @@
         <Playlists tab={store.listTab} />
       {/key}
     {:else}
-      <div class="problem">Mixes are coming in the next step.</div>
+      <Mixes />
     {/if}
   </main>
   <div inert={dialog !== null}>
@@ -218,6 +220,8 @@
     }}
     onclose={close}
   />
+{:else if dialog?.kind === "make-mix"}
+  <MakeMixDialog onclose={close} />
 {:else if dialog?.kind === "quit"}
   <ConfirmDialog
     title="Quit"

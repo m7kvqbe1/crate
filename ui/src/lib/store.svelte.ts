@@ -43,6 +43,7 @@ export type Dialog =
   | { kind: "dissolve"; id: string }
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
+  | { kind: "make-mix" }
   | { kind: "quit" };
 
 export type Next = {
@@ -136,8 +137,10 @@ export class Store {
 
   get targets(): string[] {
     const marked = this.paths.filter((path) => this.marked.has(path));
-    const cursor = this.cursorPath;
-    return marked.length ? marked : cursor ? [cursor] : [];
+    if (marked.length) {
+      return marked;
+    }
+    return this.cursorPath ? [this.cursorPath] : [];
   }
 
   async load(): Promise<void> {

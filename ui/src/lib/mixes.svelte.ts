@@ -1,0 +1,222 @@
+import { api, ApiError } from "./api";
+import { store } from "./store.svelte";
+import type { Arc, MixDocument, MixJob, MixOptions, MixSummary, MixTrack } from "./types";
+
+export const NEW_MIX = "new";
+export const FAMILIES = ["House", "Techno", "Electro & Breaks"] as const;
+export const ARCS: [Arc, string][] = [
+  ["journey", "Journey: warm up, build, peak, then release"],
+  ["rise", "Rise: a steady climb"],
+  ["peak", "Peak: high energy from the start"],
+  ["warm-up", "Warm-up: relaxed, with room to build"],
+  ["closing", "Closing: bring the floor down gently"],
+  ["flat", "Flat: hold the start track's energy"],
+];
+export const MINUTES = { min: 20, max: 120, step: 10 } as const;
+const POLL_MS = 2000;
+
+export type MixForm = {
+  family: string;
+  minutes: number;
+  arc: Arc;
+  start: string | null;
+  seed: number;
+  name: string;
+  preview: boolean;
+};
+
+const IDLE: MixJob = { state: "idle", stage: "", share: 0, mix: null, error: null };
+
+export function defaultName(form: Pick<MixForm, "family" | "arc">): string {
+  return `${form.family} ${form.arc}`;
+}
+
+export function clampMinutes(minutes: number): number {
+  const rounded = Math.round(minutes / MINUTES.step) * MINUTES.step || 60;
+  return Math.min(Math.max(rounded, MINUTES.min), MINUTES.max);
+}
+
+export function optionsFrom(form: MixForm): Partial<MixOptions> {
+  return {
+    family: form.family,
+    minutes: clampMinutes(form.minutes),
+    arc: form.arc,
+    start: form.start,
+    seed: Math.max(Math.trunc(form.seed) || 0, 0),
+    preview: form.preview,
+    name: form.name.trim() || null,
+  };
+}
+
+export type Adjustment = { label: string; value: string };
+
+function sign(value: number): string {
+  return value > 0 ? "+" : "−";
+}
+
+export function adjustments(track: Pick<MixTrack, "stretch" | "shift">): Adjustment[] {
+  const stretch = Math.round(track.stretch * 10) / 10;
+  const semitones = Math.abs(track.shift);
+  return [
+    stretch ? { label: "Stretch", value: `${sign(stretch)}${Math.abs(stretch).toFixed(1)}%` } : null,
+    semitones
+      ? { label: "Pitch", value: `${sign(track.shift)}${semitones} semitone${semitones === 1 ? "" : "s"}` }
+      : null,
+  ].filter((entry): entry is Adjustment => entry !== null);
+}
+
+export function mixLength(mix: MixDocument): number {
+  return mix.seconds || Math.max(0, ...mix.tracks.map((track) => track.leaves)) || 1;
+}
+
+function stageLabel(job: MixJob): string {
+  return job.stage ? `${job.stage[0]?.toUpperCase()}${job.stage.slice(1)}` : "Starting";
+}
+
+export function jobLine(job: MixJob, making: string): string {
+  const lines: Partial<Record<MixJob["state"], () => string>> = {
+    running: () =>
+      `${making ? `Making ${making} · ` : ""}${stageLabel(job)} · ${Math.round(job.share * 100)}%`,
+    failed: () => `The last mix failed while ${job.stage || "starting"}: ${job.error ?? "unknown error"}`,
+  };
+  return lines[job.state]?.() ?? "";
+}
+
+function startProblem(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return "Another mix is still being made. Wait for it to finish first.";
+  }
+  if (error instanceof ApiError && error.status) {
+    return error.message;
+  }
+  return "Crate isn't answering. Is it still running?";
+}
+
+export class Mixes {
+  list = $state.raw<MixSummary[]>([]);
+  documents = $state.raw<Record<string, MixDocument>>({});
+  missing = $state.raw<readonly string[]>([]);
+  current = $state<string>(NEW_MIX);
+  cursor = $state(0);
+  job = $state.raw<MixJob>(IDLE);
+  making = $state("");
+  fresh = $state<string | null>(null);
+  problem = $state<string | null>(null);
+  form = $state<MixForm>({
+    family: "House",
+    minutes: 60,
+    arc: "journey",
+    start: null,
+    seed: 0,
+    name: "",
+    preview: false,
+  });
+  #poller: ReturnType<typeof setTimeout> | undefined;
+  #started = false;
+
+  get document(): MixDocument | null {
+    return this.documents[this.current] ?? null;
+  }
+
+  async boot(): Promise<void> {
+    if (this.#started) {
+      return;
+    }
+    this.#started = true;
+    await Promise.all([this.refresh(), this.poll()]);
+    const newest = this.list[0];
+    if (this.current === NEW_MIX && !this.making && this.job.state !== "running" && newest) {
+      await this.open(newest.id);
+    }
+  }
+
+  async refresh(): Promise<void> {
+    try {
+      this.list = await api.mixes();
+    } catch {
+      return;
+    }
+  }
+
+  async open(id: string): Promise<void> {
+    if (this.current !== id) {
+      this.cursor = 0;
+    }
+    this.current = id;
+    if (id === NEW_MIX || this.documents[id]) {
+      return;
+    }
+    try {
+      const mix = await api.mix(id);
+      this.documents = { ...this.documents, [id]: mix };
+    } catch {
+      this.missing = [...this.missing, id];
+    }
+  }
+
+  async poll(): Promise<void> {
+    clearTimeout(this.#poller);
+    const before = this.job.state;
+    try {
+      this.job = await api.mixJob();
+    } catch {
+      return;
+    }
+    if (before === "running" && this.job.state !== "running") {
+      await this.#finish(this.job);
+    }
+    if (this.job.state === "running") {
+      this.#poller = setTimeout(() => void this.poll(), POLL_MS);
+    }
+  }
+
+  async #finish(job: MixJob): Promise<void> {
+    await this.refresh();
+    const made = this.list.find((mix) => mix.id === job.mix);
+    const messages: Record<MixJob["state"], string> = {
+      done: made ? `Made “${made.name}”` : "The mix is ready",
+      failed: "The mix failed: see Mixes",
+      idle: "Crate restarted before the mix was finished",
+      running: "",
+    };
+    this.fresh = made?.id ?? this.fresh;
+    this.making = "";
+    store.flash(messages[job.state], job.state === "done" ? "ok" : "error");
+    if (made && this.current === NEW_MIX) {
+      await this.open(made.id);
+    }
+  }
+
+  async start(options: Partial<MixOptions>, label: string): Promise<boolean> {
+    this.problem = null;
+    this.making = label;
+    this.current = NEW_MIX;
+    try {
+      this.job = await api.startMix(options);
+      void this.poll();
+      return true;
+    } catch (error) {
+      this.making = "";
+      this.problem = startProblem(error);
+      if (error instanceof ApiError && error.status === 409) {
+        void this.poll();
+      }
+      return false;
+    }
+  }
+
+  makeFromForm(): Promise<boolean> {
+    const name = this.form.name.trim();
+    return this.start(optionsFrom(this.form), name || defaultName(this.form));
+  }
+
+  pickStart(path: string | null): void {
+    this.form.start = path;
+    const family = path ? store.tracks[path]?.family : null;
+    if (family) {
+      this.form.family = family;
+    }
+  }
+}
+
+export const mixes = new Mixes();
