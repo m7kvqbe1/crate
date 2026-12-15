@@ -8,6 +8,7 @@ import {
   energyCells,
   groupBy,
   litCells,
+  stamp,
   styleTags,
   trackHover,
   trackLabel,
@@ -26,6 +27,20 @@ group("clock", () => {
     [Number.POSITIVE_INFINITY, "00:00"],
   ])("shows %s seconds as %s", (seconds, shown) => {
     expect(clock(seconds)).toBe(shown);
+  });
+});
+
+group("stamp", () => {
+  it.each([
+    [0, "00:00"],
+    [245.4, "04:05"],
+    [245.5, "04:06"],
+    [59.9, "01:00"],
+    [3599.5, "1:00:00"],
+    [-4, "00:00"],
+    [Number.NaN, "00:00"],
+  ])("rounds %s seconds to %s, as the tracklist does", (seconds, shown) => {
+    expect(stamp(seconds)).toBe(shown);
   });
 });
 

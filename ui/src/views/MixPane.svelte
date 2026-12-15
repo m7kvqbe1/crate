@@ -6,7 +6,7 @@
   import Window from "../components/Window.svelte";
   import { playOrPause, run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
-  import { clock, dated, litCells, monthOf, signed, VERDICT_COLOUR } from "../lib/format";
+  import { dated, litCells, monthOf, signed, stamp, VERDICT_COLOUR } from "../lib/format";
   import { adjustments, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
@@ -194,7 +194,7 @@
           >
             {playingThis && index === player.mixIndex ? (player.paused ? "♪" : "♫") : ""}
           </button>
-          <span class="tm">{clock(track.start)}</span>
+          <span class="tm">{stamp(track.start)}</span>
           <span class="ar">{track.artist}</span>
           <span class="ti">{track.title}</span>
           <span class="bp">{tempo(track.bpm, track.tempo)}</span>
@@ -207,7 +207,7 @@
         {#if transition}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="handover" title="Jump to this transition" onclick={() => playFrom(transition.origin)}>
-            <span></span><span></span><span class="tm">{clock(transition.origin)}</span>
+            <span></span><span></span><span class="tm">{stamp(transition.origin)}</span>
             <span class="what">
               ↳ {handover(transition)}{#if check?.verdict}<span class="said {VERDICT_COLOUR[check.verdict]}">
                   {check.verdict}

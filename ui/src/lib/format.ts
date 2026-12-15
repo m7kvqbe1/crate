@@ -25,12 +25,20 @@ function pad(value: number, width = 2): string {
   return String(value).padStart(width, "0");
 }
 
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+function hms(seconds: number, round: (value: number) => number): string {
+  const whole = Math.max(0, round(Number.isFinite(seconds) ? seconds : 0));
   const hours = Math.floor(whole / 3600);
   const minutes = Math.floor((whole % 3600) / 60);
   const rest = `${pad(minutes)}:${pad(whole % 60)}`;
   return hours ? `${hours}:${rest}` : rest;
+}
+
+export function clock(seconds: number): string {
+  return hms(seconds, Math.floor);
+}
+
+export function stamp(seconds: number): string {
+  return hms(seconds, Math.round);
 }
 
 export function bigText(text: string): string[] {

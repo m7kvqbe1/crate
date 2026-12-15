@@ -747,6 +747,22 @@ group("mixes", () => {
     );
   });
 
+  it("rounds the mix's times to the second, as its tracklist does", async () => {
+    const mix = mixDocument();
+    server.use(
+      http.get("/api/mixes/:id", () =>
+        HttpResponse.json({
+          ...mix,
+          tracks: mix.tracks.map((track, index) => (index === 1 ? { ...track, start: 245.6 } : track)),
+          transitions: mix.transitions.map((transition) => ({ ...transition, origin: 229.5 })),
+        }),
+      ),
+    );
+    await openMixes();
+    expect(screen.getByRole("option", { name: "Kerri Chandler — Rain" })).toHaveTextContent("04:06");
+    expect(screen.getByTitle("Jump to this transition")).toHaveTextContent("03:50");
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

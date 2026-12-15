@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clock, groupBy, VERDICT_COLOUR } from "../lib/format";
+  import { clock, groupBy, stamp, VERDICT_COLOUR } from "../lib/format";
   import { mixLength } from "../lib/mixes.svelte";
   import { mixTrackAt } from "../lib/player.svelte";
   import { scrub } from "../lib/scrub";
@@ -24,7 +24,7 @@
   const step = $derived(STEPS.find((seconds) => total / seconds <= 8) ?? 14400);
   const ticks = $derived(
     Array.from({ length: Math.floor(total / step) + 1 }, (_, index) => index * step).filter(
-      (seconds) => cellOf(seconds) + clock(seconds).length <= box.cells,
+      (seconds) => cellOf(seconds) + stamp(seconds).length <= box.cells,
     ),
   );
 
@@ -96,7 +96,7 @@
   </div>
   <div class="ruler" aria-hidden="true">
     {#each ticks as seconds (seconds)}
-      <span style:left="{cellOf(seconds) * CELL}px">{clock(seconds)}</span>
+      <span style:left="{cellOf(seconds) * CELL}px">{stamp(seconds)}</span>
     {/each}
   </div>
 </div>
