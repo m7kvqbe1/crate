@@ -3,13 +3,26 @@ from pyloudnorm.iirfilter import IIRfilter
 from scipy.signal import butter, find_peaks, sosfilt
 
 from crate.mix import audio
-from crate.mix.model import BREAKDOWN_DB, FULL_DB, PHRASE_BARS, Grid, Section, Structure
+from crate.mix.model import (
+    BASSLINE_DB,
+    BEATS_PER_BAR,
+    BREAKDOWN_DB,
+    FULL_DB,
+    KICK_GAP_DB,
+    PHRASE_BARS,
+    Grid,
+    Section,
+    Structure,
+)
 
 BANDS: dict[str, tuple[str, float | tuple[float, float]]] = {
     "low": ("lowpass", 150.0),
     "mid": ("bandpass", (150.0, 2500.0)),
     "high": ("highpass", 2500.0),
 }
+BASSLINE_BAND = (30.0, 150.0)
+OFF_BEAT = (0.4, 0.95)
+ON_BEAT = (0.0, 0.22)
 ORDER = 4
 ATTACK_GUARD = 0.025
 POWER_FLOOR = 1e-12
@@ -45,13 +58,25 @@ def decibels(power: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(power, POWER_FLOOR))
 
 
+def beat_portion_power(signal: np.ndarray, rate: int, grid: Grid, bars: int, portion: tuple[float, float]) -> np.ndarray:
+    beat = grid.bar_seconds / BEATS_PER_BAR
+    starts = grid.bar_zero + np.arange(bars * BEATS_PER_BAR) * beat
+    totals = np.concatenate([[0.0], np.cumsum(np.asarray(signal, dtype=np.float64) ** 2)])
+    first, last = (np.clip(np.round((starts + share * beat) * rate).astype(np.int64), 0, len(signal)) for share in portion)
+    power = (totals[last] - totals[first]) / np.maximum(last - first, 1)
+    return power.reshape(bars, BEATS_PER_BAR).mean(axis=1)
+
+
 def band_levels(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> dict[str, np.ndarray]:
     mono = audio.mono(np.atleast_2d(stereo))
     edges = bar_edges(grid, bars, rate, len(mono))
     guard = int(round(ATTACK_GUARD * rate))
     filters = {name: butter(ORDER, cutoff, btype=kind, fs=rate, output="sos") for name, (kind, cutoff) in BANDS.items()}
+    bassline = sosfilt(butter(ORDER, BASSLINE_BAND, btype="bandpass", fs=rate, output="sos"), mono)
     return {name: decibels(bar_power(sosfilt(sos, mono), edges, guard)) for name, sos in filters.items()} | {
-        "full": decibels(bar_power(mono, edges, guard))
+        "full": decibels(bar_power(mono, edges, guard)),
+        "bassline": decibels(beat_portion_power(bassline, rate, grid, bars, OFF_BEAT)),
+        "on_beat": decibels(beat_portion_power(bassline, rate, grid, bars, ON_BEAT)),
     }
 
 
@@ -141,7 +166,9 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
     heard = audible(arrays["full"])
     main = main_levels(arrays, heard)
     relative = {name: filled(arrays[name]) - main[name] for name in BANDS}
-    full = relative["low"] >= FULL_DB
+    bassline = filled(arrays["bassline"]) - float(np.percentile(arrays["bassline"][heard], MAIN_PERCENTILE))
+    kick_gap = arrays["on_beat"] - arrays["bassline"]
+    full = (relative["low"] >= FULL_DB) & ((bassline >= BASSLINE_DB) | (kick_gap <= KICK_GAP_DB))
     intro_end, outro_start = held_span(full)
     arrangement_start, arrangement_end = held_span(full & (relative["mid"] >= STRIP_DB) & (relative["high"] >= STRIP_DB))
     return Structure(
@@ -157,6 +184,8 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
         high=tuple(relative["high"].tolist()),
         loudness=tuple(np.asarray(loudness, dtype=np.float64).tolist()),
         vocal=tuple(np.asarray(vocal, dtype=np.float64).tolist()),
+        bassline=tuple(bassline.tolist()),
+        kick_gap=tuple(kick_gap.tolist()),
     )
 
 

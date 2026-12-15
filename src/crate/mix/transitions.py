@@ -8,7 +8,6 @@ import numpy as np
 from crate.mix import keys
 from crate.mix.model import (
     BEATS_PER_BAR,
-    FULL_DB,
     KICK_DB,
     KILL_DB,
     OPEN_HIGHPASS,
@@ -303,7 +302,7 @@ def inside(structure: Structure, bar: int) -> bool:
 
 
 def kick_only(structure: Structure, bar: int) -> bool:
-    return inside(structure, bar) and KICK_DB <= structure.low[bar] < FULL_DB
+    return inside(structure, bar) and KICK_DB <= structure.low[bar] and not structure.bass(bar)
 
 
 def bassless(structure: Structure, bar: int) -> bool:

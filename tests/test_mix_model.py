@@ -105,6 +105,16 @@ def test_structure_reads_phrases_and_bass() -> None:
     structure = analysis().structure
     assert [structure.phrase_line(bar) for bar in (0, 4, 8, 16)] == [True, False, True, True]
     assert [structure.bass(bar) for bar in (-1, 0, 1, 2, 3, 4)] == [False, False, True, False, True, False]
+    assert structure.basses(np.arange(-1, 5)).tolist() == [False, False, True, False, True, False]
+
+
+def test_a_bar_needs_a_bassline_as_well_as_low_end_to_count_as_bass() -> None:
+    plain = analysis().structure
+    levels = tuple(-20.0 if bar in (1, 3) else 0.0 for bar in range(plain.bars))
+    gaps = tuple(20.0 if bar == 1 else 5.0 for bar in range(plain.bars))
+    kicked = replace(plain, bassline=levels, kick_gap=gaps)
+    assert [kicked.bass(bar) for bar in (0, 1, 2, 3, 4)] == [False, False, False, True, False]
+    assert kicked.basses(np.arange(5)).tolist() == [False, False, False, True, False]
 
 
 def test_synthetic_track_puts_kicks_on_the_grid() -> None:
