@@ -1,0 +1,46 @@
+import { expect, it } from "vitest";
+import { fkeys, type Context } from "./commands";
+
+function context(overrides: Partial<Context> = {}): Context {
+  return {
+    tab: "crates",
+    pane: "tracks",
+    dirty: false,
+    hasPlaylist: true,
+    hasTrack: true,
+    unsorted: false,
+    desktop: true,
+    ...overrides,
+  };
+}
+
+function labels(keys: ReturnType<typeof fkeys>): string[] {
+  return keys.map((key) => (key ? `${key.key}${key.label}${key.enabled ? "" : "-"}` : ""));
+}
+
+it.each([
+  [context(), ["1Help", "2Setup", "3Next", "4Edit", "", "6Move", "7New", "", "9Save-", "10Quit"]],
+  [
+    context({ pane: "lists", dirty: true }),
+    ["1Help", "2Setup", "3Next", "4Edit", "", "6Merge", "7New", "8Dissolve", "9Save", "10Quit"],
+  ],
+  [
+    context({ pane: "lists", unsorted: true }),
+    ["1Help", "2Setup", "3Next", "4Edit", "", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "tempo", hasTrack: false }),
+    ["1Help", "2Setup", "3Next-", "", "", "", "", "", "", "10Quit"],
+  ],
+  [
+    context({ tab: "runs" }),
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Remove", "", "10Quit"],
+  ],
+  [
+    context({ tab: "runs", pane: "lists" }),
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Delete", "", "10Quit"],
+  ],
+  [context({ tab: "mixes", desktop: false }), ["1Help", "2Setup", "", "", "5Mix", "", "", "", "", "10Quit-"]],
+])("lays out the function keys for %j", (given, expected) => {
+  expect(labels(fkeys(given))).toEqual(expected);
+});

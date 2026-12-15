@@ -1,0 +1,394 @@
+import { SvelteSet } from "svelte/reactivity";
+import { api, ApiError } from "./api";
+import {
+  createCrate,
+  dissolveCrate,
+  editCrate,
+  matchesFilter,
+  mergeCrate,
+  moveTracks,
+  neighbour,
+  UNSORTED,
+  type CrateFields,
+} from "./crates";
+import { crateName } from "./format";
+import type { ClipLength, Library, Playlist, Run, Settings, Suggestion, Track } from "./types";
+
+export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes";
+export type ListTab = Exclude<Tab, "mixes">;
+export type Pane = "lists" | "tracks";
+export type Tone = "ok" | "error";
+
+export const TABS: { id: Tab; label: string; hotkey: number }[] = [
+  { id: "crates", label: "Crates", hotkey: 0 },
+  { id: "tempo", label: "Tempo", hotkey: 0 },
+  { id: "roles", label: "Roles", hotkey: 0 },
+  { id: "runs", label: "Runs", hotkey: 1 },
+  { id: "mixes", label: "Mixes", hotkey: 0 },
+];
+
+export const REBUILT: Partial<Record<ListTab, string>> = {
+  tempo: "Tempo playlists are rebuilt from BPM, energy and key every time the pipeline runs.",
+  roles:
+    "Rebuilt every run within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
+};
+
+export type Dialog =
+  | { kind: "setup" }
+  | { kind: "help" }
+  | { kind: "move"; paths: string[] }
+  | { kind: "merge"; source: string }
+  | { kind: "new-crate"; paths: string[] }
+  | { kind: "edit-crate"; id: string }
+  | { kind: "dissolve"; id: string }
+  | { kind: "rename-run"; id: string }
+  | { kind: "delete-run"; id: string }
+  | { kind: "quit" };
+
+export type Next = {
+  trail: string[];
+  suggestions: Suggestion[] | null;
+  cursor: number;
+  error: string | null;
+};
+
+function describeRun(run: Run): Playlist {
+  return {
+    ...run,
+    folder: "Runs",
+    description: `${run.tracks.length} ${run.tracks.length === 1 ? "track" : "tracks"}, in the order you built them`,
+  };
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+function failure(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.status
+    ? `${fallback}: ${error.message}`
+    : `${fallback}. Is crate still running?`;
+}
+
+export class Store {
+  library = $state.raw<Library | null>(null);
+  loadError = $state<string | null>(null);
+  crates = $state.raw<Playlist[]>([]);
+  runs = $state.raw<Playlist[]>([]);
+  tab = $state<Tab>("crates");
+  current = $state<Record<ListTab, string | null>>({ crates: null, tempo: null, roles: null, runs: null });
+  cursor = $state(0);
+  pane = $state<Pane>("tracks");
+  filter = $state("");
+  dirty = $state(false);
+  saving = $state(false);
+  message = $state<{ text: string; tone: Tone } | null>(null);
+  dialog = $state<Dialog | null>(null);
+  next = $state<Next | null>(null);
+  settings = $state<Settings>({ clip: 30 });
+  readonly marked = new SvelteSet<string>();
+  #deletedRuns: readonly string[] = [];
+  #messageTimer: ReturnType<typeof setTimeout> | undefined;
+
+  get tracks(): Record<string, Track> {
+    return this.library?.tracks ?? {};
+  }
+
+  get listTab(): ListTab | null {
+    return this.tab === "mixes" ? null : this.tab;
+  }
+
+  get editable(): boolean {
+    return this.tab === "crates";
+  }
+
+  playlists(tab: ListTab): Playlist[] {
+    const sources: Record<ListTab, () => Playlist[]> = {
+      crates: () => this.crates,
+      tempo: () => this.library?.mixes ?? [],
+      roles: () => this.library?.roles ?? [],
+      runs: () => this.runs,
+    };
+    return sources[tab]();
+  }
+
+  get visible(): Playlist[] {
+    const tab = this.listTab;
+    return tab ? this.playlists(tab).filter((playlist) => matchesFilter(playlist, this.filter)) : [];
+  }
+
+  get playlist(): Playlist | null {
+    const tab = this.listTab;
+    if (!tab) {
+      return null;
+    }
+    const all = this.playlists(tab);
+    return all.find((playlist) => playlist.id === this.current[tab]) ?? this.visible[0] ?? all[0] ?? null;
+  }
+
+  get paths(): string[] {
+    return (this.playlist?.tracks ?? []).filter((path) => path in this.tracks);
+  }
+
+  get cursorPath(): string | null {
+    return this.paths[this.cursor] ?? null;
+  }
+
+  get targets(): string[] {
+    const marked = this.paths.filter((path) => this.marked.has(path));
+    const cursor = this.cursorPath;
+    return marked.length ? marked : cursor ? [cursor] : [];
+  }
+
+  async load(): Promise<void> {
+    try {
+      const [library, settings] = await Promise.all([api.library(), api.settings()]);
+      this.library = library;
+      this.crates = library.vibes;
+      this.runs = (library.runs ?? []).map(describeRun);
+      this.settings = settings;
+      this.loadError = null;
+    } catch (error) {
+      this.loadError =
+        error instanceof ApiError && error.status
+          ? `Crate couldn't read your library: ${error.message}`
+          : "Crate isn't answering. Is it still running?";
+    }
+  }
+
+  flash(text: string, tone: Tone = "ok"): void {
+    clearTimeout(this.#messageTimer);
+    this.message = { text, tone };
+    this.#messageTimer = setTimeout(() => {
+      this.message = null;
+    }, 6000);
+  }
+
+  setTab(tab: Tab): void {
+    if (tab === this.tab) {
+      return;
+    }
+    this.tab = tab;
+    this.filter = "";
+    this.cursor = 0;
+    this.marked.clear();
+  }
+
+  open(id: string): void {
+    const tab = this.listTab;
+    if (!tab || this.current[tab] === id) {
+      return;
+    }
+    this.current[tab] = id;
+    this.cursor = 0;
+    this.marked.clear();
+  }
+
+  step(offset: number): void {
+    const visible = this.visible;
+    const index = visible.findIndex((playlist) => playlist.id === this.playlist?.id);
+    const target = visible[Math.max(0, Math.min(visible.length - 1, index + offset))];
+    if (target) {
+      this.open(target.id);
+    }
+  }
+
+  moveCursor(index: number): void {
+    this.cursor = Math.max(0, Math.min(this.paths.length - 1, index));
+  }
+
+  toggleMark(path: string): void {
+    if (!this.marked.delete(path)) {
+      this.marked.add(path);
+    }
+  }
+
+  markRange(from: number, to: number): void {
+    this.paths.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((path) => this.marked.add(path));
+  }
+
+  markAll(): void {
+    const all = this.paths.every((path) => this.marked.has(path));
+    this.marked.clear();
+    if (!all) {
+      this.paths.forEach((path) => this.marked.add(path));
+    }
+  }
+
+  #changeCrates(crates: Playlist[], select: string | null, message: string): void {
+    this.crates = crates;
+    this.current.crates = select;
+    this.marked.clear();
+    this.moveCursor(this.cursor);
+    this.dirty = true;
+    this.flash(message);
+  }
+
+  #crateLabel(id: string): string {
+    const crate = this.crates.find((each) => each.id === id);
+    return crate ? crateName(crate) : "Unsorted";
+  }
+
+  moveTo(paths: string[], targetId: string): void {
+    const keep = this.playlist?.id ?? null;
+    const moved = moveTracks(this.crates, paths, targetId, this.tracks, keep);
+    this.#changeCrates(
+      moved,
+      keep,
+      `Moved ${plural(paths.length, "track")} to ${this.#crateLabel(targetId)}`,
+    );
+  }
+
+  merge(sourceId: string, targetId: string): void {
+    const label = this.#crateLabel(sourceId);
+    this.#changeCrates(
+      mergeCrate(this.crates, sourceId, targetId, this.tracks),
+      targetId,
+      `Merged ${label} into ${this.#crateLabel(targetId)}`,
+    );
+  }
+
+  dissolve(id: string): void {
+    if (id === UNSORTED) {
+      return;
+    }
+    const label = this.#crateLabel(id);
+    const after = dissolveCrate(this.crates, id, this.tracks);
+    this.cursor = 0;
+    this.#changeCrates(after, neighbour(this.crates, after, id), `Dissolved ${label} into Unsorted`);
+  }
+
+  createCrate(paths: string[], fields: CrateFields): void {
+    const id = `mine-${Date.now()}`;
+    this.cursor = 0;
+    this.#changeCrates(
+      createCrate(this.crates, paths, id, fields, this.tracks),
+      id,
+      `Made ${fields.name.trim() || "New crate"}`,
+    );
+  }
+
+  editCrate(id: string, fields: CrateFields): void {
+    this.#changeCrates(editCrate(this.crates, id, fields), id, "Crate updated");
+  }
+
+  async save(): Promise<void> {
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    try {
+      const result = await api.saveCrates(this.crates);
+      this.dirty = false;
+      this.flash(`Saved ${plural(result.saved, "crate")}`);
+    } catch (error) {
+      this.flash(failure(error, "Couldn't save"), "error");
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  async #persistRuns(runs: Playlist[], deleted: string[], message: string): Promise<void> {
+    this.runs = runs;
+    const sending = [...this.#deletedRuns, ...deleted.filter((id) => !this.#deletedRuns.includes(id))];
+    this.#deletedRuns = sending;
+    try {
+      const result = await api.saveRuns(
+        runs.map(({ id, name, tracks }) => ({ id, name, tracks })),
+        sending,
+      );
+      this.#deletedRuns = this.#deletedRuns.filter((id) => !sending.includes(id));
+      this.runs = result.runs.map(describeRun);
+      this.flash(message);
+    } catch (error) {
+      this.flash(failure(error, "Couldn't save your runs"), "error");
+    }
+  }
+
+  renameRun(id: string, name: string): Promise<void> {
+    const trimmed = name.trim();
+    const runs = this.runs.map((run) => (run.id === id && trimmed ? { ...run, name: trimmed } : run));
+    return this.#persistRuns(runs, [], "Run renamed");
+  }
+
+  deleteRun(id: string): Promise<void> {
+    const name = this.runs.find((run) => run.id === id)?.name ?? "run";
+    const after = this.runs.filter((run) => run.id !== id);
+    this.current.runs = neighbour(this.runs, after, id);
+    this.cursor = 0;
+    return this.#persistRuns(after, [id], `Deleted ${name}`);
+  }
+
+  removeFromRun(id: string, paths: string[]): Promise<void> {
+    const edited = this.runs.map((run) =>
+      run.id === id
+        ? describeRun({ ...run, tracks: run.tracks.filter((path) => !paths.includes(path)) })
+        : run,
+    );
+    const emptied = edited.filter((run) => !run.tracks.length).map((run) => run.id);
+    const after = edited.filter((run) => run.tracks.length);
+    this.current.runs = emptied.includes(id) ? neighbour(this.runs, after, id) : id;
+    this.marked.clear();
+    this.moveCursor(this.cursor);
+    return this.#persistRuns(after, emptied, emptied.length ? "Run emptied and deleted" : "Run updated");
+  }
+
+  saveTrailAsRun(): Promise<void> {
+    const trail = this.next?.trail ?? [];
+    if (trail.length < 2) {
+      return Promise.resolve();
+    }
+    const first = this.tracks[trail[0] ?? ""];
+    const run = describeRun({
+      id: `run-${Date.now()}`,
+      name: `Run from ${first?.title || "here"}`,
+      tracks: [...trail],
+    });
+    this.next = null;
+    this.setTab("runs");
+    this.current.runs = run.id;
+    this.pane = "tracks";
+    return this.#persistRuns([...this.runs, run], [], `Saved ${run.name}`);
+  }
+
+  async explore(trail: string[]): Promise<void> {
+    const path = trail.at(-1);
+    if (!path) {
+      this.next = null;
+      return;
+    }
+    this.next = { trail, suggestions: null, cursor: 0, error: null };
+    try {
+      const result = await api.next(path);
+      if (this.next?.trail.at(-1) === path) {
+        this.next = { ...this.next, suggestions: result.suggestions };
+      }
+    } catch (error) {
+      if (this.next?.trail.at(-1) === path) {
+        this.next = { ...this.next, suggestions: [], error: failure(error, "Couldn't find what goes next") };
+      }
+    }
+  }
+
+  follow(path: string): Promise<void> {
+    return this.explore([...(this.next?.trail ?? []), path]);
+  }
+
+  back(): Promise<void> {
+    return this.explore((this.next?.trail ?? []).slice(0, -1));
+  }
+
+  async saveClip(clip: ClipLength): Promise<void> {
+    if (clip === this.settings.clip) {
+      return;
+    }
+    try {
+      this.settings = await api.saveSettings({ clip });
+      this.flash(clip === "full" ? "Tracks now play in full" : `Clips now play for ${clip} seconds`);
+    } catch (error) {
+      this.flash(failure(error, "Couldn't save the clip length"), "error");
+    }
+  }
+}
+
+export const store = new Store();

@@ -1,0 +1,135 @@
+import type { Playlist, Track, Verdict } from "./types";
+
+const DIGITS: Record<string, string[]> = {
+  "0": ["111", "101", "101", "101", "111"],
+  "1": ["010", "110", "010", "010", "111"],
+  "2": ["111", "001", "111", "100", "111"],
+  "3": ["111", "001", "011", "001", "111"],
+  "4": ["101", "101", "111", "001", "001"],
+  "5": ["111", "100", "111", "001", "111"],
+  "6": ["111", "100", "111", "101", "111"],
+  "7": ["111", "001", "010", "010", "010"],
+  "8": ["111", "101", "111", "101", "111"],
+  "9": ["111", "101", "111", "001", "111"],
+  ":": ["0", "1", "0", "1", "0"],
+};
+const HALVES: Record<string, string> = { "11": "█", "10": "▀", "01": "▄", "00": " " };
+const BPM_RANGE = /^\d+(–\d+)?$/;
+const STYLE_SHARE = /^(.*) (\d+)%$/;
+const LEADING_COUNT = /^\d+ tracks?,?\s*/;
+
+export type Colour = "lgreen" | "yellow" | "lred" | "off";
+
+function pad(value: number, width = 2): string {
+  return String(value).padStart(width, "0");
+}
+
+export function clock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = `${pad(minutes)}:${pad(whole % 60)}`;
+  return hours ? `${hours}:${rest}` : rest;
+}
+
+export function bigText(text: string): string[] {
+  const glyphs = [...text].map((character) => {
+    const rows = DIGITS[character] ?? DIGITS["0"] ?? [];
+    return [...rows, "0".repeat(rows[0]?.length ?? 0)];
+  });
+  return [0, 1, 2].map((line) =>
+    glyphs
+      .map((rows) =>
+        [...(rows[line * 2] ?? "")]
+          .map((top, column) => HALVES[`${top}${rows[line * 2 + 1]?.[column] ?? "0"}`])
+          .join(""),
+      )
+      .join(" "),
+  );
+}
+
+export function energyCells(level: number, width = 8): Colour[] {
+  const scale: Colour[] = ["lgreen", "lgreen", "lgreen", "lgreen", "yellow", "yellow", "lred", "lred"];
+  const lit = Math.round(Math.min(1, Math.max(0, level)) * width);
+  return Array.from({ length: width }, (_, index) => (index < lit ? (scale[index] ?? "lred") : "off"));
+}
+
+export function litCells(share: number, width: number): number {
+  return Math.round(Math.min(1, Math.max(0, share)) * width);
+}
+
+export function crateName(playlist: Pick<Playlist, "name" | "folder">): string {
+  const parts = playlist.name.split(" · ");
+  const withoutRange = parts.length > 1 && BPM_RANGE.test(parts.at(-1) ?? "") ? parts.slice(0, -1) : parts;
+  const withoutFolder =
+    withoutRange.length > 1 && withoutRange[0] === playlist.folder ? withoutRange.slice(1) : withoutRange;
+  return withoutFolder.join(" · ");
+}
+
+export function bpmRange(paths: string[], tracks: Record<string, Track>): string {
+  const tempos = paths.flatMap((path) => (tracks[path] ? [tracks[path].bpm] : [])).sort((a, b) => a - b);
+  const low = tempos[Math.floor(tempos.length / 10)];
+  const high = tempos[Math.floor((tempos.length * 9) / 10)];
+  if (low === undefined || high === undefined) {
+    return "";
+  }
+  const [from, to] = [low.toFixed(0), high.toFixed(0)];
+  return from === to ? from : `${from}–${to}`;
+}
+
+export type Described = { summary: string; styles: { name: string; share: number }[] };
+
+export function describe(description: string, count: number): Described {
+  const [head = "", styleText = ""] = description.split("Styles: ");
+  const rest = head.trim().replace(/\.$/, "").replace(LEADING_COUNT, "");
+  const summary = [`${count} ${count === 1 ? "track" : "tracks"}`, rest].filter(Boolean).join(", ");
+  const styles = styleText
+    .split(", ")
+    .map((entry) => STYLE_SHARE.exec(entry.trim()))
+    .flatMap((found) => (found?.[1] ? [{ name: found[1], share: Number(found[2]) / 100 }] : []));
+  return { summary, styles };
+}
+
+export function trackLabel(track: Track | undefined, path: string): string {
+  const title = track?.title || path.split("/").pop() || path;
+  return track?.artist ? `${track.artist} — ${title}` : title;
+}
+
+export function monthOf(created: string | null): string {
+  const date = new Date(created ?? "");
+  return Number.isNaN(date.getTime())
+    ? "Undated"
+    : date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+}
+
+export function dated(created: string | null): string {
+  const date = new Date(created ?? "");
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+export function signed(value: number): string {
+  return (Number(value) || 0).toFixed(1).replace("-", "−");
+}
+
+export function ordinal(index: number): string {
+  return pad(index + 1, 3);
+}
+
+export const VERDICT_COLOUR: Record<Verdict, "lgreen" | "yellow" | "lred"> = {
+  good: "lgreen",
+  fair: "yellow",
+  poor: "lred",
+};
+
+export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
+  return [
+    ...items
+      .reduce(
+        (groups, item) => groups.set(key(item), [...(groups.get(key(item)) ?? []), item]),
+        new Map<string, T[]>(),
+      )
+      .entries(),
+  ];
+}

@@ -1,0 +1,79 @@
+import type {
+  ClipLength,
+  Library,
+  MixDocument,
+  MixJob,
+  MixOptions,
+  MixSummary,
+  Playlist,
+  Run,
+  Settings,
+  Suggestion,
+} from "./types";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+type ErrorBody = { error?: string };
+
+function address(path: string): URL {
+  return new URL(path, window.location.href);
+}
+
+async function parse<T>(response: Response): Promise<T> {
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      (body as ErrorBody | null)?.error ?? `${response.status} ${response.statusText}`,
+    );
+  }
+  return body as T;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const response = await fetch(address(path)).catch(() => {
+    throw new ApiError(0, "The crate server isn't answering");
+  });
+  return parse<T>(response);
+}
+
+async function post<T>(path: string, payload: unknown): Promise<T> {
+  const response = await fetch(address(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    throw new ApiError(0, "The crate server isn't answering");
+  });
+  return parse<T>(response);
+}
+
+export function snippetUrl(path: string, clip: ClipLength): string {
+  return `/snippet?path=${encodeURIComponent(path)}&length=${clip}`;
+}
+
+export function mixFileUrl(id: string, name: string): string {
+  return `/mixes/${encodeURIComponent(id)}/${name}`;
+}
+
+export const api = {
+  library: () => get<Library>("/api/library"),
+  settings: () => get<Settings>("/api/settings"),
+  saveSettings: (changes: Partial<Settings>) => post<Settings>("/api/settings", changes),
+  saveCrates: (vibes: Playlist[]) => post<{ saved: number }>("/api/save", { vibes }),
+  saveRuns: (runs: Run[], deleted: string[]) =>
+    post<{ saved: number; runs: Run[] }>("/api/runs", { runs, deleted }),
+  next: (path: string) =>
+    get<{ path: string; suggestions: Suggestion[] }>(`/api/next?path=${encodeURIComponent(path)}`),
+  mixes: () => get<MixSummary[]>("/api/mixes"),
+  mix: (id: string) => get<MixDocument>(`/api/mixes/${encodeURIComponent(id)}`),
+  mixJob: () => get<MixJob>("/api/mixes/job"),
+  startMix: (options: Partial<MixOptions>) => post<MixJob>("/api/mixes", options),
+};

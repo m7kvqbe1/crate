@@ -1,0 +1,143 @@
+import { describe as group, expect, it } from "vitest";
+import {
+  bigText,
+  bpmRange,
+  clock,
+  crateName,
+  describe,
+  energyCells,
+  groupBy,
+  litCells,
+  trackLabel,
+} from "./format";
+import { track } from "../test/fixtures";
+
+group("clock", () => {
+  it.each([
+    [0, "00:00"],
+    [59.9, "00:59"],
+    [61, "01:01"],
+    [3599, "59:59"],
+    [3661, "1:01:01"],
+    [-4, "00:00"],
+    [Number.NaN, "00:00"],
+    [Number.POSITIVE_INFINITY, "00:00"],
+  ])("shows %s seconds as %s", (seconds, shown) => {
+    expect(clock(seconds)).toBe(shown);
+  });
+});
+
+group("bigText", () => {
+  it("draws digits three rows tall in half blocks", () => {
+    expect(bigText("10")).toEqual(["▄█  █▀█", " █  █ █", "▀▀▀ ▀▀▀"]);
+  });
+
+  it("keeps the colon narrow", () => {
+    expect(bigText(":").map((row) => row.length)).toEqual([1, 1, 1]);
+  });
+});
+
+group("energyCells", () => {
+  it.each([
+    [0, 0],
+    [0.5, 4],
+    [1, 8],
+    [1.7, 8],
+    [-1, 0],
+  ])("lights %s as %s cells", (level, lit) => {
+    expect(energyCells(level).filter((colour) => colour !== "off")).toHaveLength(lit);
+  });
+
+  it("runs green to yellow to red", () => {
+    expect(energyCells(1)).toEqual([
+      "lgreen",
+      "lgreen",
+      "lgreen",
+      "lgreen",
+      "yellow",
+      "yellow",
+      "lred",
+      "lred",
+    ]);
+  });
+});
+
+it.each([
+  [0.5, 16, 8],
+  [0.04, 16, 1],
+  [2, 16, 16],
+])("lights %s of %s cells as %s", (share, width, lit) => {
+  expect(litCells(share, width)).toBe(lit);
+});
+
+group("crateName", () => {
+  it.each([
+    ["Ambient · Abstract, Experimental · 91–155", "Ambient", "Abstract, Experimental"],
+    ["Deep House · Dub · 120", "Deep House", "Dub"],
+    ["Warm-up", "House", "Warm-up"],
+    ["Late night · Dubby", "House", "Late night · Dubby"],
+    ["House · Late night", "House", "Late night"],
+    ["House", "House", "House"],
+  ])("shortens %s in %s to %s", (name, folder, shown) => {
+    expect(crateName({ name, folder })).toBe(shown);
+  });
+});
+
+group("bpmRange", () => {
+  const tracks = {
+    a: track({ bpm: 121.6 }),
+    b: track({ bpm: 126.2 }),
+    c: track({ bpm: 122 }),
+    ...Object.fromEntries(
+      Array.from({ length: 20 }, (_, index) => [`t${index}`, track({ bpm: 100 + index })]),
+    ),
+  };
+
+  it.each([
+    [["a", "b", "c"], "122–126"],
+    [["a", "c"], "122"],
+    [["missing"], ""],
+    [Array.from({ length: 20 }, (_, index) => `t${index}`), "102–118"],
+    [[], ""],
+  ])("spans the middle of %j as %s", (paths, range) => {
+    expect(bpmRange(paths, tracks)).toBe(range);
+  });
+});
+
+group("describe", () => {
+  it("counts the tracks live and reads the style shares", () => {
+    expect(
+      describe("147 tracks, low energy. Styles: Ambient 100%, Experimental 59%, Drum n Bass 5%", 12),
+    ).toEqual({
+      summary: "12 tracks, low energy",
+      styles: [
+        { name: "Ambient", share: 1 },
+        { name: "Experimental", share: 0.59 },
+        { name: "Drum n Bass", share: 0.05 },
+      ],
+    });
+  });
+
+  it.each([
+    ["", 1, "1 track"],
+    ["Made by hand", 3, "3 tracks, Made by hand"],
+    ["10 tracks, ordered by Camelot key", 9, "9 tracks, ordered by Camelot key"],
+  ])("summarises %j with %s tracks", (description, count, summary) => {
+    expect(describe(description, count)).toEqual({ summary, styles: [] });
+  });
+});
+
+it.each([
+  [track({ artist: "Moodymann", title: "Shades" }), "/m/x.mp3", "Moodymann — Shades"],
+  [track({ artist: "", title: "Shades" }), "/m/x.mp3", "Shades"],
+  [undefined, "/music/Unknown.flac", "Unknown.flac"],
+])("labels a track", (found, path, label) => {
+  expect(trackLabel(found, path)).toBe(label);
+});
+
+it("groups in first-seen order", () => {
+  expect(groupBy(["b1", "a1", "b2"], (item) => item.slice(0, 1))).toEqual([
+    ["b", ["b1", "b2"]],
+    ["a", ["a1"]],
+  ]);
+});

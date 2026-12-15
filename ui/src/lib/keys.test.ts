@@ -1,0 +1,94 @@
+import { describe as group, expect, it, vi } from "vitest";
+import { combo, KeyStack, PRIORITY } from "./keys";
+
+function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: EventTarget = document.body,
+): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+  Object.defineProperty(event, "target", { value: target });
+  return event;
+}
+
+group("combo", () => {
+  it.each([
+    [{ key: "ArrowDown", code: "ArrowDown" }, "ArrowDown"],
+    [{ key: "ArrowDown", code: "ArrowDown", shiftKey: true }, "Shift+ArrowDown"],
+    [{ key: "N", code: "KeyN", shiftKey: true }, "N"],
+    [{ key: " ", code: "Space" }, " "],
+    [{ key: "ç", code: "KeyC", altKey: true }, "Alt+C"],
+    [{ key: "a", code: "KeyA", metaKey: true }, "Meta+a"],
+    [{ key: "Tab", code: "Tab", shiftKey: true }, "Shift+Tab"],
+    [{ key: "F2", code: "F2" }, "F2"],
+  ])("names %j as %s", (event, name) => {
+    expect(combo({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...event })).toBe(name);
+  });
+});
+
+group("KeyStack", () => {
+  it("lets the highest priority layer answer first", () => {
+    const stack = new KeyStack();
+    const app = vi.fn();
+    const view = vi.fn();
+    stack.push(() => ({ n: view }), PRIORITY.view);
+    stack.push(() => ({ n: app, p: app }), PRIORITY.app);
+    stack.handle(press("n"));
+    stack.handle(press("p"));
+    expect(view).toHaveBeenCalledTimes(1);
+    expect(app).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at a modal layer", () => {
+    const stack = new KeyStack();
+    const app = vi.fn();
+    stack.push(() => ({ n: app }), PRIORITY.app);
+    stack.push(() => ({ Escape: vi.fn() }), PRIORITY.dialog, true);
+    expect(stack.handle(press("n"))).toBe(false);
+    expect(app).not.toHaveBeenCalled();
+  });
+
+  it("forgets a layer once it is removed", () => {
+    const stack = new KeyStack();
+    const handler = vi.fn();
+    const remove = stack.push(() => ({ n: handler }), PRIORITY.view);
+    remove();
+    remove();
+    expect(stack.handle(press("n"))).toBe(false);
+  });
+
+  it("reads the map each time so handlers see fresh state", () => {
+    const stack = new KeyStack();
+    const seen: string[] = [];
+    const state = { label: "first" };
+    stack.push(() => ({ n: () => seen.push(state.label) }), PRIORITY.view);
+    stack.handle(press("n"));
+    state.label = "second";
+    stack.handle(press("n"));
+    expect(seen).toEqual(["first", "second"]);
+  });
+
+  it.each([
+    ["n", false],
+    [" ", false],
+    ["Escape", true],
+    ["ArrowDown", true],
+    ["F9", true],
+  ])("while typing, %j reaches the app: %s", (key, reaches) => {
+    const stack = new KeyStack();
+    const handler = vi.fn();
+    stack.push(() => ({ [key]: handler }), PRIORITY.view);
+    stack.handle(press(key, {}, document.createElement("input")));
+    expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
+  });
+
+  it("prevents the browser default only when it handles the key", () => {
+    const stack = new KeyStack();
+    stack.push(() => ({ n: vi.fn() }), PRIORITY.view);
+    const handled = press("n");
+    const ignored = press("q");
+    stack.handle(handled);
+    stack.handle(ignored);
+    expect([handled.defaultPrevented, ignored.defaultPrevented]).toEqual([true, false]);
+  });
+});

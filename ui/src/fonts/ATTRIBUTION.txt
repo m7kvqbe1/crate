@@ -1,0 +1,4 @@
+vga.woff is "IBM VGA 8x16" (WebPlus) from The Ultimate Oldschool PC Font Pack v2.2
+by VileR, https://int10h.org/oldschool-pc-fonts/
+Licensed under Creative Commons Attribution-ShareAlike 4.0 International (see LICENSE.txt).
+It is used unmodified.

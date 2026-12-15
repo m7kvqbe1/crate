@@ -1,0 +1,148 @@
+export type Track = {
+  artist: string;
+  title: string;
+  bpm: number;
+  key: string | null;
+  energy: number;
+  styles: string[];
+  heard: string[];
+  family: string | null;
+  folder: string;
+  duration: number;
+};
+
+export type Playlist = {
+  id: string;
+  name: string;
+  folder: string;
+  description: string;
+  tracks: string[];
+  new?: boolean;
+};
+
+export type Library = {
+  vibes: Playlist[];
+  mixes: Playlist[];
+  roles?: Playlist[];
+  runs?: Playlist[];
+  tracks: Record<string, Track>;
+};
+
+export type Run = {
+  id: string;
+  name: string;
+  tracks: string[];
+};
+
+export type Suggestion = {
+  path: string;
+  score: number;
+  sound: number;
+  key: string;
+  tempo: string;
+  energy: string;
+};
+
+export type ClipLength = 15 | 30 | 60 | 120 | "full";
+
+export type Settings = {
+  clip: ClipLength;
+};
+
+export type JobState = "idle" | "running" | "done" | "failed";
+
+export type MixJob = {
+  state: JobState;
+  stage: string;
+  share: number;
+  mix: string | null;
+  error: string | null;
+};
+
+export type Verdict = "good" | "fair" | "poor";
+
+export type MixSummary = {
+  id: string;
+  name: string;
+  created: string | null;
+  seconds: number | null;
+  tracks: number;
+  verdict: Verdict | null;
+  file: string | null;
+};
+
+export type Arc = "journey" | "rise" | "peak" | "warm-up" | "closing" | "flat";
+
+export type MixOptions = {
+  family: string | null;
+  minutes: number;
+  arc: Arc;
+  start: string | null;
+  run: string | null;
+  seed: number;
+  name: string | null;
+  preview: boolean;
+};
+
+export type MixTrack = {
+  index: number;
+  path: string;
+  artist: string;
+  title: string;
+  key: string | null;
+  played_key: string | null;
+  shift: number;
+  bpm: number;
+  tempo: number;
+  stretch: number;
+  enters: number;
+  start: number;
+  leaves: number;
+  phase: string;
+  energy: number;
+  reason: string;
+};
+
+export type Check = {
+  index: number;
+  alignment_ms: number | null;
+  drift_ms: number | null;
+  double_bass_beats: number | null;
+  loudness_dev_lu: number | null;
+  peak_dbtp: number | null;
+  beat_rms_ms: number | null;
+  verdict: Verdict | null;
+  notes: string[];
+};
+
+export type Transition = {
+  index: number;
+  kind: string;
+  label: string | null;
+  origin: number;
+  swap: number;
+  end: number;
+  bars: number | null;
+  reasons: string[];
+  check: Check | null;
+};
+
+export type MixReport = {
+  seconds: number;
+  lufs: number;
+  peak_dbtp: number;
+  transitions: Check[];
+  verdict: Verdict | null;
+};
+
+export type MixDocument = {
+  id: string;
+  name: string;
+  created: string | null;
+  options: Partial<MixOptions>;
+  seconds: number | null;
+  file: string | null;
+  tracks: MixTrack[];
+  transitions: Transition[];
+  report: MixReport | null;
+};

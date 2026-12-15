@@ -1,0 +1,175 @@
+import { mixFileUrl, snippetUrl } from "./api";
+import { prefs } from "./prefs.svelte";
+import type { ClipLength, MixDocument } from "./types";
+
+export type Playing = { kind: "track"; path: string; queue: string[] } | { kind: "mix"; mix: MixDocument };
+
+const RESTART_AFTER = 3;
+
+export function mixTrackAt(mix: MixDocument, seconds: number): number {
+  return mix.tracks.findLastIndex((track) => track.start <= seconds + 0.05);
+}
+
+export class Player {
+  readonly audio: HTMLAudioElement;
+  playing = $state.raw<Playing | null>(null);
+  paused = $state(true);
+  time = $state(0);
+  duration = $state(0);
+  error = $state<string | null>(null);
+  #positions: Readonly<Record<string, number>> = {};
+  #clip: () => ClipLength;
+
+  constructor(clip: () => ClipLength, audio: HTMLAudioElement = new Audio()) {
+    this.#clip = clip;
+    this.audio = audio;
+    this.audio.preload = "auto";
+    this.audio.addEventListener("play", () => {
+      this.paused = false;
+      this.error = null;
+    });
+    this.audio.addEventListener("pause", () => {
+      this.paused = true;
+    });
+    this.audio.addEventListener("timeupdate", () => this.#tick());
+    this.audio.addEventListener("durationchange", () => {
+      this.duration = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+    });
+    this.audio.addEventListener("ended", () => this.#ended());
+    this.audio.addEventListener("error", () => {
+      this.paused = true;
+      this.error = "Couldn't play that. Is the file still there?";
+    });
+  }
+
+  get path(): string | null {
+    return this.playing?.kind === "track" ? this.playing.path : null;
+  }
+
+  get mix(): MixDocument | null {
+    return this.playing?.kind === "mix" ? this.playing.mix : null;
+  }
+
+  get mixIndex(): number {
+    return this.mix ? mixTrackAt(this.mix, this.time) : -1;
+  }
+
+  isPlaying(path: string): boolean {
+    return this.path === path && !this.paused;
+  }
+
+  #tick(): void {
+    this.time = this.audio.currentTime;
+    if (this.mix) {
+      this.#positions = { ...this.#positions, [this.mix.id]: this.time };
+    }
+  }
+
+  #ended(): void {
+    if (this.playing?.kind === "track" && prefs.auto) {
+      this.step(1);
+    }
+  }
+
+  #start(): void {
+    this.audio.play()?.catch(() => {
+      this.paused = true;
+      this.error = "Couldn't play that. Is crate still running?";
+    });
+  }
+
+  #load(source: string, playing: Playing, at = 0): void {
+    this.playing = playing;
+    this.time = at;
+    this.duration = 0;
+    this.audio.src = source;
+    if (at) {
+      this.audio.currentTime = at;
+    }
+    this.#start();
+  }
+
+  playTrack(path: string, queue: string[]): void {
+    if (this.path === path) {
+      this.playing = { kind: "track", path, queue };
+      this.toggle();
+      return;
+    }
+    this.#load(snippetUrl(path, this.#clip()), { kind: "track", path, queue });
+  }
+
+  playMix(mix: MixDocument, at?: number): void {
+    if (!mix.file) {
+      return;
+    }
+    if (this.mix?.id === mix.id) {
+      this.seek(at ?? this.time);
+      this.#start();
+      return;
+    }
+    this.#load(mixFileUrl(mix.id, "mix.mp3"), { kind: "mix", mix }, at ?? this.#positions[mix.id] ?? 0);
+  }
+
+  toggle(): void {
+    if (!this.playing) {
+      return;
+    }
+    if (this.audio.paused) {
+      this.#start();
+      return;
+    }
+    this.audio.pause();
+  }
+
+  pause(): void {
+    this.audio.pause();
+  }
+
+  seek(seconds: number): void {
+    const limit = this.duration || Number.POSITIVE_INFINITY;
+    this.audio.currentTime = Math.max(0, Math.min(seconds, limit));
+    this.time = this.audio.currentTime;
+  }
+
+  seekShare(share: number): void {
+    if (this.duration) {
+      this.seek(share * this.duration);
+    }
+  }
+
+  step(offset: number): void {
+    const playing = this.playing;
+    if (playing?.kind === "mix") {
+      this.#jumpTrack(playing.mix, offset);
+      return;
+    }
+    if (playing?.kind === "track") {
+      const index = playing.queue.indexOf(playing.path);
+      const target = playing.queue[index + offset];
+      if (target) {
+        this.#load(snippetUrl(target, this.#clip()), { ...playing, path: target });
+        return;
+      }
+      this.audio.pause();
+    }
+  }
+
+  #jumpTrack(mix: MixDocument, offset: number): void {
+    const current = mixTrackAt(mix, this.time);
+    const into = this.time - (mix.tracks[current]?.start ?? 0);
+    const restart = offset < 0 && into > RESTART_AFTER;
+    const target = mix.tracks[Math.min(Math.max(current + (restart ? 0 : offset), 0), mix.tracks.length - 1)];
+    if (target) {
+      this.seek(target.start);
+      this.#start();
+    }
+  }
+
+  stop(): void {
+    this.audio.pause();
+    this.audio.removeAttribute("src");
+    this.playing = null;
+    this.time = 0;
+    this.duration = 0;
+  }
+}
