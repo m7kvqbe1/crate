@@ -40,6 +40,9 @@ WINDOW_BARS = 8
 HELD_BARS = 6
 BREAKDOWN_BARS = 4
 BREAK_BARS = 2
+PICKUP_DB = 1.5
+PICKUP_BARS = 4
+RIFF_DB = 6.0
 
 
 def bar_count(duration: float, grid: Grid) -> int:
@@ -61,13 +64,13 @@ def decibels(power: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(power, POWER_FLOOR))
 
 
-def beat_portion_power(signal: np.ndarray, rate: int, grid: Grid, bars: int, portion: tuple[float, float]) -> np.ndarray:
+def beat_portion_powers(signal: np.ndarray, rate: int, grid: Grid, bars: int, portion: tuple[float, float]) -> np.ndarray:
     beat = grid.bar_seconds / BEATS_PER_BAR
     starts = grid.bar_zero + np.arange(bars * BEATS_PER_BAR) * beat
     totals = np.concatenate([[0.0], np.cumsum(np.asarray(signal, dtype=np.float64) ** 2)])
     first, last = (np.clip(np.round((starts + share * beat) * rate).astype(np.int64), 0, len(signal)) for share in portion)
     power = (totals[last] - totals[first]) / np.maximum(last - first, 1)
-    return power.reshape(bars, BEATS_PER_BAR).mean(axis=1)
+    return power.reshape(bars, BEATS_PER_BAR)
 
 
 def band_levels(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> dict[str, np.ndarray]:
@@ -76,10 +79,12 @@ def band_levels(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> dict[st
     guard = int(round(ATTACK_GUARD * rate))
     filters = {name: butter(ORDER, cutoff, btype=kind, fs=rate, output="sos") for name, (kind, cutoff) in BANDS.items()}
     bassline = sosfilt(butter(ORDER, BASSLINE_BAND, btype="bandpass", fs=rate, output="sos"), mono)
+    off_beat = beat_portion_powers(bassline, rate, grid, bars, OFF_BEAT)
     return {name: decibels(bar_power(sosfilt(sos, mono), edges, guard)) for name, sos in filters.items()} | {
         "full": decibels(bar_power(mono, edges, guard)),
-        "bassline": decibels(beat_portion_power(bassline, rate, grid, bars, OFF_BEAT)),
-        "on_beat": decibels(beat_portion_power(bassline, rate, grid, bars, ON_BEAT)),
+        "bassline": decibels(off_beat.mean(axis=1)),
+        "typical_bassline": decibels(np.sort(off_beat, axis=1)[:, 1]),
+        "on_beat": decibels(beat_portion_powers(bassline, rate, grid, bars, ON_BEAT).mean(axis=1)),
     }
 
 
@@ -105,9 +110,25 @@ def main_levels(levels: dict[str, np.ndarray], heard: np.ndarray) -> dict[str, f
     return {name: float(np.percentile(levels[name][heard], MAIN_PERCENTILE)) for name in BANDS}
 
 
-def filled(levels: np.ndarray) -> np.ndarray:
+def neighbours(levels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     padded = np.concatenate([levels[:1], levels, levels[-1:]])
-    return np.maximum(levels, np.minimum(padded[:-2], padded[2:]))
+    return padded[:-2], padded[2:]
+
+
+def filled(levels: np.ndarray) -> np.ndarray:
+    return np.maximum(levels, np.minimum(*neighbours(levels)))
+
+
+def despiked(levels: np.ndarray, typical: np.ndarray) -> np.ndarray:
+    riff = typical > np.maximum(*neighbours(typical)) + RIFF_DB
+    return np.where(riff, levels, np.minimum(levels, np.maximum(*neighbours(levels))))
+
+
+def without_pickups(levels: np.ndarray, typical: np.ndarray, offset: int) -> np.ndarray:
+    bars = np.arange(len(levels))
+    ahead = np.array([np.median(typical[bar + 1 : bar + 1 + PICKUP_BARS]) if bar + 1 < len(typical) else -np.inf for bar in bars])
+    pickup = ((bars + 1 - offset) % PHRASE_BARS == 0) & (typical < ahead - PICKUP_DB)
+    return np.where(pickup, np.minimum(levels, np.concatenate([levels[:1], levels[:-1]])), levels)
 
 
 def held(mask: np.ndarray) -> np.ndarray:
@@ -168,9 +189,12 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
         return Structure(0, 0, 0, 0, 0, 0, (), (), (), (), (), ())
     heard = audible(arrays["full"])
     main = main_levels(arrays, heard)
+    offset = phrase_offset(arrays, main, heard)
     relative = {name: filled(arrays[name]) - main[name] for name in BANDS}
-    bassline = filled(arrays["bassline"]) - float(np.percentile(arrays["bassline"][heard], MAIN_PERCENTILE))
-    kick_gap = arrays["on_beat"] - arrays["bassline"]
+    typical = arrays["typical_bassline"]
+    steady = filled(without_pickups(despiked(arrays["bassline"], typical), typical, offset))
+    bassline = steady - float(np.percentile(arrays["bassline"][heard], MAIN_PERCENTILE))
+    kick_gap = filled(arrays["on_beat"]) - steady
     full = (relative["low"] >= FULL_DB) & ((bassline >= BASSLINE_DB) | (kick_gap <= KICK_GAP_DB))
     intro_end, outro_start = held_span(full)
     arrangement_start, arrangement_end = held_span(full & (relative["mid"] >= STRIP_DB) & (relative["high"] >= STRIP_DB))
@@ -180,7 +204,7 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
         arrangement_start=arrangement_start,
         arrangement_end=arrangement_end,
         outro_start=outro_start,
-        phrase_offset=phrase_offset(arrays, main, heard),
+        phrase_offset=offset,
         sections=sections(relative["low"], intro_end, outro_start),
         low=tuple(relative["low"].tolist()),
         mid=tuple(relative["mid"].tolist()),

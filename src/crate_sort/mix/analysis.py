@@ -13,7 +13,7 @@ from crate_sort.config import Config
 from crate_sort.mix import audio, structure, vocals
 from crate_sort.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 
-ANALYSIS_VERSION = 5
+ANALYSIS_VERSION = 6
 MIN_BARS = 32
 CHUNK = 500
 Analyser = Callable[[str], Analysis]

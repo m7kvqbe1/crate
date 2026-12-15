@@ -31,12 +31,14 @@ def levels(
     bassline: list[float] | None = None,
 ) -> dict[str, np.ndarray]:
     flat = [0.0] * len(low)
+    line = np.array(low if bassline is None else bassline) - 30.0
     return {
         "low": np.array(low) - 14.0,
         "mid": np.array(mid or flat) - 19.0,
         "high": np.array(high or flat) - 25.0,
         "full": np.array(full or [-10.0] * len(low)),
-        "bassline": np.array(low if bassline is None else bassline) - 30.0,
+        "bassline": line,
+        "typical_bassline": line,
         "on_beat": np.array(low) - 22.0,
     }
 
@@ -125,6 +127,83 @@ def test_finds_where_the_bassline_enters_however_loud_the_kick(bass_level: float
     assert all(found.bass(bar) for bar in (*range(17, 32), *range(41, 47)))
 
 
+def groove(
+    silent: tuple[int, ...] = (), fills: tuple[int, ...] = (), hits: tuple[float, ...] = (3.5,), resting_until: int = 0
+) -> Structure:
+    rate, bpm, bars, lead = SAMPLE_RATE, 124.0, 64, 0.5
+    period = 60.0 / bpm
+    total = int(round((lead + bars * 4 * period + 1.0) * rate))
+    beats = np.arange(bars * 4)
+    times = lead + beats * period
+    extra = [lead + (4 * bar + hit) * period for bar in fills for hit in hits]
+    kicks = np.concatenate([times[~np.isin(beats // 4, silent)], np.asarray(extra, dtype=np.float64)])
+    bassline = (beats // 4 >= 16) & (beats // 4 < 48) & ((beats // 4 % 2 == 0) | (beats // 4 >= resting_until))
+    signal = (
+        0.9 * synth.hits(kicks, synth.kick(rate), total, rate)
+        + 0.35 * synth.hits(times[bassline] + period / 2, synth.bass(rate), total, rate)
+        + synth.hits(times + period / 2, synth.hat(rate, 0), total, rate)
+    )
+    scaled = signal * (0.8 / float(np.max(np.abs(signal))))
+    return structure.measure(np.stack([scaled, scaled]).astype(np.float32), rate, Grid(bpm, lead, True, 0, 1), np.zeros(bars))
+
+
+@pytest.mark.parametrize(
+    ("silent", "fills", "hits"),
+    [
+        ((), (), (3.5,)),
+        ((7,), (), (3.5,)),
+        ((15,), (), (3.5,)),
+        ((), (15,), (3.5,)),
+        ((), (3, 7, 11, 15), (3.5,)),
+        ((), (15,), (2.5, 3.5)),
+        ((), (7,), (2.5, 3.5)),
+    ],
+    ids=[
+        "steady kick",
+        "a kickless bar mid-intro",
+        "a kickless bar before the drop",
+        "a fill before the drop",
+        "a fill every four bars",
+        "a two-hit fill before the drop",
+        "a two-hit fill mid-intro",
+    ],
+)
+def test_the_bassline_starts_on_the_drop_through_kick_drops_and_fills(
+    silent: tuple[int, ...], fills: tuple[int, ...], hits: tuple[float, ...]
+) -> None:
+    found = groove(silent, fills, hits)
+    assert found.intro_end == 16
+    assert not any(found.bass(bar) for bar in range(16))
+
+
+@pytest.mark.parametrize(
+    ("levels", "typical", "expected"),
+    [
+        ([0, 0, 6, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]),
+        ([0, 6, 0, 6, 0, 6, 0], [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]),
+        ([0, 4, 0, 4, 0, 4, 0], [0, 2, 0, 2, 0, 2, 0], [0, 0, 0, 0, 0, 0, 0]),
+        ([0, 6, 0, 6, 0, 6, 0], [0, 9, 0, 9, 0, 9, 0], [0, 6, 0, 6, 0, 6, 0]),
+    ],
+    ids=["a lone kick fill", "a ghost kick every other bar", "an accent on a steady bassline", "a riff that rests every other bar"],
+)
+def test_flattens_loud_bars_unless_most_of_their_off_beats_rise_too(
+    levels: list[float], typical: list[float], expected: list[float]
+) -> None:
+    assert structure.despiked(np.array(levels, dtype=np.float64), np.array(typical, dtype=np.float64)).tolist() == expected
+
+
+def test_ghost_kicks_every_other_bar_do_not_hold_the_bassline_past_its_end() -> None:
+    found = groove(fills=(49, 51, 53, 55, 57, 59, 61))
+    assert found.outro_start == 48
+    assert not any(found.bass(bar) for bar in range(48, 64))
+
+
+def test_a_riff_that_rests_every_other_bar_is_one_bassline() -> None:
+    found = groove(resting_until=32)
+    assert found.intro_end == 16
+    assert all(found.bass(bar) for bar in range(16, 47))
+
+
 def test_a_loud_kick_alone_reads_as_full_low_end_but_not_as_a_bassline() -> None:
     _, found = made(64, 16, 16, ((32, 40),), 0.5, 0.35)
     assert min(found.low[2:14]) > -3.0
@@ -137,7 +216,7 @@ def test_measures_absolute_band_levels_per_bar() -> None:
     track, _ = made(64, 16, 16, ((32, 40),), 0.5)
     measured = structure.band_levels(track.audio, track.rate, grid_for(track), 64)
     groove = np.mean(measured["low"][16:32])
-    assert set(measured) == {"low", "mid", "high", "full", "bassline", "on_beat"}
+    assert set(measured) == {"low", "mid", "high", "full", "bassline", "typical_bassline", "on_beat"}
     assert {len(values) for values in measured.values()} == {64}
     assert -7.0 < np.mean(measured["low"][:16]) - groove < -4.0
     assert np.max(measured["low"][32:40]) - groove < -20.0
