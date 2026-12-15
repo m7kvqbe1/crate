@@ -3,6 +3,7 @@ mod boot;
 mod launch;
 mod server;
 mod shell;
+mod signals;
 mod window;
 
 use std::env;
@@ -65,6 +66,9 @@ pub fn run() {
 
 fn open(app: &App, log: &Arc<AppLog>) {
     log.write("shell", &format!("Crate Sort {} is starting", app.package_info().version));
+    if let Err(error) = signals::quit_on_signals(app.handle().clone(), Arc::clone(log)) {
+        log.write("shell", &format!("Couldn't listen for SIGTERM and SIGINT: {error}"));
+    }
     if let Err(error) = start(app, log) {
         log.write("shell", &format!("Couldn't open the Crate Sort window: {error}"));
         app.handle().exit(1);
