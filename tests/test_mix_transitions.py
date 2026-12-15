@@ -382,6 +382,12 @@ def test_blends_into_a_track_that_opens_with_bass(seed: int) -> None:
     assert (found.kind, found.exit_bar) == ("blend", 72)
 
 
+@pytest.mark.parametrize("seed", range(8))
+def test_blends_long_over_bs_intro(seed: int) -> None:
+    found = planned(deck(structure()), deck(structure(intro=16)), seed=seed)
+    assert (found.kind, found.entry_bar + found.swap_bar) == ("long_blend", 16)
+
+
 @pytest.mark.parametrize(
     ("kind", "entry", "intro", "busy"), [("blend", 8, 16, 0.0), ("long_blend", 0, 16, 0.0), ("blend", 0, 0, 0.8), ("long_blend", 0, 0, 1.6)]
 )
@@ -495,6 +501,12 @@ def test_a_deck_carries_the_bass_for_its_slot_less_half_of_each_planned_overlap(
 def test_a_long_blend_needs_bs_bass_from_the_swap_but_not_as_after_it(a_breaks: Ranges, b_breaks: Ranges, allowed: bool) -> None:
     a, b = deck(structure(192, breaks=a_breaks)), deck(structure(intro=16, breaks=b_breaks))
     assert transitions.allowed(Candidate("long_blend", 48, 0, 32, 16), pair(a, b)) == allowed
+
+
+@pytest.mark.parametrize(("family", "cost"), [("House", -0.5), ("Techno", -0.5), ("Electro & Breaks", 0.5)])
+def test_long_blends_are_preferred_for_house_and_techno(family: str, cost: float) -> None:
+    a, b = deck(structure(192), family=family), deck(structure(intro=16), family=family)
+    assert transitions.costs(Candidate("long_blend", 48, 0, 32, 16), pair(a, b))["kind"] == cost
 
 
 @pytest.mark.parametrize(("entry", "missing"), [(0, 16), (8, 8), (16, 0)])
