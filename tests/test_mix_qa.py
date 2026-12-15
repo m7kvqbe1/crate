@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import numpy as np
@@ -244,6 +245,22 @@ def test_detects_the_loudness_bump_of_two_full_decks() -> None:
     assert result.double_bass_beats > 50
     assert result.verdict == "poor"
     assert any(note.startswith("level rises") for note in result.notes)
+
+
+def bass_swap() -> Window:
+    return window(Setup())
+
+
+HEARD: dict[str, tuple[Callable[[], Window], int, int]] = {
+    "bass swap": (bass_swap, 11, 15),
+    "both decks full": (summed, 16, 16),
+    "cut": (partial(cut, 0.0), 0, 0),
+}
+
+
+@pytest.mark.parametrize(("built", "fewest", "most"), HEARD.values(), ids=HEARD.keys())
+def test_counts_the_bars_both_decks_are_heard(built: Callable[[], Window], fewest: int, most: int) -> None:
+    assert fewest <= qa.check(built()).heard_bars <= most
 
 
 def noise(seed: int) -> np.ndarray:
