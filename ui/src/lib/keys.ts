@@ -17,6 +17,7 @@ const PASSES_INPUTS = new Set([
 ]);
 const FUNCTION_KEY = /^F\d{1,2}$/;
 const TYPED = "input:not([type=radio]):not([type=checkbox]), textarea, select";
+const TOGGLE = "input[type=radio], input[type=checkbox]";
 const NAMED = /^[A-Z][A-Za-z0-9]+$/;
 
 export function combo(
@@ -42,6 +43,13 @@ export function passesInputs(name: string): boolean {
   return PASSES_INPUTS.has(name) || FUNCTION_KEY.test(name);
 }
 
+function reaches(name: string, target: EventTarget | null): boolean {
+  if (typingIn(target)) {
+    return passesInputs(name);
+  }
+  return !(name === " " && target instanceof HTMLElement && target.matches(TOGGLE));
+}
+
 export class KeyStack {
   readonly #layers: Layer[] = [];
   #next = 0;
@@ -62,7 +70,7 @@ export class KeyStack {
       return false;
     }
     const name = combo(event);
-    if (typingIn(event.target) && !passesInputs(name)) {
+    if (!reaches(name, event.target)) {
       return false;
     }
     const ordered = [...this.#layers].sort((a, b) => b.priority - a.priority || b.id - a.id);

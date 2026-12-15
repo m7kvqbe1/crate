@@ -98,6 +98,21 @@ group("KeyStack", () => {
     expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
   });
 
+  it.each([
+    ["checkbox", " ", false],
+    ["radio", " ", false],
+    ["checkbox", "n", true],
+    ["radio", "ArrowDown", true],
+  ])("on an input of type %s, %j reaches the app: %s", (type, key, reaches) => {
+    const stack = new KeyStack();
+    const handler = vi.fn();
+    stack.push(() => ({ [key]: handler }), PRIORITY.app);
+    const input = document.createElement("input");
+    input.type = type;
+    stack.handle(press(key, {}, input));
+    expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
+  });
+
   it("prevents the browser default only when it handles the key", () => {
     const stack = new KeyStack();
     stack.push(() => ({ n: vi.fn() }), PRIORITY.view);
