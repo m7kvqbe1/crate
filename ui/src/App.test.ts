@@ -852,6 +852,32 @@ group("mixes", () => {
     expect(sunday).toHaveAttribute("aria-selected", "true");
   });
 
+  it("keeps a mix's outcome on show until the Mixes tab is opened", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const answers = [idleJob({ state: "running", stage: "rendering" })];
+    server.use(
+      http.get("/api/mixes/job", () =>
+        HttpResponse.json(
+          answers.shift() ?? idleJob({ state: "failed", stage: "rendering", error: "disk full" }),
+        ),
+      ),
+    );
+    const user = await renderApp();
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("status")).toHaveTextContent("The mix failed: see Mixes");
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(screen.getByRole("status")).toHaveTextContent("The mix failed: see Mixes");
+    await user.keyboard("{Alt>}m{/Alt}");
+    const make = await within(mixList()).findByRole("option", { name: /Make a mix/ });
+    expect(make).toHaveTextContent("failed");
+    expect(make).toHaveAttribute("title", "The last mix failed while rendering: disk full");
+    expect(screen.getByRole("status")).toHaveTextContent("The mix failed: see Mixes");
+    await vi.advanceTimersByTimeAsync(6000);
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  });
+
   it("keeps the form open when another mix is still being made", async () => {
     const busy = idleJob({ state: "running", stage: "rendering", share: 0.5 });
     const user = await openMixes();

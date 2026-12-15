@@ -99,6 +99,7 @@ export class Store {
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
+  #keepUntil: Tab | null = null;
 
   get tracks(): Record<string, Track> {
     return this.library?.tracks ?? {};
@@ -180,9 +181,13 @@ export class Store {
     }
   }
 
-  flash(text: string, tone: Tone = "ok"): void {
+  flash(text: string, tone: Tone = "ok", until: Tab | null = null): void {
     clearTimeout(this.#messageTimer);
     this.message = { text, tone };
+    this.#keepUntil = until === this.tab ? null : until;
+    if (this.#keepUntil) {
+      return;
+    }
     this.#messageTimer = setTimeout(() => {
       this.message = null;
     }, 6000);
@@ -196,6 +201,9 @@ export class Store {
     this.filter = "";
     this.cursor = 0;
     this.marked.clear();
+    if (this.message && this.#keepUntil === tab) {
+      this.flash(this.message.text, this.message.tone);
+    }
   }
 
   open(id: string): void {

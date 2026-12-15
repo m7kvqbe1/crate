@@ -2,9 +2,9 @@
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
   import { groupBy, monthOf } from "../lib/format";
-  import { mixes, NEW_MIX } from "../lib/mixes.svelte";
+  import { jobLine, mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
-  import type { MixSummary, Verdict } from "../lib/types";
+  import type { JobState, MixJob, MixSummary, Verdict } from "../lib/types";
 
   type Props = { visible: MixSummary[] };
 
@@ -13,12 +13,17 @@
     fair: { glyph: "~", colour: "yellow" },
     poor: { glyph: "!", colour: "lred" },
   };
+  const JOB_MARKS: Partial<Record<JobState, (job: MixJob) => string>> = {
+    running: (job) => `${Math.round(job.share * 100)}%`,
+    failed: () => "failed",
+  };
 
   const { visible }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
   const focused = $derived(store.pane === "lists");
   const groups = $derived(groupBy(visible, (mix) => monthOf(mix.created)));
-  const share = $derived(mixes.job.state === "running" ? `${Math.round(mixes.job.share * 100)}%` : "");
+  const progress = $derived(JOB_MARKS[mixes.job.state]?.(mixes.job) ?? "");
+  const failed = $derived(mixes.job.state === "failed");
 
   function choose(id: string): void {
     store.pane = "lists";
@@ -61,11 +66,12 @@
       aria-selected={mixes.current === NEW_MIX}
       tabindex="-1"
       data-id={NEW_MIX}
+      title={failed ? jobLine(mixes.job, "") : undefined}
       onclick={() => choose(NEW_MIX)}
     >
       <span class="name">+ Make a mix</span>
       <span class="leader"></span>
-      <span class="count">{share}</span>
+      <span class="count" class:failed>{progress}</span>
     </div>
     {#each groups as [month, items] (month)}
       <div class="folder" role="presentation">■ {month}</div>
@@ -170,6 +176,10 @@
 
   .count {
     color: var(--white);
+  }
+
+  .count.failed {
+    color: var(--yellow);
   }
 
   .badge {
