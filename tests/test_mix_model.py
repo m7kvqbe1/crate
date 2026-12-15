@@ -8,7 +8,7 @@ import synth
 from scipy.io import wavfile
 
 from crate_sort.mix import audio
-from crate_sort.mix.model import Analysis, Grid, MixOptions, Section, Structure, decode, encode
+from crate_sort.mix.model import Analysis, Grid, Lane, MixOptions, Point, Section, Structure, Transition, decode, encode
 
 
 def analysis() -> Analysis:
@@ -29,15 +29,30 @@ def analysis() -> Analysis:
     return Analysis("/music/a.flac", 30.0, Grid(124.0, 0.25, True, 6.5, 0.8), structure, -11.2, 0.3)
 
 
+TRANSITION = Transition(
+    kind="blend",
+    exit_bar=96,
+    entry_bar=8,
+    overlap_bars=16,
+    gap_bars=0,
+    swap_bar=8,
+    outgoing=(Lane("fader", (Point(32, 1.0), Point(64, 0.0, "cosine"))),),
+    incoming=(Lane("low", (Point(0, -80.0), Point(31.9, -80.0), Point(32, 0.0))),),
+    reasons=("B's bass enters on the swap",),
+    cost=1.5,
+)
+
+
 @pytest.mark.parametrize(
     ("kind", "value"),
     [
         (Analysis, analysis()),
         (Analysis, replace(analysis(), grid=Grid(124.0, 0.25, True, 6.5, 0.8, ((10.0, 0.004), (70.0, -0.006)), (0, 1, 3)))),
+        (Transition, TRANSITION),
         (MixOptions, MixOptions(family="Techno", minutes=30)),
     ],
 )
-def test_round_trips_through_json(kind: type[Analysis | MixOptions], value: Analysis | MixOptions) -> None:
+def test_round_trips_through_json(kind: type[Analysis | Transition | MixOptions], value: Analysis | Transition | MixOptions) -> None:
     assert decode(kind, json.loads(json.dumps(encode(value)))) == value
 
 

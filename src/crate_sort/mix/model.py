@@ -12,16 +12,29 @@ KICK_BLOCK_BEATS = 4 * BEATS_PER_BAR
 PHRASE_BARS = 8
 KILL_DB = -80.0
 FULL_DB = -3.0
+KICK_DB = -10.0
 BREAKDOWN_DB = -6.0
 CLEAR_DOWNBEAT = 0.5
+VOCAL_RISK = 0.5
 OPEN_HIGHPASS = 20.0
 OPEN_LOWPASS = 20000.0
 
+Kind = Literal["blend", "long_blend", "drop_swap", "filter", "drum_blend", "echo_out", "cut"]
 Control = Literal["fader", "trim", "low", "mid", "high", "highpass", "lowpass", "echo", "vocal"]
 Curve = Literal["linear", "sine", "cosine", "log"]
 Phase = Literal["warm-up", "build", "peak", "release"]
 Arc = Literal["journey", "rise", "peak", "warm-up", "closing", "flat"]
 SectionKind = Literal["breakdown", "break", "bass_drop"]
+
+KIND_LABELS: dict[str, str] = {
+    "blend": "bass swap",
+    "long_blend": "long EQ blend",
+    "drop_swap": "drop swap",
+    "filter": "filter handover",
+    "drum_blend": "drum blend",
+    "echo_out": "echo out",
+    "cut": "cut",
+}
 
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 
@@ -136,6 +149,19 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class Deck:
+    choice: Choice
+    analysis: Analysis
+    tempo: float
+    shift: int
+    gain_db: float
+
+    @property
+    def stretch(self) -> float:
+        return self.tempo / self.analysis.grid.bpm
+
+
+@dataclass(frozen=True)
 class Point:
     beat: float
     value: float
@@ -146,6 +172,61 @@ class Point:
 class Lane:
     control: Control
     points: tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class Transition:
+    kind: Kind
+    exit_bar: int
+    entry_bar: int
+    overlap_bars: int
+    gap_bars: int
+    swap_bar: int
+    outgoing: tuple[Lane, ...]
+    incoming: tuple[Lane, ...]
+    reasons: tuple[str, ...]
+    cost: float
+
+    @property
+    def origin_bar(self) -> int:
+        return self.exit_bar - self.overlap_bars
+
+    @property
+    def label(self) -> str:
+        return KIND_LABELS[self.kind]
+
+
+@dataclass(frozen=True)
+class Placement:
+    deck: Deck
+    first_bar: int
+    last_bar: int
+    start_beat: int
+    lanes: tuple[Lane, ...]
+
+    @property
+    def beats(self) -> int:
+        return (self.last_bar - self.first_bar) * BEATS_PER_BAR
+
+    @property
+    def end_beat(self) -> int:
+        return self.start_beat + self.beats
+
+
+@dataclass(frozen=True)
+class Timeline:
+    placements: tuple[Placement, ...]
+    transitions: tuple[Transition, ...]
+    origins: tuple[int, ...]
+    beat_seconds: tuple[float, ...]
+
+    @property
+    def clock(self) -> np.ndarray:
+        return np.concatenate([[0.0], np.cumsum(np.asarray(self.beat_seconds, dtype=np.float64))])
+
+    @property
+    def seconds(self) -> float:
+        return float(np.sum(self.beat_seconds))
 
 
 @dataclass(frozen=True)
