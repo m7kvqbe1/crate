@@ -403,9 +403,9 @@ def test_verdict_table(
     [
         (None, "good", ()),
         (-0.2, "good", ()),
-        (0.1, "good", ()),
-        (0.15, "fair", ("keys clash while both play (fit drops 0.15)",)),
-        (0.35, "poor", ("keys clash while both play (fit drops 0.35)",)),
+        (0.05, "good", ()),
+        (0.08, "fair", ("keys clash while both play (fit drops 0.08)",)),
+        (0.15, "poor", ("keys clash while both play (fit drops 0.15)",)),
     ],
 )
 def test_verdict_follows_the_key_clash(clash: float | None, verdict: str, notes: tuple[str, ...]) -> None:
