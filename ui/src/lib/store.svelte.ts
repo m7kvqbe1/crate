@@ -421,7 +421,11 @@ export class Store {
     }
     try {
       this.settings = await api.saveSettings({ clip });
-      this.flash(clip === "full" ? "Tracks now play in full" : `Clips now play for ${clip} seconds`);
+      this.flash(
+        clip === "full"
+          ? "Tracks play in full from the next one"
+          : `Clips play for ${clip} seconds from the next track`,
+      );
     } catch (error) {
       this.flash(failure(error, "Couldn't save the clip length"), "error");
     }

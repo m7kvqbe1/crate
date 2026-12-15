@@ -1385,6 +1385,25 @@ group("setup", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("explains clip lengths and keeps the loaded clip until the next track", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(dialog).toHaveTextContent(
+      "Clips start about a third of the way in. Full tracks play from the start.",
+    );
+    await user.click(within(dialog).getByRole("radio", { name: /Full track/ }));
+    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Tracks play in full from the next one"),
+    );
+    expect(deck()).toHaveTextContent("30 second clips");
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/length=full$/);
+    expect(deck()).toHaveTextContent("full tracks");
+  });
+
   it("changes nothing when cancelled", async () => {
     const posted = capture<{ clip: string }>("post", "/api/settings", (body) => body);
     const user = await renderApp();

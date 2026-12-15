@@ -44,6 +44,7 @@
       />
     {/each}
   </div>
+  <div class="opts hint">Clips start about a third of the way in. Full tracks play from the start.</div>
   <div class="label">Options</div>
   <div class="opts">
     {#each FLAGS as [key, label] (key)}

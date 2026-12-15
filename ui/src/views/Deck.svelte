@@ -19,6 +19,7 @@
   const track = $derived(player.path ? store.tracks[player.path] : undefined);
   const mixTrack = $derived(player.mix ? player.mix.tracks[player.mixIndex] : undefined);
   const share = $derived(player.duration ? Math.min(1, player.time / player.duration) : 0);
+  const length = $derived(player.mix ? "whole mix" : CLIPS[String(player.clip ?? store.settings.clip)]);
   const progress = $state<{ value: HTMLElement | null }>({ value: null });
   const cells = $state({ count: 60 });
 
@@ -90,9 +91,7 @@
           {#if player.playing}
             <b>{clock(player.time)}</b> of {clock(player.duration)} ·
           {/if}
-          {player.mix ? "whole mix" : CLIPS[String(store.settings.clip)]}{prefs.auto && !player.mix
-            ? " · auto-advance"
-            : ""}
+          {length}{prefs.auto && !player.mix ? " · auto-advance" : ""}
         {/if}
       </div>
     </div>

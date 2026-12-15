@@ -2,7 +2,8 @@ import { mixFileUrl, snippetUrl } from "./api";
 import { prefs } from "./prefs.svelte";
 import type { ClipLength, MixDocument } from "./types";
 
-export type Playing = { kind: "track"; path: string; queue: string[] } | { kind: "mix"; mix: MixDocument };
+export type Playing =
+  { kind: "track"; path: string; queue: string[]; clip: ClipLength } | { kind: "mix"; mix: MixDocument };
 
 const RESTART_AFTER = 3;
 
@@ -18,10 +19,10 @@ export class Player {
   duration = $state(0);
   error = $state<string | null>(null);
   #positions = $state.raw<Readonly<Record<string, number>>>({});
-  #clip: () => ClipLength;
+  #setting: () => ClipLength;
 
   constructor(clip: () => ClipLength, audio: HTMLAudioElement = new Audio()) {
-    this.#clip = clip;
+    this.#setting = clip;
     this.audio = audio;
     this.audio.preload = "auto";
     this.audio.addEventListener("play", () => {
@@ -48,6 +49,10 @@ export class Player {
 
   get mix(): MixDocument | null {
     return this.playing?.kind === "mix" ? this.playing.mix : null;
+  }
+
+  get clip(): ClipLength | null {
+    return this.playing?.kind === "track" ? this.playing.clip : null;
   }
 
   get mixIndex(): number {
@@ -77,7 +82,7 @@ export class Player {
 
   #source(playing: Playing): string {
     return playing.kind === "track"
-      ? snippetUrl(playing.path, this.#clip())
+      ? snippetUrl(playing.path, playing.clip)
       : mixFileUrl(playing.mix.id, "mix.mp3");
   }
 
@@ -109,12 +114,13 @@ export class Player {
   }
 
   playTrack(path: string, queue: string[]): void {
-    if (this.path === path) {
-      this.playing = { kind: "track", path, queue };
+    const playing = this.playing;
+    if (playing?.kind === "track" && playing.path === path) {
+      this.playing = { ...playing, queue };
       this.toggle();
       return;
     }
-    this.#load({ kind: "track", path, queue });
+    this.#load({ kind: "track", path, queue, clip: this.#setting() });
   }
 
   playMix(mix: MixDocument, at?: number): void {
@@ -166,7 +172,7 @@ export class Player {
       const index = playing.queue.indexOf(playing.path);
       const target = playing.queue[index + offset];
       if (target) {
-        this.#load({ ...playing, path: target });
+        this.#load({ ...playing, path: target, clip: this.#setting() });
         return;
       }
       if (offset < 0) {
