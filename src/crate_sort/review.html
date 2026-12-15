@@ -777,12 +777,12 @@ async function saveRuns(message) {
   const runs = state.runs.map(({ id, name, tracks }) => ({ id, name, tracks }));
   const deleted = [...state.deletedRuns];
   const body = JSON.stringify({ runs, deleted });
-  const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-  if (!response.ok) {
-    $("status").textContent = "Couldn't save runs";
+  const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
+  const result = response?.ok ? await response.json().catch(() => null) : null;
+  if (!result) {
+    $("status").textContent = "Couldn't save runs: is the review server running?";
     return;
   }
-  const result = await response.json();
   deleted.forEach((id) => state.deletedRuns.delete(id));
   const known = new Set(state.runs.map((run) => run.id));
   state.runs = result.runs.map((run) => describeRun({ ...run, folder: "Runs" }));
@@ -1042,11 +1042,12 @@ document.addEventListener("keydown", (event) => {
 $("save").addEventListener("click", async () => {
   $("save").disabled = true;
   $("status").textContent = "Saving…";
-  const response = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vibes: state.vibes }) });
-  const result = await response.json();
-  state.dirty = !response.ok;
-  $("save").disabled = response.ok;
-  $("status").textContent = response.ok ? `Saved ${result.saved} playlists` : "Save failed";
+  const body = JSON.stringify({ vibes: state.vibes });
+  const response = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
+  const result = response?.ok ? await response.json().catch(() => null) : null;
+  state.dirty = !result;
+  $("save").disabled = Boolean(result);
+  $("status").textContent = result ? `Saved ${result.saved} playlists` : "Save failed: is the review server running?";
 });
 
 window.addEventListener("beforeunload", (event) => {
