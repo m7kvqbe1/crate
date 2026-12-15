@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import { run } from "../lib/actions";
@@ -6,7 +7,13 @@
   import { elapsed, stepLine, STEPS, updater } from "../lib/pipeline.svelte";
   import type { PipelineStep, StepName, StepState } from "../lib/types";
 
-  type Props = { choosable: boolean; start: string; ready?: boolean; onstart?: () => void };
+  type Props = {
+    choosable: boolean;
+    start: string;
+    ready?: boolean;
+    onstart?: () => void;
+    children?: Snippet;
+  };
 
   const BAR = 24;
   const GLYPHS: Record<StepState, { glyph: string; colour: string }> = {
@@ -18,7 +25,7 @@
     stopped: { glyph: "■", colour: "yellow" },
   };
 
-  const { choosable, start, ready = true, onstart = () => run("update") }: Props = $props();
+  const { choosable, start, ready = true, onstart = () => run("update"), children }: Props = $props();
   const clockNow = $state({ value: Date.now() });
   const log = $state<{ element: HTMLElement | null }>({ element: null });
   const running = $derived(updater.running);
@@ -87,6 +94,7 @@
   <Button label={start} primary disabled={running || !ready || !updater.steps.length} onclick={onstart} />
   <Button label=" Stop " disabled={!running} onclick={() => run("stop")} />
 </div>
+{@render children?.()}
 {#if updater.problem}
   <p class="problem" role="alert">{updater.problem}</p>
 {/if}
@@ -179,6 +187,7 @@
   .log {
     flex: 1;
     min-height: 0;
+    max-height: var(--log-height, none);
     overflow-y: auto;
     color: var(--grey);
     background: var(--black);

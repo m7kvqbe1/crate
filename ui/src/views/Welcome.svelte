@@ -36,7 +36,7 @@
     keys.push(
       () => ({
         b: () => {
-          if (hasMusic && modelsReady && !updater.running) {
+          if (hasMusic && modelsReady && !built && !updater.running) {
             build();
           }
         },
@@ -67,21 +67,24 @@
           <UpdatePanel
             choosable={false}
             start="&Build my crates"
-            ready={hasMusic && modelsReady}
+            ready={hasMusic && modelsReady && !built}
             onstart={build}
-          />
+          >
+            {#if built}
+              <p class="done" role="status">Your crates are ready.</p>
+              <div class="buttons">
+                <Button label="&Open my crates" primary onclick={finish} />
+              </div>
+            {/if}
+          </UpdatePanel>
         </div>
-        {#if built}
-          <p class="done" role="status">Your crates are ready.</p>
-          <div class="buttons">
-            <Button label="&Open my crates" primary onclick={finish} />
-          </div>
-        {/if}
       </section>
     </div>
-    <div class="skip">
-      <button type="button" class="link" onclick={finish}>Skip setup for now</button>
-    </div>
+    {#if !built}
+      <div class="skip">
+        <button type="button" class="link" onclick={finish}>Skip setup for now</button>
+      </div>
+    {/if}
   </Window>
 </div>
 
@@ -128,16 +131,16 @@
 
   .panel {
     padding-left: 2ch;
+    --log-height: calc(var(--row) * 12);
   }
 
   .done {
     color: var(--lgreen);
     margin: 0;
-    padding-left: 2ch;
   }
 
   .buttons {
-    padding: 8px 0 0 2ch;
+    padding: 8px 0 16px;
   }
 
   .skip {
