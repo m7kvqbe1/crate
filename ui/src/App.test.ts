@@ -988,6 +988,35 @@ group("mixes", () => {
     );
   });
 
+  it("holds off making another mix until the one being made is done", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
+      idleJob({ state: "running", stage: "planning" }),
+    );
+    const job = { now: idleJob({ state: "running", stage: "rendering", share: 0.5 }) };
+    const user = await openMixes();
+    server.use(http.get("/api/mixes/job", () => HttpResponse.json(job.now)));
+    await user.keyboard("{F5}{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    const make = within(dialog).getByRole("button", { name: "Make the mix" });
+    expect(make).toBeDisabled();
+    expect(
+      within(dialog).getByText(
+        "Making House journey · Rendering · 50%. You can make the next one once it's done.",
+      ),
+    ).toHaveAttribute("role", "status");
+    await user.keyboard("{Enter}");
+    job.now = idleJob({ state: "failed", stage: "rendering", error: "disk full" });
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(make).toBeEnabled();
+    });
+    expect(within(dialog).queryByText(/next one once it's done/)).not.toBeInTheDocument();
+    expect(started).toHaveLength(1);
+  });
+
   it("scrubs through the mix by dragging along the timeline", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

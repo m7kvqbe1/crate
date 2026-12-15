@@ -5,7 +5,7 @@
   import Dialog from "../components/Dialog.svelte";
   import { trackLabel } from "../lib/format";
   import type { KeyMap } from "../lib/keys";
-  import { ARCS, clampMinutes, defaultName, FAMILIES, mixes, MINUTES } from "../lib/mixes.svelte";
+  import { ARCS, clampMinutes, defaultName, FAMILIES, jobLine, mixes, MINUTES } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
 
   type Props = { onclose: () => void };
@@ -25,6 +25,7 @@
       .slice(0, 8);
   });
   const start = $derived(form.start ? store.tracks[form.start] : undefined);
+  const running = $derived(mixes.job.state === "running");
 
   function nudgeMinutes(offset: number): void {
     form.minutes = clampMinutes(form.minutes + offset);
@@ -58,6 +59,9 @@
   }
 
   async function make(): Promise<void> {
+    if (running) {
+      return;
+    }
     if (await mixes.makeFromForm()) {
       onclose();
     }
@@ -192,8 +196,13 @@
   {#if mixes.problem}
     <div class="error" role="alert">{mixes.problem}</div>
   {/if}
+  {#if running}
+    <div class="busy" role="status">
+      {jobLine(mixes.job, mixes.making || "a mix")}. You can make the next one once it's done.
+    </div>
+  {/if}
   {#snippet buttons()}
-    <Button label=" Make the mix " primary onclick={() => void make()} />
+    <Button label=" Make the mix " primary disabled={running} onclick={() => void make()} />
     <Button label=" Cancel " onclick={onclose} />
   {/snippet}
 </Dialog>
@@ -294,5 +303,9 @@
     color: var(--dgrey);
     padding: 0 0 8px;
     text-align: right;
+  }
+
+  .busy {
+    padding-top: 8px;
   }
 </style>
