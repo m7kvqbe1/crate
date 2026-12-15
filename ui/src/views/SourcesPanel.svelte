@@ -34,10 +34,12 @@
     document.getElementById("discogs-token")?.focus();
   }
 
-  function cancelToken(): void {
+  async function cancelToken(): Promise<void> {
     token.value = "";
     token.editing = false;
     sources.tokenNote = null;
+    await tick();
+    document.getElementById("discogs-change")?.focus();
   }
 
   function panelKeys(): KeyMap {
@@ -67,7 +69,9 @@
         <li>
           <span class="path" title={root.path}>{shortPath(root.path, width)}</span>
           <span class="leader"></span>
-          {#if root.exists}
+          {#if root.exists && !status.library.tracks}
+            <span class="fresh">not scanned yet</span>
+          {:else if root.exists}
             <span class="count">{count.format(root.tracks)}</span>
           {:else}
             <span class="missing">missing</span>
@@ -105,7 +109,9 @@
     {#if status.discogs.configured && !token.editing}
       <p class="row">
         <span>Token {status.discogs.masked}</span>
-        <button type="button" class="link" onclick={() => void changeToken()}>Change</button>
+        <button id="discogs-change" type="button" class="link" onclick={() => void changeToken()}>
+          Change
+        </button>
       </p>
     {:else}
       <p class="hint">
@@ -125,7 +131,7 @@
         />
         <button type="submit" class="btn" disabled={!token.value.trim()}>Save</button>
         {#if status.discogs.configured}
-          <button type="button" class="btn" onclick={cancelToken}>Cancel</button>
+          <button type="button" class="btn" onclick={() => void cancelToken()}>Cancel</button>
         {/if}
       </form>
     {/if}
@@ -205,6 +211,10 @@
 
   .missing {
     color: var(--yellow);
+  }
+
+  .fresh {
+    color: var(--cyan);
   }
 
   .remove {

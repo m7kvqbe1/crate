@@ -65,6 +65,7 @@ function startProblem(error: unknown): string {
 export class Updater {
   status = $state.raw<PipelineStatus>(IDLE);
   facts = $state.raw<LibraryStatus | null>(null);
+  factsUnreadable = $state(false);
   chosen = $state<Record<StepName, boolean>>({
     scan: true,
     discogs: true,
@@ -103,8 +104,9 @@ export class Updater {
   async refreshFacts(): Promise<void> {
     try {
       this.facts = await api.status();
+      this.factsUnreadable = false;
     } catch {
-      return;
+      this.factsUnreadable = this.facts === null;
     }
   }
 

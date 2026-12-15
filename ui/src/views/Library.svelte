@@ -54,12 +54,16 @@
           <dd>{facts.last_export ? dated(facts.last_export) : "Not written yet"}</dd>
         </dl>
       {:else}
-        <p class="hint">Reading the library…</p>
+        <p class="hint" class:problem={updater.factsUnreadable}>
+          {updater.factsUnreadable
+            ? "Couldn't read the library's numbers. Is crate still running?"
+            : "Reading the library…"}
+        </p>
       {/if}
       <SourcesPanel />
       <p class="hint">
-        rekordbox reads the library from ~/.crate-sort/rekordbox.xml. Point it there once under Preferences ›
-        Advanced › Database.
+        rekordbox reads the library from <span class="path">~/.crate-sort/rekordbox.xml</span>. Point it there
+        once under Preferences › Advanced › Database.
       </p>
     </div>
   </Window>
@@ -122,7 +126,15 @@
 
   .hint {
     color: var(--cyan);
-    margin: 0;
+    margin: 0 0 16px;
+  }
+
+  .hint.problem {
+    color: var(--yellow);
+  }
+
+  .path {
+    white-space: nowrap;
   }
 
   .intro {

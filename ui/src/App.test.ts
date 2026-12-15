@@ -420,6 +420,15 @@ function facts(): Record<string, string> {
 }
 
 group("library", () => {
+  it("says when it can't read the library's numbers", async () => {
+    server.use(http.get("/api/status", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}l{/Alt}");
+    expect(
+      await screen.findByText("Couldn't read the library's numbers. Is crate still running?"),
+    ).toBeInTheDocument();
+  });
+
   it("shows what's in the library", async () => {
     await openLibrary();
     expect(facts()).toEqual({
@@ -579,6 +588,7 @@ group("first run", () => {
     const user = await mountApp();
     await screen.findByRole("region", { name: "Welcome to Crate Sort" });
     expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
+    expect(screen.getByText("not scanned yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
     const downloading = {
       ...unready,
@@ -654,6 +664,18 @@ group("music sources", () => {
     const user = await openLibrary();
     await user.click(screen.getByRole("button", { name: "Add a folder…" }));
     expect(await screen.findByRole("button", { name: "Add a folder…" })).toBeEnabled();
+    expect(saved).toEqual([]);
+  });
+
+  it("leaves the Discogs token alone when you cancel", async () => {
+    const saved = capture<{ token: string }>("post", "/api/setup/discogs", () => setupStatus());
+    const user = await openLibrary();
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByLabelText("Discogs token")).toHaveFocus();
+    await user.type(screen.getByLabelText("Discogs token"), "half a tok");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Change" })).toHaveFocus();
+    expect(screen.getByText("Token ••••a1b2")).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
 
