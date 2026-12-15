@@ -13,11 +13,9 @@ from pathlib import Path
 import numpy as np
 from pebble import ProcessExpired, ProcessPool
 
-from crate_sort import db
+from crate_sort import db, models
 from crate_sort.config import Config
 
-MODEL_URL = "https://essentia.upf.edu/models/feature-extractors/discogs-effnet"
-MODEL_NAME = "discogs-effnet-bsdynamic-1"
 ANALYSIS_RATE = 44100
 MODEL_RATE = 16000
 PATCH_FRAMES = 128
@@ -44,9 +42,10 @@ class Result:
     error: str | None = None
 
 
-def download(models_dir: Path, url: str, name: str) -> Path:
+def download(models_dir: Path, name: str) -> Path:
+    url = models.SOURCES[name]
     models_dir.mkdir(parents=True, exist_ok=True)
-    for suffix in (".onnx", ".json"):
+    for suffix in models.SUFFIXES:
         target = models_dir / f"{name}{suffix}"
         if not target.exists():
             urllib.request.urlretrieve(f"{url}/{name}{suffix}", target)
@@ -54,11 +53,11 @@ def download(models_dir: Path, url: str, name: str) -> Path:
 
 
 def ensure_model(models_dir: Path) -> Path:
-    return download(models_dir, MODEL_URL, MODEL_NAME)
+    return download(models_dir, models.EXTRACTOR)
 
 
 def style_classes(models_dir: Path) -> list[str]:
-    return json.loads((models_dir / f"{MODEL_NAME}.json").read_text())["classes"]
+    return json.loads((models_dir / f"{models.EXTRACTOR}.json").read_text())["classes"]
 
 
 def init_worker(model_path: str) -> None:

@@ -106,7 +106,7 @@ def export(config: Config) -> dict[str, int]:
     connection = db.connect(config.database_path)
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     tracks = cluster.load_tracks(connection)
-    vocals = heads.predict(config.models_dir, tracks, "voice_instrumental")
+    vocals = heads.predict(config.models_dir, tracks, notes.VOCAL_HEAD)
     deck = notes.build(tracks, style_classes(config.models_dir), vocals, playlists["vibes"])
     saved: list[Playlist] = [{"name": run["name"], "tracks": run["tracks"]} for run in runs.load(config.runs_path)]
     tree = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck)

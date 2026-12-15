@@ -4,6 +4,7 @@ import numpy as np
 
 from crate_sort.cluster import Playlist, Track, energies
 
+VOCAL_HEAD = "voice_instrumental"
 VOCAL_THRESHOLD = 0.5
 BLUE, TURQUOISE, GREEN, LEMON, ORANGE, RED = "0x0000FF", "0x25FDE9", "0x00FF00", "0xFFFF00", "0xFFA500", "0xFF0000"
 ENERGY_COLOURS = {1: BLUE, 2: BLUE, 3: TURQUOISE, 4: TURQUOISE, 5: GREEN, 6: GREEN, 7: LEMON, 8: ORANGE, 9: RED, 10: RED}

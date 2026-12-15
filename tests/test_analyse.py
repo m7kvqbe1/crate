@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from crate_sort import analyse
+from crate_sort import analyse, models
 from crate_sort.config import Config
 
 MODELS = Config().models_dir
@@ -23,10 +23,10 @@ def click_track(path: Path, bpm: float, seconds: int = 30) -> None:
         file.writeframes((samples * 30000).astype(np.int16).tobytes())
 
 
-@pytest.mark.skipif(not (MODELS / f"{analyse.MODEL_NAME}.onnx").exists(), reason="model not downloaded")
+@pytest.mark.skipif(not (MODELS / f"{models.EXTRACTOR}.onnx").exists(), reason="model not downloaded")
 def test_measures_tempo_and_produces_style_vectors(tmp_path: Path) -> None:
     click_track(tmp_path / "click.wav", bpm=120)
-    analyse.init_worker(str(MODELS / f"{analyse.MODEL_NAME}.onnx"))
+    analyse.init_worker(str(MODELS / f"{models.EXTRACTOR}.onnx"))
     result = analyse.analyse_file(str(tmp_path / "click.wav"), 0.0)
     assert result.error is None
     assert result.bpm == pytest.approx(120, abs=3)

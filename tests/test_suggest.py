@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from crate_sort import analyse, db, suggest
+from crate_sort import db, models, suggest
 from crate_sort.cluster import Track
 from crate_sort.config import Config
 from crate_sort.suggest import Library
@@ -100,7 +100,7 @@ def analysed_tracks(config: Config, numbers: range) -> None:
 def test_reloads_the_library_once_more_tracks_are_analysed(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     config.models_dir.mkdir(parents=True)
-    (config.models_dir / f"{analyse.MODEL_NAME}.json").write_text(json.dumps({"classes": STYLES}))
+    (config.models_dir / f"{models.EXTRACTOR}.json").write_text(json.dumps({"classes": STYLES}))
     analysed_tracks(config, range(3))
     assert len(suggest.load(config).tracks) == 3
     analysed_tracks(config, range(3, 5))

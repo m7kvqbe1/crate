@@ -4,11 +4,11 @@ from pathlib import Path
 import numpy as np
 
 from crate_sort.analyse import MODEL_RATE, PATCH_FRAMES, PATCH_HOP, download, ensure_model
-from crate_sort.heads import HEADS_URL, POSITIVE
 from crate_sort.mix.model import BEATS_PER_BAR, Grid
+from crate_sort.models import POSITIVE, head_model
 
 HEAD = "voice_instrumental"
-HEAD_NAME = f"{HEAD}-discogs-effnet-1"
+HEAD_NAME = head_model(HEAD)
 FRAME_SIZE = 512
 FRAME_HOP = 256
 PATCH_STEP = PATCH_HOP * FRAME_HOP / MODEL_RATE
@@ -37,7 +37,7 @@ class Voices:
         import onnxruntime
 
         self.effnet = onnxruntime.InferenceSession(str(ensure_model(models_dir)))
-        self.head = onnxruntime.InferenceSession(str(download(models_dir, f"{HEADS_URL}/{HEAD}", HEAD_NAME)))
+        self.head = onnxruntime.InferenceSession(str(download(models_dir, HEAD_NAME)))
         self.voice = json.loads((models_dir / f"{HEAD_NAME}.json").read_text())["classes"].index(POSITIVE[HEAD])
 
     def __call__(self, mono: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray]:
