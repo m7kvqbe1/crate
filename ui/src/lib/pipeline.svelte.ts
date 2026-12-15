@@ -53,6 +53,10 @@ export function outcome(status: PipelineStatus): { text: string; tone: Tone } | 
   return outcomes[status.state]?.() ?? null;
 }
 
+function finishedSteps(status: PipelineStatus): number {
+  return status.steps.filter((step) => step.state === "done").length;
+}
+
 function startProblem(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {
     return "The library is already being updated.";
@@ -113,14 +117,17 @@ export class Updater {
 
   async poll(): Promise<void> {
     clearTimeout(this.#poller);
-    const before = this.status.state;
+    const before = this.status;
     try {
       this.status = await api.pipeline();
     } catch {
       return;
     }
-    if (before === "running" && !this.running) {
+    if (before.state === "running" && !this.running) {
       await this.#finish();
+    }
+    if (this.running && finishedSteps(this.status) > finishedSteps(before)) {
+      void Promise.all([this.refreshFacts(), sources.load()]);
     }
     if (this.running) {
       this.#poller = setTimeout(() => void this.poll(), POLL_MS);

@@ -658,6 +658,32 @@ group("first run", () => {
     expect(screen.queryByText("not scanned yet")).not.toBeInTheDocument();
   });
 
+  it("counts the music as soon as the scan finishes", async () => {
+    const ready = { ...unready, models: setupStatus().models };
+    server.use(http.get("/api/setup", () => HttpResponse.json(ready)));
+    const user = await mountApp();
+    expect(await screen.findByText("not scanned yet")).toBeInTheDocument();
+    const scanning = pipelineStatus({
+      state: "running",
+      steps: [pipelineStep("scan", { state: "running" }), pipelineStep("discogs")],
+    });
+    const scanned = pipelineStatus({
+      state: "running",
+      steps: [pipelineStep("scan", { state: "done" }), pipelineStep("discogs", { state: "running" })],
+    });
+    server.use(
+      http.post("/api/pipeline", () => HttpResponse.json(scanning, { status: 202 })),
+      http.get("/api/pipeline", () => HttpResponse.json(scanned)),
+      http.get("/api/setup", () =>
+        HttpResponse.json({ ...ready, library: { tracks: 3104, analysed: 0, playlists: false } }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Build my crates" }));
+    expect(await screen.findByText("3,104", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Welcome to Crate Sort" })).toBeInTheDocument();
+    expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
+  });
+
   it("lets you skip the setup", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
     const user = await mountApp();
