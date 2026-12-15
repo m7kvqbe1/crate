@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { run } from "../lib/actions";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
   import { mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
@@ -107,6 +108,7 @@
           document.getElementById("filter")?.focus();
         },
         m: make,
+        f: () => run("reveal"),
         ...(store.pane === "lists" ? listKeys() : trackKeys()),
       }),
       PRIORITY.view,

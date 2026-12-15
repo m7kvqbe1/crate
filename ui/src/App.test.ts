@@ -374,6 +374,17 @@ group("mixes", () => {
     );
   });
 
+  it("shows the open mix in Finder", async () => {
+    const revealed = capture<{ path: string }>("post", "/api/reveal", (body) => ({ revealed: body.path }));
+    const user = await openMixes();
+    await user.click(screen.getByRole("button", { name: "Show in Finder" }));
+    await waitFor(() =>
+      expect(revealed).toEqual([{ path: "/Users/dj/.crate-sort/mixes/20261215-0556-house-journey/mix.mp3" }]),
+    );
+    await user.keyboard("f");
+    await waitFor(() => expect(revealed).toHaveLength(2));
+  });
+
   it("makes a mix from a saved run", async () => {
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
       idleJob({ state: "running", stage: "planning" }),

@@ -161,6 +161,7 @@ export function mixDocument(): MixDocument {
     options: { family: "House", minutes: 60, arc: "journey" },
     seconds: 480,
     file: "mix.mp3",
+    folder: "/Users/dj/.crate-sort/mixes/20261215-0556-house-journey",
     tracks: [
       {
         index: 1,

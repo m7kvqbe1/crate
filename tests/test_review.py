@@ -180,7 +180,10 @@ def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
 
 def test_sends_a_mix_document(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
-        assert get_json(port, f"/api/mixes/{HOUSE}") == document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair")
+        assert get_json(port, f"/api/mixes/{HOUSE}") == {
+            **document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair"),
+            "folder": str(mixes.mixes_dir / HOUSE),
+        }
 
 
 @pytest.mark.parametrize(

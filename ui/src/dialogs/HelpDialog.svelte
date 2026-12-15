@@ -42,7 +42,7 @@
         ["F5", "Make a mix, or update the library"],
         ["F8", "Stop a library update"],
         ["A", "Add a music folder (Library tab)"],
-        ["F", "Show the highlighted track in Finder"],
+        ["F", "Show the highlighted track or the open mix in Finder"],
         ["D", "Download the analysis models"],
       ],
     ],

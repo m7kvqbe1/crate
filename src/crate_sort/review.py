@@ -440,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
         if document is None:
             self.send_failure(found if isinstance(found, HTTPStatus) else HTTPStatus.NOT_FOUND)
             return
-        self.send_json(document)
+        self.send_json({**document, "folder": str(found.parent)})
 
     def send_mix_file(self, mix_id: str, name: str) -> None:
         found = locate(self.config.mixes_dir, mix_id, name) if name in MIX_FILES else HTTPStatus.NOT_FOUND

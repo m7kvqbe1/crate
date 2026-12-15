@@ -142,6 +142,7 @@ export type MixDocument = {
   options: Partial<MixOptions>;
   seconds: number | null;
   file: string | null;
+  folder: string;
   tracks: MixTrack[];
   transitions: Transition[];
   report: MixReport | null;

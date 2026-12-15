@@ -65,6 +65,10 @@ export function adjustments(track: Pick<MixTrack, "stretch" | "shift">): Adjustm
   ].filter((entry): entry is Adjustment => entry !== null);
 }
 
+export function mixPath(mix: Pick<MixDocument, "file" | "folder">): string {
+  return mix.file ? `${mix.folder}/${mix.file}` : mix.folder;
+}
+
 export function mixLength(mix: MixDocument): number {
   return mix.seconds || Math.max(0, ...mix.tracks.map((track) => track.leaves)) || 1;
 }

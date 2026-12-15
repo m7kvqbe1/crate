@@ -4,6 +4,7 @@
   import ScrollBar from "../components/ScrollBar.svelte";
   import Timeline from "../components/Timeline.svelte";
   import Window from "../components/Window.svelte";
+  import { run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
   import { clock, dated, litCells, monthOf, signed, VERDICT_COLOUR } from "../lib/format";
   import { adjustments, jobLine, mixes, mixLength, NEW_MIX } from "../lib/mixes.svelte";
@@ -144,6 +145,7 @@
           <span class="hint">Planned only: no audio was rendered.</span>
         {/if}
         <a class="btn" href={mixFileUrl(mix.id, "tracklist.txt")} download="{mix.name}.txt">Tracklist</a>
+        <Button label="Show in &Finder" onclick={() => run("reveal")} />
       </div>
     </div>
     {#if mix.file}

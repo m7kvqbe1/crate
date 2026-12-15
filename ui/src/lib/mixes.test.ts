@@ -6,6 +6,7 @@ import {
   defaultName,
   jobLine,
   mixLength,
+  mixPath,
   optionsFrom,
   type MixForm,
 } from "./mixes.svelte";
@@ -97,5 +98,14 @@ group("making mixes", () => {
     [{ seconds: null, tracks: [] }, 1],
   ])("measures a mix with %j as %s seconds", (overrides, expected) => {
     expect(mixLength({ ...mixDocument(), ...overrides })).toBe(expected);
+  });
+});
+
+group("finding a mix on disk", () => {
+  it.each([
+    ["mix.mp3", "/mixes/20261215-house/mix.mp3"],
+    [null, "/mixes/20261215-house"],
+  ])("points %s at %s", (file, expected) => {
+    expect(mixPath({ file, folder: "/mixes/20261215-house" })).toBe(expected);
   });
 });

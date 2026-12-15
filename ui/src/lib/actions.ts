@@ -1,6 +1,6 @@
 import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
-import { mixes } from "./mixes.svelte";
+import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
@@ -37,8 +37,15 @@ function update(): void {
   void updater.start();
 }
 
+function revealTarget(): string | null {
+  if (store.tab === "mixes") {
+    return mixes.document ? mixPath(mixes.document) : null;
+  }
+  return store.cursorPath;
+}
+
 async function reveal(): Promise<void> {
-  const path = store.cursorPath;
+  const path = revealTarget();
   const note = path ? await sources.reveal(path) : null;
   if (note) {
     store.flash(note.text, note.tone);
