@@ -1,8 +1,11 @@
+import errno
 import http.client
+import io
 import json
 import os
 import stat
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -920,6 +923,29 @@ def test_winding_down_stops_the_running_pipeline(capsys: pytest.CaptureFixture[s
 def test_winds_down_quietly_when_nothing_runs(capsys: pytest.CaptureFixture[str]) -> None:
     review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected))
     assert capsys.readouterr().out == ""
+
+
+class ClosedPipe(io.StringIO):
+    def write(self, text: str) -> int:
+        raise BrokenPipeError(errno.EPIPE, "Broken pipe")
+
+
+def endless(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+    while True:
+        progress("rendering 1/15", 0.4)
+        time.sleep(0.01)
+
+
+def test_winds_down_even_when_no_one_reads_its_output(mixes: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+    pipeline.start(["scan"])
+    pids = [int(pid) for pid in fake_steps.logged(pipeline).log[0].split()]
+    jobs = review.Jobs(endless)
+    jobs.start(mixes, MixOptions())
+    monkeypatch.setattr(sys, "stdout", ClosedPipe())
+    review.wind_down(jobs, pipeline)
+    assert (pipeline.status().state, jobs.status().error) == ("stopped", review.STOPPED)
+    assert all(fake_steps.gone(pid) for pid in pids)
 
 
 def test_counts_the_library_like_crate_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

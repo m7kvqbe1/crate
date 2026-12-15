@@ -574,12 +574,17 @@ def server(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, helpers: s
     return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers()))
 
 
+def tell(message: str) -> None:
+    with contextlib.suppress(BrokenPipeError):
+        print(message, flush=True)
+
+
 def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
     if pipeline.status().state == "running":
-        print("Stopping the pipeline…", flush=True)
+        tell("Stopping the pipeline…")
     pipeline.stop()
     if jobs.status().state == "running":
-        print("Stopping the mix being made…", flush=True)
+        tell("Stopping the mix being made…")
     jobs.stop()
 
 
