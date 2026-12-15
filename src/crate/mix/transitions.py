@@ -794,5 +794,6 @@ def plan_all(decks: tuple[Deck, ...], stems: bool, seed: int) -> tuple[tuple[Tra
         return (*done, plan(a, b, landed_bar(previous, opening), solo_from, carry, kind, stems, rng))
 
     chain = reduce(extend, zip(decks, decks[1:]), ())
-    first_bar, solo_from = solo_start(chain[-1] if chain else None, opening)
+    _, solo_from = solo_start(chain[-1] if chain else None, opening)
+    first_bar = landed_bar(chain[-1], opening) - HALF_OVERLAP_BARS if chain else opening
     return chain, opening, closing_bar(decks[-1], first_bar, solo_from)
