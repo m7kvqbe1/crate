@@ -2243,6 +2243,15 @@ group("usb sticks", () => {
     expect(within(menu()).getByRole("status")).toHaveTextContent("Ejected TOMDJ. You can unplug it now.");
   });
 
+  it("lists the USB keys in Help", async () => {
+    const user = await openUsb();
+    await user.keyboard("?");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    expect(help).toHaveTextContent("USB sticks");
+    expect(help).toHaveTextContent("Write your crates to the stick");
+    expect(help).toHaveTextContent("Stop writing, after the files in progress");
+  });
+
   it("holds off writing while the library is being updated", async () => {
     server.use(
       http.get("/api/pipeline", () =>

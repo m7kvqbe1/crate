@@ -53,6 +53,17 @@
         ["D", "Download the analysis models"],
       ],
     ],
+    [
+      "USB sticks",
+      [
+        ["↑ ↓", "Pick a stick"],
+        ["F5  W", "Write your crates to the stick"],
+        ["F6  C", "Check what a write would do first"],
+        ["F7  E", "Eject the stick"],
+        ["F8", "Stop writing, after the files in progress"],
+        ["R", "Look for sticks again"],
+      ],
+    ],
   ];
 
   const { onclose }: Props = $props();
