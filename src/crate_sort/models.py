@@ -1,3 +1,5 @@
+from pathlib import Path
+
 ESSENTIA = "https://essentia.upf.edu/models"
 EXTRACTOR = "discogs-effnet-bsdynamic-1"
 POSITIVE = {
@@ -21,3 +23,7 @@ SOURCES: dict[str, str] = {
     **{head_model(head): f"{ESSENTIA}/classification-heads/{head}" for head in POSITIVE},
 }
 FILES: tuple[str, ...] = tuple(f"{name}{suffix}" for name in SOURCES for suffix in SUFFIXES)
+
+
+def missing(models_dir: Path) -> list[str]:
+    return [name for name in SOURCES if not all((models_dir / f"{name}{suffix}").exists() for suffix in SUFFIXES)]
