@@ -19,6 +19,7 @@ from crate_sort.config import Config
         ("bytes=1000-", None),
         ("bytes=-", None),
         ("items=0-1", None),
+        ("bytes=5-3", None),
     ],
 )
 def test_parses_range_requests(header: str | None, expected: tuple[int, int] | None) -> None:

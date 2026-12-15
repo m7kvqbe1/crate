@@ -86,8 +86,8 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
     if not match or not (match[1] or match[2]):
         return None
     start = int(match[1]) if match[1] else max(size - int(match[2]), 0)
-    end = int(match[2]) if match[1] and match[2] else size - 1
-    return (start, min(end, size - 1)) if start < size else None
+    end = min(int(match[2]) if match[1] and match[2] else size - 1, size - 1)
+    return (start, end) if start <= end else None
 
 
 class Handler(BaseHTTPRequestHandler):
