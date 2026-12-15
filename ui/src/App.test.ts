@@ -401,6 +401,25 @@ group("what goes next", () => {
     expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
     expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
   });
+
+  it("keeps the run you're building while you look at another tab", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F3}");
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.keyboard("f");
+    const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    await user.keyboard("{Alt>}m{/Alt}");
+    await screen.findByRole("listbox", { name: "Tracks in this mix" });
+    expect(screen.getByRole("button", { name: "5Mix" })).toBeEnabled();
+    await user.keyboard("{Alt>}l{/Alt}");
+    expect(await screen.findByRole("button", { name: "5Update" })).toBeEnabled();
+    await user.keyboard("{Alt>}c{/Alt}");
+    expect(steps().map((step) => step.textContent)).toEqual(["1 Shades of Jae", "2 Rain"]);
+    expect(screen.getByRole("button", { name: "5" })).toBeDisabled();
+  });
 });
 
 group("runs", () => {

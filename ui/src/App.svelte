@@ -38,7 +38,7 @@
       desktop: inDesktop,
       updating: updater.running,
       welcome: sources.welcome,
-      exploring: store.next !== null,
+      exploring: store.next !== null && store.listTab !== null,
     }),
   );
   const status = $derived.by(() => {
@@ -122,12 +122,6 @@
   $effect(() => {
     document.body.classList.toggle("crt", prefs.crt);
     document.body.classList.toggle("text-mouse", prefs.textMouse);
-  });
-
-  $effect(() => {
-    if (!store.listTab) {
-      store.next = null;
-    }
   });
 </script>
 
