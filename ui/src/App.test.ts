@@ -6,6 +6,7 @@ import type { MixOptions, MixSummary, Playlist, Run, StepName } from "./lib/type
 import {
   idleJob,
   library,
+  libraryStatus,
   mixDocument,
   mixSummaries,
   pipelineStatus,
@@ -459,6 +460,14 @@ group("library", () => {
   it("says where rekordbox finds the library", async () => {
     await openLibrary();
     expect(screen.getByText("~/Music/crate/rekordbox.xml")).toHaveClass("path");
+  });
+
+  it("leaves out where rekordbox looks when an older crate doesn't say", async () => {
+    const { rekordbox, ...older } = libraryStatus();
+    server.use(http.get("/api/status", () => HttpResponse.json(older)));
+    await openLibrary();
+    expect(rekordbox).toBeTruthy();
+    expect(screen.queryByText(/rekordbox reads the library from/)).not.toBeInTheDocument();
   });
 
   it("updates the chosen steps, shows their progress and reloads the crates", async () => {

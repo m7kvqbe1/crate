@@ -61,7 +61,7 @@
         </p>
       {/if}
       <SourcesPanel />
-      {#if facts}
+      {#if facts?.rekordbox}
         <p class="hint">
           rekordbox reads the library from <span class="path">{facts.rekordbox}</span>. Point it there once
           under Preferences › Advanced › Database.
