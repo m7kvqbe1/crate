@@ -1,3 +1,4 @@
+import json
 import subprocess
 import threading
 import time
@@ -189,3 +190,41 @@ def test_treats_a_chooser_closed_or_left_open_as_cancelled(outcome: subprocess.C
 def test_explains_a_chooser_that_failed(outcome: subprocess.CompletedProcess[str], reason: str) -> None:
     with pytest.raises(setup.CommandFailed, match=reason):
         setup.pick_folder(answering(outcome))
+
+
+@pytest.fixture
+def revealing(tmp_path: Path) -> Config:
+    config = Config(home=tmp_path / "crate", roots=(), discogs_token=tmp_path / "token")
+    connection = db.connect(config.database_path)
+    connection.execute("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES ('/Music/Tunes/a.flac', '/Music/Tunes', 1, 0, 'r')")
+    connection.commit()
+    mix = config.mixes_dir / "20261213-2100-house-journey"
+    mix.mkdir(parents=True)
+    (mix / "mix.mp3").write_bytes(b"mp3")
+    (tmp_path / "secret.txt").write_text("not for Finder")
+    (config.mixes_dir / "escape.txt").symlink_to(tmp_path / "secret.txt")
+    return config
+
+
+@pytest.mark.parametrize(
+    ("payload", "known"),
+    [
+        ({"path": "/Music/Tunes/a.flac"}, True),
+        ({"path": "{mixes}/20261213-2100-house-journey/mix.mp3"}, True),
+        ({"path": "{mixes}/20261213-2100-house-journey"}, True),
+        ({"path": "{mixes}"}, False),
+        ({"path": "{mixes}/20261213-2100-house-journey/missing.mp3"}, False),
+        ({"path": "{mixes}/../state.db"}, False),
+        ({"path": "{mixes}/escape.txt"}, False),
+        ({"path": "mixes/20261213-2100-house-journey/mix.mp3"}, False),
+        ({"path": "/Music/Tunes/b.flac"}, False),
+        ({"path": "/Music/Tunes"}, False),
+        ({"path": "{mixes}/20261213-2100-house-journey/mix.mp3\u0000"}, False),
+        ({"path": 42}, False),
+        ({"file": "/Music/Tunes/a.flac"}, False),
+        (["/Music/Tunes/a.flac"], False),
+    ],
+)
+def test_only_reveals_tracks_and_what_is_inside_the_mixes_folder(revealing: Config, payload: object, known: bool) -> None:
+    filled = json.loads(json.dumps(payload).replace("{mixes}", str(revealing.mixes_dir)))
+    assert setup.known_path(revealing, filled) == (filled["path"] if known else None)

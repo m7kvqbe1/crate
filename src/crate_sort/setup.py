@@ -26,6 +26,7 @@ WARNINGS: dict[discogs.Verdict, dict[str, str]] = {
 CHOOSE_FOLDER = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a music folder")']
 CHOOSER_SECONDS = 300
 CANCELLED = "(-128)"
+REVEAL_SECONDS = 10
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
@@ -145,6 +146,31 @@ def pick_folder(run: Run) -> dict[str, str | bool]:
     if CANCELLED in finished.stderr:
         return {"cancelled": True}
     raise failure(finished)
+
+
+def known_track(database_path: Path, path: str) -> bool:
+    with closing(db.connect(database_path)) as connection:
+        return connection.execute("SELECT 1 FROM tracks WHERE path = ?", (path,)).fetchone() is not None
+
+
+def inside(folder: Path, path: Path) -> bool:
+    try:
+        found, base = path.resolve(), folder.resolve()
+        return found != base and found.is_relative_to(base) and found.exists()
+    except (OSError, ValueError):
+        return False
+
+
+def known_path(config: Config, payload: object) -> str | None:
+    path = payload.get("path") if isinstance(payload, dict) else None
+    usable = isinstance(path, str) and Path(path).is_absolute()
+    return path if usable and (known_track(config.database_path, path) or inside(config.mixes_dir, Path(path))) else None
+
+
+def reveal(run: Run, path: str) -> None:
+    finished = run(["open", "-R", path], REVEAL_SECONDS)
+    if finished.returncode != 0:
+        raise failure(finished)
 
 
 def token_in(payload: object) -> str | None:

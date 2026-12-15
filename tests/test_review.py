@@ -612,6 +612,48 @@ def test_asks_which_music_folder_to_add(tmp_path: Path, outcome: subprocess.Comp
     assert commands.ran == [(CHOOSE, 300)]
 
 
+@pytest.fixture
+def revealing(mixes: Config) -> Config:
+    connection = db.connect(mixes.database_path)
+    connection.execute("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES ('/Music/Tunes/a.flac', '/Music/Tunes', 1, 0, 'r')")
+    connection.commit()
+    return mixes
+
+
+@pytest.mark.parametrize("shown", ["/Music/Tunes/a.flac", "{mixes}/" + HOUSE + "/mix.mp3", "{mixes}/" + HOUSE])
+def test_reveals_a_track_or_a_mix_in_finder(revealing: Config, shown: str) -> None:
+    path = shown.replace("{mixes}", str(revealing.mixes_dir))
+    commands = Commands(subprocess.CompletedProcess(["open"], 0, "", ""))
+    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+        assert post_json(port, "/api/reveal", {"path": path}) == (200, {"revealed": path})
+    assert commands.ran == [(["open", "-R", path], 10)]
+
+
+@pytest.mark.parametrize("payload", [{"path": "/Music/Tunes/b.flac"}, {"path": "{home}/secret.txt"}, {"path": "{home}/mixes/../secret.txt"}, {"path": 42}, {}])
+def test_refuses_to_reveal_anything_else(revealing: Config, payload: dict[str, Json]) -> None:
+    filled = json.loads(json.dumps(payload).replace("{home}", str(revealing.home)))
+    commands = Commands(subprocess.CompletedProcess(["open"], 0, "", ""))
+    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+        assert post_json(port, "/api/reveal", filled) == (404, {"error": "unknown path"})
+    assert commands.ran == []
+
+
+def test_explains_when_finder_cannot_show_a_track(revealing: Config) -> None:
+    commands = Commands(subprocess.CompletedProcess(["open"], 1, "", "The file /Music/Tunes/a.flac does not exist.\n"))
+    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+        refused = post_json(port, "/api/reveal", {"path": "/Music/Tunes/a.flac"})
+    assert refused == (500, {"error": "couldn't show it in Finder: The file /Music/Tunes/a.flac does not exist."})
+
+
+@pytest.mark.parametrize(("path", "payload"), [("/api/pick-folder", {}), ("/api/reveal", {"path": "/Music/Tunes/a.flac"})])
+def test_runs_nothing_for_requests_addressed_to_another_host(revealing: Config, path: str, payload: Json) -> None:
+    commands = Commands(subprocess.CompletedProcess(["open"], 0, "/Music/\n", ""))
+    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+        headers = {"Host": f"rebind.example:{port}", "Content-Type": "application/json"}
+        found = request(port, path, "POST", json.dumps(payload).encode(), headers)
+    assert (found[0], commands.ran) == (403, [])
+
+
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/classic")

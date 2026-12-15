@@ -500,6 +500,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json(picked)
 
+    def reveal(self, payload: Json) -> None:
+        path = setup.known_path(self.config, payload)
+        if path is None:
+            self.send_json({"error": "unknown path"}, HTTPStatus.NOT_FOUND)
+            return
+        try:
+            setup.reveal(self.helpers.run, path)
+        except (setup.CommandFailed, subprocess.SubprocessError, OSError) as error:
+            self.send_json({"error": f"couldn't show it in Finder: {error}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        self.send_json({"revealed": path})
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
@@ -510,6 +522,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/setup/discogs": self.save_token,
             "/api/setup/models": self.download_models,
             "/api/pick-folder": self.pick_folder,
+            "/api/reveal": self.reveal,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
