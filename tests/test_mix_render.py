@@ -404,6 +404,22 @@ def test_separator_is_built_lazily_only_when_a_lane_needs_it() -> None:
     assert "model" not in vars(found)
 
 
+def trimmed_timeline(trim_db: float) -> Timeline:
+    decks = (deck("a", 123.0), deck("b", 124.5))
+    outgoing, incoming = transitions.recipe("blend", 16, 8, trim_db=trim_db)
+    chosen = Transition("blend", 32, 0, 16, 0, 8, outgoing, incoming, (), 0.0)
+    return timeline.build(decks, (chosen,), 0, 32, transitions.closing_lanes(decks[-1], 32))
+
+
+@pytest.mark.parametrize(("first", "last", "expected_db"), [(8, 56, 3.0), (116, 124, 0.0)], ids=["held through the overlap", "released"])
+def test_the_dry_copy_keeps_the_incoming_trim_the_overlap_is_judged_against(first: int, last: int, expected_db: float) -> None:
+    planned = trimmed_timeline(3.0)
+    plain, trimmed = (render.play(trimmed_timeline(trim_db), 1, PREVIEW, decoder("b")) for trim_db in (0.0, 3.0))
+    moments = planned.clock[planned.origins[0] + first : planned.origins[0] + last + 1]
+    ratio = per_beat_rms(trimmed.dry, trimmed.start, moments) / per_beat_rms(plain.dry, plain.start, moments)
+    assert 20 * np.log10(ratio) == pytest.approx(np.full(len(ratio), expected_db), abs=0.1)
+
+
 def test_echo_out_tail_repeats_halving_each_beat_then_mutes() -> None:
     planned = stop_timeline("echo_out")
     played = render.play(planned, 0, PREVIEW, decoder("a"))
