@@ -115,6 +115,7 @@ export class Mixes {
   making = $state("");
   fresh = $state<string | null>(null);
   problem = $state<string | null>(null);
+  why = $state(false);
   form = $state<MixForm>({
     family: "House",
     minutes: 60,

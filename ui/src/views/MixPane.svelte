@@ -133,17 +133,26 @@
     </div>
     <Timeline {mix} time={player.position(mix.id)} onseek={mix.file ? playFrom : undefined} />
     <div class="rule"></div>
-    <div class="grid header" aria-hidden="true">
+    <div class="grid header" class:why={mixes.why} aria-hidden="true">
       <span class="th r">#</span><span class="th"></span><span class="th r">Time</span><span class="th">
         Artist
       </span><span class="th">Title</span><span class="th r">BPM</span><span class="th">Key</span><span
         class="th"
       >
         Energy
-      </span><span class="th">Phase</span>
+      </span><button
+        type="button"
+        class="th swap"
+        tabindex="-1"
+        title={mixes.why ? "Show each track's phase again (W)" : "Show why each track was picked (W)"}
+        onclick={() => (mixes.why = !mixes.why)}
+      >
+        {mixes.why ? "Why" : "Phase"}
+      </button>
     </div>
     <div
       class="scroll grid tracks-grid"
+      class:why={mixes.why}
       role="listbox"
       tabindex="0"
       aria-label="Tracks in this mix"
@@ -192,7 +201,7 @@
             {track.shift && track.played_key ? `${track.key}→${track.played_key}` : (track.key ?? "")}
           </span>
           <span class="en"><Meter level={track.energy} /></span>
-          <span class="ph">{track.phase}</span>
+          <span class="ph">{mixes.why ? track.reason : track.phase}</span>
         </div>
         {#if transition}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -322,6 +331,10 @@
     padding-right: 1ch;
   }
 
+  .grid.why {
+    grid-template-columns: 4ch 2ch 8ch minmax(12ch, 24ch) minmax(16ch, 1fr) 12ch 8ch 9ch minmax(9ch, 1fr);
+  }
+
   .tracks-grid {
     grid-auto-rows: 16px;
     align-content: start;
@@ -331,6 +344,10 @@
     color: var(--yellow);
     white-space: pre;
     padding: 8px 1ch 8px 0;
+  }
+
+  .swap:hover {
+    color: var(--white);
   }
 
   .r,

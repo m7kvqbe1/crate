@@ -800,6 +800,19 @@ group("mixes", () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it("swaps the phase column for why each track was picked, with W or its heading", async () => {
+    const user = await openMixes();
+    const rain = () => screen.getByRole("option", { name: "Kerri Chandler — Rain" });
+    expect(rain()).toHaveTextContent(/build$/);
+    await user.keyboard("w");
+    expect(rain()).toHaveTextContent(/lifts the energy a notch$/);
+    expect(screen.getByRole("option", { name: "Moodymann — Shades of Jae" })).toHaveTextContent(/start$/);
+    await user.click(screen.getByTitle("Show each track's phase again (W)"));
+    expect(rain()).toHaveTextContent(/build$/);
+    await user.click(screen.getByTitle("Show why each track was picked (W)"));
+    expect(rain()).toHaveTextContent(/lifts the energy a notch$/);
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

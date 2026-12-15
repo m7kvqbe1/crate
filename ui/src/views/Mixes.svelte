@@ -109,6 +109,7 @@
         },
         m: make,
         f: () => run("reveal"),
+        w: () => (mixes.why = !mixes.why),
         ...(store.pane === "lists" ? listKeys() : trackKeys()),
       }),
       PRIORITY.view,

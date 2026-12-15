@@ -48,6 +48,7 @@
         ["F8", "Stop a library update"],
         ["A", "Add a music folder (Library tab)"],
         ["F", "Show the highlighted track or the open mix in Finder"],
+        ["W", "Show why each track in a mix was picked, or its phase"],
         ["D", "Download the analysis models"],
       ],
     ],
