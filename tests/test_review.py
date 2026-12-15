@@ -576,6 +576,42 @@ def test_downloads_the_missing_models_in_the_background(tmp_path: Path) -> None:
     assert fetched == list(models.SOURCES)
 
 
+class Commands:
+    def __init__(self, outcome: subprocess.CompletedProcess[str] | Exception) -> None:
+        self.outcome = outcome
+        self.ran: list[tuple[list[str], float]] = []
+
+    def __call__(self, command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        self.ran.append((command, timeout))
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+CHOOSE = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a music folder")']
+
+
+@pytest.mark.parametrize(
+    ("outcome", "status", "answer"),
+    [
+        (subprocess.CompletedProcess(CHOOSE, 0, "/Volumes/DJ USB/Music/\n", ""), 200, {"path": "/Volumes/DJ USB/Music"}),
+        (subprocess.CompletedProcess(CHOOSE, 1, "", "0:76: execution error: User canceled. (-128)\n"), 200, {"cancelled": True}),
+        (subprocess.TimeoutExpired(CHOOSE, 300), 200, {"cancelled": True}),
+        (
+            subprocess.CompletedProcess(CHOOSE, 1, "", "0:76: execution error: Not authorised to send Apple events. (-1743)\n"),
+            500,
+            {"error": "couldn't show the folder chooser: 0:76: execution error: Not authorised to send Apple events. (-1743)"},
+        ),
+        (FileNotFoundError(2, "No such file or directory"), 500, {"error": "couldn't show the folder chooser: [Errno 2] No such file or directory"}),
+    ],
+)
+def test_asks_which_music_folder_to_add(tmp_path: Path, outcome: subprocess.CompletedProcess[str] | Exception, status: int, answer: Json) -> None:
+    commands = Commands(outcome)
+    with serving(setup_config(tmp_path), review.Jobs(unused), setup.Helpers(run=commands)) as port:
+        assert post_json(port, "/api/pick-folder", {}) == (status, answer)
+    assert commands.ran == [(CHOOSE, 300)]
+
+
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/classic")

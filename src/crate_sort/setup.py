@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+import subprocess
 import threading
 import traceback
 from collections.abc import Callable
@@ -22,9 +23,17 @@ REJECTED = "Discogs didn't accept that token"
 WARNINGS: dict[discogs.Verdict, dict[str, str]] = {
     "unchecked": {"warning": "Couldn't reach Discogs to check the token, so it was saved unchecked"},
 }
+CHOOSE_FOLDER = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a music folder")']
+CHOOSER_SECONDS = 300
+CANCELLED = "(-128)"
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
+Run = Callable[[list[str], float], subprocess.CompletedProcess[str]]
+
+
+class CommandFailed(Exception):
+    pass
 
 
 class Folder(TypedDict):
@@ -111,10 +120,31 @@ class Downloads:
         self.update(lambda _: Download("done", len(names), len(names)))
 
 
+def run(command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+
+
 @dataclass(frozen=True)
 class Helpers:
     downloads: Downloads = field(default_factory=Downloads)
     check_token: Callable[[str], discogs.Verdict] = discogs.check_token
+    run: Run = run
+
+
+def failure(finished: subprocess.CompletedProcess[str]) -> CommandFailed:
+    return CommandFailed(finished.stderr.strip() or f"{finished.args[0]} stopped with exit code {finished.returncode}")
+
+
+def pick_folder(run: Run) -> dict[str, str | bool]:
+    try:
+        finished = run(CHOOSE_FOLDER, CHOOSER_SECONDS)
+    except subprocess.TimeoutExpired:
+        return {"cancelled": True}
+    if finished.returncode == 0:
+        return {"path": str(Path(finished.stdout.removesuffix("\n")))}
+    if CANCELLED in finished.stderr:
+        return {"cancelled": True}
+    raise failure(finished)
 
 
 def token_in(payload: object) -> str | None:

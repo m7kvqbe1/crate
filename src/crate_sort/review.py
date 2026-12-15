@@ -492,6 +492,14 @@ class Handler(BaseHTTPRequestHandler):
         started = self.helpers.downloads.start(self.config.models_dir)
         self.send_setup(HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
+    def pick_folder(self, payload: Json) -> None:
+        try:
+            picked = setup.pick_folder(self.helpers.run)
+        except (setup.CommandFailed, OSError) as error:
+            self.send_json({"error": f"couldn't show the folder chooser: {error}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        self.send_json(picked)
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
@@ -501,6 +509,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/setup/roots": self.save_roots,
             "/api/setup/discogs": self.save_token,
             "/api/setup/models": self.download_models,
+            "/api/pick-folder": self.pick_folder,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)

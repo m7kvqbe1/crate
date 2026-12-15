@@ -1,3 +1,4 @@
+import subprocess
 import threading
 import time
 import urllib.error
@@ -143,3 +144,48 @@ def test_is_ready_once_every_model_file_is_there(tmp_path: Path) -> None:
     found = setup.status(config, setup.Download("done", 8, 8))["models"]
     assert (found["ready"], found["job"]) == (True, {"state": "done", "done": 8, "total": 8, "current": None, "error": None})
     assert found["files"] == [{"name": name, "present": True, "bytes": 7} for name in models.FILES]
+
+
+CHOOSE = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a music folder")']
+
+
+def answering(outcome: subprocess.CompletedProcess[str] | Exception) -> setup.Run:
+    def run(command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    return run
+
+
+@pytest.mark.parametrize(
+    ("chosen", "path"),
+    [
+        ("/Users/me/Music/Tunes/\n", "/Users/me/Music/Tunes"),
+        ("/Volumes/DJ USB/\n", "/Volumes/DJ USB"),
+        ("/Users/me/Música/Edits /\n", "/Users/me/Música/Edits "),
+        ("/\n", "/"),
+    ],
+)
+def test_reads_the_folder_chosen_without_its_trailing_slash(chosen: str, path: str) -> None:
+    assert setup.pick_folder(answering(subprocess.CompletedProcess(CHOOSE, 0, chosen, ""))) == {"path": path}
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [subprocess.CompletedProcess(CHOOSE, 1, "", "0:76: execution error: User canceled. (-128)\n"), subprocess.TimeoutExpired(CHOOSE, 300)],
+)
+def test_treats_a_chooser_closed_or_left_open_as_cancelled(outcome: subprocess.CompletedProcess[str] | Exception) -> None:
+    assert setup.pick_folder(answering(outcome)) == {"cancelled": True}
+
+
+@pytest.mark.parametrize(
+    ("outcome", "reason"),
+    [
+        (subprocess.CompletedProcess(CHOOSE, 1, "", "0:76: execution error: Not authorised to send Apple events. (-1743)\n"), "Not authorised"),
+        (subprocess.CompletedProcess(CHOOSE, 1, "", ""), "osascript stopped with exit code 1"),
+    ],
+)
+def test_explains_a_chooser_that_failed(outcome: subprocess.CompletedProcess[str], reason: str) -> None:
+    with pytest.raises(setup.CommandFailed, match=reason):
+        setup.pick_folder(answering(outcome))
