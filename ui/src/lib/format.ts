@@ -16,7 +16,7 @@ const DIGITS: Record<string, string[]> = {
 const HALVES: Record<string, string> = { "11": "█", "10": "▀", "01": "▄", "00": " " };
 const BPM_RANGE = /^\d+(–\d+)?$/;
 const STYLE_SHARE = /^(.*) (\d+)%$/;
-const LEADING_COUNT = /^\d+ tracks?,?\s*/;
+const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 
@@ -81,8 +81,10 @@ export type Described = { summary: string; styles: { name: string; share: number
 
 export function describe(description: string, count: number): Described {
   const [head = "", styleText = ""] = description.split("Styles: ");
-  const rest = head.trim().replace(/\.$/, "").replace(LEADING_COUNT, "");
-  const summary = [`${count} ${count === 1 ? "track" : "tracks"}`, rest].filter(Boolean).join(", ");
+  const text = head.trim().replace(/\.$/, "");
+  const separator = LEADING_COUNT.exec(text)?.[1] === ":" ? ": " : ", ";
+  const rest = text.replace(LEADING_COUNT, "");
+  const summary = [`${count} ${count === 1 ? "track" : "tracks"}`, rest].filter(Boolean).join(separator);
   const styles = styleText
     .split(", ")
     .map((entry) => STYLE_SHARE.exec(entry.trim()))
