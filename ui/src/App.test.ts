@@ -586,6 +586,33 @@ group("library", () => {
     expect(screen.getByRole("button", { name: "Update the library" })).toBeEnabled();
   });
 
+  it("refreshes the library's numbers as each step finishes", async () => {
+    const user = await openLibrary();
+    server.use(
+      http.post("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "running",
+            steps: [pipelineStep("scan", { state: "running" }), pipelineStep("discogs")],
+          }),
+          { status: 202 },
+        ),
+      ),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "running",
+            steps: [pipelineStep("scan", { state: "done" }), pipelineStep("discogs", { state: "running" })],
+          }),
+        ),
+      ),
+      http.get("/api/status", () => HttpResponse.json(libraryStatus({ tracks: 4000 }))),
+    );
+    await user.keyboard("u");
+    expect(await screen.findByText("4,000", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled();
+  });
+
   it("explains when the library is already being updated", async () => {
     const busy = pipelineStatus({ state: "running", steps: [pipelineStep("scan", { state: "running" })] });
     const user = await openLibrary();
