@@ -19,6 +19,7 @@ uv run crate analyse    # BPM, key, energy, style predictions and embeddings
 uv run crate cluster    # propose crates, mix and role playlists
 uv run crate review     # review and edit playlists in the browser
 uv run crate export     # write rekordbox.xml
+uv run crate usb /Volumes/TOMDJ   # or straight onto a USB stick for the XDJ-700
 uv run crate next jamiroquai high times   # what to mix into after a track
 uv run crate status
 ```
@@ -88,3 +89,30 @@ The first mix downloads the Beat This! and Demucs models into `~/.crate-sort/mod
 3. In the sidebar, open rekordbox xml → Playlists → Crate Sort, right-click a folder → Import Playlist.
 
 Comments, Grouping and Colour come in with the tracks. To see them on the decks, pick them as browse columns in rekordbox's device settings before exporting to USB.
+
+## USB stick (Pioneer XDJ-700)
+
+`crate usb` writes the Crate Sort playlists straight onto a USB stick as a device library the XDJ-700 can browse, without rekordbox.
+
+```sh
+uv run crate usb /Volumes/TOMDJ --dry-run   # what would be copied, transcoded, kept and removed, and the space needed
+uv run crate usb /Volumes/TOMDJ             # export: AIFF for anything the deck can't play
+uv run crate usb /Volumes/TOMDJ --format mp3 --no-analysis
+uv run crate usb --stage ~/stick-test       # the same layout in a plain folder, to inspect
+```
+
+- Files the deck plays as they are (CBR MP3, and 16- or 24-bit WAV and AIFF at 44.1 or 48 kHz) are copied. Everything else (FLAC, ALAC, AAC, VBR MP3, other sample rates) is transcoded to AIFF, or 320 kbps MP3 with `--format mp3`, straight onto the stick. Paths on the stick are plain ASCII.
+- Waveforms and beat grids are built for every track (`--no-analysis` leaves them out). Beat grids come from the mix analysis (`crate prepare`) where a track has a steady one.
+- `export.pdb` is written last, only after the new library passes its checks; the previous one is kept in `~/.crate-sort/device/<stick>/backups`.
+- Run it again after changes: only new or changed tracks are copied, and audio crate-sort put there that's no longer in a playlist is removed. Nothing crate-sort didn't write is touched (`PIONEER/CDJ`, `RBFLTR.DAT`, your own files), and macOS `._` files in its folders are cleaned up.
+- It refuses while rekordbox is running, on anything but the root of a FAT32, FAT16 or HFS+ stick, when there isn't room, and on a stick that already holds a rekordbox library (move its `PIONEER` folder aside first). It warns when the partition isn't the first one or isn't MBR type 0x0C, but never formats or repairs anything.
+- Ctrl-C stops after the files in progress; run the same command again to carry on.
+
+Before trusting it with TOMDJ, test on a **spare stick** first:
+
+1. Note the deck's firmware version. Check the stick with `diskutil list`: partition 1 should be FAT32 with MBR type 0C. If it says 0B: `sudo fdisk -e /dev/diskN` (double-check N), then `setpid 1`, `0C`, `write`, `quit`.
+2. Export 20–50 tracks: point `CRATE_SORT_HOME` at an APFS copy of `~/.crate-sort` (`cp -cR`) whose `playlists.json` holds just a crate or two.
+3. Every round: quit rekordbox, export, eject properly, power-cycle the deck, then plug in.
+4. Round A, `--no-analysis`: browse the playlist tree and menus, check the song count, load and play each format (MP3, AIFF, WAV, and transcoded FLAC, ALAC and AAC).
+5. Round B, with analysis: waveforms, beat grid and quantize, MP3 cue alignment, a track with no grid, setting and recalling cues, and whether play history is written back.
+6. Then the full library on TOMDJ. Write down what you see at every step.

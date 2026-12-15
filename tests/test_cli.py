@@ -1,17 +1,20 @@
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+import fakes
 import pytest
 import seeded
 
 from crate_sort import cli, pipeline, settings
 from crate_sort.config import Config
+from crate_sort.device import export
 from crate_sort.mix import outputs
 from crate_sort.mix.model import MixOptions, encode
 
@@ -251,3 +254,62 @@ def test_tallies_what_prepare_found() -> None:
     assert cli.prepare_line({"ready": 104, "unsteady": 9, "too short": 5, "unanalysable": 2}) == (
         "120 tracks: 104 ready, 9 unsteady, 5 too short, 2 unanalysable"
     )
+
+
+@pytest.mark.parametrize(
+    ("argv", "target", "expected"),
+    [
+        (["/Volumes/TOMDJ"], Path("/Volumes/TOMDJ"), export.Options()),
+        (
+            ["/Volumes/TOMDJ", "--format", "mp3", "--no-analysis", "--workers", "2"],
+            Path("/Volumes/TOMDJ"),
+            export.Options(format="mp3", analysis=False, workers=2),
+        ),
+        (["--stage", "stick", "--dry-run"], Path("stick"), export.Options(stage=True)),
+    ],
+)
+def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expected: export.Options) -> None:
+    args = cli.parser().parse_args(["usb", *argv])
+    assert (args.stage or args.target, cli.usb_options(args)) == (target, expected)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [[], ["/Volumes/TOMDJ", "--stage", "stick"], ["/Volumes/TOMDJ", "--format", "flac"], ["/Volumes/TOMDJ", "--workers", "0"]],
+    ids=["no target", "two targets", "flac", "no workers"],
+)
+def test_rejects_bad_usb_arguments(argv: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["usb", *argv])
+
+
+def test_previews_a_staged_export_without_writing_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / "playlists.json").write_text(json.dumps({"vibes": [], "mixes": [], "roles": []}))
+    cli.main(["usb", "--stage", str(tmp_path / "stick"), "--dry-run"])
+    expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  copy 0, transcode 0, keep 0, remove 0"]
+    assert capsys.readouterr().out.splitlines()[:2] == expected
+    assert not (tmp_path / "stick").exists()
+
+
+def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    fakes.diskutil(tmp_path, monkeypatch, None)
+    fakes.pgrep(tmp_path, monkeypatch, True)
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["usb", str(tmp_path / "nowhere")])
+    nowhere = f"  {tmp_path / 'nowhere'} is not the root of a mounted volume"
+    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {export.RUNNING}", nowhere]
+
+
+def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
+    before = signal.getsignal(signal.SIGINT)
+    with cli.interruptible() as stop:
+        signal.raise_signal(signal.SIGINT)
+        assert stop.is_set()
+        with pytest.raises(KeyboardInterrupt):
+            signal.raise_signal(signal.SIGINT)
+    assert signal.getsignal(signal.SIGINT) is before

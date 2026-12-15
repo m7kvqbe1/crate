@@ -1,12 +1,16 @@
 import argparse
 import math
+import signal
 import sys
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from crate_sort import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, suggest
 from crate_sort.config import Config
+from crate_sort.device import export
 from crate_sort.mix import generate, outputs, plan
 from crate_sort.mix.model import MixOptions
 
@@ -227,6 +231,64 @@ def prepare_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--limit", type=int, help="Only analyse this many tracks, the most driving first")
 
 
+def usb_progress(progress: export.Progress) -> None:
+    print(f"{progress.step:>8} {progress.done}/{progress.total}  {progress.file}", file=sys.stderr, flush=True)
+
+
+@contextmanager
+def interruptible() -> Iterator[threading.Event]:
+    stop = threading.Event()
+
+    def interrupted(signum: int, frame: object) -> None:
+        if stop.is_set():
+            raise KeyboardInterrupt
+        stop.set()
+        print("Stopping after the files in progress; press Ctrl-C again to stop at once", file=sys.stderr, flush=True)
+
+    previous = signal.signal(signal.SIGINT, interrupted)
+    try:
+        yield stop
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+def usb_options(args: argparse.Namespace) -> export.Options:
+    return export.Options(format=args.format, analysis=not args.no_analysis, workers=args.workers, stage=args.stage is not None)
+
+
+def run_usb(config: Config, args: argparse.Namespace) -> None:
+    target, options = args.stage or args.target, usb_options(args)
+    try:
+        if args.dry_run:
+            print(export.describe(export.preview(config, target, options, usb_progress)))
+            return
+        with interruptible() as stop:
+            print(export.summarise(export.export(config, target, options, usb_progress, stop)))
+    except export.ExportError as error:
+        sys.exit("\n".join(["Couldn't export:", *(f"  {problem}" for problem in error.problems)]))
+    except export.Stopped as error:
+        sys.exit(f"Export {error}. Run the same command again to carry on.")
+    except OSError as error:
+        sys.exit(f"Couldn't export: {error}")
+
+
+def at_least_one(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
+def usb_arguments(command: argparse.ArgumentParser) -> None:
+    where = command.add_mutually_exclusive_group(required=True)
+    where.add_argument("target", nargs="?", type=Path, help="Root of the mounted stick, for example /Volumes/TOMDJ")
+    where.add_argument("--stage", type=Path, metavar="DIR", help="Write the stick's layout into a plain folder instead, for testing")
+    command.add_argument("--format", choices=["aiff", "mp3"], default="aiff", help="Format for files the deck can't play (default: aiff)")
+    command.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
+    command.add_argument("--no-analysis", action="store_true", help="Leave out waveforms and beat grids")
+    command.add_argument("--workers", type=at_least_one, default=export.DEFAULT_WORKERS, help="Files to work on at once")
+
+
 def run_all(config: Config, _: argparse.Namespace) -> None:
     steps = {
         "scan": lambda: scan_line(scan.scan(config)),
@@ -248,6 +310,7 @@ COMMANDS: dict[str, Command] = {
     "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
+    "usb": Command("Export the playlists and their audio to a USB stick for a Pioneer XDJ-700", run_usb, usb_arguments),
     "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),
     "mix": Command("Make a DJ mix from one dance family or a saved run", run_mix, mix_arguments),
     "mixes": Command("List the mixes made so far", run_mixes),
