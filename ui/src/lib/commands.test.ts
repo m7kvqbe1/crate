@@ -66,6 +66,18 @@ it.each([
     context({ tab: "library", updating: true }),
     ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "9Save-", "10Quit"],
   ],
+  [
+    context({ tab: "usb" }),
+    ["1Help", "2Setup", "", "", "5Write", "6Check", "7Eject", "8Stop-", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "usb", stickReady: false, writing: true }),
+    ["1Help", "2Setup", "", "", "5Write-", "6Check-", "7Eject-", "8Stop", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "usb", stick: false, stickReady: false }),
+    ["1Help", "2Setup", "", "", "5Write-", "6Check-", "7Eject-", "8Stop-", "9Save-", "10Quit"],
+  ],
 ])("lays out the function keys for %j", (given, expected) => {
   expect(labels(fkeys(given))).toEqual(expected);
 });
