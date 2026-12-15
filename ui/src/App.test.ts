@@ -347,6 +347,23 @@ group("runs", () => {
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
   });
 
+  it("takes out only the track whose ✕ you click", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    const row = (name: string) =>
+      within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", { name });
+    await user.click(within(row("Moodymann — Shades of Jae")).getByRole("button", { name: "Mark" }));
+    await user.click(
+      within(row("Kerri Chandler — Rain")).getByRole("button", { name: "Take out of this run" }),
+    );
+    await waitFor(() => expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/a.mp3"]));
+    expect(row("Moodymann — Shades of Jae")).toHaveTextContent("√");
+  });
+
   it("keeps saying runs aren't saved until F9 gets them through", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({

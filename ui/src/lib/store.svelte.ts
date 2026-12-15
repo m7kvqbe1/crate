@@ -355,7 +355,7 @@ export class Store {
     const emptied = edited.filter((run) => !run.tracks.length).map((run) => run.id);
     const after = edited.filter((run) => run.tracks.length);
     this.current.runs = emptied.includes(id) ? neighbour(this.runs, after, id) : id;
-    this.marked.clear();
+    paths.forEach((path) => this.marked.delete(path));
     this.moveCursor(this.cursor);
     return this.#persistRuns(after, emptied, emptied.length ? "Run emptied and deleted" : "Run updated");
   }

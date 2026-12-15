@@ -236,7 +236,7 @@
                 onclick={(event) => {
                   event.stopPropagation();
                   store.moveCursor(index);
-                  onaction("remove");
+                  void store.removeFromRun(playlist.id, [path]);
                 }}
               >
                 ✕
