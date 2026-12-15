@@ -18,6 +18,7 @@ export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library";
 export type ListTab = Exclude<Tab, "mixes" | "library">;
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
+export type Note = { text: string; tone: Tone };
 
 export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] = [
   { id: "crates", label: "Crates", hotkey: 0 },
@@ -92,14 +93,14 @@ export class Store {
   dirty = $state(false);
   runsUnsaved = $state(false);
   saving = $state(false);
-  message = $state<{ text: string; tone: Tone } | null>(null);
+  message = $state<Note | null>(null);
+  pinned = $state<(Note & { until: Tab }) | null>(null);
   dialog = $state<Dialog | null>(null);
   next = $state<Next | null>(null);
   settings = $state<Settings>({ clip: 30 });
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
-  #keepUntil: Tab | null = null;
 
   get tracks(): Record<string, Track> {
     return this.library?.tracks ?? {};
@@ -190,9 +191,8 @@ export class Store {
   flash(text: string, tone: Tone = "ok", until: Tab | null = null): void {
     clearTimeout(this.#messageTimer);
     this.message = { text, tone };
-    this.#keepUntil = until === this.tab ? null : until;
-    if (this.#keepUntil) {
-      return;
+    if (until && until !== this.tab) {
+      this.pinned = { text, tone, until };
     }
     this.#messageTimer = setTimeout(() => {
       this.message = null;
@@ -207,8 +207,10 @@ export class Store {
     this.filter = "";
     this.cursor = 0;
     this.marked.clear();
-    if (this.message && this.#keepUntil === tab) {
-      this.flash(this.message.text, this.message.tone);
+    const pinned = this.pinned;
+    if (pinned?.until === tab) {
+      this.pinned = null;
+      this.flash(pinned.text, pinned.tone);
     }
   }
 

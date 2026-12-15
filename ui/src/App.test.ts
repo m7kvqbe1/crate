@@ -1027,6 +1027,50 @@ group("mixes", () => {
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
 
+  it.each<[string, (user: User) => Promise<void>, string]>([
+    [
+      "unsaved crate changes",
+      async (user) => {
+        await user.keyboard("{F7}");
+        await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+      },
+      "Unsaved changes · F9 saves",
+    ],
+    [
+      "runs that didn't save",
+      async (user) => {
+        server.use(
+          http.post("/api/runs", () => HttpResponse.json({ error: "disk full" }, { status: 500 }), {
+            once: true,
+          }),
+        );
+        await user.keyboard("{Alt>}u{/Alt}{Delete}");
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn't save your runs"));
+      },
+      "Runs not saved · F9 tries again",
+    ],
+  ])("keeps flagging %s over a mix's outcome until F9 saves them", async (_label, leave, flag) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = { now: idleJob({ state: "running", stage: "rendering" }) };
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(job.now)),
+      http.get("/api/mixes", () => HttpResponse.json([SUNDAY, ...mixSummaries()])),
+    );
+    const user = await renderApp();
+    await leave(user);
+    job.now = idleJob({ state: "done", mix: SUNDAY.id });
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”");
+    });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(screen.getByRole("status")).toHaveTextContent(flag);
+    await user.keyboard("{F9}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^Saved/));
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”");
+  });
+
   it("keeps the form open when another mix is still being made", async () => {
     const busy = idleJob({ state: "running", stage: "rendering", share: 0.5 });
     const user = await openMixes();

@@ -52,7 +52,7 @@
     if (store.dirty) {
       return { text: "Unsaved changes · F9 saves", tone: "dirty" as const };
     }
-    return null;
+    return store.pinned;
   });
   const dialog = $derived(store.dialog);
   const editing = $derived(
