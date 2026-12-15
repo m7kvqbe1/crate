@@ -192,6 +192,7 @@ def pending_jobs(connection: sqlite3.Connection, retry_errors: bool) -> list[Job
             """,
             (retry_errors,),
         )
+        if Path(row["path"]).exists()
     ]
 
 

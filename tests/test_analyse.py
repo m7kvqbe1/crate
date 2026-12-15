@@ -102,3 +102,14 @@ def test_stops_the_pool_rather_than_analysing_every_queued_track_when_interrupte
     with pytest.raises(type(error)):
         analyse.run_rounds(pool, db.connect(tmp_path / "state.db"), JOBS, interrupted)
     assert pool.stopped
+
+
+def test_leaves_tracks_whose_files_are_not_there_for_later(tmp_path: Path) -> None:
+    connection = db.connect(tmp_path / "state.db")
+    here = tmp_path / "here.flac"
+    here.write_bytes(b"")
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 0, 1, 'r')",
+        [(str(here), str(tmp_path)), (str(tmp_path / "unplugged" / "gone.flac"), str(tmp_path / "unplugged"))],
+    )
+    assert analyse.pending_jobs(connection, retry_errors=False) == [(str(here), 1.0)]
