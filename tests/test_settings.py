@@ -36,3 +36,14 @@ def test_remembers_the_chosen_clip_length(tmp_path: Path, clip: settings.Length)
 )
 def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) -> None:
     assert settings.problems(changes) == errors
+
+
+def test_keeps_the_old_settings_when_saving_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "settings.json"
+    settings.update(path, {"clip": 60})
+    with monkeypatch.context() as patched:
+        patched.setattr(settings.json, "dumps", lambda *_, **__: '{"clip": 15, "unwritable": "\ud800"}')
+        with pytest.raises(UnicodeEncodeError):
+            settings.update(path, {"clip": 15})
+    assert settings.load(path) == {"clip": 60}
+    assert list(tmp_path.iterdir()) == [path]

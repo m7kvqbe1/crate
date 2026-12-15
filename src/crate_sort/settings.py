@@ -3,6 +3,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, TypedDict
 
+from crate_sort.files import staged
+
 Length = int | Literal["full"]
 CLIP_LENGTHS = (15, 30, 60, 120)
 LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
@@ -51,5 +53,6 @@ def load(path: Path) -> Settings:
 def update(path: Path, changes: Settings) -> Settings:
     merged: Settings = {**load(path), **changes}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged, indent=1))
+    with staged(path, ".json") as temp:
+        temp.write_text(json.dumps(merged, indent=1), encoding="utf-8")
     return merged
