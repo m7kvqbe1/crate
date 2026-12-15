@@ -22,15 +22,14 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate_sort import cluster, db, roles, runs, suggest
+from crate_sort import cluster, db, roles, runs, settings, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, decode, encode
+from crate_sort.settings import DEFAULT_LENGTH, LENGTHS, Length
 
 SNIPPET_START = 0.35
-CLIP_LENGTHS = (15, 30, 60, 120)
-DEFAULT_LENGTH = 30
 TRANSCODE_SECONDS = 60
 BROWSER_TYPES = {".mp3": "audio/mpeg", ".flac": "audio/flac", ".wav": "audio/wav"}
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
@@ -51,8 +50,6 @@ OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "seed": (lambda value: isinstance(value, int) and value >= 0, "seed must be 0 or more"),
 }
 
-Length = int | Literal["full"]
-LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
 JobState = Literal["idle", "running", "done", "failed"]
 Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
@@ -349,6 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
             "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
+            "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -410,11 +408,19 @@ class Handler(BaseHTTPRequestHandler):
         merged = runs.update(self.config.runs_path, payload["runs"], payload.get("deleted", []))
         self.send_json({"saved": len(merged), "runs": merged})
 
+    def save_settings(self, payload: Json) -> None:
+        problems = settings.problems(payload)
+        if problems:
+            self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json(settings.update(self.config.settings_path, payload))
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
             "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
+            "/api/settings": self.save_settings,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)

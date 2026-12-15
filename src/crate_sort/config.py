@@ -42,6 +42,10 @@ class Config:
         return self.home / "runs.json"
 
     @property
+    def settings_path(self) -> Path:
+        return self.home / "settings.json"
+
+    @property
     def rekordbox_xml_path(self) -> Path:
         return self.home / "rekordbox.xml"
 

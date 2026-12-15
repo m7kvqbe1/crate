@@ -365,6 +365,21 @@ def test_refuses_clip_lengths_it_does_not_offer(tmp_path: Path, length: str) -> 
     assert (status, json.loads(answer)) == (400, {"error": "length must be one of 15, 30, 60, 120, full"})
 
 
+def test_saves_settings_from_the_page(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    with serving(config, review.Jobs(unused)) as port:
+        before = request(port, "/api/settings")
+        saved = request(port, "/api/settings", "POST", b'{"clip": "full"}', {"Content-Type": "application/json"})
+        refused = request(port, "/api/settings", "POST", b'{"clip": 45}', {"Content-Type": "application/json"})
+        after = request(port, "/api/settings")
+    assert [(status, json.loads(body)) for status, _, body in (before, saved, refused, after)] == [
+        (200, {"clip": 30}),
+        (200, {"clip": "full"}),
+        (400, {"error": "clip must be one of 15, 30, 60, 120, full"}),
+        (200, {"clip": "full"}),
+    ]
+
+
 def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
