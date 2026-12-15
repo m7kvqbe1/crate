@@ -588,13 +588,13 @@ def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
     jobs.stop()
 
 
-def serve(config: Config, port: int) -> None:
+def serve(config: Config, port: int, pipeline: Pipeline | None = None) -> None:
     jobs = Jobs()
-    pipeline = Pipeline()
-    running = server(config, port, jobs, pipeline)
+    steps = pipeline or Pipeline()
+    running = server(config, port, jobs, steps)
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     try:
         running.serve_forever()
     except KeyboardInterrupt:
         running.server_close()
-        wind_down(jobs, pipeline)
+        wind_down(jobs, steps)

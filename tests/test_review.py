@@ -3,6 +3,8 @@ import http.client
 import io
 import json
 import os
+import re
+import signal
 import stat
 import subprocess
 import sys
@@ -945,6 +947,46 @@ def test_winds_down_even_when_no_one_reads_its_output(mixes: Config, monkeypatch
     monkeypatch.setattr(sys, "stdout", ClosedPipe())
     review.wind_down(jobs, pipeline)
     assert (pipeline.status().state, jobs.status().error) == ("stopped", review.STOPPED)
+    assert all(fake_steps.gone(pid) for pid in pids)
+
+
+SERVING = """
+import signal, sys
+from pathlib import Path
+
+import fake_steps
+from crate_sort import review
+from crate_sort.config import Config
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+pipeline.start(["scan"])
+print(fake_steps.logged(pipeline).log[0], flush=True)
+review.serve(Config(home=Path(sys.argv[1]), roots=()), 0, pipeline=pipeline)
+print(pipeline.status().state, flush=True)
+"""
+
+
+@contextmanager
+def review_server(home: Path) -> Iterator[subprocess.Popen[str]]:
+    command = [sys.executable, "-c", SERVING, str(home)]
+    with subprocess.Popen(command, cwd=Path(__file__).parent, stdout=subprocess.PIPE, text=True) as process:
+        try:
+            yield process
+        finally:
+            process.kill()
+
+
+@pytest.mark.parametrize("name", ["SIGINT"])
+def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, name: str) -> None:
+    with review_server(tmp_path) as server:
+        assert server.stdout is not None
+        pids = [int(pid) for pid in server.stdout.readline().split()]
+        address = re.search(r"http://127\.0\.0\.1:(\d+)/", server.stdout.readline())
+        assert address is not None
+        assert get_json(int(address[1]), "/api/pipeline")["state"] == "running"
+        server.send_signal(signal.Signals[name])
+        assert (server.wait(10), server.stdout.read()) == (0, "Stopping the pipeline…\nstopped\n")
     assert all(fake_steps.gone(pid) for pid in pids)
 
 
