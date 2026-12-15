@@ -134,7 +134,7 @@
       {/if}
       <div class="meta">{described?.summary}{range && tab !== "tempo" ? ` · ${range} BPM` : ""}</div>
       <div class="buttons">
-        <Button label="&Audition" onclick={() => onaction("audition")} disabled={!paths.length} />
+        <Button label="&Audition" onclick={() => onaction("audition")} disabled={!store.playable.length} />
         {#if tab === "crates"}
           <Button label="&Edit" onclick={() => onaction("edit")} />
           <Button label="&Merge into…" onclick={() => onaction("merge")} />

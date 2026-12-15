@@ -483,6 +483,21 @@ group("runs", () => {
     await waitFor(() => expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3"]));
   });
 
+  it("can't audition a run whose tracks have all left the library", async () => {
+    const run: Playlist = {
+      id: "run-1",
+      name: "Run from Gone",
+      folder: "Runs",
+      description: "",
+      tracks: ["/music/Gone.flac"],
+    };
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [run] })));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(highlighted()).toBe("Gone.flac (not in your library)");
+    expect(screen.getByRole("button", { name: "Audition" })).toBeDisabled();
+  });
+
   it("takes out only the track whose ✕ you click", async () => {
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
       saved: body.runs.length,
