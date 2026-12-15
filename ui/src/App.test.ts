@@ -121,6 +121,14 @@ group("crates", () => {
     ).toEqual(["Soul"]);
   });
 
+  it("gives the energy as a number on hover", async () => {
+    await renderApp();
+    const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    expect(within(row).getByRole("meter", { name: "Energy" })).toHaveAttribute("title", "Energy 0.72");
+  });
+
   it("plays the highlighted track at the saved clip length", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
