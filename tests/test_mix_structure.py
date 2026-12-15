@@ -6,7 +6,7 @@ import pytest
 import synth
 
 from crate.mix import structure
-from crate.mix.model import SAMPLE_RATE, Grid, Section, Structure
+from crate.mix.model import BASSLINE_DB, KICK_GAP_DB, SAMPLE_RATE, Grid, Section, Structure
 
 BARS = 48
 
@@ -17,14 +17,18 @@ def grid_for(made: synth.Synth) -> Grid:
 
 @cache
 def made(
-    bars: int, intro: int, outro: int, breakdowns: tuple[tuple[int, int], ...], lead: float
+    bars: int, intro: int, outro: int, breakdowns: tuple[tuple[int, int], ...], lead: float, bass_level: float = 1.0
 ) -> tuple[synth.Synth, Structure]:
-    track = synth.track(bpm=124.0, bars=bars, intro=intro, outro=outro, breakdowns=breakdowns, lead=lead)
+    track = synth.track(bpm=124.0, bars=bars, intro=intro, outro=outro, breakdowns=breakdowns, lead=lead, bass_level=bass_level)
     return track, structure.measure(track.audio, track.rate, grid_for(track), np.zeros(bars))
 
 
 def levels(
-    low: list[float], mid: list[float] | None = None, high: list[float] | None = None, full: list[float] | None = None
+    low: list[float],
+    mid: list[float] | None = None,
+    high: list[float] | None = None,
+    full: list[float] | None = None,
+    bassline: list[float] | None = None,
 ) -> dict[str, np.ndarray]:
     flat = [0.0] * len(low)
     return {
@@ -32,13 +36,19 @@ def levels(
         "mid": np.array(mid or flat) - 19.0,
         "high": np.array(high or flat) - 25.0,
         "full": np.array(full or [-10.0] * len(low)),
+        "bassline": np.array(low if bassline is None else bassline) - 30.0,
+        "on_beat": np.array(low) - 22.0,
     }
 
 
 def described(
-    low: list[float], mid: list[float] | None = None, high: list[float] | None = None, full: list[float] | None = None
+    low: list[float],
+    mid: list[float] | None = None,
+    high: list[float] | None = None,
+    full: list[float] | None = None,
+    bassline: list[float] | None = None,
 ) -> Structure:
-    return structure.describe(levels(low, mid, high, full), np.zeros(len(low)), np.zeros(len(low)))
+    return structure.describe(levels(low, mid, high, full, bassline), np.zeros(len(low)), np.zeros(len(low)))
 
 
 def spans(found: tuple[Section, ...]) -> list[tuple[int, int, str]]:
@@ -99,17 +109,35 @@ def test_finds_intro_outro_and_breakdowns_in_synthetic_tracks(
 
 def test_keeps_every_per_bar_series_the_same_length_and_relative_to_the_main_level() -> None:
     _, found = made(64, 16, 16, ((32, 40),), 0.5)
-    assert {len(series) for series in (found.low, found.mid, found.high, found.loudness, found.vocal)} == {64}
+    series = (found.low, found.mid, found.high, found.loudness, found.vocal, found.bassline, found.kick_gap)
+    assert {len(values) for values in series} == {64}
     assert np.percentile(found.low, 75) == pytest.approx(0.0, abs=0.5)
     assert all(found.bass(bar) for bar in range(16, 32))
     assert not any(found.bass(bar) for bar in (*range(0, 16), *range(32, 40), *range(48, 64)))
+
+
+@pytest.mark.parametrize("bass_level", [1.0, 0.35])
+def test_finds_where_the_bassline_enters_however_loud_the_kick(bass_level: float) -> None:
+    _, found = made(64, 16, 16, ((32, 40),), 0.5, bass_level)
+    assert abs(found.intro_end - 16) <= 1
+    assert abs(found.outro_start - 48) <= 1
+    assert not any(found.bass(bar) for bar in (*range(0, 15), *range(32, 40), *range(49, 64)))
+    assert all(found.bass(bar) for bar in (*range(17, 32), *range(41, 47)))
+
+
+def test_a_loud_kick_alone_reads_as_full_low_end_but_not_as_a_bassline() -> None:
+    _, found = made(64, 16, 16, ((32, 40),), 0.5, 0.35)
+    assert min(found.low[2:14]) > -3.0
+    assert max(found.bassline[2:14]) < BASSLINE_DB
+    assert min(found.kick_gap[2:14]) > KICK_GAP_DB
+    assert max(found.kick_gap[18:30]) < KICK_GAP_DB
 
 
 def test_measures_absolute_band_levels_per_bar() -> None:
     track, _ = made(64, 16, 16, ((32, 40),), 0.5)
     measured = structure.band_levels(track.audio, track.rate, grid_for(track), 64)
     groove = np.mean(measured["low"][16:32])
-    assert set(measured) == {"low", "mid", "high", "full"}
+    assert set(measured) == {"low", "mid", "high", "full", "bassline", "on_beat"}
     assert {len(values) for values in measured.values()} == {64}
     assert -7.0 < np.mean(measured["low"][:16]) - groove < -4.0
     assert np.max(measured["low"][32:40]) - groove < -20.0
@@ -168,6 +196,12 @@ def test_reads_breakdowns_breaks_and_bass_drops(low: list[float], expected: list
 def test_finds_intro_end_and_outro_start_with_six_of_eight_full_bars(low: list[float], intro_end: int, outro_start: int) -> None:
     found = described(low)
     assert (found.intro_end, found.outro_start) == (intro_end, outro_start)
+
+
+def test_intro_waits_for_the_bassline_as_well_as_the_low_end() -> None:
+    found = described(dips(), bassline=dips((0, 24, -20.0), (40, 48, -20.0)))
+    assert (found.intro_end, found.outro_start) == (24, 40)
+    assert [found.bass(bar) for bar in (0, 23, 24, 39, 40)] == [False, False, True, True, False]
 
 
 def test_arrangement_also_waits_for_mids_and_highs() -> None:

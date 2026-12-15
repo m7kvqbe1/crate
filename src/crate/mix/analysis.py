@@ -12,7 +12,7 @@ from crate.config import Config
 from crate.mix import audio, structure, vocals
 from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 
-ANALYSIS_VERSION = 3
+ANALYSIS_VERSION = 4
 MIN_BARS = 32
 CHUNK = 500
 Analyser = Callable[[str], Analysis]
