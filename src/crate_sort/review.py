@@ -11,6 +11,7 @@ import types
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +27,7 @@ from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
 from crate_sort.files import staged
 from crate_sort.mix.model import Json, MixOptions, decode, encode
-from crate_sort.pipeline import InvalidSteps, Pipeline
+from crate_sort.pipeline import InvalidSteps, Pipeline, stamp
 from crate_sort.settings import DEFAULT_LENGTH, LENGTHS, Length
 
 SNIPPET_START = 0.35
@@ -117,6 +118,18 @@ def library(config: Config) -> dict[str, object]:
         for run in runs.load(config.runs_path)
     ]
     return {**playlists, "runs": saved, "tracks": track_info(tracks, known_styles(config.models_dir), durations)}
+
+
+def modified(path: Path) -> str | None:
+    return stamp(datetime.fromtimestamp(path.stat().st_mtime)) if path.exists() else None
+
+
+def library_status(config: Config) -> dict[str, Json]:
+    return {
+        **db.counts(db.connect(config.database_path)),
+        "playlists": config.playlists_path.exists(),
+        "last_export": modified(config.rekordbox_xml_path),
+    }
 
 
 def curated_from(vibes: list[Playlist]) -> list[Curated]:
@@ -382,6 +395,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
             "/api/setup": self.send_setup,
             "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
+            "/api/status": lambda: self.send_json(library_status(self.config)),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),

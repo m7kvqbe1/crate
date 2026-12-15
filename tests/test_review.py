@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import stat
 import subprocess
 import threading
@@ -7,15 +8,17 @@ import time
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import fake_steps
 import numpy as np
 import pytest
+import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate_sort import db, discogs, models, review, runs, settings, setup
+from crate_sort import cli, db, discogs, models, review, runs, settings, setup
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
@@ -917,3 +920,28 @@ def test_winding_down_stops_the_running_pipeline(capsys: pytest.CaptureFixture[s
 def test_winds_down_quietly_when_nothing_runs(capsys: pytest.CaptureFixture[str]) -> None:
     review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected))
     assert capsys.readouterr().out == ""
+
+
+def test_counts_the_library_like_crate_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    seeded.database(tmp_path / "state.db")
+    cli.main(["status"])
+    printed = {
+        label.strip().replace(" ", "_"): int(count) for label, count in (line.split(":") for line in capsys.readouterr().out.splitlines())
+    }
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused)) as port:
+        counted = get_json(port, "/api/status")
+    assert {name: counted[name] for name in printed} == printed == seeded.COUNTS
+
+
+def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    with serving(config, review.Jobs(unused)) as port:
+        before = get_json(port, "/api/status")
+        config.playlists_path.write_text('{"vibes": [], "mixes": []}')
+        config.rekordbox_xml_path.write_text("<DJ_PLAYLISTS/>")
+        os.utime(config.rekordbox_xml_path, (1765836000, 1765836000))
+        after = get_json(port, "/api/status")
+    exported = datetime.fromisoformat(after["last_export"])
+    assert before == {**dict.fromkeys(seeded.COUNTS, 0), "playlists": False, "last_export": None}
+    assert (after["playlists"], exported.timestamp(), exported.utcoffset() is not None) == (True, 1765836000, True)
