@@ -427,7 +427,8 @@ def fits(candidate: Candidate, pair: Pair) -> bool:
 
 
 def bass_follows(candidate: Candidate, pair: Pair) -> bool:
-    return every(pair.incoming.bass, candidate.entry + candidate.swap, candidate.entry + candidate.overlap)
+    b, swap = pair.incoming, candidate.entry + candidate.swap
+    return count(b.bass, candidate.entry, swap) == 0 and every(b.bass, swap, candidate.entry + candidate.overlap)
 
 
 def drop_lines_up(candidate: Candidate, pair: Pair) -> bool:

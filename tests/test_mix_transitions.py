@@ -331,8 +331,8 @@ BASS_OUTRO = replace(structure(192), low=(GROOVE_DB,) * 192)
         (structure(192, breaks=((120, 128),)), structure(), {}, {"tempo": 124.0 * 1.03}, 0, STOP_KINDS),
         (structure(192, breaks=((120, 128),)), structure(), {}, {"tempo": 124.0 * 1.02}, 0, ALL_KINDS),
         (structure(192), structure(), {}, {}, 0, ALL_KINDS - {"drop_swap"}),
-        (structure(192, outro=0), structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend"}),
-        (BASS_OUTRO, structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend"}),
+        (structure(192, outro=0), structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend", "long_blend"}),
+        (BASS_OUTRO, structure(intro=0), {}, {}, 0, ALL_KINDS - {"drop_swap", "drum_blend", "long_blend"}),
         (structure(192, breaks=BROKEN), structure(), {}, {}, 0, ALL_KINDS),
         (structure(192, breaks=((120, 128),)), structure(), {}, {}, 100, ALL_KINDS - {"drop_swap"}),
         (structure(192, breaks=((120, 128),)), structure(44, intro=8, outro=4), {}, {}, 0, STOP_KINDS),
@@ -380,6 +380,12 @@ def test_lands_bs_bass_on_the_swap(intro: int) -> None:
 def test_blends_into_a_track_that_opens_with_bass(seed: int) -> None:
     found = planned(deck(structure()), deck(structure(intro=0)), seed=seed)
     assert (found.kind, found.exit_bar) == ("blend", 72)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_keeps_the_blend_short_into_a_full_track_when_as_outro_falls_in_a_long_tail(seed: int) -> None:
+    found = planned(deck(structure(outro=52)), deck(structure(intro=0)), seed=seed)
+    assert found.kind == "blend"
 
 
 @pytest.mark.parametrize("seed", range(8))
