@@ -103,11 +103,12 @@ def run_export(config: Config, _: argparse.Namespace) -> None:
 
 
 def run_review(config: Config, args: argparse.Namespace) -> None:
-    review.serve(config, args.port)
+    review.serve(config, args.port, sys.stdin.buffer if args.stop_with_stdin else None)
 
 
 def review_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--port", type=int, default=8765)
+    command.add_argument("--stop-with-stdin", action="store_true", help="Stop when standard input closes, as when the desktop app quits")
 
 
 def describe(track: cluster.Track) -> str:

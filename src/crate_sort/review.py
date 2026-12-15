@@ -18,7 +18,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
-from typing import Literal, Union, get_args, get_origin, get_type_hints
+from typing import BinaryIO, Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
@@ -578,6 +578,12 @@ def tell(message: str) -> None:
         print(message, flush=True)
 
 
+def stop_at_end_of(stream: BinaryIO, running: ThreadingHTTPServer) -> None:
+    while stream.read(4096):
+        pass
+    running.shutdown()
+
+
 def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
     if pipeline.status().state == "running":
         tell("Stopping the pipeline…")
@@ -587,14 +593,18 @@ def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
     jobs.stop()
 
 
-def serve(config: Config, port: int, pipeline: Pipeline | None = None) -> None:
-    jobs = Jobs()
+def serve(
+    config: Config, port: int, stop_with: BinaryIO | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
+) -> None:
+    mixing = jobs or Jobs()
     steps = pipeline or Pipeline()
-    running = server(config, port, jobs, steps)
+    running = server(config, port, mixing, steps)
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-    try:
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+    if stop_with is not None:
+        threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()
+    with contextlib.suppress(KeyboardInterrupt):
         running.serve_forever()
-    except KeyboardInterrupt:
-        running.server_close()
-        wind_down(jobs, steps)
+    running.server_close()
+    wind_down(mixing, steps)

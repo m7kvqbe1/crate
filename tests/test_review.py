@@ -983,6 +983,17 @@ def review_server(home: Path) -> Iterator[subprocess.Popen[str]]:
             process.kill()
 
 
+@contextmanager
+def review_process(home: Path, *flags: str) -> Iterator[subprocess.Popen[str]]:
+    command = [sys.executable, "-c", "from crate_sort import cli; cli.main()", "review", "--port", "0", *flags]
+    environment = {**os.environ, "CRATE_SORT_HOME": str(home)}
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment) as process:
+        try:
+            yield process
+        finally:
+            process.kill()
+
+
 @pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
 def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, name: str) -> None:
     with review_server(tmp_path) as server:
@@ -1019,3 +1030,47 @@ def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
     exported = datetime.fromisoformat(after["last_export"])
     assert before == {**dict.fromkeys(seeded.COUNTS, 0), "playlists": False, "last_export": None}
     assert (after["playlists"], exported.timestamp(), exported.utcoffset() is not None) == (True, 1765836000, True)
+
+
+def test_stops_when_its_input_closes(tmp_path: Path) -> None:
+    with review_process(tmp_path, "--stop-with-stdin") as process:
+        assert process.stdin and process.stdout
+        address = re.search(r"http://127\.0\.0\.1:(\d+)/", process.stdout.readline())
+        assert address is not None
+        assert request(int(address[1]), "/api/settings")[0] == 200
+        process.stdin.close()
+        assert process.wait(10) == 0
+
+
+class PipeClosedAfterFirstLine(io.StringIO):
+    def write(self, text: str) -> int:
+        if "\n" in self.getvalue():
+            raise BrokenPipeError(errno.EPIPE, "Broken pipe")
+        return super().write(text)
+
+
+def test_stops_the_mix_being_made_when_its_input_closes_with_no_one_reading(mixes: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    started = threading.Event()
+    unwound = threading.Event()
+
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        started.set()
+        try:
+            while True:
+                progress("rendering 1/15", 0.4)
+                time.sleep(0.01)
+        finally:
+            unwound.set()
+
+    jobs = review.Jobs(runner)
+    monkeypatch.setattr(sys, "stdout", PipeClosedAfterFirstLine())
+    reading, writing = os.pipe()
+    with open(reading, "rb") as stdin:
+        serving = threading.Thread(target=review.serve, args=(mixes, 0, stdin, jobs))
+        serving.start()
+        jobs.start(mixes, MixOptions())
+        assert started.wait(5)
+        os.close(writing)
+        serving.join(5)
+    assert not serving.is_alive()
+    assert (unwound.is_set(), jobs.status().error) == (True, review.STOPPED)
