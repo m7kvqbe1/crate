@@ -177,16 +177,16 @@ def long_blend(overlap: int, swap: int, breakdown: int, bass: int | None) -> Rec
     s, l = beats(swap), beats(overlap)
     return (
         (
-            ramp("high", s - 32, s, 0.0, HANDOVER_DB),
+            ramp("high", 0.0, s, 0.0, HANDOVER_DB),
             bass_out(s),
-            Lane("mid", (Point(s - 16, 0.0), Point(s, HANDOVER_DB), Point(l - 32, HANDOVER_DB), Point(l, -27.0))),
+            Lane("mid", (Point(0.0, 0.0), Point(s, HANDOVER_DB), Point(l - 32, HANDOVER_DB), Point(l, -27.0))),
             fade_out(l - 32, l),
         ),
         (
             fade_in(4.0),
             bass_in(s),
-            ramp("mid", 0.0, s, -27.0, 0.0),
-            Lane("high", (Point(0.0, -12.0), Point(s - 32, -12.0), Point(s, 0.0))),
+            ramp("mid", 0.0, s, -12.0, 0.0),
+            ramp("high", 0.0, s, HANDOVER_DB, 0.0),
         ),
     )
 
