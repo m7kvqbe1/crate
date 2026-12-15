@@ -50,6 +50,7 @@ NOISE = 0.05
 OPEN_LEAD_SECONDS = 0.5
 CLOSING_BEATS = 32.0
 HANDOVER_DB = -6.0
+RIDE_BEATS = 16.0
 STEM_CLASH_COST = 0.05
 PLAY_OUT_BARS = 32
 FADE_BEATS = 64.0
@@ -165,8 +166,9 @@ def dip(control: Control, start: float, swap: float, end: float) -> Lane:
 
 def blend(overlap: int, swap: int, breakdown: int, bass: int | None) -> Recipe:
     s, l = beats(swap), beats(overlap)
+    ride = min(s + RIDE_BEATS, l)
     return (
-        (bass_out(s), dip("mid", s / 2, s, s + 16), dip("high", s / 2, s, s + 16), fade_out(s, l)),
+        (bass_out(s), dip("mid", s / 2, s, s + 16), ramp("high", s / 2, s, 0.0, HANDOVER_DB), fade_out(ride, l)),
         (fade_in(16.0), bass_in(s), ramp("mid", 0.0, s, -12.0, 0.0), ramp("high", 0.0, s, -12.0, 0.0)),
     )
 
