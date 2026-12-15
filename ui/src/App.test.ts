@@ -1397,6 +1397,42 @@ group("setup", () => {
 });
 
 group("trouble", () => {
+  it.each<[string, () => Promise<User>, string]>([
+    [
+      "a clip",
+      async () => {
+        const user = await renderApp();
+        await user.keyboard("{Enter}");
+        return user;
+      },
+      "Moodymann — Shades of Jae",
+    ],
+    [
+      "a mix",
+      async () => {
+        const user = await openMixes();
+        await user.click(screen.getByRole("button", { name: "► Play" }));
+        return user;
+      },
+      "House journey ▸ Moodymann — Shades of Jae",
+    ],
+  ])("says when %s can't be played and tries again with Space", async (_label, start, playing) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await start();
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    const source = audio.src;
+    audio.dispatchEvent(new Event("error"));
+    expect(await within(deck()).findByRole("alert")).toHaveTextContent(
+      "Couldn't play that. Is the file still there?",
+    );
+    expect(deck()).toHaveTextContent(playing);
+    expect(within(deck()).getByRole("button", { name: "Play" })).toBeInTheDocument();
+    await user.keyboard(" ");
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(audio.src).toBe(source);
+    expect(within(deck()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("says when crate isn't answering and tries again", async () => {
     server.use(http.get("/api/library", () => HttpResponse.error(), { once: true }));
     const user = await mountApp();

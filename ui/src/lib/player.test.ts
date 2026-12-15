@@ -1,4 +1,4 @@
-import { describe as group, expect, it } from "vitest";
+import { describe as group, expect, it, vi } from "vitest";
 import { Player } from "./player.svelte";
 
 const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
@@ -28,5 +28,25 @@ group("stepping through clips", () => {
     player.step(1);
     expect(player.path).toBe("/music/c.mp3");
     expect(audio.src).toMatch(/path=%2Fmusic%2Fc\.mp3&length=30$/);
+  });
+});
+
+group("playback trouble", () => {
+  it.each([
+    ["NotSupportedError", true, "Couldn't play that. Is the file still there?"],
+    ["NotAllowedError", false, "Couldn't play that. Is crate still running?"],
+    ["AbortError", false, null],
+  ])("explains play() failing with %s (media error first: %s)", async (name, mediaError, message) => {
+    const audio = new Audio();
+    vi.spyOn(audio, "play").mockImplementation(() => {
+      if (mediaError) {
+        audio.dispatchEvent(new Event("error"));
+      }
+      return Promise.reject(new DOMException("Refused", name));
+    });
+    const player = new Player(() => 30, audio);
+    player.playTrack("/music/a.mp3", QUEUE);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(player.error).toBe(message);
   });
 });

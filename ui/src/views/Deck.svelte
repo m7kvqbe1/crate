@@ -62,8 +62,6 @@
           <span class="ar">{mixTrack.artist}</span> — {mixTrack.title}
         {:else if track}
           <span class="ar">{track.artist}</span> — {track.title}
-        {:else if player.error}
-          <span class="error">{player.error}</span>
         {:else}
           No track loaded. Pick one and press Enter.
         {/if}
@@ -86,12 +84,16 @@
         </span>
       </div>
       <div class="times">
-        {#if player.playing}
-          <b>{clock(player.time)}</b> of {clock(player.duration)} ·
+        {#if player.error}
+          <span class="error" role="alert">{player.error}</span>
+        {:else}
+          {#if player.playing}
+            <b>{clock(player.time)}</b> of {clock(player.duration)} ·
+          {/if}
+          {player.mix ? "whole mix" : CLIPS[String(store.settings.clip)]}{prefs.auto && !player.mix
+            ? " · auto-advance"
+            : ""}
         {/if}
-        {player.mix ? "whole mix" : CLIPS[String(store.settings.clip)]}{prefs.auto && !player.mix
-          ? " · auto-advance"
-          : ""}
       </div>
     </div>
     <div class="transport">

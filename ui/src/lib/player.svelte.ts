@@ -75,18 +75,33 @@ export class Player {
     }
   }
 
+  #source(playing: Playing): string {
+    return playing.kind === "track"
+      ? snippetUrl(playing.path, this.#clip())
+      : mixFileUrl(playing.mix.id, "mix.mp3");
+  }
+
   #start(): void {
-    this.audio.play()?.catch(() => {
+    const playing = this.playing;
+    if (this.error && playing) {
+      this.#load(playing, this.time);
+      return;
+    }
+    this.audio.play()?.catch((reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === "AbortError") {
+        return;
+      }
       this.paused = true;
-      this.error = "Couldn't play that. Is crate still running?";
+      this.error ??= "Couldn't play that. Is crate still running?";
     });
   }
 
-  #load(source: string, playing: Playing, at = 0): void {
+  #load(playing: Playing, at = 0): void {
     this.playing = playing;
     this.time = at;
     this.duration = 0;
-    this.audio.src = source;
+    this.error = null;
+    this.audio.src = this.#source(playing);
     if (at) {
       this.audio.currentTime = at;
     }
@@ -99,7 +114,7 @@ export class Player {
       this.toggle();
       return;
     }
-    this.#load(snippetUrl(path, this.#clip()), { kind: "track", path, queue });
+    this.#load({ kind: "track", path, queue });
   }
 
   playMix(mix: MixDocument, at?: number): void {
@@ -111,14 +126,14 @@ export class Player {
       this.#start();
       return;
     }
-    this.#load(mixFileUrl(mix.id, "mix.mp3"), { kind: "mix", mix }, at ?? this.#positions[mix.id] ?? 0);
+    this.#load({ kind: "mix", mix }, at ?? this.#positions[mix.id] ?? 0);
   }
 
   toggle(): void {
     if (!this.playing) {
       return;
     }
-    if (this.audio.paused) {
+    if (this.error || this.audio.paused) {
       this.#start();
       return;
     }
@@ -151,7 +166,7 @@ export class Player {
       const index = playing.queue.indexOf(playing.path);
       const target = playing.queue[index + offset];
       if (target) {
-        this.#load(snippetUrl(target, this.#clip()), { ...playing, path: target });
+        this.#load({ ...playing, path: target });
         return;
       }
       if (offset < 0) {
