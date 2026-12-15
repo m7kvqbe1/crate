@@ -1,17 +1,14 @@
-import json
 import math
-from contextlib import closing
 from pathlib import Path
 
 import numpy as np
 import pytest
+import seeded
 
-from crate_sort import db, models, suggest
+from crate_sort import suggest
 from crate_sort.cluster import Track
 from crate_sort.config import Config
 from crate_sort.suggest import Library
-
-STYLES = ["Electronic---House", "Electronic---Techno"]
 
 
 @pytest.mark.parametrize(
@@ -81,27 +78,10 @@ def test_searches_by_artist_title_and_path(library: Library, query: str, paths: 
     assert [track.path for track in suggest.search(library, query)] == paths
 
 
-def analysed_tracks(config: Config, numbers: range) -> None:
-    with closing(db.connect(config.database_path)) as connection:
-        for number in numbers:
-            path = f"/music/{number}.flac"
-            sound = np.random.default_rng(number).random(8).astype(np.float16).tobytes()
-            heard = np.eye(len(STYLES), dtype=np.float16)[number % len(STYLES)].tobytes()
-            connection.execute("INSERT INTO releases (key, artist, source) VALUES (?, 'Artist', 'tags')", (path,))
-            connection.execute("INSERT INTO tracks (path, root, size, mtime, title, release_key) VALUES (?, '/music', 1, 1, ?, ?)", (path, f"Tune {number}", path))
-            connection.execute(
-                "INSERT INTO analysis (path, mtime, duration, bpm, key, scale, rms_db, danceability, onset_rate, activations, embedding)"
-                " VALUES (?, 1, 300, 124, 'A', 'minor', -9, 0.9, 4, ?, ?)",
-                (path, heard, sound),
-            )
-        connection.commit()
-
-
 def test_reloads_the_library_once_more_tracks_are_analysed(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
-    config.models_dir.mkdir(parents=True)
-    (config.models_dir / f"{models.EXTRACTOR}.json").write_text(json.dumps({"classes": STYLES}))
-    analysed_tracks(config, range(3))
+    seeded.style_model(config)
+    seeded.analysed(config, range(3))
     assert len(suggest.load(config).tracks) == 3
-    analysed_tracks(config, range(3, 5))
+    seeded.analysed(config, range(3, 5))
     assert [track.title for track in suggest.load(config).tracks] == [f"Tune {number}" for number in range(5)]
