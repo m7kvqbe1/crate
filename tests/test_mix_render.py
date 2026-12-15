@@ -499,6 +499,49 @@ def test_spans_bracket_each_transition_with_eight_bars() -> None:
     assert (first.start, first.stop) == (round(clock[32] * SAMPLE_RATE), round(clock[160] * SAMPLE_RATE))
 
 
+def overlap_span() -> render.Span:
+    return render.Span(1, 0, 20 * SAMPLE_RATE, tuple((np.arange(41) * 0.5).tolist()), 4.0, 8.0, 16.0)
+
+
+def hiss(seed: int) -> np.ndarray:
+    return (0.1 * np.random.default_rng(seed).standard_normal(20 * QA_RATE)).astype(np.float32)
+
+
+def excess_db(outgoing: tuple[np.ndarray, np.ndarray], incoming: tuple[np.ndarray, np.ndarray], span: render.Span) -> float:
+    edges = qa.bar_edges(np.asarray(span.beats), span.origin, span.end)
+    both, early, late = (qa.bar_levels(signal, QA_RATE, edges) for signal in (outgoing[1] + incoming[1], outgoing[0], incoming[0]))
+    return float(np.max(qa.decibels(both) - qa.decibels(np.maximum(early, late))))
+
+
+@pytest.mark.parametrize(
+    ("seeds", "level", "before", "after", "gain"),
+    [((1, 1), 1.0, 6.0, 1.0, 10 ** (render.RIDE_ALLOWANCE_DB / 20) / 2), ((1, 2), 0.5, -3.0, -3.0, 1.0)],
+    ids=["two decks in phase at full level", "two quieter decks"],
+)
+def test_rides_an_overlap_down_to_within_a_decibel_of_the_louder_deck(
+    seeds: tuple[int, int], level: float, before: float, after: float, gain: float
+) -> None:
+    span = overlap_span()
+    outgoing, incoming = hiss(seeds[0]), hiss(seeds[1])
+    found = {0: {1: (outgoing, outgoing * level)}, 1: {1: (incoming, incoming * level)}}
+    mix = np.ones((2, span.stop), dtype=np.float32)
+    ridden = render.ridden(found, (span,), mix)
+    assert excess_db(found[0][1], found[1][1], span) == pytest.approx(before, abs=0.1)
+    assert excess_db(ridden[0][1], ridden[1][1], span) == pytest.approx(after, abs=0.1)
+    assert ridden[0][1][0] is outgoing
+    assert mix[:, 5 * SAMPLE_RATE : 15 * SAMPLE_RATE] == pytest.approx(gain, abs=1e-4)
+    assert np.all(mix[:, : int(3.4 * SAMPLE_RATE)] == 1.0) and np.all(mix[:, int(16.6 * SAMPLE_RATE) :] == 1.0)
+
+
+def test_leaves_a_transition_without_an_overlap_alone() -> None:
+    span = replace(overlap_span(), end=4.0)
+    found = {0: {1: (hiss(1), hiss(1))}, 1: {1: (hiss(1), hiss(1))}}
+    mix = np.ones((2, span.stop), dtype=np.float32)
+    ridden = render.ridden(found, (span,), mix)
+    assert np.all(mix == 1.0)
+    assert np.array_equal(ridden[1][1][1], found[1][1][1])
+
+
 def with_kicks(found: Deck, blocks: tuple[int, ...]) -> Deck:
     grid = replace(found.analysis.grid, kicks=blocks)
     return replace(found, analysis=replace(found.analysis, grid=grid))
