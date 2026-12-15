@@ -43,6 +43,30 @@ def plain_wav(rate: int, depth: int, channels: int = 2) -> Recipe:
     return make
 
 
+def burst_signal(rate: int) -> np.ndarray:
+    rng = np.random.default_rng(3)
+    starts = (np.cumsum(rng.uniform(0.15, 0.4, size=8)) * rate).astype(int)
+    index = (starts[:, None] + np.arange(rate // 200)).ravel()
+    signal = np.zeros(int(rate * SECONDS), dtype=np.float32)
+    signal[index] = rng.uniform(-0.5, 0.5, size=index.size)
+    return signal
+
+
+def bursts(rate: int, *args: str) -> Recipe:
+    def make(path: Path) -> Path:
+        signal = burst_signal(rate)
+        command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "2", "-i", "-", *args, str(path)]
+        subprocess.run(command, input=np.stack([signal, signal], axis=1).tobytes(), check=True)
+        return path
+
+    return make
+
+
+def decode(path: Path, rate: int) -> np.ndarray:
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(command, check=True, capture_output=True).stdout, dtype=np.float32)
+
+
 def lame_style(base: Recipe) -> Recipe:
     def make(path: Path) -> Path:
         data = bytearray(base(path).read_bytes())
@@ -67,9 +91,29 @@ RECIPES: dict[str, Recipe] = {
     "noxing.mp3": ffmpeg(*CBR, "-write_xing", "0"),
     "mono.mp3": ffmpeg(*CBR, channels=1),
     "mpeg2.mp3": ffmpeg("-c:a", "libmp3lame", "-b:a", "64k", rate=22050),
+    "flac96_24.flac": ffmpeg("-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", rate=96000),
     "flac44_16.flac": ffmpeg("-c:a", "flac", "-sample_fmt", "s16"),
+    "flac_mono.flac": ffmpeg("-c:a", "flac", "-sample_fmt", "s16", channels=1),
+    "alac.m4a": ffmpeg("-c:a", "alac", "-sample_fmt", "s16p"),
+    "aac.m4a": ffmpeg("-c:a", "aac", "-b:a", "192k"),
+    "aac96.m4a": ffmpeg("-c:a", "aac", "-b:a", "192k", rate=96000),
     "wav16_44.wav": plain_wav(44100, 16),
+    "wav24_48.wav": plain_wav(48000, 24),
+    "wav_mono.wav": plain_wav(44100, 16, channels=1),
+    "wav96.wav": plain_wav(96000, 24),
+    "wav24_ext.wav": ffmpeg("-c:a", "pcm_s24le", rate=48000),
+    "wav_float.wav": ffmpeg("-c:a", "pcm_f32le"),
+    "wav8.wav": ffmpeg("-c:a", "pcm_u8"),
     "aiff16_44.aiff": ffmpeg("-c:a", "pcm_s16be", "-f", "aiff"),
+    "aiff24_48.aiff": ffmpeg("-c:a", "pcm_s24be", "-f", "aiff", rate=48000),
+    "aiff_mono.aiff": ffmpeg("-c:a", "pcm_s16be", "-f", "aiff", channels=1),
+    "aiff88.aiff": ffmpeg("-c:a", "pcm_s24be", "-f", "aiff", rate=88200),
+    "aiff32.aiff": ffmpeg("-c:a", "pcm_s32be", "-f", "aiff"),
+    "aifc.aiff": ffmpeg("-c:a", "pcm_s16le", "-f", "aiff"),
+    "aiff_six.aiff": ffmpeg("-c:a", "pcm_s16be", "-f", "aiff", rate=48000, channels=6),
+    "bursts96.flac": bursts(96000, "-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"),
+    "bursts44.flac": bursts(44100, "-c:a", "flac", "-sample_fmt", "s16"),
+    "bursts_vbr.mp3": bursts(44100, "-c:a", "libmp3lame", "-q:a", "2"),
 }
 
 
@@ -80,3 +124,8 @@ def build(folder: Path) -> dict[str, Path]:
 def ffprobe(path: Path, entries: str) -> dict[str, str]:
     command = ["ffprobe", "-v", "error", "-select_streams", "a:0", "-count_packets", "-show_entries", entries, "-of", "json", str(path)]
     return json.loads(subprocess.run(command, check=True, capture_output=True).stdout)["streams"][0]
+
+
+def pcm(path: Path) -> bytes:
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-f", "s16le", "-"]
+    return subprocess.run(command, check=True, capture_output=True).stdout
