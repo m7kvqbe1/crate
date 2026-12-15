@@ -4,12 +4,16 @@ version = "0.1.0"
 description = "Group a music collection into vibe and mix playlists and export them to rekordbox"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "beat-this>=1.1.0",
     "essentia>=2.1b6.dev1110",
     "mutagen>=1.47",
     "numpy>=1.26,<2",
     "onnxruntime>=1.18",
     "pebble>=5.2.3",
+    "pedalboard==0.9.26",
+    "pyloudnorm>=0.2.0",
     "scikit-learn>=1.5",
+    "scipy>=1.17.1",
 ]
 
 [project.scripts]
@@ -27,3 +31,9 @@ packages = ["src/crate_sort"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux'",
+]

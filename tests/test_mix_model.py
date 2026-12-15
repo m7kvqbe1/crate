@@ -1,0 +1,110 @@
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import pytest
+import synth
+from scipy.io import wavfile
+
+from crate_sort.mix import audio
+from crate_sort.mix.model import Analysis, Grid, Section, Structure, decode, encode
+
+
+def analysis() -> Analysis:
+    structure = Structure(
+        bars=4,
+        intro_end=1,
+        arrangement_start=1,
+        arrangement_end=3,
+        outro_start=3,
+        phrase_offset=0,
+        sections=(Section(2, 3, "break"),),
+        low=(-8.0, 0.0, -9.0, -1.0),
+        mid=(0.0, 0.0, 0.0, 0.0),
+        high=(0.0, 0.0, 0.0, 0.0),
+        loudness=(-14.0, -12.0, -13.0, -12.5),
+        vocal=(0.0, 0.1, 0.9, 0.2),
+    )
+    return Analysis("/music/a.flac", 30.0, Grid(124.0, 0.25, True, 6.5, 0.8), structure, -11.2, 0.3)
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        (Analysis, analysis()),
+        (Analysis, replace(analysis(), grid=Grid(124.0, 0.25, True, 6.5, 0.8, ((10.0, 0.004), (70.0, -0.006)), (0, 1, 3)))),
+    ],
+)
+def test_round_trips_through_json(kind: type[Analysis], value: Analysis) -> None:
+    assert decode(kind, json.loads(json.dumps(encode(value)))) == value
+
+
+@pytest.mark.parametrize("field", ["warp", "kicks"])
+def test_reads_grids_cached_without_timing_detail(field: str) -> None:
+    data = encode(analysis())
+    del data["grid"][field]
+    assert getattr(decode(Analysis, data).grid, field) == ()
+
+
+def test_kick_blocks_cover_whole_phrases() -> None:
+    grid = Grid(120.0, 0.0, True, 5.0, 0.9, (), (1, 3))
+    beats = np.array([-1, 0, 15, 16, 31, 32, 47, 48, 63, 64])
+    assert grid.kicked(beats).tolist() == [False, False, False, True, True, False, False, True, True, False]
+
+
+WARP = ((10.0, 0.004), (70.0, -0.006))
+
+
+@pytest.mark.parametrize(
+    ("seconds", "shift"), [(0.0, 0.004), (10.0, 0.004), (40.0, -0.001), (70.0, -0.006), (100.0, -0.006)]
+)
+def test_a_warp_bends_beat_times_by_the_interpolated_offset(seconds: float, shift: float) -> None:
+    grid = Grid(120.0, 0.0, True, 5.0, 0.9, WARP)
+    assert grid.time(seconds * 2) == pytest.approx(seconds + shift)
+    assert grid.beat(seconds + shift) == pytest.approx(seconds * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize("warp", [(), WARP])
+def test_beats_and_times_invert_each_other(warp: tuple[tuple[float, float], ...]) -> None:
+    grid = Grid(124.0, 0.31, True, 5.0, 0.9, warp)
+    beats = np.arange(-4.0, 400.0, 0.25)
+    assert np.max(np.abs(grid.beats(grid.times(beats)) - beats)) < 1e-4
+
+
+def test_an_unwarped_grid_is_a_straight_line() -> None:
+    grid = Grid(124.0, 0.31, True, 5.0, 0.9)
+    beats = np.arange(0.0, 500.0)
+    assert np.array_equal(grid.times(beats), grid.bar_zero + beats * grid.period)
+
+
+def test_grid_maps_bars_and_beats() -> None:
+    grid = Grid(120.0, 0.5, True, 5.0, 0.9)
+    assert (grid.period, grid.bar_seconds, grid.bar_time(2), grid.beat(1.5)) == (0.5, 2.0, 4.5, 2.0)
+    assert grid.mixable
+    assert not Grid(120.0, 0.5, True, 5.0, 0.2).mixable
+
+
+def test_structure_reads_phrases_and_bass() -> None:
+    structure = analysis().structure
+    assert [structure.phrase_line(bar) for bar in (0, 4, 8, 16)] == [True, False, True, True]
+    assert [structure.bass(bar) for bar in (-1, 0, 1, 2, 3, 4)] == [False, False, True, False, True, False]
+
+
+def test_synthetic_track_puts_kicks_on_the_grid() -> None:
+    made = synth.track(bpm=120.0, bars=8, intro=2, outro=2, breakdowns=((4, 5),))
+    envelope = np.abs(made.audio[0])
+    assert made.audio.shape[0] == 2
+    assert envelope[int(made.beat_time(0) * made.rate) : int(made.beat_time(0) * made.rate) + 200].max() > 0.3
+    assert envelope[int(made.bar_time(4) * made.rate) : int((made.bar_time(4) + 0.1) * made.rate)].max() < 0.3
+
+
+def test_decodes_stereo_and_measures_loudness(tmp_path: Path) -> None:
+    made = synth.track(bars=8, intro=2, outro=2, breakdowns=())
+    path = tmp_path / "synth.wav"
+    wavfile.write(path, made.rate, made.audio.T)
+    decoded = audio.decode(str(path))
+    assert decoded.shape == made.audio.shape
+    assert np.allclose(decoded, made.audio, atol=1e-4)
+    assert -20 < audio.integrated_lufs(decoded) < -5
+    assert audio.true_peak_db(decoded) == pytest.approx(20 * np.log10(0.8), abs=1.0)

@@ -45,6 +45,14 @@ CREATE TABLE IF NOT EXISTS analysis (
     embedding BLOB,
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS mix_analysis (
+    path TEXT PRIMARY KEY,
+    mtime REAL NOT NULL,
+    version INTEGER NOT NULL,
+    data TEXT,
+    error TEXT
+);
 """
 
 

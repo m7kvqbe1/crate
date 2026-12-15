@@ -1,0 +1,145 @@
+import types
+from dataclasses import dataclass, fields, is_dataclass
+from pathlib import Path
+from typing import Literal, Union, get_args, get_origin, get_type_hints
+
+import numpy as np
+
+SAMPLE_RATE = 44100
+QA_RATE = 22050
+BEATS_PER_BAR = 4
+KICK_BLOCK_BEATS = 4 * BEATS_PER_BAR
+PHRASE_BARS = 8
+FULL_DB = -3.0
+BREAKDOWN_DB = -6.0
+CLEAR_DOWNBEAT = 0.5
+
+SectionKind = Literal["breakdown", "break", "bass_drop"]
+
+Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
+
+
+@dataclass(frozen=True)
+class Grid:
+    bpm: float
+    bar_zero: float
+    steady: bool
+    residual_ms: float
+    downbeat_confidence: float
+    warp: tuple[tuple[float, float], ...] = ()
+    kicks: tuple[int, ...] = ()
+
+    @property
+    def period(self) -> float:
+        return 60.0 / self.bpm
+
+    @property
+    def bar_seconds(self) -> float:
+        return BEATS_PER_BAR * self.period
+
+    @property
+    def mixable(self) -> bool:
+        return self.steady and self.downbeat_confidence >= CLEAR_DOWNBEAT
+
+    def offset(self, seconds: np.ndarray) -> np.ndarray:
+        if not self.warp:
+            return np.zeros_like(seconds)
+        centres, shifts = np.asarray(self.warp, dtype=np.float64).T
+        return np.interp(seconds, centres, shifts)
+
+    def times(self, beats: np.ndarray) -> np.ndarray:
+        steady = self.bar_zero + np.asarray(beats, dtype=np.float64) * self.period
+        return steady + self.offset(steady)
+
+    def beats(self, seconds: np.ndarray) -> np.ndarray:
+        moments = np.asarray(seconds, dtype=np.float64)
+        return (moments - self.offset(moments) - self.bar_zero) / self.period
+
+    def time(self, beat: float) -> float:
+        return float(self.times(np.array([beat]))[0])
+
+    def bar_time(self, bar: float) -> float:
+        return self.time(bar * BEATS_PER_BAR)
+
+    def beat(self, seconds: float) -> float:
+        return float(self.beats(np.array([seconds]))[0])
+
+    def kicked(self, beats: np.ndarray) -> np.ndarray:
+        return np.isin(np.floor_divide(np.asarray(beats), KICK_BLOCK_BEATS), self.kicks)
+
+
+@dataclass(frozen=True)
+class Section:
+    start: int
+    end: int
+    kind: SectionKind
+
+
+@dataclass(frozen=True)
+class Structure:
+    bars: int
+    intro_end: int
+    arrangement_start: int
+    arrangement_end: int
+    outro_start: int
+    phrase_offset: int
+    sections: tuple[Section, ...]
+    low: tuple[float, ...]
+    mid: tuple[float, ...]
+    high: tuple[float, ...]
+    loudness: tuple[float, ...]
+    vocal: tuple[float, ...]
+
+    def phrase_line(self, bar: int) -> bool:
+        return (bar - self.phrase_offset) % PHRASE_BARS == 0
+
+    def bass(self, bar: int) -> bool:
+        return 0 <= bar < self.bars and self.low[bar] >= FULL_DB
+
+    def basses(self, bars: np.ndarray) -> np.ndarray:
+        inside = (bars >= 0) & (bars < self.bars)
+        return inside & (np.asarray(self.low, dtype=np.float64)[np.clip(bars, 0, max(self.bars - 1, 0))] >= FULL_DB)
+
+
+@dataclass(frozen=True)
+class Analysis:
+    path: str
+    duration: float
+    grid: Grid
+    structure: Structure
+    lufs: float
+    peak_db: float
+
+
+def encode(value: object) -> Json:
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: encode(getattr(value, item.name)) for item in fields(value) if item.repr}
+    if isinstance(value, tuple | list):
+        return [encode(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, Path):
+        return str(value)
+    return value
+
+
+def decode[T](kind: type[T], data: Json) -> T:
+    return convert(kind, data)
+
+
+def convert(kind: object, data: Json) -> object:
+    if is_dataclass(kind) and isinstance(kind, type) and isinstance(data, dict):
+        hints = get_type_hints(kind)
+        return kind(**{item.name: convert(hints[item.name], data[item.name]) for item in fields(kind) if item.name in data})
+    if get_origin(kind) is tuple and isinstance(data, list):
+        return tuple(convert(get_args(kind)[0], item) for item in data)
+    if get_origin(kind) in (Union, types.UnionType):
+        options = [option for option in get_args(kind) if option is not type(None)]
+        return None if data is None else convert(options[0], data)
+    if kind is float and isinstance(data, int | float):
+        return float(data)
+    if kind is Path and isinstance(data, str):
+        return Path(data)
+    return data
