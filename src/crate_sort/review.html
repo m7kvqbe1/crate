@@ -76,6 +76,11 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 footer { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); }
 footer .now { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 footer progress { width: 160px; accent-color: var(--accent); }
+.settings-wrap { position: relative; }
+.settings { position: absolute; bottom: calc(100% + 10px); left: 0; width: 260px; display: grid; gap: 8px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); z-index: 6; }
+.settings[hidden] { display: none; }
+.settings h2 { font-size: 15px; margin: 0; }
+.settings label { display: grid; gap: 4px; color: var(--muted); }
 .dirty { color: var(--accent); font-weight: 600; }
 .hint { color: var(--muted); font-size: 12px; }
 .error { color: var(--poor); }
@@ -155,8 +160,24 @@ footer progress { width: 160px; accent-color: var(--accent); }
 </main>
 <footer>
   <button id="toggle" class="play" title="Play/pause (space)">▶</button>
-  <button id="next" title="Next snippet (n)">⏭</button>
+  <button id="next" title="Next track (n)">⏭</button>
   <label class="hint"><input type="checkbox" id="auto" checked> auto-advance</label>
+  <div class="settings-wrap">
+    <button id="settings-toggle" title="Settings" aria-expanded="false" aria-controls="settings">⚙</button>
+    <div id="settings" class="settings" hidden>
+      <h2>Settings</h2>
+      <label>Clip length
+        <select id="clip-length">
+          <option value="15">15 seconds</option>
+          <option value="30" selected>30 seconds</option>
+          <option value="60">1 minute</option>
+          <option value="120">2 minutes</option>
+          <option value="full">Full track</option>
+        </select>
+      </label>
+      <div class="hint" id="settings-status">Clips start about a third of the way in. Full tracks play from the start.</div>
+    </div>
+  </div>
   <div class="now" id="now">Nothing playing — click ▶ on a track</div>
   <progress id="progress" max="1" value="0"></progress>
   <span id="status" class="hint"></span>
@@ -186,6 +207,7 @@ const state = {
   made: [], documents: {}, shown: null, positions: {}, fresh: null, poller: null, making: "", formError: "", startQuery: "", deletedRuns: new Set(),
   job: { state: "idle", stage: "", share: 0, mix: null, error: null },
   form: { family: "House", minutes: 60, arc: "journey", start: null, seed: 0, preview: false, name: "" },
+  settings: { clip: 30 },
 };
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
@@ -835,6 +857,11 @@ function removeFromRun(path) {
   saveRuns("Run updated");
 }
 
+function closePanels() {
+  showSettings(false);
+  closeDrawer();
+}
+
 function closeDrawer() {
   state.trail = [];
   state.suggestions = [];
@@ -896,11 +923,11 @@ function play(path) {
   }
   if (state.playing !== path) {
     state.playing = path;
-    audio.src = `/snippet?path=${encodeURIComponent(path)}`;
+    audio.src = `/snippet?path=${encodeURIComponent(path)}&length=${state.settings.clip}`;
     const track = state.tracks[path] ?? {};
     $("now").textContent = `${track.artist ?? ""} — ${track.title ?? path}  ·  ${track.bpm ?? "?"} BPM  ·  ${track.key ?? ""}`;
   }
-  audio.play().catch(() => { $("now").textContent = "Couldn't play that snippet"; });
+  audio.play().catch(() => { $("now").textContent = "Couldn't play that track"; });
 }
 
 function queue() {
@@ -915,6 +942,27 @@ function step(offset) {
   if (next) {
     play(next);
   }
+}
+
+function showSettings(open) {
+  $("settings").hidden = !open;
+  $("settings-toggle").setAttribute("aria-expanded", String(open));
+}
+
+function clipValue(choice) {
+  return choice === "full" ? "full" : Number(choice);
+}
+
+async function saveClipLength(select) {
+  const before = state.settings.clip;
+  const body = JSON.stringify({ clip: clipValue(select.value) });
+  const response = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
+  const saved = response?.ok ? await response.json().catch(() => null) : null;
+  state.settings = saved ?? state.settings;
+  select.value = String(state.settings.clip);
+  $("settings-status").textContent = saved
+    ? "Saved. The next track you play uses it."
+    : `Couldn't save: is the review server running? Still on ${before === "full" ? "full tracks" : `${before}s clips`}.`;
 }
 
 function refreshPlayingRows() {
@@ -941,6 +989,9 @@ document.addEventListener("click", (event) => {
   if (!event.target.closest(".picker") && $("mix-picks")) {
     $("mix-picks").hidden = true;
   }
+  if (!event.target.closest(".settings-wrap")) {
+    showSettings(false);
+  }
   const actions = {
     tab: () => showTab(tab.dataset.tab),
     link: () => { state.current = link.dataset.id; state.selected.clear(); render(); $("content").scrollTop = 0; },
@@ -962,9 +1013,10 @@ document.addEventListener("click", (event) => {
     bulkClear: () => { state.selected.clear(); render(); },
     makeMix,
     mixFromRun,
+    toggleSettings: () => showSettings($("settings").hidden),
   };
   const action = [[tab, "tab"], [link, "link"], [playButton, "play"], [nextButton, "next"], [followButton, "follow"], [trailButton, "trail"], [removeButton, "remove"], [seekTarget, "seek"], [pickButton, "pick"], [unpickButton, "unpick"], [timeline, "timeline"]].find(([hit]) => hit)?.[1]
-    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close", "save-run": "saveRun", "delete-run": "deleteRun", "mix-make": "makeMix", "mix-run": "mixFromRun" }[event.target.id];
+    ?? { "play-all": "playAll", dissolve: "dissolve", "bulk-new": "bulkNew", "bulk-clear": "bulkClear", "drawer-close": "close", "save-run": "saveRun", "delete-run": "deleteRun", "mix-make": "makeMix", "mix-run": "mixFromRun", "settings-toggle": "toggleSettings" }[event.target.id];
   if (action) {
     actions[action]();
   }
@@ -1000,6 +1052,7 @@ document.addEventListener("change", (event) => {
       renderNav();
     },
     folder: () => { currentPlaylist().folder = target.value.trim() || "Unfiled"; markDirty(); renderNav(); },
+    "clip-length": () => saveClipLength(target),
   };
   handlers[target.id]?.();
 });
@@ -1031,8 +1084,8 @@ document.addEventListener("keydown", (event) => {
   }
   const player = state.tab === "made" ? $("mix-audio") : null;
   const keys = player
-    ? { " ": () => (player.paused ? player.play().catch(() => {}) : player.pause()), n: () => jumpTrack(1), p: () => jumpTrack(-1), Escape: closeDrawer }
-    : { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1), Escape: closeDrawer };
+    ? { " ": () => (player.paused ? player.play().catch(() => {}) : player.pause()), n: () => jumpTrack(1), p: () => jumpTrack(-1), Escape: closePanels }
+    : { " ": () => $("toggle").click(), n: () => step(1), p: () => step(-1), Escape: closePanels };
   if (keys[event.key]) {
     event.preventDefault();
     keys[event.key]();
@@ -1060,6 +1113,11 @@ fetch("/api/library").then((r) => r.json()).then((data) => {
   Object.assign(state, { vibes: data.vibes, mixes: data.mixes, roles: data.roles ?? [], runs: data.runs ?? [], tracks: data.tracks });
   render();
 });
+
+fetch("/api/settings").then((r) => r.json()).then((saved) => {
+  state.settings = saved;
+  $("clip-length").value = String(saved.clip);
+}).catch(() => {});
 
 Promise.all([loadMixes(), refreshJob()]).then(() => {
   if (state.tab === "made") {

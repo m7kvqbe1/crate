@@ -387,6 +387,12 @@ def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
     assert all(part in body for part in (b'data-tab="made"', b'id="mix-run"', b"/api/mixes/job"))
 
 
+def test_serves_the_page_with_a_clip_length_setting(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        body = request(port, "/")[2]
+    assert all(part in body for part in (b'id="settings-toggle"', b'id="clip-length"', b'<option value="full">', b"&length=${state.settings.clip}"))
+
+
 @pytest.mark.parametrize("host", ["rebind.example:{port}", "192.168.1.5:{port}", "localhost:1", ""])
 def test_refuses_requests_addressed_to_another_host(mixes: Config, host: str) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
