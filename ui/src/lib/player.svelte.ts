@@ -1,11 +1,12 @@
 import { mixFileUrl, snippetUrl } from "./api";
-import { prefs } from "./prefs.svelte";
+import { prefs, savePrefs } from "./prefs.svelte";
 import type { ClipLength, MixDocument } from "./types";
 
 export type Playing =
   { kind: "track"; path: string; queue: string[]; clip: ClipLength } | { kind: "mix"; mix: MixDocument };
 
 const RESTART_AFTER = 3;
+export const VOLUME_STEPS = 10;
 
 export function mixTrackAt(mix: MixDocument, seconds: number): number {
   return mix.tracks.findLastIndex((track) => track.start <= seconds + 0.05);
@@ -41,6 +42,7 @@ export class Player {
       this.paused = true;
       this.error = "Couldn't play that. Is the file still there?";
     });
+    this.#sound();
   }
 
   get path(): string | null {
@@ -160,6 +162,25 @@ export class Player {
     if (this.duration) {
       this.seek(share * this.duration);
     }
+  }
+
+  setVolume(level: number): void {
+    savePrefs({ volume: Math.round(level * VOLUME_STEPS) / VOLUME_STEPS, muted: false });
+    this.#sound();
+  }
+
+  nudgeVolume(steps: number): void {
+    this.setVolume(prefs.volume + steps / VOLUME_STEPS);
+  }
+
+  toggleMute(): void {
+    savePrefs({ muted: !prefs.muted });
+    this.#sound();
+  }
+
+  #sound(): void {
+    this.audio.volume = prefs.volume;
+    this.audio.muted = prefs.muted;
   }
 
   step(offset: number): void {

@@ -17,7 +17,7 @@
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
-  import { desktop, quitApp } from "./lib/session.svelte";
+  import { desktop, player, quitApp } from "./lib/session.svelte";
   import { store, TABS, type Tab } from "./lib/store.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
@@ -96,6 +96,10 @@
       n: () => skip(1),
       p: () => skip(-1),
       c: () => run("auto"),
+      "-": () => player.nudgeVolume(-1),
+      "=": () => player.nudgeVolume(1),
+      "+": () => player.nudgeVolume(1),
+      "0": () => player.toggleMute(),
       ",": () => run("setup"),
       "?": () => run("help"),
     };

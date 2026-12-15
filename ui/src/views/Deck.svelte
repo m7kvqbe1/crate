@@ -4,6 +4,7 @@
   import Window from "../components/Window.svelte";
   import { playOrPause, run, skip } from "../lib/actions";
   import { clock } from "../lib/format";
+  import { VOLUME_STEPS } from "../lib/player.svelte";
   import { prefs } from "../lib/prefs.svelte";
   import { scrub } from "../lib/scrub";
   import { player } from "../lib/session.svelte";
@@ -21,6 +22,7 @@
   const mixTrack = $derived(player.mix ? player.mix.tracks[player.mixIndex] : undefined);
   const share = $derived(player.duration ? Math.min(1, player.time / player.duration) : 0);
   const length = $derived(player.mix ? "whole mix" : CLIPS[String(player.clip ?? store.settings.clip)]);
+  const loud = $derived(Math.round(prefs.volume * VOLUME_STEPS));
   const progress = $state<{ value: HTMLElement | null }>({ value: null });
   const cells = $state({ count: 60 });
 
@@ -36,14 +38,16 @@
     return () => observer.disconnect();
   });
 
-  function nudge(event: KeyboardEvent): void {
-    const steps: Record<string, number> = { ArrowLeft: -5, ArrowRight: 5 };
-    const step = steps[event.key];
-    if (step !== undefined) {
-      event.preventDefault();
-      event.stopPropagation();
-      player.seek(player.time + step);
-    }
+  function arrows(change: (direction: number) => void): (event: KeyboardEvent) => void {
+    return (event) => {
+      const directions: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+      const direction = directions[event.key];
+      if (direction !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        change(direction);
+      }
+    };
   }
 
   const lit = $derived(Math.round(share * cells.count));
@@ -74,7 +78,7 @@
         aria-valuetext="{clock(player.time)} of {clock(player.duration)}"
         bind:this={progress.value}
         {@attach scrub((at) => player.seekShare(at))}
-        onkeydown={nudge}
+        onkeydown={arrows((direction) => player.seek(player.time + direction * 5))}
       >
         <span class="lit">{"■".repeat(lit)}</span><span class="unlit">
           {"■".repeat(Math.max(0, cells.count - lit))}
@@ -137,6 +141,33 @@
         <span class="k">Key</span><span class="v">{track.key ?? "?"}</span>
         <span class="k">Energy</span><span class="v"><Meter level={track.energy} /></span>
       {/if}
+      <button
+        type="button"
+        class="k sound"
+        class:off={prefs.muted}
+        title={prefs.muted ? "Unmute (0)" : "Mute (0)"}
+        onclick={() => player.toggleMute()}
+      >
+        {prefs.muted ? "Muted" : "Volume"}
+      </button>
+      <span
+        class="v level"
+        class:off={prefs.muted}
+        role="slider"
+        tabindex="0"
+        aria-label="Volume"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(prefs.volume * 100)}
+        aria-valuetext={prefs.muted ? "Muted" : `${Math.round(prefs.volume * 100)}%`}
+        title="Click or drag to set the volume (- and +)"
+        {@attach scrub((at) => player.setVolume(Math.ceil(at * VOLUME_STEPS) / VOLUME_STEPS))}
+        onkeydown={arrows((direction) => player.nudgeVolume(direction))}
+      >
+        <span class="lit">{"■".repeat(loud)}</span><span class="unlit">
+          {"■".repeat(VOLUME_STEPS - loud)}
+        </span>
+      </span>
     </div>
   </div>
 </Window>
@@ -233,6 +264,7 @@
   .info {
     display: grid;
     grid-template-columns: auto auto;
+    grid-auto-rows: 16px;
     gap: 0 2ch;
     white-space: pre;
   }
@@ -242,6 +274,39 @@
   }
 
   .v {
+    color: var(--white);
+  }
+
+  .sound,
+  .level {
+    grid-row: 4;
+  }
+
+  .sound {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+
+  .sound.off {
+    color: var(--yellow);
+  }
+
+  .sound:hover,
+  .sound:focus-visible {
+    background: var(--cyan);
+    color: var(--black);
+  }
+
+  .level {
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .level.off .lit {
+    color: var(--dgrey);
+  }
+
+  .level:focus-visible .lit {
     color: var(--white);
   }
 </style>

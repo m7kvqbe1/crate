@@ -1450,6 +1450,50 @@ group("setup", () => {
 });
 
 group("deck", () => {
+  it("turns the volume down and up with - and +, mutes with 0 and remembers it", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    await user.keyboard("---");
+    expect(audio.volume).toBe(0.7);
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "70");
+    await user.keyboard("+");
+    expect(audio.volume).toBe(0.8);
+    await user.keyboard("0");
+    expect(audio.muted).toBe(true);
+    await user.click(within(deck()).getByRole("button", { name: "Muted" }));
+    expect(audio.muted).toBe(false);
+    expect(within(deck()).getByRole("button", { name: "Volume" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("crate-sort:prefs") ?? "{}")).toMatchObject({
+      volume: 0.8,
+      muted: false,
+    });
+  });
+
+  it("sets the volume by clicking or dragging along the meter", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    const meter = sized(within(deck()).getByRole("slider", { name: "Volume" }), 80);
+    await user.pointer({ keys: "[MouseLeft>]", target: meter, coords: { clientX: 20 } });
+    expect(audio.volume).toBe(0.3);
+    await user.pointer({ target: meter, coords: { clientX: 44 } });
+    await user.pointer({ keys: "[/MouseLeft]", target: meter });
+    expect(audio.volume).toBe(0.6);
+  });
+
+  it("starts at the volume you left it at", async () => {
+    localStorage.setItem("crate-sort:prefs", JSON.stringify({ volume: 0.4, muted: true }));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect(audio.volume).toBe(0.4);
+    expect(audio.muted).toBe(true);
+  });
+
   it("scrubs through a clip by dragging along the position bar", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();

@@ -2,11 +2,12 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
-  import { prefs, savePrefs, type Prefs } from "../lib/prefs.svelte";
+  import { prefs, savePrefs } from "../lib/prefs.svelte";
   import { store } from "../lib/store.svelte";
   import type { ClipLength } from "../lib/types";
 
   type Props = { onclose: () => void };
+  type Flag = "auto" | "crt" | "textMouse";
 
   const CLIPS: [ClipLength, string][] = [
     [15, "15 seconds"],
@@ -15,7 +16,7 @@
     [120, "2 minutes"],
     ["full", "Full track"],
   ];
-  const FLAGS: [keyof Prefs, string][] = [
+  const FLAGS: [Flag, string][] = [
     ["auto", "Auto-advance to the next track"],
     ["crt", "CRT scanlines"],
     ["textMouse", "Text-mode mouse cursor"],
