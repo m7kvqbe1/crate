@@ -27,7 +27,7 @@ from crate_sort import cli, db, discogs, models, review, runs, settings, setup
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
-from crate_sort.pipeline import Pipeline, Status
+from crate_sort.pipeline import GRACE_SECONDS, Pipeline, Status
 
 MP3 = bytes(range(256)) * 8192
 CUE = 'PERFORMER "crate-sort"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
@@ -965,7 +965,7 @@ from crate_sort import review
 from crate_sort.config import Config
 
 signal.signal(signal.SIGINT, signal.default_int_handler)
-pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+pipeline = fake_steps.pipeline({"scan": getattr(fake_steps, sys.argv[2])}, grace=float(sys.argv[3]))
 pipeline.start(["scan"])
 print(fake_steps.logged(pipeline).log[0], flush=True)
 review.serve(Config(home=Path(sys.argv[1]), roots=()), 0, sys.stdin.fileno(), pipeline=pipeline)
@@ -979,8 +979,8 @@ STOPS: dict[str, Callable[[subprocess.Popen[str]], None]] = {
 
 
 @contextmanager
-def review_server(home: Path) -> Iterator[subprocess.Popen[str]]:
-    command = [sys.executable, "-c", SERVING, str(home)]
+def review_server(home: Path, step: str = "SLEEPER", grace: float = GRACE_SECONDS) -> Iterator[subprocess.Popen[str]]:
+    command = [sys.executable, "-c", SERVING, str(home), step, str(grace)]
     with subprocess.Popen(command, cwd=Path(__file__).parent, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
         try:
             yield process
@@ -1009,6 +1009,32 @@ def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, stop: str) -> No
         assert get_json(int(address[1]), "/api/pipeline")["state"] == "running"
         STOPS[stop](server)
         assert (server.wait(10), server.stdout.read()) == (0, "Stopping the pipeline…\nstopped\n")
+    assert all(fake_steps.gone(pid) for pid in pids)
+
+
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
+def test_stops_cleanly_when_told_to_stop_as_soon_as_it_says_where_it_is(tmp_path: Path, name: str) -> None:
+    with review_server(tmp_path, "STUBBORN", grace=1.0) as server:
+        assert server.stdout is not None
+        pids = [int(pid) for pid in server.stdout.readline().split()]
+        assert re.search(r"http://127\.0\.0\.1:(\d+)/", server.stdout.readline())
+        server.send_signal(signal.Signals[name])
+        assert (server.wait(10), server.stdout.read()) == (0, "Stopping the pipeline…\nstopped\n")
+    assert all(fake_steps.gone(pid) for pid in pids)
+
+
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
+def test_a_second_signal_lets_the_server_finish_stopping(tmp_path: Path, name: str) -> None:
+    with review_server(tmp_path, "STUBBORN", grace=1.0) as server:
+        assert server.stdout is not None
+        pids = [int(pid) for pid in server.stdout.readline().split()]
+        address = re.search(r"http://127\.0\.0\.1:(\d+)/", server.stdout.readline())
+        assert address is not None
+        assert get_json(int(address[1]), "/api/pipeline")["state"] == "running"
+        server.send_signal(signal.Signals[name])
+        assert server.stdout.readline() == "Stopping the pipeline…\n"
+        server.send_signal(signal.Signals[name])
+        assert (server.wait(10), server.stdout.read()) == (0, "stopped\n")
     assert all(fake_steps.gone(pid) for pid in pids)
 
 

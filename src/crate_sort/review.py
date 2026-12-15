@@ -599,18 +599,25 @@ def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
     jobs.stop()
 
 
+def stop_on_signals(running: ThreadingHTTPServer) -> None:
+    def stop(signum: int, frame: types.FrameType | None) -> None:
+        threading.Thread(target=running.shutdown, name="stop-on-signal", daemon=True).start()
+
+    if threading.current_thread() is threading.main_thread():
+        for number in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(number, stop)
+
+
 def serve(
     config: Config, port: int, stop_with: int | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
 ) -> None:
     mixing = jobs or Jobs()
     steps = pipeline or Pipeline()
     running = server(config, port, mixing, steps)
-    print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
-    if threading.current_thread() is threading.main_thread():
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
+    stop_on_signals(running)
     if stop_with is not None:
         threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()
-    with contextlib.suppress(KeyboardInterrupt):
-        running.serve_forever()
+    print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
+    running.serve_forever()
     running.server_close()
     wind_down(mixing, steps)
