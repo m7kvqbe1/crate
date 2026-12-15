@@ -692,6 +692,19 @@ def neutral_between(placement_lanes: tuple[Lane, ...], start: float, stop: float
     return all(np.allclose(lanes.evaluate(lane, lane.control, beats), NEUTRAL[lane.control]) for lane in placement_lanes)
 
 
+@pytest.mark.parametrize(
+    ("intro", "steady", "kinds"),
+    [(16, True, {"long_blend"}), (8, True, {"blend"}), (16, False, STOP_KINDS)],
+    ids=["long blend", "blend", "stop"],
+)
+def test_plays_the_last_track_for_its_slot_after_it_lands_whatever_mixed_it_in(intro: int, steady: bool, kinds: set[str]) -> None:
+    decks = (deck(structure(192), slot=72), deck(structure(320, intro=intro), steady=steady, slot=120))
+    chain, opening, last_bar = transitions.plan_all(decks, True, 0)
+    assert chain[-1].kind in kinds
+    landed = transitions.landed_bar(chain[-1], opening)
+    assert last_bar - landed == transitions.target_bars(decks[-1]) - transitions.HALF_OVERLAP_BARS
+
+
 @pytest.mark.parametrize("seed", range(6))
 @pytest.mark.parametrize("stems", [True, False])
 @pytest.mark.parametrize("bar_zero", [0.1, 2.3])
@@ -700,7 +713,7 @@ def test_plan_all_builds_a_chain_the_timeline_accepts(seed: int, stems: bool, ba
     chain, first_bar, last_bar = transitions.plan_all(decks, stems, seed)
     made = timeline.build(decks, chain, first_bar, last_bar, transitions.closing_lanes(decks[-1], last_bar))
     placements = made.placements
-    played = last_bar - chain[-1].entry_bar
+    played = last_bar - transitions.landed_bar(chain[-1], first_bar) + transitions.HALF_OVERLAP_BARS
     assert (first_bar, len(chain)) == (-2 if bar_zero > 1 else 0, 2)
     assert abs(played - transitions.target_bars(decks[-1])) <= 4 and (last_bar - decks[-1].analysis.structure.phrase_offset) % 8 == 0
     assert all(step.kind in OVERLAP_KINDS for step in chain)
