@@ -183,7 +183,7 @@ def root_problems(payload: object) -> list[str]:
     if not isinstance(payload, dict) or "roots" not in payload:
         return [ROOTS_SHAPE]
     roots = payload["roots"]
-    return settings.problems({"roots": roots}) or [f"can't find the folder {root}" for root in roots or [] if not Path(root).is_dir()]
+    return settings.problems({"roots": roots}) or [f"can't find the folder {root}" for root in roots or [] if not os.path.isdir(root)]
 
 
 def save_roots(config: Config, roots: list[str] | None) -> None:
@@ -200,7 +200,7 @@ def tracks_under(connection: sqlite3.Connection, root: Path) -> int:
 
 
 def folders(connection: sqlite3.Connection, roots: tuple[Path, ...]) -> list[Folder]:
-    return [{"path": str(root), "exists": root.is_dir(), "tracks": tracks_under(connection, root)} for root in roots]
+    return [{"path": str(root), "exists": os.path.isdir(root), "tracks": tracks_under(connection, root)} for root in roots]
 
 
 def model_file(path: Path) -> ModelFile:

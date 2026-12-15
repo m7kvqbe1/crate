@@ -496,6 +496,38 @@ def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Js
     assert not config.settings_path.exists()
 
 
+UNREACHABLE = ["{locked}/Music", "/" + "a" * 2000]
+
+
+@pytest.fixture
+def locked(tmp_path: Path) -> Iterator[Path]:
+    folder = tmp_path / "locked"
+    folder.mkdir()
+    folder.chmod(0)
+    yield folder
+    folder.chmod(0o700)
+
+
+@pytest.mark.parametrize("root", UNREACHABLE)
+def test_refuses_music_folders_it_cannot_reach(tmp_path: Path, locked: Path, root: str) -> None:
+    config = setup_config(tmp_path)
+    path = root.replace("{locked}", str(locked))
+    with serving(config, review.Jobs(unused)) as port:
+        refused = post_json(port, "/api/setup/roots", {"roots": [path]})
+    assert refused == (400, {"error": f"can't find the folder {path}"})
+    assert not config.settings_path.exists()
+
+
+@pytest.mark.parametrize("root", UNREACHABLE)
+def test_shows_saved_music_folders_it_cannot_reach_as_missing(tmp_path: Path, locked: Path, root: str) -> None:
+    config = setup_config(tmp_path)
+    path = root.replace("{locked}", str(locked))
+    settings.update(config.settings_path, {"roots": [path]})
+    with serving(config, review.Jobs(unused)) as port:
+        found = get_json(port, "/api/setup")
+    assert found["roots"] == [{"path": path, "exists": False, "tracks": 0}]
+
+
 TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789wxyz"
 UNCHECKED = "Couldn't reach Discogs to check the token, so it was saved unchecked"
 
