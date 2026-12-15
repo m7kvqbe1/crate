@@ -1,13 +1,23 @@
+import sqlite3
 import struct
 import subprocess
 import zlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
 from enum import IntEnum
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
-from crate_sort.device import devicesql
+from crate_sort import camelot, tree
+from crate_sort.device import devicesql, paths
 from crate_sort.device.devicesql import Heap
-from crate_sort.device.model import Album, DevicePlaylist, DeviceTrack, Library, Named
+from crate_sort.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
+from crate_sort.device.paths import DeviceId
+from crate_sort.tree import Node, clean
+
+if TYPE_CHECKING:
+    from crate_sort.notes import Note
 
 
 class Table(IntEnum):
@@ -114,6 +124,24 @@ ARTWORK_ID = 1
 ARTWORK_PATH = "/PIONEER/Artwork/00001/a1.jpg"
 ARTWORK_SIZES = {"a1.jpg": 80, "a1_m.jpg": 240}
 ARTWORK_COLOUR = "0x1d3557"
+MAX_TEXT = 255
+DECK_COLOURS = {"0xFF007F": 1, "0xFF0000": 2, "0xFFA500": 3, "0xFFFF00": 4, "0x00FF00": 5, "0x25FDE9": 6, "0x0000FF": 7, "0x660099": 8}
+TRACK_QUERY = """
+SELECT tracks.path, tracks.mtime, tracks.artist, tracks.title, tracks.album, tracks.genre, tracks.release_key,
+    analysis.bpm, analysis.key, analysis.scale, releases.year
+FROM tracks
+LEFT JOIN analysis ON analysis.path = tracks.path
+LEFT JOIN releases ON releases.key = tracks.release_key
+"""
+
+
+@dataclass(frozen=True)
+class Catalogue:
+    tracks: dict[str, DeviceId]
+    artists: dict[str, int]
+    albums: dict[str, int]
+    genres: dict[str, int]
+    keys: dict[str, int]
 
 
 def track_strings(track: DeviceTrack) -> list[str]:
@@ -289,3 +317,107 @@ def write_artwork(root: Path) -> list[Path]:
         command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-frames:v", "1", str(folder / name)]
         subprocess.run(command, check=True, capture_output=True)
     return [folder / name for name in ARTWORK_SIZES]
+
+
+def text(value: str | None) -> str:
+    return "".join(char if ord(char) <= 0xFFFF else "?" for char in clean(value))[:MAX_TEXT]
+
+
+def day(timestamp: float) -> str:
+    return date.fromtimestamp(timestamp).isoformat()
+
+
+def album_key(row: sqlite3.Row) -> str:
+    return f"{row['release_key']}\x1f{text(row['album'])}"
+
+
+def named_ids(connection: sqlite3.Connection, kind: str, names: Iterable[str], now: float) -> dict[str, int]:
+    return {name: device.id for name, device in paths.device_ids(connection, kind, [name for name in names if name], now).items()}
+
+
+def album_artists(rows: Iterable[sqlite3.Row], artists: Mapping[str, int]) -> dict[str, int]:
+    found: dict[str, set[int]] = {}
+    for row in rows:
+        found.setdefault(album_key(row), set()).add(artists.get(text(row["artist"]), 0))
+    return {key: next(iter(ids)) if len(ids) == 1 else 0 for key, ids in found.items()}
+
+
+def tree_keys(nodes: Sequence[Node], parent: str = "") -> Iterator[tuple[str, str, Node]]:
+    for index, node in enumerate(nodes):
+        repeat = sum(other.name == node.name for other in nodes[:index])
+        key = f"{parent}\x1f{node.name}" + (f"#{repeat + 1}" if repeat else "")
+        yield key, parent, node
+        yield from tree_keys(node.children, key)
+
+
+def device_playlists(root: Node, ids: Mapping[str, int], tracks: Mapping[str, DeviceId]) -> tuple[DevicePlaylist, ...]:
+    return tuple(
+        DevicePlaylist(
+            ids[key],
+            ids.get(parent, 0),
+            text(node.name),
+            node.is_folder,
+            tuple(tracks[path].id for path in node.tracks or () if path in tracks),
+        )
+        for key, parent, node in tree_keys([root])
+    )
+
+
+def device_track(path: str, row: sqlite3.Row, audio: DeviceAudio, catalogue: Catalogue, analysed: bool, note: "Note | None") -> DeviceTrack:
+    known = catalogue.tracks[path]
+    return DeviceTrack(
+        id=known.id,
+        title=text(row["title"] or PurePosixPath(path).stem),
+        audio=audio,
+        artist_id=catalogue.artists.get(text(row["artist"]), 0),
+        album_id=catalogue.albums.get(album_key(row), 0),
+        genre_id=catalogue.genres.get(text(row["genre"]), 0),
+        key_id=catalogue.keys.get(camelot.camelot(row["key"], row["scale"]) or "", 0),
+        artwork_id=ARTWORK_ID,
+        tempo=round((row["bpm"] or 0) * 100),
+        year=row["year"] or 0,
+        colour=DECK_COLOURS.get(note.colour, 0) if note else 0,
+        comment=text(note.comment) if note else "",
+        added=day(row["mtime"]),
+        exported=day(known.added),
+        analyze_path=paths.analyze_path(audio.path) if analysed else "",
+    )
+
+
+def from_db(
+    connection: sqlite3.Connection,
+    root: Node,
+    audio: Mapping[str, DeviceAudio],
+    now: float,
+    analysed: Collection[str] = frozenset(),
+    deck: "Mapping[str, Note] | None" = None,
+) -> Library:
+    rows = {row["path"]: row for row in connection.execute(TRACK_QUERY) if row["path"] in audio}
+    wanted = [path for path in dict.fromkeys(tree.paths(root)) if path in rows]
+    tracks = paths.device_ids(connection, "track", wanted, now)
+    ordered = [rows[path] for path in sorted(wanted, key=lambda path: tracks[path].id)]
+    artists = named_ids(connection, "artist", (text(row["artist"]) for row in ordered), now)
+    albums = named_ids(connection, "album", (album_key(row) for row in ordered if text(row["album"])), now)
+    genres = named_ids(connection, "genre", (text(row["genre"]) for row in ordered), now)
+    keys = {name: device.id for name, device in paths.device_ids(connection, "key", KEY_NAMES, now).items()}
+    playlists = {
+        key: device.id for key, device in paths.device_ids(connection, "playlist", (key for key, _, _ in tree_keys([root])), now).items()
+    }
+    catalogue = Catalogue(tracks, artists, albums, genres, keys)
+    owners = album_artists((row for row in ordered if text(row["album"])), artists)
+    notes = deck or {}
+    return Library(
+        date=day(now),
+        tracks=tuple(
+            device_track(row["path"], row, audio[row["path"]], catalogue, row["path"] in analysed, notes.get(row["path"]))
+            for row in ordered
+        ),
+        artists=tuple(Named(number, name) for name, number in sorted(artists.items(), key=lambda item: item[1])),
+        albums=tuple(
+            Album(number, key.rpartition("\x1f")[2], owners[key]) for key, number in sorted(albums.items(), key=lambda item: item[1])
+        ),
+        genres=tuple(Named(number, name) for name, number in sorted(genres.items(), key=lambda item: item[1])),
+        keys=tuple(Named(keys[name], name) for name in KEY_NAMES),
+        artwork=(Named(ARTWORK_ID, ARTWORK_PATH),),
+        playlists=device_playlists(root, playlists, tracks),
+    )

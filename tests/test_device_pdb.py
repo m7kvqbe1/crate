@@ -1,14 +1,18 @@
 import hashlib
 import json
+import sqlite3
 import struct
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from crate_sort.device import devicesql, pdb
-from crate_sort.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
+from crate_sort import db, tree
+from crate_sort.device import devicesql, paths, pdb
+from crate_sort.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, FileType, Library, Named
 from crate_sort.device.pdb import Table
+from crate_sort.notes import Note
 
 PAGE = devicesql.PAGE_SIZE
 REKORDBOX_EMPTY_EXPORT_PAGES = {
@@ -232,3 +236,100 @@ def test_writes_artwork_at_both_sizes(tmp_path: Path) -> None:
     probe = ["ffprobe", "-v", "error", "-show_entries", "stream=width,height,codec_name", "-of", "json"]
     sizes = [json.loads(subprocess.run([*probe, str(path)], check=True, capture_output=True).stdout)["streams"][0] for path in written]
     assert sizes == [{"codec_name": "mjpeg", "width": 80, "height": 80}, {"codec_name": "mjpeg", "width": 240, "height": 240}]
+
+
+EPLE = "/Music/Röyksopp - Eple.flac"
+CSHARP = "/Music/A & B - C#.mp3"
+UNTAGGED = "/Music/Untagged.wav"
+MISSING = "/Music/Not on the stick.mp3"
+NOW = datetime(2026, 12, 15, 21, 0).timestamp()
+
+
+def stick(path: str, file_type: FileType = "MP3") -> DeviceAudio:
+    return DeviceAudio(path, file_type, 44100, 16, 320, 300.0, 9_000_000)
+
+
+AUDIO_FILES = {
+    EPLE: stick("/Contents/Royksopp/Melody A.M/Royksopp - Eple.aiff", "AIFF"),
+    CSHARP: stick("/Contents/A & B/Melody A.M/A & B - C#.mp3"),
+    UNTAGGED: stick("/Contents/UnknownArtist/UnknownAlbum/Untagged.wav", "WAV"),
+}
+ROOT = tree.crate_sort(
+    [{"name": "Deep · 118–122", "folder": "Deep House", "tracks": [CSHARP, EPLE, MISSING]}],
+    [{"name": "Mix", "folder": "Mix", "tracks": [UNTAGGED, EPLE]}],
+    [],
+    [{"name": "Friday", "tracks": [EPLE]}],
+)
+DECK = {EPLE: Note(energy=8, vocal=True, styles=("Downtempo", "Synth-pop"), vibe="Deep · 118–122")}
+
+
+@pytest.fixture
+def connection(tmp_path: Path) -> sqlite3.Connection:
+    connection = db.connect(tmp_path / "state.db")
+    added = datetime(2020, 5, 1, 12, 0).timestamp()
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, artist, title, album, genre, release_key) VALUES (?, '/Music', 1, ?, ?, ?, ?, ?, ?)",
+        [
+            (EPLE, added, "Röyksopp", "Eple", "Melody A.M.", "Electronic", "r1"),
+            (CSHARP, added, "A & B", "C#", "Melody A.M.", "House", "r2"),
+            (UNTAGGED, added, None, None, None, None, "r3"),
+            (MISSING, added, "Zed", "Loose", None, None, "r4"),
+        ],
+    )
+    connection.execute("INSERT INTO analysis (path, mtime, bpm, key, scale) VALUES (?, 0, 121.5, 'A', 'minor')", (EPLE,))
+    connection.execute("INSERT INTO releases (key, year, source) VALUES ('r1', 2001, 'tags')")
+    connection.commit()
+    return connection
+
+
+def test_fills_track_rows_from_the_library_database(connection: sqlite3.Connection) -> None:
+    library = pdb.from_db(connection, ROOT, AUDIO_FILES, NOW, analysed={EPLE}, deck=DECK)
+    csharp, eple, untagged = library.tracks
+    assert [track.id for track in library.tracks] == [1, 2, 3]
+    assert [track.title for track in library.tracks] == ["C#", "Eple", "Untagged"]
+    assert (eple.tempo, eple.year, eple.key_id, eple.colour, eple.comment) == (12150, 2001, 8, 3, "E8 · vocal · Downtempo, Synth-pop")
+    assert (eple.added, eple.exported) == ("2020-05-01", "2026-12-15")
+    assert eple.analyze_path == paths.analyze_path("/Contents/Royksopp/Melody A.M/Royksopp - Eple.aiff")
+    assert (csharp.analyze_path, csharp.key_id, csharp.tempo, csharp.year) == ("", 0, 0, 0)
+    assert (untagged.artist_id, untagged.album_id, untagged.genre_id) == (0, 0, 0)
+    assert library.artists == (Named(1, "A & B"), Named(2, "Röyksopp"))
+    assert library.albums == (Album(1, "Melody A.M.", 1), Album(2, "Melody A.M.", 2))
+    assert (csharp.album_id, eple.album_id) == (1, 2)
+    assert library.genres == (Named(1, "House"), Named(2, "Electronic"))
+    assert [key.name for key in library.keys] == list(pdb.KEY_NAMES)
+    assert library.artwork == (Named(pdb.ARTWORK_ID, pdb.ARTWORK_PATH),)
+    assert all(track.artwork_id == pdb.ARTWORK_ID for track in library.tracks)
+
+
+def test_mirrors_the_crate_sort_playlist_tree(connection: sqlite3.Connection) -> None:
+    library = pdb.from_db(connection, ROOT, AUDIO_FILES, NOW)
+    names = {playlist.id: playlist.name for playlist in library.playlists}
+    assert [(names.get(playlist.parent_id, ""), playlist.name, playlist.is_folder, playlist.tracks) for playlist in library.playlists] == [
+        ("", "Crate Sort", True, ()),
+        ("Crate Sort", "Crates", True, ()),
+        ("Crates", "Deep House", True, ()),
+        ("Deep House", "Deep · 118–122", False, (1, 2)),
+        ("Crate Sort", "Mix", True, ()),
+        ("Mix", "Mix", False, (3, 2)),
+        ("Crate Sort", "Runs", True, ()),
+        ("Runs", "Friday", False, (2,)),
+    ]
+
+
+def test_keeps_ids_and_export_dates_across_exports(connection: sqlite3.Connection) -> None:
+    first = pdb.from_db(connection, ROOT, {EPLE: AUDIO_FILES[EPLE]}, NOW)
+    later = pdb.from_db(connection, ROOT, AUDIO_FILES, NOW + 86400 * 30)
+    assert [(track.id, track.exported) for track in first.tracks] == [(1, "2026-12-15")]
+    assert [(track.title, track.id, track.exported) for track in later.tracks] == [
+        ("Eple", 1, "2026-12-15"),
+        ("C#", 2, "2027-01-14"),
+        ("Untagged", 3, "2027-01-14"),
+    ]
+    assert [playlist.id for playlist in later.playlists] == [playlist.id for playlist in first.playlists]
+
+
+def test_builds_export_pdb_from_the_library_database(connection: sqlite3.Connection) -> None:
+    data = pdb.export(pdb.from_db(connection, ROOT, AUDIO_FILES, NOW))
+    ring = data[40 * PAGE : 41 * PAGE]
+    assert struct.unpack_from("<H", ring, PAGE - 4)[0] == 1 << 3
+    assert struct.unpack_from("<I", ring, 0x28 + 3 * 40 + 4)[0] == 3
