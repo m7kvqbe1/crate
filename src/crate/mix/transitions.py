@@ -508,7 +508,7 @@ def key_cost(candidate: Candidate, pair: Pair) -> float:
         for bar in range(candidate.overlap)
     ]
     share = float(np.mean(harmonic)) if harmonic else 0.0
-    return weight * KEY_WEIGHT * max(0.0, KEY_TARGET - pair.key) * share
+    return weight * KEY_WEIGHT * max(0.0, KEY_TARGET - pair.key) * share * candidate.overlap / DRUM_OVERLAP
 
 
 def family(pair: Pair) -> str | None:
