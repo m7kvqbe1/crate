@@ -7,7 +7,7 @@
   import { keys, PRIORITY } from "../lib/keys";
   import { updater } from "../lib/pipeline.svelte";
   import { store } from "../lib/store.svelte";
-  import { FORMATS, fits, progressLine, size, usb, volumeLine } from "../lib/usb.svelte";
+  import { estimate, FORMATS, fits, needs, progressLine, size, usb, volumeLine } from "../lib/usb.svelte";
 
   type Props = { onwrite: () => void };
 
@@ -114,8 +114,8 @@
 
   <Window title={volume ? `Write to ${volume.name}` : "Write"} focused>
     <p class="intro">
-      Writes your crates, mixes, roles and runs to the stick as a rekordbox library the XDJ-700 can read, with
-      waveforms and beat grids. Music the deck can't play, like FLAC, is converted on the way.
+      Writes your crates, mixes, roles and runs to the stick as a rekordbox library the XDJ-700 can
+      read, with waveforms and beat grids. Music the deck can't play, like FLAC, is converted on the way.
     </p>
     <div class="label" id="format-label">Sound</div>
     <div class="formats" role="radiogroup" aria-labelledby="format-label">
@@ -130,14 +130,13 @@
             onchange={() => (usb.format = format.id)}
           />
           <span class="about">{format.about}</span>
-          <span class="estimate">{guesses ? `about ${size(guesses[format.id])}` : ""}</span>
+          <span class="estimate">{guesses ? estimate(guesses[format.id]) : ""}</span>
         </div>
       {/each}
     </div>
     {#if volume}
       <p class="space" class:short={!fits(needed, volume)}>
-        {plan ? "Needs" : "Needs about"}
-        {size(needed)} · {volume.name} has {size(volume.free)} free
+        {needs(needed, Boolean(plan))} · {volume.name} has {size(volume.free)} free
         {#if !fits(needed, volume)}· not enough room{/if}
       </p>
       {#each volume.warnings as warning (warning)}

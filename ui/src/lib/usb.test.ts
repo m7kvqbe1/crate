@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
 import type { UsbJob, Volume } from "./types";
-import { fits, outcome, progressLine, size, volumeLine } from "./usb.svelte";
+import { estimate, fits, needs, outcome, progressLine, size, volumeLine } from "./usb.svelte";
 
 const stick: Volume = {
   path: "/Volumes/TOMDJ",
@@ -45,6 +45,22 @@ group("usb sticks", () => {
     [2_000_000_000_000, "2.0 TB"],
   ])("sizes %d bytes as %s", (bytes, expected) => {
     expect(size(bytes)).toBe(expected);
+  });
+
+  it.each([
+    [38_000_000_000, false, "Needs about 38 GB"],
+    [37_400_000_000, true, "Needs 37 GB"],
+    [0, false, "Nothing new to copy"],
+    [0, true, "Nothing new to copy"],
+  ])("says a write of %d bytes (checked: %s) as %s", (bytes, checked, expected) => {
+    expect(needs(bytes, checked)).toBe(expected);
+  });
+
+  it.each([
+    [109_000_000, "about 109 MB"],
+    [0, "nothing new"],
+  ])("estimates %d bytes as %s", (bytes, expected) => {
+    expect(estimate(bytes)).toBe(expected);
   });
 
   it("describes a stick", () => {

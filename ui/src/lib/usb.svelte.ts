@@ -19,6 +19,17 @@ export function size(bytes: number): string {
   return `${value.toFixed(digits)} ${UNITS[power]}`;
 }
 
+export function needs(bytes: number, checked: boolean): string {
+  if (!bytes) {
+    return "Nothing new to copy";
+  }
+  return `${checked ? "Needs" : "Needs about"} ${size(bytes)}`;
+}
+
+export function estimate(bytes: number): string {
+  return bytes ? `about ${size(bytes)}` : "nothing new";
+}
+
 export function volumeLine(volume: Volume): string {
   return [volume.filesystem, size(volume.size), `${size(volume.free)} free`].join(" · ");
 }

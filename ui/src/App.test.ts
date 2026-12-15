@@ -2072,6 +2072,18 @@ group("usb sticks", () => {
     expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
   });
 
+  it("says when a stick already has everything in the sound you pick", async () => {
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(usbStatus({ volumes: [stickVolume({ needed: { aiff: 0, mp3: 109_000_000 } })] })),
+      ),
+    );
+    await openUsb();
+    expect(screen.getByText(/^Nothing new to copy · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+    expect(screen.getByText("nothing new")).toBeInTheDocument();
+    expect(screen.getByText("about 109 MB")).toBeInTheDocument();
+  });
+
   it("looks for sticks once when the tab opens, not over and over", async () => {
     const asked = { count: 0 };
     server.use(
