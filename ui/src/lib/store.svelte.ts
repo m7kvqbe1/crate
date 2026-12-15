@@ -369,7 +369,7 @@ export class Store {
     });
     this.next = null;
     this.setTab("runs");
-    this.current.runs = run.id;
+    this.open(run.id);
     this.pane = "tracks";
     return this.#persistRuns([...this.runs, run], [], `Saved ${run.name}`);
   }

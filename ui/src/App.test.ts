@@ -250,6 +250,22 @@ group("what goes next", () => {
     expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens the saved run at its first track with nothing marked", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Shift>}{ArrowDown}{/Shift}{F3}");
+    const panel = await screen.findByRole("listbox", { name: "Suggestions" });
+    await within(panel).findByRole("option", { name: "Theo Parrish — Falling Up" });
+    await user.keyboard("{ArrowDown}f");
+    await waitFor(() =>
+      expect(within(screen.getByLabelText("Your run so far")).getAllByRole("button")).toHaveLength(2),
+    );
+    await user.keyboard("s");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved Run from Rain"));
+    expect(tracks()).toEqual(["Kerri Chandler — Rain", "Theo Parrish — Falling Up"]);
+    expect(highlighted()).toBe("Kerri Chandler — Rain");
+    expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
+  });
+
   it("keeps keys away from the run underneath", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}{F3}");
