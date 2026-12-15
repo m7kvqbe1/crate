@@ -2,7 +2,7 @@
   import BigClock from "../components/BigClock.svelte";
   import Meter from "../components/Meter.svelte";
   import Window from "../components/Window.svelte";
-  import { keysDriveDeck, playOrPause, run, skip } from "../lib/actions";
+  import { deckCanPlay, keysDriveDeck, playOrPause, run, skip } from "../lib/actions";
   import { clock } from "../lib/format";
   import { VOLUME_STEPS } from "../lib/player.svelte";
   import { prefs } from "../lib/prefs.svelte";
@@ -24,6 +24,7 @@
   const length = $derived(player.mix ? "whole mix" : CLIPS[String(player.clip ?? store.settings.clip)]);
   const loud = $derived(Math.round(prefs.volume * VOLUME_STEPS));
   const keyed = $derived(keysDriveDeck());
+  const idle = $derived(!deckCanPlay());
   const progress = $state<{ value: HTMLElement | null }>({ value: null });
   const cells = $state({ count: 60 });
 
@@ -112,6 +113,7 @@
         type="button"
         class="btn"
         aria-label="Previous"
+        disabled={idle}
         title={hint("Previous track", "P")}
         onclick={() => (keyed ? skip(-1) : player.step(-1))}
       >
@@ -121,6 +123,7 @@
         type="button"
         class="btn"
         aria-label={player.paused ? "Play" : "Pause"}
+        disabled={idle}
         title={hint("Play or pause", "Space")}
         onclick={() => (keyed ? playOrPause() : player.toggle())}
       >
@@ -130,6 +133,7 @@
         type="button"
         class="btn"
         aria-label="Next"
+        disabled={idle}
         title={hint("Next track", "N")}
         onclick={() => (keyed ? skip(1) : player.step(1))}
       >

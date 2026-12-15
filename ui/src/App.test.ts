@@ -676,6 +676,9 @@ group("runs", () => {
     await user.keyboard("{Alt>}u{/Alt}");
     expect(highlighted()).toBe("Gone.flac (not in your library)");
     expect(screen.getByRole("button", { name: "Audition" })).toBeDisabled();
+    for (const name of ["Previous", "Play", "Next"]) {
+      expect(within(deck()).getByRole("button", { name })).toBeDisabled();
+    }
   });
 
   it("takes out only the track whose ✕ you click", async () => {

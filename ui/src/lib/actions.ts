@@ -47,6 +47,14 @@ export function keysDriveDeck(): boolean {
   return !player.playing || !cuedMix();
 }
 
+export function deckCanPlay(): boolean {
+  if (player.playing || cuedMix()) {
+    return true;
+  }
+  const next = store.exploring;
+  return next ? Boolean(next.suggestions?.length) : store.playable.length > 0;
+}
+
 export function playOrPause(): void {
   const mix = cuedMix();
   if (mix) {
