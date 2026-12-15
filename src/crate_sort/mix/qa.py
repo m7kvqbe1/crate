@@ -23,6 +23,7 @@ CLEAR_SHARE = 0.2
 CLEAR_PERCENTILE = 99
 BASS_HZ = 180.0
 BASS_RANGE_DB = 6.0
+BASS_REFERENCE = 90
 KICK_SHARE = 0.25
 SHORT_TERM = 3.0
 STEP = 0.1
@@ -221,11 +222,9 @@ def bass_levels(deck: np.ndarray, rate: int, marks: np.ndarray) -> np.ndarray:
 
 
 def reference(levels: np.ndarray, solo: np.ndarray) -> float:
-    chosen = levels[solo & np.isfinite(levels)]
-    if len(chosen):
-        return float(np.median(chosen))
     playing = levels[np.isfinite(levels)]
-    return float(np.percentile(playing, 90)) if len(playing) else np.inf
+    chosen = levels[solo & np.isfinite(levels)]
+    return float(np.percentile(chosen if len(chosen) else playing, BASS_REFERENCE)) if len(playing) else np.inf
 
 
 def double_bass_beats(

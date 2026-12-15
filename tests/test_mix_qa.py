@@ -452,6 +452,14 @@ def test_kick_tails_are_not_basslines_when_neither_deck_has_one_there() -> None:
     assert qa.check(kick_only_blend(basslines=False)).double_bass_beats == 0
 
 
+def test_a_bassline_resting_before_the_mix_does_not_turn_the_cut_lows_into_a_second_bassline() -> None:
+    plain = window(Setup())
+    outgoing_dry = deck(0.0, breakdowns=((0, 5),))
+    outgoing = processed(outgoing_dry, TIMES < SWAP, np.where(TIMES < END, np.cos(np.pi / 2 * ramp(SWAP, END)), 0.0))
+    resting = replace(plain, outgoing_dry=outgoing_dry, outgoing=outgoing, mix=0.8 * (outgoing + plain.incoming))
+    assert qa.check(resting).double_bass_beats == 0
+
+
 def test_a_bassline_map_still_lets_two_basslines_count() -> None:
     plain = window(Setup(lows="both"))
     flags = tuple(True for _ in MASTER)
