@@ -37,6 +37,7 @@ type Slot = { label: string; action: Action; enabled?: (context: Context) => boo
 const HELP: Slot = { label: "Help", action: "help" };
 const SETUP: Slot = { label: "Setup", action: "setup" };
 const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.hasTrack };
+const SAVE: Slot = { label: "Save", action: "save", enabled: (context) => context.dirty };
 const QUIT: Slot = { label: "Quit", action: "quit", enabled: (context) => context.desktop };
 
 const CRATES: Record<Pane, (Slot | null)[]> = {
@@ -49,7 +50,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     { label: "Merge", action: "merge", enabled: (context) => context.hasPlaylist },
     { label: "New", action: "new" },
     { label: "Dissolve", action: "dissolve", enabled: (context) => context.hasPlaylist && !context.unsorted },
-    { label: "Save", action: "save", enabled: (context) => context.dirty },
+    SAVE,
     QUIT,
   ],
   tracks: [
@@ -61,7 +62,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     { label: "Move", action: "move", enabled: (context) => context.hasTrack },
     { label: "New", action: "new", enabled: (context) => context.hasTrack },
     null,
-    { label: "Save", action: "save", enabled: (context) => context.dirty },
+    SAVE,
     QUIT,
   ],
 };
@@ -76,7 +77,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     null,
     null,
     { label: "Delete", action: "delete", enabled: (context) => context.hasPlaylist },
-    null,
+    SAVE,
     QUIT,
   ],
   tracks: [
@@ -88,12 +89,12 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     null,
     null,
     { label: "Remove", action: "remove", enabled: (context) => context.hasTrack },
-    null,
+    SAVE,
     QUIT,
   ],
 };
 
-const READ_ONLY: (Slot | null)[] = [HELP, SETUP, NEXT, null, null, null, null, null, null, QUIT];
+const READ_ONLY: (Slot | null)[] = [HELP, SETUP, NEXT, null, null, null, null, null, SAVE, QUIT];
 const MIXES: (Slot | null)[] = [
   HELP,
   SETUP,
@@ -103,7 +104,7 @@ const MIXES: (Slot | null)[] = [
   null,
   null,
   null,
-  null,
+  SAVE,
   QUIT,
 ];
 
@@ -116,7 +117,7 @@ const LIBRARY: (Slot | null)[] = [
   null,
   null,
   { label: "Stop", action: "stop", enabled: (context) => context.updating },
-  null,
+  SAVE,
   QUIT,
 ];
 

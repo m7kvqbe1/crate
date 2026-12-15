@@ -32,22 +32,29 @@ it.each([
   ],
   [
     context({ tab: "tempo", hasTrack: false }),
-    ["1Help", "2Setup", "3Next-", "", "", "", "", "", "", "10Quit"],
+    ["1Help", "2Setup", "3Next-", "", "", "", "", "", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "runs" }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Remove", "", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Remove", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "runs", pane: "lists" }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Delete", "", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Delete", "9Save-", "10Quit"],
   ],
-  [context({ tab: "mixes", desktop: false }), ["1Help", "2Setup", "", "", "5Mix", "", "", "", "", "10Quit-"]],
-  [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "", "10Quit"]],
+  [
+    context({ tab: "mixes", desktop: false }),
+    ["1Help", "2Setup", "", "", "5Mix", "", "", "", "9Save-", "10Quit-"],
+  ],
+  [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "9Save-", "10Quit"]],
   [context({ welcome: true }), ["1Help", "2Setup", "", "", "", "", "", "", "", "10Quit"]],
   [
+    context({ tab: "roles", dirty: true }),
+    ["1Help", "2Setup", "3Next", "", "", "", "", "", "9Save", "10Quit"],
+  ],
+  [
     context({ tab: "library", updating: true }),
-    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "", "10Quit"],
+    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "9Save-", "10Quit"],
   ],
 ])("lays out the function keys for %j", (given, expected) => {
   expect(labels(fkeys(given))).toEqual(expected);

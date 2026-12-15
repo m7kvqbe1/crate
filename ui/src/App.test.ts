@@ -134,6 +134,19 @@ group("crates", () => {
     ]);
   });
 
+  it("saves crate changes from another tab", async () => {
+    const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const user = await renderApp();
+    await user.keyboard("{F7}");
+    await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+    await user.keyboard("{Alt>}t{/Alt}");
+    expect(screen.getByRole("status")).toHaveTextContent("Made Keep");
+    await user.click(screen.getByRole("button", { name: "9Save" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved 3 crates"));
+    expect(saved[0]?.vibes.map((crate) => crate.name)).toContain("Keep");
+    expect(screen.getByRole("button", { name: "9Save" })).toBeDisabled();
+  });
+
   it("makes a new crate from the highlighted track", async () => {
     const user = await renderApp();
     await user.keyboard("{ArrowDown}{F7}");
