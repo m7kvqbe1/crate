@@ -35,6 +35,9 @@ DROP_SHARE = 0.25
 LEAD_IN_BARS = 16
 TAIL_BARS = 8
 SALIENCE_BARS = 16
+THIN_DB = 4.5
+LEAD_BARS = 4
+THIN_COST = 0.5
 DRUM_BARS = 8
 MIN_INTRO_BARS = 8
 DRUM_OVERLAP = 16
@@ -596,6 +599,26 @@ def outro_bonus(candidate: Candidate, pair: Pair) -> float:
     return -2.0 if any(handover <= bar <= candidate.exit for bar in ends) else 0.0
 
 
+def full_bassline(structure: Structure) -> float:
+    levels = np.asarray(structure.bassline, dtype=np.float64)[structure.basses(np.arange(len(structure.bassline)))]
+    return float(np.percentile(levels, 75)) if len(levels) else -np.inf
+
+
+def thin(structure: Structure, floor: float, bar: int) -> bool:
+    return 0 <= bar < len(structure.bassline) and structure.bass(bar) and structure.bassline[bar] < floor
+
+
+def thin_bars(candidate: Candidate, pair: Pair) -> int:
+    a, b = pair.outgoing, pair.incoming
+    swap = candidate.origin + candidate.swap
+    lead = [bar for bar in range(swap - LEAD_BARS, swap) if 0 <= bar < len(a.bassline) and a.bass(bar)]
+    if not (lead and b.bassline):
+        return 0
+    carried = float(np.median([a.bassline[bar] for bar in lead])) - full_bassline(a)
+    floor = full_bassline(b) + carried - THIN_DB
+    return count(partial(thin, b, floor), candidate.landing, candidate.landing + SALIENCE_BARS)
+
+
 def costs(candidate: Candidate, pair: Pair) -> dict[str, float]:
     b = pair.incoming
     mixable = pair.a.analysis.grid.mixable and pair.b.analysis.grid.mixable
@@ -605,6 +628,7 @@ def costs(candidate: Candidate, pair: Pair) -> dict[str, float]:
         "busy": busy(candidate, pair),
         "outro": outro_bonus(candidate, pair),
         "salience": float(count(partial(bassless, b), candidate.landing, candidate.landing + SALIENCE_BARS)),
+        "thin": THIN_COST * thin_bars(candidate, pair),
         "landing": landing_bonus(b, candidate.landing),
         "late": 0.5 * max(0.0, candidate.entry - LATE_SHARE * b.bars) / PHRASE_BARS,
         "vocals": vocal_cost(candidate, pair),
@@ -638,6 +662,7 @@ NOTES: dict[str, Callable[[Candidate, Pair, float], str]] = {
     "busy": lambda candidate, pair, value: "B is already full under A",
     "outro": lambda candidate, pair, value: outro_note(candidate),
     "salience": lambda candidate, pair, value: "B has no bass after the swap",
+    "thin": lambda candidate, pair, value: "B's bass is still building after the swap",
     "landing": lambda candidate, pair, value: "B's bass drops on the swap" if value <= -2 else "B's bass enters next to the swap",
     "late": lambda candidate, pair, value: f"B joins late, at bar {candidate.entry}",
     "vocals": lambda candidate, pair, value: "vocals handed over at the swap" if pair.stems else "vocals overlap",
