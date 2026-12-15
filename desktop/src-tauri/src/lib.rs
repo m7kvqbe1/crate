@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use tauri::webview::NewWindowResponse;
 use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
 
 use crate::applog::AppLog;
@@ -80,6 +81,7 @@ fn open(app: &App, log: &Arc<AppLog>) {
 fn start(app: &App, log: &Arc<AppLog>) -> Result<(), Box<dyn Error>> {
     let config = app.config().app.windows.iter().find(|window| window.label == MAIN_WINDOW).ok_or("it isn't in tauri.conf.json")?;
     let downloads = Downloads::new(Arc::clone(log));
+    let browser_log = Arc::clone(log);
     let window = WebviewWindowBuilder::from_config(app.handle(), config)?
         .on_page_load(|window, payload| {
             if let Some(main) = window.try_state::<Arc<MainWindow>>() {
@@ -87,6 +89,10 @@ fn start(app: &App, log: &Arc<AppLog>) -> Result<(), Box<dyn Error>> {
             }
         })
         .on_download(move |_, event| downloads.handle(event))
+        .on_new_window(move |url, _| {
+            window::open_in_browser(&url, &browser_log);
+            NewWindowResponse::Deny
+        })
         .build()?;
     let boot = window.url()?;
     let main = Arc::new(MainWindow::new(window, boot, Arc::clone(log)));

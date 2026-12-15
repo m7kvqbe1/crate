@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::ffi::OsStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -7,8 +8,8 @@ use tauri::{Url, WebviewWindow};
 
 use crate::applog::AppLog;
 use crate::boot::Status;
-use crate::lock;
 use crate::shell::Screen;
+use crate::{lock, opener};
 
 #[derive(Debug, PartialEq)]
 pub enum Step {
@@ -84,6 +85,22 @@ pub fn same_site(url: &Url, other: &Url) -> bool {
     url.scheme() == other.scheme() && url.host_str() == other.host_str() && url.port_or_known_default() == other.port_or_known_default()
 }
 
+pub fn open_in_browser(url: &Url, log: &AppLog) {
+    let outcome = if browsable(url) {
+        opener::open(OsStr::new(url.as_str())).map_or_else(
+            |error| format!("Couldn't open {url} in the default browser: {error}"),
+            |()| format!("Opened {url} in the default browser"),
+        )
+    } else {
+        format!("Ignored a request to open {url} in a new window")
+    };
+    log.write("shell", &outcome);
+}
+
+pub fn browsable(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +152,20 @@ mod tests {
         assert_eq!(after_page_load(PageLoadEvent::Started, false, &failed(), &boot()), Some(Step::Open(boot())));
         assert_eq!(after_page_load(PageLoadEvent::Started, false, &ready(), &boot()), None);
         assert_eq!(after_page_load(PageLoadEvent::Finished, false, &ready(), &boot()), None);
+    }
+
+    #[test]
+    fn hands_only_web_pages_to_the_default_browser() {
+        let cases = [
+            ("https://www.discogs.com/release/1", true),
+            ("http://127.0.0.1:4321/files/tracklist.txt", true),
+            ("file:///Applications/Calculator.app", false),
+            ("mailto:dj@example.com", false),
+            ("about:blank", false),
+        ];
+        for (page, expected) in cases {
+            assert_eq!(browsable(&url(page)), expected, "{page}");
+        }
     }
 
     #[test]
