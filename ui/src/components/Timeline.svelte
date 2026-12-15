@@ -5,7 +5,7 @@
   import { scrub } from "../lib/scrub";
   import type { MixDocument, Transition } from "../lib/types";
 
-  type Props = { mix: MixDocument; time: number | null; onseek: (seconds: number) => void };
+  type Props = { mix: MixDocument; time: number | null; onseek?: (seconds: number) => void };
 
   const CELL = 8;
   const STEPS = [300, 600, 900, 1800, 3600, 7200];
@@ -67,7 +67,7 @@
     if (offset !== undefined && time !== null) {
       event.preventDefault();
       event.stopPropagation();
-      onseek(time + offset);
+      onseek?.(time + offset);
     }
   }
 
@@ -84,19 +84,7 @@
   });
 </script>
 
-<div
-  class="timeline"
-  role="slider"
-  tabindex="0"
-  aria-label="Mix timeline"
-  aria-valuemin={0}
-  aria-valuemax={Math.round(total)}
-  aria-valuenow={Math.round(time ?? 0)}
-  aria-valuetext={clock(time ?? 0)}
-  bind:this={box.element}
-  {@attach scrub((at) => onseek(at * total))}
-  onkeydown={nudge}
->
+{#snippet rows()}
   <div class="marks" aria-hidden="true">
     {#each mix.transitions as transition, index (transition.index)}
       {@const verdict = checkOf(mix, index)?.verdict}
@@ -130,14 +118,39 @@
       <span style:left="{cellOf(seconds) * CELL}px">{stamp(seconds)}</span>
     {/each}
   </div>
-</div>
+{/snippet}
+
+{#if onseek}
+  <div
+    class="timeline seekable"
+    role="slider"
+    tabindex="0"
+    aria-label="Mix timeline"
+    aria-valuemin={0}
+    aria-valuemax={Math.round(total)}
+    aria-valuenow={Math.round(time ?? 0)}
+    aria-valuetext={clock(time ?? 0)}
+    bind:this={box.element}
+    {@attach scrub((at) => onseek(at * total))}
+    onkeydown={nudge}
+  >
+    {@render rows()}
+  </div>
+{:else}
+  <div class="timeline" role="img" aria-label="Mix timeline" bind:this={box.element}>
+    {@render rows()}
+  </div>
+{/if}
 
 <style>
   .timeline {
     display: grid;
     grid-template-rows: 16px 16px 16px;
-    cursor: pointer;
     overflow: hidden;
+  }
+
+  .seekable {
+    cursor: pointer;
     touch-action: none;
   }
 

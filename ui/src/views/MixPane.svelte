@@ -131,9 +131,7 @@
         <Button label="Show in &Finder" onclick={() => run("reveal")} />
       </div>
     </div>
-    {#if mix.file}
-      <Timeline {mix} time={player.position(mix.id)} onseek={playFrom} />
-    {/if}
+    <Timeline {mix} time={player.position(mix.id)} onseek={mix.file ? playFrom : undefined} />
     <div class="rule"></div>
     <div class="grid header" aria-hidden="true">
       <span class="th r">#</span><span class="th"></span><span class="th r">Time</span><span class="th">

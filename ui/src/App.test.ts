@@ -778,6 +778,28 @@ group("mixes", () => {
     );
   });
 
+  it("draws the timeline of a mix that was only planned, without making it seekable", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    server.use(
+      http.get("/api/mixes/20261102-2100-techno-peak", () =>
+        HttpResponse.json({
+          ...mixDocument(),
+          id: "20261102-2100-techno-peak",
+          name: "Techno peak",
+          file: null,
+          report: null,
+        }),
+      ),
+    );
+    const user = await openMixes();
+    await user.click(within(mixList()).getByRole("option", { name: /Techno peak/ }));
+    const plan = await screen.findByRole("img", { name: "Mix timeline" });
+    expect(within(plan).getByTitle(/^2\. Kerri Chandler/)).toHaveTextContent(/^▒▒▒█+$/);
+    expect(screen.queryByRole("slider", { name: "Mix timeline" })).not.toBeInTheDocument();
+    await user.click(plan);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();
