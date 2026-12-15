@@ -20,9 +20,11 @@
   import { prefs } from "./lib/prefs.svelte";
   import { desktop, player, quitApp } from "./lib/session.svelte";
   import { store, TABS, type Tab } from "./lib/store.svelte";
+  import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
   import Mixes from "./views/Mixes.svelte";
+  import Usb from "./views/Usb.svelte";
   import Welcome from "./views/Welcome.svelte";
   import Playlists from "./views/Playlists.svelte";
 
@@ -41,6 +43,9 @@
       welcome: sources.welcome,
       exploring: store.exploring !== null,
       mixing: mixes.busy,
+      stick: usb.volume !== null,
+      stickReady: usb.ready,
+      writing: usb.running,
     }),
   );
   const status = $derived.by(() => {
@@ -151,6 +156,8 @@
       {/key}
     {:else if store.tab === "mixes"}
       <Mixes />
+    {:else if store.tab === "usb"}
+      <Usb onwrite={() => run("write")} />
     {:else}
       <Library />
     {/if}
@@ -269,6 +276,24 @@
       await store.save();
       if (!store.dirty) {
         void updater.start();
+      }
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "write-usb" && usb.volume}
+  <ConfirmDialog
+    title="Write to {usb.volume.name}"
+    message={store.unsaved
+      ? `You have unsaved changes. Save them first so ${usb.volume.name} gets them?`
+      : `Write your crates, mixes, roles and runs to ${usb.volume.name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`}
+    confirm={store.unsaved ? " Save and write " : " Write "}
+    onconfirm={async () => {
+      close();
+      if (store.unsaved) {
+        await store.saveChanges();
+      }
+      if (!store.unsaved) {
+        void usb.start(false);
       }
     }}
     onclose={close}

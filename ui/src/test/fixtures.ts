@@ -12,6 +12,10 @@ import type {
   StepName,
   Suggestion,
   Track,
+  UsbJob,
+  UsbPlan,
+  UsbStatus,
+  Volume,
 } from "../lib/types";
 
 export function track(overrides: Partial<Track> = {}): Track {
@@ -282,6 +286,68 @@ export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
     },
     library: { tracks: 3412, analysed: 3390, playlists: true },
     first_run: false,
+    ...overrides,
+  };
+}
+
+export function stickVolume(overrides: Partial<Volume> = {}): Volume {
+  return {
+    path: "/Volumes/TOMDJ",
+    name: "TOMDJ",
+    filesystem: "FAT32",
+    size: 64_000_000_000,
+    free: 41_200_000_000,
+    usable: true,
+    reason: null,
+    warnings: [],
+    needed: { aiff: 38_000_000_000, mp3: 14_200_000_000 },
+    ...overrides,
+  };
+}
+
+export function usbJob(overrides: Partial<UsbJob> = {}): UsbJob {
+  return {
+    state: "idle",
+    check: false,
+    target: null,
+    format: null,
+    step: null,
+    done: 0,
+    total: 0,
+    current: null,
+    started: null,
+    finished: null,
+    error: null,
+    plan: null,
+    log: [],
+    ...overrides,
+  };
+}
+
+export function usbPlan(overrides: Partial<UsbPlan> = {}): UsbPlan {
+  return {
+    format: "aiff",
+    tracks: 4264,
+    playlists: 131,
+    copy: 1645,
+    transcode: 2587,
+    keep: 32,
+    remove: 3,
+    renamed: 2,
+    bytes_needed: 37_400_000_000,
+    free: 41_200_000_000,
+    warnings: [],
+    problems: [],
+    ...overrides,
+  };
+}
+
+export function usbStatus(overrides: Partial<UsbStatus> = {}): UsbStatus {
+  return {
+    volumes: [stickVolume()],
+    estimates: { aiff: 199_000_000_000, mp3: 69_600_000_000 },
+    last: null,
+    job: usbJob(),
     ...overrides,
   };
 }

@@ -14,8 +14,8 @@ import {
 import { crateName } from "./format";
 import type { ClipLength, Library, Playlist, Run, Settings, Suggestion, Track } from "./types";
 
-export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library";
-export type ListTab = Exclude<Tab, "mixes" | "library">;
+export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
+export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
 export type Note = { text: string; tone: Tone };
@@ -27,10 +27,13 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
   { id: "runs", label: "Runs", hotkey: 1 },
   { id: "mixes", label: "Mixes", hotkey: 0, about: "DJ mixes made here or with crate mix" },
   { id: "library", label: "Library", hotkey: 0 },
+  { id: "usb", label: "USB", hotkey: 1, about: "Write your crates to a USB stick for the XDJ-700" },
 ];
 
+const OTHER_TABS: readonly Tab[] = ["mixes", "library", "usb"];
+
 function isListTab(tab: Tab): tab is ListTab {
-  return tab !== "mixes" && tab !== "library";
+  return !OTHER_TABS.includes(tab);
 }
 
 export const REBUILT: Partial<Record<ListTab, string>> = {
@@ -53,6 +56,7 @@ export type Dialog =
   | { kind: "delete-run"; id: string }
   | { kind: "make-mix" }
   | { kind: "update-unsaved" }
+  | { kind: "write-usb" }
   | { kind: "quit" };
 
 export type Next = {

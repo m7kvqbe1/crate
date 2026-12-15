@@ -6,6 +6,7 @@ import { prefs, savePrefs } from "./prefs.svelte";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store, type Next } from "./store.svelte";
+import { usb } from "./usb.svelte";
 import type { MixDocument } from "./types";
 
 export type Command = Action | "audition" | "reveal" | "auto";
@@ -177,7 +178,14 @@ const COMMANDS: Record<Command, () => void> = {
     }
   },
   update,
-  stop: () => void updater.stop(),
+  stop: () => void (store.tab === "usb" ? usb.stop() : updater.stop()),
+  write: () => {
+    if (usb.ready) {
+      store.dialog = { kind: "write-usb" };
+    }
+  },
+  check: () => void usb.start(true),
+  eject: () => void usb.eject(),
   quit: () => {
     if (store.unsaved) {
       store.dialog = { kind: "quit" };

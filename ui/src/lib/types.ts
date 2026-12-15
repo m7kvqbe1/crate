@@ -219,6 +219,7 @@ export type Volume = {
   usable: boolean;
   reason: string | null;
   warnings: string[];
+  needed: Record<UsbFormat, number>;
 };
 
 export type UsbPlan = {

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
-import type { MixOptions, MixSummary, Playlist, Run, StepName } from "./lib/types";
+import type { MixOptions, MixSummary, Playlist, Run, StepName, UsbFormat } from "./lib/types";
 import {
   idleJob,
   library,
@@ -12,7 +12,11 @@ import {
   pipelineStatus,
   pipelineStep,
   setupStatus,
+  stickVolume,
   suggestions,
+  usbJob,
+  usbPlan,
+  usbStatus,
 } from "./test/fixtures";
 import { server } from "./test/server";
 
@@ -2022,5 +2026,237 @@ group("quitting", () => {
   it("does not offer quitting in a browser tab", async () => {
     await renderApp();
     expect(screen.getByRole("button", { name: /Quit/ })).toBeDisabled();
+  });
+});
+
+group("usb sticks", () => {
+  type Started = { target: string; format: UsbFormat; check: boolean };
+
+  const WRITING = usbJob({
+    state: "running",
+    target: "/Volumes/TOMDJ",
+    format: "aiff",
+    step: "Copying and converting music",
+    done: 12,
+    total: 4264,
+    current: "Shades of Jae.aiff",
+  });
+
+  function menu(): HTMLElement {
+    return screen.getByRole("navigation", { name: "Sections" });
+  }
+
+  function sticks(): HTMLElement {
+    return screen.getByRole("listbox", { name: "Sticks" });
+  }
+
+  async function openUsb() {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByRole("listbox", { name: "Sticks" });
+    return user;
+  }
+
+  it("opens the sticks plugged in with Alt+S and says what a write needs", async () => {
+    await openUsb();
+    expect(within(menu()).getByRole("button", { name: "USB", current: "page" })).toHaveAttribute(
+      "title",
+      "Write your crates to a USB stick for the XDJ-700 (Alt+S)",
+    );
+    expect(within(sticks()).getByRole("option", { name: /TOMDJ/, selected: true })).toHaveTextContent(
+      /TOMDJ\s*FAT32 · 64 GB · 41 GB free/,
+    );
+    expect(screen.getByRole("radio", { name: "Lossless" })).toBeChecked();
+    expect(screen.getByText("about 38 GB")).toBeInTheDocument();
+    expect(screen.getByText("about 14 GB")).toBeInTheDocument();
+    expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+  });
+
+  it("looks for sticks once when the tab opens, not over and over", async () => {
+    const asked = { count: 0 };
+    server.use(
+      http.get("/api/usb", () => {
+        asked.count += 1;
+        return HttpResponse.json(usbStatus());
+      }),
+    );
+    await openUsb();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(asked.count).toBe(1);
+  });
+
+  it("works out what a write needs in the sound you pick", async () => {
+    const user = await openUsb();
+    await user.click(screen.getByRole("radio", { name: "Smaller" }));
+    expect(screen.getByText(/^Needs about 14 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+  });
+
+  it("says how big the library is on a stick before one is plugged in", async () => {
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [] }))));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    expect(await screen.findByText("No sticks plugged in.")).toBeInTheDocument();
+    expect(screen.getByText("about 199 GB")).toBeInTheDocument();
+    expect(screen.getByText("about 70 GB")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "7Eject" })).toBeDisabled();
+  });
+
+  it("picks another stick with the arrow keys", async () => {
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE", free: 7_900_000_000 });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
+    const user = await openUsb();
+    await user.keyboard("{ArrowDown}");
+    expect(within(sticks()).getByRole("option", { name: /SPARE/ })).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByText(/^Needs about 38 GB · SPARE has 7\.9 GB free · not enough room$/),
+    ).toBeInTheDocument();
+  });
+
+  it("says why a stick can't be written to", async () => {
+    const reason = "tomdrive is ExFAT, and the XDJ-700 reads only FAT16, FAT32 or HFS+";
+    const tomdrive = stickVolume({
+      path: "/Volumes/tomdrive",
+      name: "tomdrive",
+      filesystem: "ExFAT",
+      usable: false,
+      reason,
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [tomdrive] }))));
+    await openUsb();
+    expect(within(sticks()).getByRole("option", { name: /tomdrive/ })).toHaveTextContent(reason);
+    expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "6Check" })).toBeDisabled();
+  });
+
+  it("checks what a write would do", async () => {
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan(),
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    await user.keyboard("c");
+    await waitFor(() => expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: true }]));
+    const plan = await screen.findByLabelText("What a write does");
+    expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
+    expect(plan).toHaveTextContent(/Convert\s*2,587/);
+    expect(plan).toHaveTextContent(/Renamed to fit the stick\s*2/);
+    expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+    expect(within(menu()).getByRole("status")).toHaveTextContent(
+      "Checked TOMDJ: see what a write would do below",
+    );
+  });
+
+  it("doesn't show a check made for the other sound", async () => {
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan(),
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    const user = await openUsb();
+    expect(screen.getByLabelText("What a write does")).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Smaller" }));
+    expect(screen.queryByLabelText("What a write does")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Needs about 14 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+  });
+
+  it("writes to the stick once you say so", async () => {
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
+    await user.keyboard("w");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    expect(dialog).toHaveTextContent(
+      "Write your crates, mixes, roles and runs to TOMDJ? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.",
+    );
+    expect(started).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Write" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false }]),
+    );
+    expect(await screen.findByText("Copying and converting music · 12 of 4,264")).toBeInTheDocument();
+    expect(screen.getByText("Shades of Jae.aiff")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "7Eject" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled();
+    const written = usbJob({ state: "done", target: "/Volumes/TOMDJ", format: "aiff" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: written }))));
+    await waitFor(
+      () =>
+        expect(within(menu()).getByRole("status")).toHaveTextContent(
+          "Written to TOMDJ. Eject it before you unplug it.",
+        ),
+      { timeout: 3000 },
+    );
+  });
+
+  it("saves crate changes before writing them to a stick", async () => {
+    const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await renderApp();
+    await user.keyboard("{Tab}{F8}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Dissolve" })).getByRole("button", { name: "Dissolve" }),
+    );
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByRole("listbox", { name: "Sticks" });
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    expect(dialog).toHaveTextContent("You have unsaved changes. Save them first so TOMDJ gets them?");
+    await user.click(within(dialog).getByRole("button", { name: "Save and write" }));
+    await waitFor(() => expect(started).toHaveLength(1));
+    expect(saved).toHaveLength(1);
+  });
+
+  it("stops the stick being written with F8, and leaves the library update alone", async () => {
+    const stopped = capture<object>("post", "/api/usb/stop", () =>
+      usbJob({ ...WRITING, step: "Stopping after the files in progress" }),
+    );
+    const updateStopped = capture<object>("post", "/api/pipeline/stop", () =>
+      pipelineStatus({ state: "stopped" }),
+    );
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    expect(await screen.findByText("Copying and converting music · 12 of 4,264")).toBeInTheDocument();
+    await user.keyboard("{F8}");
+    await waitFor(() => expect(stopped).toHaveLength(1));
+    expect(updateStopped).toEqual([]);
+  });
+
+  it("ejects the stick", async () => {
+    const ejected = capture<{ target: string }>("post", "/api/usb/eject", (body) => ({
+      ejected: body.target,
+    }));
+    const user = await openUsb();
+    await user.keyboard("e");
+    await waitFor(() => expect(ejected).toEqual([{ target: "/Volumes/TOMDJ" }]));
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Ejected TOMDJ. You can unplug it now.");
+  });
+
+  it("holds off writing while the library is being updated", async () => {
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "running", steps: [pipelineStep("scan", { state: "running" })] }),
+        ),
+      ),
+    );
+    await openUsb();
+    expect(
+      await screen.findByText("Your library is being updated. You can write to a stick once that's done."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
   });
 });

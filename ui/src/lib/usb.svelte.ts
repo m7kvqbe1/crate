@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { updater } from "./pipeline.svelte";
 import { problemText, type Note } from "./sources.svelte";
 import { store } from "./store.svelte";
 import type { PipelineState, UsbFormat, UsbJob, UsbStatus, Volume } from "./types";
@@ -80,7 +81,7 @@ export class Usb {
   }
 
   get ready(): boolean {
-    return Boolean(this.volume?.usable) && !this.running;
+    return Boolean(this.volume?.usable) && !this.running && !updater.running;
   }
 
   choose(path: string): void {

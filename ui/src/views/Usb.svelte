@@ -5,6 +5,7 @@
   import Window from "../components/Window.svelte";
   import { dated, litCells } from "../lib/format";
   import { keys, PRIORITY } from "../lib/keys";
+  import { updater } from "../lib/pipeline.svelte";
   import { store } from "../lib/store.svelte";
   import { FORMATS, fits, progressLine, size, usb, volumeLine } from "../lib/usb.svelte";
 
@@ -18,16 +19,20 @@
   const status = $derived(usb.status);
   const volume = $derived(usb.volume);
   const job = $derived(usb.job);
-  const plan = $derived(job?.plan && job.target === volume?.path ? job.plan : null);
-  const needed = $derived(plan?.bytes_needed ?? status?.estimates[usb.format] ?? 0);
+  const plan = $derived(
+    job?.plan && job.target === volume?.path && job.plan.format === usb.format ? job.plan : null,
+  );
+  const guesses = $derived(volume?.needed ?? status?.estimates);
+  const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);
   const share = $derived(job?.total ? job.done / job.total : 0);
   const count = new Intl.NumberFormat("en-GB");
 
   $effect(() => {
     untrack(() => {
       store.pane = "lists";
+      void usb.load();
+      void updater.boot();
     });
-    void usb.load();
     const timer = setInterval(() => {
       if (!usb.running) {
         void usb.load();
@@ -125,7 +130,7 @@
             onchange={() => (usb.format = format.id)}
           />
           <span class="about">{format.about}</span>
-          <span class="estimate">{status ? `about ${size(status.estimates[format.id])}` : ""}</span>
+          <span class="estimate">{guesses ? `about ${size(guesses[format.id])}` : ""}</span>
         </div>
       {/each}
     </div>
@@ -145,6 +150,9 @@
       <Button label=" Stop " disabled={!usb.running} onclick={() => void usb.stop()} />
       <Button label="&Eject" disabled={!volume || usb.running} onclick={() => void usb.eject()} />
     </div>
+    {#if updater.running}
+      <p class="hint">Your library is being updated. You can write to a stick once that's done.</p>
+    {/if}
     {#if usb.problem}
       <p class="problem" role="alert">{usb.problem}</p>
     {/if}

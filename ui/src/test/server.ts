@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import type { StepName } from "../lib/types";
+import type { StepName, UsbFormat } from "../lib/types";
 import {
   idleJob,
   library,
@@ -12,6 +12,8 @@ import {
   settings,
   setupStatus,
   suggestions,
+  usbJob,
+  usbStatus,
 } from "./fixtures";
 
 export const handlers = [
@@ -48,6 +50,18 @@ export const handlers = [
   }),
   http.post("/api/pipeline/stop", () => HttpResponse.json(pipelineStatus({ state: "stopped" }))),
   http.get("/api/setup", () => HttpResponse.json(setupStatus())),
+  http.get("/api/usb", () => HttpResponse.json(usbStatus())),
+  http.post("/api/usb", async ({ request }) => {
+    const body = (await request.json()) as { target: string; format: UsbFormat; check: boolean };
+    return HttpResponse.json(usbJob({ state: "running", ...body }), { status: 202 });
+  }),
+  http.post("/api/usb/stop", () =>
+    HttpResponse.json(usbJob({ state: "running", step: "Stopping after the files in progress" })),
+  ),
+  http.post("/api/usb/eject", async ({ request }) => {
+    const body = (await request.json()) as { target: string };
+    return HttpResponse.json({ ejected: body.target });
+  }),
 ];
 
 export const server = setupServer(...handlers);

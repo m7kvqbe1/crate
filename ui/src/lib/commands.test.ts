@@ -15,6 +15,9 @@ function context(overrides: Partial<Context> = {}): Context {
     welcome: false,
     exploring: false,
     mixing: false,
+    stick: true,
+    stickReady: true,
+    writing: false,
     ...overrides,
   };
 }

@@ -16,6 +16,9 @@ export type Action =
   | "save"
   | "update"
   | "stop"
+  | "write"
+  | "check"
+  | "eject"
   | "quit";
 
 export type FKey = { key: number; label: string; action: Action; enabled: boolean };
@@ -33,6 +36,9 @@ export type Context = {
   welcome: boolean;
   exploring: boolean;
   mixing: boolean;
+  stick: boolean;
+  stickReady: boolean;
+  writing: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -129,6 +135,19 @@ const LIBRARY: (Slot | null)[] = [
   QUIT,
 ];
 
+const USB: (Slot | null)[] = [
+  HELP,
+  SETUP,
+  null,
+  null,
+  { label: "Write", action: "write", enabled: (context) => context.stickReady },
+  { label: "Check", action: "check", enabled: (context) => context.stickReady },
+  { label: "Eject", action: "eject", enabled: (context) => context.stick && !context.writing },
+  { label: "Stop", action: "stop", enabled: (context) => context.writing },
+  SAVE,
+  QUIT,
+];
+
 const LAYOUTS: Record<Tab, (pane: Pane) => (Slot | null)[]> = {
   crates: (pane) => CRATES[pane],
   tempo: () => READ_ONLY,
@@ -136,6 +155,7 @@ const LAYOUTS: Record<Tab, (pane: Pane) => (Slot | null)[]> = {
   runs: (pane) => RUNS[pane],
   mixes: () => MIXES,
   library: () => LIBRARY,
+  usb: () => USB,
 };
 
 const WELCOME: (Slot | null)[] = [HELP, SETUP, null, null, null, null, null, null, null, QUIT];

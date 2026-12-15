@@ -11,6 +11,7 @@ const stick: Volume = {
   usable: true,
   reason: null,
   warnings: [],
+  needed: { aiff: 38_000_000_000, mp3: 14_200_000_000 },
 };
 
 function job(overrides: Partial<UsbJob> = {}): UsbJob {
