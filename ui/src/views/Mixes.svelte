@@ -39,6 +39,10 @@
     return Math.max(1, Math.floor((grid?.clientHeight ?? ROW * 10) / ROW / 2));
   }
 
+  function download(file: string): void {
+    document.querySelector<HTMLAnchorElement>(`.track-window a[href$="/${file}"]`)?.click();
+  }
+
   function playCursor(): void {
     const mix = mixes.document;
     const track = mix?.tracks[mixes.cursor];
@@ -110,6 +114,9 @@
         m: make,
         f: () => run("reveal"),
         w: () => (mixes.why = !mixes.why),
+        "3": () => download("mix.mp3"),
+        s: () => download("mix.cue"),
+        t: () => download("tracklist.txt"),
         ...(store.pane === "lists" ? listKeys() : trackKeys()),
       }),
       PRIORITY.view,

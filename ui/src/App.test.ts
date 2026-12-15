@@ -1001,6 +1001,25 @@ group("mixes", () => {
     expect(deck()).toHaveTextContent(/House journey ▸ Kerri Chandler — Rain/);
   });
 
+  it("downloads the open mix's MP3, cue sheet and tracklist with 3, S and T", async () => {
+    const clicked = vi.spyOn(HTMLElement.prototype, "click").mockImplementation(() => undefined);
+    const user = await openMixes();
+    expect(screen.getByRole("link", { name: "MP3" })).toHaveAttribute(
+      "title",
+      "Download the mix as an MP3 (3)",
+    );
+    expect(screen.getByRole("link", { name: "Cue sheet" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/mix\.cue$/),
+    );
+    await user.keyboard("3st");
+    expect(clicked.mock.contexts.map((link) => (link as HTMLElement).getAttribute("download"))).toEqual([
+      "House journey.mp3",
+      "House journey.cue",
+      "House journey.txt",
+    ]);
+  });
+
   it("shows the open mix in Finder", async () => {
     const revealed = capture<{ path: string }>("post", "/api/reveal", (body) => ({ revealed: body.path }));
     const user = await openMixes();

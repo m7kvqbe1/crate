@@ -129,12 +129,27 @@
             title="Play or pause this mix (Space). N and P jump between its tracks."
             onclick={playOrPause}
           />
-          <a class="btn" href={mixFileUrl(mix.id, "mix.mp3")} download="{mix.name}.mp3">MP3</a>
-          <a class="btn" href={mixFileUrl(mix.id, "mix.cue")} download="{mix.name}.cue">Cue sheet</a>
+          <Button
+            label="MP&3"
+            href={mixFileUrl(mix.id, "mix.mp3")}
+            download="{mix.name}.mp3"
+            title="Download the mix as an MP3 (3)"
+          />
+          <Button
+            label="Cue &sheet"
+            href={mixFileUrl(mix.id, "mix.cue")}
+            download="{mix.name}.cue"
+            title="Download the cue sheet, which marks where each track starts (S)"
+          />
         {:else}
           <span class="hint">Planned only: no audio was rendered.</span>
         {/if}
-        <a class="btn" href={mixFileUrl(mix.id, "tracklist.txt")} download="{mix.name}.txt">Tracklist</a>
+        <Button
+          label="&Tracklist"
+          href={mixFileUrl(mix.id, "tracklist.txt")}
+          download="{mix.name}.txt"
+          title="Download the tracklist (T)"
+        />
         <Button label="Show in &Finder" onclick={() => run("reveal")} />
       </div>
     </div>
@@ -322,10 +337,6 @@
     align-items: baseline;
     gap: 16px 3ch;
     padding: 16px 0 16px;
-  }
-
-  a.btn {
-    text-decoration: none;
   }
 
   .rule {
