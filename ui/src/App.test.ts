@@ -737,6 +737,16 @@ group("mixes", () => {
     expect(screen.getByText(/bass swap, 16 bars/)).toHaveTextContent(/good.*A's outro starts after the swap/);
   });
 
+  it("says on each row when the mix was made, with its length and tracks on hover", async () => {
+    await openMixes();
+    const house = within(mixList()).getByRole("option", { name: /House journey/ });
+    expect(house).toHaveTextContent(/House journey.*15 Dec, 05:56\s*61m/);
+    expect(house).toHaveAttribute("title", "House journey\n15 Dec, 05:56 · 61 min · 2 tracks");
+    expect(within(mixList()).getByRole("option", { name: /Techno peak/ })).toHaveTextContent(
+      /Techno peak.*2 Nov, 21:00\s*30m/,
+    );
+  });
+
   it("plays the mix from the highlighted track", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

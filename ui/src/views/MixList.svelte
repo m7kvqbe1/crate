@@ -1,7 +1,7 @@
 <script lang="ts">
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { groupBy, monthOf } from "../lib/format";
+  import { dated, groupBy, monthOf } from "../lib/format";
   import { jobLine, mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
   import type { JobState, MixJob, MixSummary, Verdict } from "../lib/types";
@@ -24,6 +24,15 @@
   const groups = $derived(groupBy(visible, (mix) => monthOf(mix.created)));
   const progress = $derived(JOB_MARKS[mixes.job.state]?.(mixes.job) ?? "");
   const failed = $derived(mixes.job.state === "failed");
+
+  function minutes(mix: MixSummary): number {
+    return Math.round((mix.seconds ?? 0) / 60);
+  }
+
+  function summary(mix: MixSummary): string {
+    const facts = [dated(mix.created), `${minutes(mix)} min`, `${mix.tracks} tracks`].filter(Boolean);
+    return `${mix.name}\n${facts.join(" · ")}`;
+  }
 
   function choose(id: string): void {
     store.pane = "lists";
@@ -86,12 +95,14 @@
           aria-selected={mix.id === mixes.current}
           tabindex="-1"
           data-id={mix.id}
+          title={summary(mix)}
           onclick={() => choose(mix.id)}
         >
           <span class="name">{mix.name}</span>
           {#if mix.id === mixes.fresh}<span class="fresh">new</span>{/if}
           <span class="leader"></span>
-          <span class="count">{Math.round((mix.seconds ?? 0) / 60)}m</span>
+          {#if mix.created}<span class="when">{dated(mix.created)}</span>{/if}
+          <span class="count">{minutes(mix)}m</span>
           {#if badge}
             <span class="badge {badge.colour}" title="Checked: {mix.verdict}">{badge.glyph}</span>
           {:else}
@@ -172,6 +183,11 @@
 
   .leader::after {
     content: "··································································";
+  }
+
+  .when {
+    color: var(--cyan);
+    padding-right: 1ch;
   }
 
   .count {
