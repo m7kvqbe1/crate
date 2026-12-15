@@ -1,17 +1,23 @@
 import json
 
-from crate_sort import cluster, db, roles
+from crate_sort import cluster, db, progress, roles
 from crate_sort.analyse import style_classes
 from crate_sort.config import Config
 
 
 def propose(config: Config) -> dict[str, int]:
+    report = progress.reporter(interval=0)
+    report(0.0, "loading tracks")
     tracks = cluster.load_tracks(db.connect(config.database_path))
     classes = style_classes(config.models_dir)
+    report(0.3, "grouping vibes")
     vibes = cluster.vibe_playlists(tracks, classes, cluster.load_curated(config.curated_path))
+    report(0.7, "banding mixes")
     mixes = cluster.mix_playlists(tracks)
+    report(0.75, "finding roles")
     sets = roles.role_playlists(tracks, classes, roles.moods(config.models_dir, tracks))
     config.playlists_path.write_text(json.dumps({"vibes": vibes, "mixes": mixes, "roles": sets}, indent=1))
+    report(1.0, "done")
     unsorted = sum(len(p["tracks"]) for p in vibes if p["id"] == "unsorted")
     return {
         "tracks": len(tracks),

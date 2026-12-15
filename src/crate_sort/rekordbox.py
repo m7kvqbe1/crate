@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from itertools import groupby
 from pathlib import Path
 
-from crate_sort import cluster, db, heads, notes, runs
+from crate_sort import cluster, db, heads, notes, progress, runs
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Playlist
 from crate_sort.config import Config
@@ -102,15 +102,20 @@ def document(
 
 
 def export(config: Config) -> dict[str, int]:
+    report = progress.reporter(interval=0)
+    report(0.0, "loading playlists")
     playlists = json.loads(config.playlists_path.read_text())
     connection = db.connect(config.database_path)
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     tracks = cluster.load_tracks(connection)
+    report(0.3, "spotting vocals")
     vocals = heads.predict(config.models_dir, tracks, notes.VOCAL_HEAD)
     deck = notes.build(tracks, style_classes(config.models_dir), vocals, playlists["vibes"])
     saved: list[Playlist] = [{"name": run["name"], "tracks": run["tracks"]} for run in runs.load(config.runs_path)]
+    report(0.7, "writing rekordbox.xml")
     tree = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck)
     tree.write(config.rekordbox_xml_path, encoding="UTF-8", xml_declaration=True)
+    report(1.0, "done")
     print(config.rekordbox_xml_path)
     return {
         "tracks": len(tree.getroot().findall("COLLECTION/TRACK")),

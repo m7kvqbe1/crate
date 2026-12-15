@@ -73,3 +73,11 @@ def test_stays_quiet_without_crate_progress(monkeypatch: pytest.MonkeyPatch, cap
     report(0.5, "halfway")
     report(1.0, "done")
     assert capsys.readouterr().out == ""
+
+
+def test_reports_every_stage_without_a_throttle(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("CRATE_PROGRESS", "1")
+    report = progress.reporter(clock([0.0, 0.01, 0.02]), interval=0)
+    for share, stage in [(0.0, "loading tracks"), (0.3, "grouping vibes"), (1.0, "done")]:
+        report(share, stage)
+    assert capsys.readouterr().out.splitlines() == ["@progress 0.000 loading tracks", "@progress 0.300 grouping vibes", "@progress 1.000 done"]

@@ -38,5 +38,5 @@ class Reporter:
         print(line(share, message), flush=True)
 
 
-def reporter(clock: Clock = time.monotonic) -> Report:
-    return Reporter(clock) if os.environ.get(SWITCH) == "1" else quiet
+def reporter(clock: Clock = time.monotonic, interval: float = INTERVAL) -> Report:
+    return Reporter(clock, interval) if os.environ.get(SWITCH) == "1" else quiet
