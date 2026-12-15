@@ -68,3 +68,25 @@ class Library:
     keys: tuple[Named, ...] = ()
     artwork: tuple[Named, ...] = ()
     playlists: tuple[DevicePlaylist, ...] = ()
+
+
+@dataclass(frozen=True)
+class Beat:
+    number: int
+    tempo: int
+    time: int
+
+
+@dataclass(frozen=True)
+class Waveforms:
+    preview: bytes
+    tiny: bytes
+    detail: bytes
+
+
+@dataclass(frozen=True)
+class DeviceAnalysis:
+    path: str
+    beats: tuple[Beat, ...]
+    waveforms: Waveforms
+    frames: int = 0
