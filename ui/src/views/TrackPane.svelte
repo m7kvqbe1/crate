@@ -108,6 +108,7 @@
       <div class="crumb" title="{playlist.folder} › {heading}">
         <span class="folder-name">{playlist.folder} ›</span>
         <span class="name">{heading}</span>
+        {#if playlist.new}<span class="fresh" title="New since the last update">new</span>{/if}
       </div>
       {#if described?.styles.length}
         <div class="styles" aria-label="Styles">
@@ -331,6 +332,11 @@
 
   .name {
     color: var(--white);
+  }
+
+  .fresh {
+    color: var(--yellow);
+    padding-left: 1ch;
   }
 
   .meta {

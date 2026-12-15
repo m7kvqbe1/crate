@@ -72,6 +72,7 @@
           onclick={() => choose(playlist.id)}
         >
           <span class="name" title={label(playlist)}>{label(playlist)}</span>
+          {#if playlist.new}<span class="fresh" title="New since the last update">new</span>{/if}
           {#if range(playlist)}<span class="range">{range(playlist)}</span>{/if}
           <span class="leader"></span>
           <span class="count">{playlist.tracks.length}</span>
@@ -137,6 +138,11 @@
     padding-left: 1ch;
   }
 
+  .fresh {
+    color: var(--yellow);
+    padding-left: 1ch;
+  }
+
   .leader {
     flex: 1;
     overflow: hidden;
@@ -162,6 +168,7 @@
   }
 
   :global(.focus) .item.on .range,
+  :global(.focus) .item.on .fresh,
   :global(.focus) .item.on .count {
     color: var(--black);
   }

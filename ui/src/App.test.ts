@@ -104,6 +104,20 @@ group("crates", () => {
     expect(within(styles).getByText("Soul")).toBeInTheDocument();
   });
 
+  it("tags crates the last update proposed as new", async () => {
+    const fresh = library();
+    fresh.vibes = fresh.vibes.map((crate) => (crate.id === "vibe-2" ? { ...crate, new: true } : crate));
+    server.use(http.get("/api/library", () => HttpResponse.json(fresh)));
+    const user = await renderApp();
+    expect(within(list()).getByRole("option", { name: /Minimal/ })).toHaveTextContent(/Minimal\s*new/);
+    expect(within(list()).getByRole("option", { name: /Soulful/ })).not.toHaveTextContent("new");
+    await user.keyboard("{F6}");
+    const dialog = screen.getByRole("dialog", { name: "Move track to" });
+    expect(within(dialog).getByRole("option", { name: /Minimal/ })).toHaveTextContent("new");
+    await user.keyboard("{Escape}{Tab}{ArrowDown}");
+    expect(screen.getByTitle("Techno › Minimal")).toHaveTextContent("new");
+  });
+
   it("shows each track's Discogs styles before the ones only heard", async () => {
     await renderApp();
     const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {

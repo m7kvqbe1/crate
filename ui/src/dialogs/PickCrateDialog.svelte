@@ -91,6 +91,7 @@
         {:else if crate}
           <span class="folder">{crate.folder} ›</span>
           <span class="name" title={crateName(crate)}>{crateName(crate)}</span>
+          {#if crate.new}<span class="fresh" title="New since the last update">new</span>{/if}
           <span class="count">{crate.tracks.length}</span>
         {/if}
       </div>
@@ -135,6 +136,10 @@
 
   .count {
     color: var(--grey);
+  }
+
+  .fresh {
+    color: var(--yellow);
   }
 
   .new {
