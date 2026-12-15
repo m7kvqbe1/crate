@@ -27,6 +27,17 @@ Every step is incremental. After new downloads land, `uv run crate all` reruns e
 
 State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders other than the defaults are saved as `roots` in `~/.crate-sort/settings.json`, and every command uses them.
 
+## Running the pipeline from the review server
+
+`crate review` can also run the steps for the desktop app. Each runs in the background as `python -m crate_sort <step>`, one after another, in pipeline order whatever order they're asked for:
+
+- `POST /api/pipeline` with `{"steps": ["scan", "discogs", "analyse", "cluster", "export"]}` starts a run, or answers 409 while one is running.
+- `GET /api/pipeline` shows the run: each step's state, progress and last line of output, plus the last 400 lines of output. A step that fails skips the rest.
+- `POST /api/pipeline/stop` with `{}` ends the running step and skips the rest. Ctrl+C on `crate review` does the same.
+- `GET /api/status` shows what `crate status` shows, whether there are playlists yet and when `rekordbox.xml` was last written.
+
+With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines as they go.
+
 ## Mixes
 
 `crate mix` makes an actual DJ mix from the library:
