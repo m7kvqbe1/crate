@@ -150,12 +150,12 @@
         type="button"
         class="k sound"
         class:off={prefs.muted}
-        aria-label="Mute"
+        aria-label="Mute volume"
         aria-pressed={prefs.muted}
         title={prefs.muted ? "Unmute (0)" : "Mute (0)"}
         onclick={() => player.toggleMute()}
       >
-        {prefs.muted ? "Muted" : "Volume"}
+        Volume
       </button>
       <span
         class="v level"

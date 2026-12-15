@@ -1810,13 +1810,13 @@ group("deck", () => {
     expect(audio.volume).toBe(0.8);
     await user.keyboard("0");
     expect(audio.muted).toBe(true);
-    const mute = within(deck()).getByRole("button", { name: "Mute" });
+    const mute = within(deck()).getByRole("button", { name: "Mute volume" });
     expect(mute).toHaveAttribute("aria-pressed", "true");
-    expect(mute).toHaveTextContent("Muted");
+    expect(mute).toHaveTextContent(/^Volume$/);
     await user.click(mute);
     expect(audio.muted).toBe(false);
     expect(mute).toHaveAttribute("aria-pressed", "false");
-    expect(within(deck()).queryByRole("button", { name: "Volume" })).not.toBeInTheDocument();
+    expect(mute).toHaveTextContent(/^Volume$/);
     expect(JSON.parse(localStorage.getItem("crate-sort:prefs") ?? "{}")).toMatchObject({
       volume: 0.8,
       muted: false,
