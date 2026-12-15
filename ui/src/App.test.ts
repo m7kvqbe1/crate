@@ -171,6 +171,27 @@ group("crates", () => {
     ).toBeInTheDocument();
   });
 
+  it("auditions the crate from the top wherever the highlight is", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}{ArrowDown}a");
+    expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
+    expect(highlighted()).toBe("Moodymann — Shades of Jae");
+  });
+
+  it("auditions from the first track that can play when the top one has left the library", async () => {
+    const gone = library();
+    gone.vibes = gone.vibes.map((crate) =>
+      crate.id === "vibe-1" ? { ...crate, tracks: ["/music/Gone.flac", ...crate.tracks] } : crate,
+    );
+    server.use(http.get("/api/library", () => HttpResponse.json(gone)));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{End}a");
+    expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
+    expect(highlighted()).toBe("Moodymann — Shades of Jae");
+  });
+
   it("moves marked tracks to another crate and saves them", async () => {
     const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
     const user = await renderApp();

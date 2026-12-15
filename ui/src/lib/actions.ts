@@ -10,10 +10,11 @@ export type Command = Action | "audition" | "reveal";
 
 function audition(): void {
   const paths = store.playable;
-  const start = paths.find((path) => path === store.cursorPath) ?? paths[0];
-  if (start) {
+  const first = paths[0];
+  if (first) {
     store.pane = "tracks";
-    player.playTrack(start, paths);
+    store.moveCursor(store.paths.indexOf(first));
+    player.playTrack(first, paths);
   }
 }
 
