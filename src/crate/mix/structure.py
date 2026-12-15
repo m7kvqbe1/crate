@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 import numpy as np
 from pyloudnorm.iirfilter import IIRfilter
-from scipy.signal import butter, find_peaks, sosfilt
+from scipy.signal import butter, find_peaks, resample_poly, sosfilt
 
-from crate.mix import audio
+from crate.mix import audio, harmony
 from crate.mix.model import (
     BASSLINE_DB,
     BEATS_PER_BAR,
@@ -10,6 +12,7 @@ from crate.mix.model import (
     FULL_DB,
     KICK_GAP_DB,
     PHRASE_BARS,
+    QA_RATE,
     Grid,
     Section,
     Structure,
@@ -189,6 +192,15 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
     )
 
 
+def bar_chroma(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> tuple[tuple[float, ...], ...]:
+    if bars == 0:
+        return ()
+    mono = resample_poly(audio.mono(np.atleast_2d(stereo)), QA_RATE, rate)
+    edges = bar_edges(grid, bars, QA_RATE, len(mono)) / QA_RATE
+    return tuple(tuple(row) for row in harmony.harmonic_chroma(mono, QA_RATE, edges).tolist())
+
+
 def measure(stereo: np.ndarray, rate: int, grid: Grid, vocal: np.ndarray) -> Structure:
     bars = bar_count(np.atleast_2d(stereo).shape[-1] / rate, grid)
-    return describe(band_levels(stereo, rate, grid, bars), loudness_per_bar(stereo, rate, grid, bars), vocal)
+    shape = describe(band_levels(stereo, rate, grid, bars), loudness_per_bar(stereo, rate, grid, bars), vocal)
+    return replace(shape, chroma=bar_chroma(stereo, rate, grid, bars))

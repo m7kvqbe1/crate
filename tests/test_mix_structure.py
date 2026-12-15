@@ -237,6 +237,15 @@ def test_rejects_per_bar_series_of_the_wrong_length(loudness: int, vocal: int) -
         structure.describe(levels(dips()), np.zeros(loudness), np.zeros(vocal))
 
 
+def test_keeps_the_harmonic_chroma_of_every_bar() -> None:
+    _, found = made(BARS, 8, 8, (), 0.25)
+    chroma = np.array(found.chroma)
+    a_major = {0, 4, 7}
+    assert chroma.shape == (BARS, 12)
+    assert all(set(np.argsort(row)[-3:].tolist()) == a_major for row in chroma[8:40])
+    assert np.median(chroma[:8].sum(axis=1)) < 0.1 * chroma[8:40].sum(axis=1).min()
+
+
 def test_returns_an_empty_structure_for_audio_shorter_than_a_bar() -> None:
     clip = np.zeros((2, SAMPLE_RATE), dtype=np.float32)
     empty = Structure(0, 0, 0, 0, 0, 0, (), (), (), (), (), ())
