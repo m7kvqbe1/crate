@@ -5,7 +5,7 @@ from functools import partial, reduce
 
 import numpy as np
 
-from crate_sort.mix import keys
+from crate_sort.mix import harmony, keys, lanes
 from crate_sort.mix.model import (
     BEATS_PER_BAR,
     KICK_DB,
@@ -42,6 +42,10 @@ LONG_DRUM_OVERLAP = 32
 TONAL_DB = -6.0
 KEY_TARGET = 0.85
 KEY_WEIGHT = 3.0
+CLASH_WEIGHT = 20.0
+CLASH_FLOOR = 0.1
+HEARD_DB = 12.0
+MIN_HEARD = 2
 TRIM_LIMIT = 3.0
 HANDOVER_BARS = 4
 MIN_TRIM = 0.5
@@ -505,8 +509,44 @@ def vocal_overlap(candidate: Candidate, pair: Pair) -> bool:
     return outgoing and any(vocal(pair.incoming, candidate.entry + bar) for bar in bars)
 
 
+def chroma_rows(deck: Deck, start: int, count: int) -> np.ndarray:
+    rows = np.asarray(deck.analysis.structure.chroma, dtype=np.float64)
+    bars = np.arange(start, start + count)
+    inside = (bars >= 0) & (bars < len(rows))
+    picked = np.where(inside[:, None], rows[np.clip(bars, 0, len(rows) - 1)], 0.0)
+    return np.roll(picked, deck.shift, axis=1) * 10 ** (deck.gain_db / 20)
+
+
+def harmonic_weights(found: tuple[Lane, ...], overlap: int) -> np.ndarray:
+    centres = (np.arange(overlap) + 0.5) * BEATS_PER_BAR
+    fader = lanes.evaluate(lanes.find(found, "fader"), "fader", centres)
+    mid = lanes.gain(lanes.evaluate(lanes.find(found, "mid"), "mid", centres))
+    cutoff = lanes.evaluate(lanes.find(found, "highpass"), "highpass", centres)
+    low, high = harmony.CHROMA_BAND
+    return fader * mid * np.clip(np.log(high / np.maximum(cutoff, low)) / np.log(high / low), 0.0, 1.0)
+
+
+def heard_together(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    return np.minimum(first, second) > 10 ** (-HEARD_DB / 20) * np.maximum(first, second)
+
+
+def predicted_clash(candidate: Candidate, pair: Pair) -> tuple[float, int] | None:
+    if candidate.overlap <= 0 or not (pair.outgoing.chroma and pair.incoming.chroma):
+        return None
+    outgoing, incoming = recipe(candidate.kind, candidate.overlap, candidate.swap, breakdown_bars=candidate.breakdown)
+    first = chroma_rows(pair.a, candidate.origin, candidate.overlap) * harmonic_weights(outgoing, candidate.overlap)[:, None]
+    second = chroma_rows(pair.b, candidate.entry, candidate.overlap) * harmonic_weights(incoming, candidate.overlap)[:, None]
+    both = heard_together(first.sum(axis=1), second.sum(axis=1))
+    if int(both.sum()) < MIN_HEARD:
+        return 0.0, 0
+    return harmony.clash(first[both].sum(axis=0), second[both].sum(axis=0)), int(both.sum())
+
+
 def key_cost(candidate: Candidate, pair: Pair) -> float:
     weight = KEY_WEIGHTS.get(candidate.kind, 0.0)
+    predicted = predicted_clash(candidate, pair)
+    if predicted is not None:
+        return weight * CLASH_WEIGHT * max(0.0, predicted[0] - CLASH_FLOOR) * predicted[1] / DRUM_OVERLAP
     harmonic = [
         tonal(pair.outgoing, candidate.origin + bar) and tonal(pair.incoming, candidate.entry + bar)
         for bar in range(candidate.overlap)
