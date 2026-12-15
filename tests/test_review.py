@@ -1,5 +1,6 @@
 import http.client
 import json
+import stat
 import subprocess
 import threading
 import time
@@ -12,7 +13,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from crate_sort import db, models, review, runs, settings, setup
+from crate_sort import db, discogs, models, review, runs, settings, setup
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
@@ -493,6 +494,50 @@ def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Js
         status, _, answer = request(port, "/api/setup/roots", "POST", body, {"Content-Type": "application/json"})
     assert (status, json.loads(answer)) == (400, {"error": error.replace("{tmp}", str(tmp_path))})
     assert not config.settings_path.exists()
+
+
+TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789wxyz"
+UNCHECKED = "Couldn't reach Discogs to check the token, so it was saved unchecked"
+
+
+class Discogs:
+    def __init__(self, verdict: discogs.Verdict) -> None:
+        self.verdict = verdict
+        self.checked: list[str] = []
+
+    def __call__(self, token: str) -> discogs.Verdict:
+        self.checked.append(token)
+        return self.verdict
+
+
+@pytest.mark.parametrize(("verdict", "warning"), [("accepted", None), ("unchecked", UNCHECKED)])
+def test_saves_a_discogs_token_without_sending_it_back(tmp_path: Path, verdict: discogs.Verdict, warning: str | None) -> None:
+    config = setup_config(tmp_path)
+    check = Discogs(verdict)
+    with serving(config, review.Jobs(unused), setup.Helpers(check_token=check)) as port:
+        status, found = post_json(port, "/api/setup/discogs", {"token": f"  {TOKEN}\n"})
+    assert (status, found["discogs"], found.get("warning")) == (200, {"configured": True, "masked": "••••wxyz"}, warning)
+    assert (check.checked, config.discogs_token.read_text(), stat.S_IMODE(config.discogs_token.stat().st_mode)) == ([TOKEN], f"{TOKEN}\n", 0o600)
+    assert TOKEN[:-4] not in json.dumps(found)
+
+
+def test_keeps_the_old_token_when_discogs_refuses_the_new_one(tmp_path: Path) -> None:
+    config = setup_config(tmp_path)
+    config.discogs_token.parent.mkdir()
+    config.discogs_token.write_text("0ld-t0ken-1234\n")
+    with serving(config, review.Jobs(unused), setup.Helpers(check_token=Discogs("rejected"))) as port:
+        refused = post_json(port, "/api/setup/discogs", {"token": TOKEN})
+    assert refused == (400, {"error": "Discogs didn't accept that token"})
+    assert config.discogs_token.read_text() == "0ld-t0ken-1234\n"
+
+
+@pytest.mark.parametrize("payload", [{"token": ""}, {"token": "  "}, {"token": "two words"}, {"token": "tökén"}, {"token": 42}, {"key": TOKEN}, [TOKEN]])
+def test_refuses_what_cannot_be_a_discogs_token(tmp_path: Path, payload: Json) -> None:
+    config = setup_config(tmp_path)
+    check = Discogs("accepted")
+    with serving(config, review.Jobs(unused), setup.Helpers(check_token=check)) as port:
+        refused = post_json(port, "/api/setup/discogs", payload)
+    assert (refused, check.checked, config.discogs_token.exists()) == ((400, {"error": "that doesn't look like a Discogs token"}), [], False)
 
 
 def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:

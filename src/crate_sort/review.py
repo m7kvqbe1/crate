@@ -20,7 +20,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate_sort import cluster, db, roles, runs, settings, setup, suggest
+from crate_sort import cluster, db, discogs, roles, runs, settings, setup, suggest
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
@@ -402,8 +402,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_file(target, WEB_TYPES[target.suffix], {"Cache-Control": cache})
 
+    def setup_status(self) -> setup.Status:
+        return setup.status(self.config, self.helpers.downloads.status())
+
     def send_setup(self, status: HTTPStatus = HTTPStatus.OK) -> None:
-        self.send_json(setup.status(self.config, self.helpers.downloads.status()), status)
+        self.send_json(self.setup_status(), status)
 
     def send_next(self, path: str) -> None:
         library = suggest.load(self.config)
@@ -473,6 +476,18 @@ class Handler(BaseHTTPRequestHandler):
         setup.save_roots(self.config, payload["roots"])
         self.send_setup()
 
+    def save_token(self, payload: Json) -> None:
+        token = setup.token_in(payload)
+        if token is None:
+            self.send_json({"error": setup.NOT_A_TOKEN}, HTTPStatus.BAD_REQUEST)
+            return
+        verdict = self.helpers.check_token(token)
+        if verdict == "rejected":
+            self.send_json({"error": setup.REJECTED}, HTTPStatus.BAD_REQUEST)
+            return
+        discogs.save_token(self.config.discogs_token, token)
+        self.send_json({**self.setup_status(), **setup.WARNINGS.get(verdict, {})})
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
@@ -480,6 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes": self.start_mix,
             "/api/settings": self.save_settings,
             "/api/setup/roots": self.save_roots,
+            "/api/setup/discogs": self.save_token,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)

@@ -1,4 +1,5 @@
 import difflib
+import http.client
 import json
 import re
 import sqlite3
@@ -9,13 +10,19 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from crate_sort import db
 from crate_sort.config import Config
+from crate_sort.files import staged
 
 API = "https://api.discogs.com"
 MIN_SIMILARITY = 0.6
+USER_AGENT = "crate-sort/0.1"
+CHECK_SECONDS = 10
+
+Verdict = Literal["accepted", "rejected", "unchecked"]
+VERDICTS: dict[int, Verdict] = {200: "accepted", 401: "rejected", 403: "rejected"}
 
 
 class SearchResult(TypedDict, total=False):
@@ -110,6 +117,23 @@ def saved_token(path: Path) -> str | None:
         return path.read_text(encoding="utf-8").strip() or None
     except (OSError, ValueError):
         return None
+
+
+def save_token(path: Path, token: str) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with staged(path, ".token") as temp:
+        temp.write_text(f"{token}\n", encoding="utf-8")
+
+
+def check_token(token: str) -> Verdict:
+    request = urllib.request.Request(f"{API}/oauth/identity", headers={"Authorization": f"Discogs token={token}", "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=CHECK_SECONDS) as response:
+            return VERDICTS.get(response.status, "unchecked")
+    except urllib.error.HTTPError as error:
+        return VERDICTS.get(error.code, "unchecked")
+    except (OSError, http.client.HTTPException):
+        return "unchecked"
 
 
 def lookup(config: Config, retry_missing: bool = False, search: Search | None = None) -> dict[str, int]:

@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import threading
 import traceback
@@ -15,6 +16,12 @@ from crate_sort.config import Config, roots_from
 MASK = "••••"
 SHOWN = 4
 ROOTS_SHAPE = 'send the music folders as {"roots": [...]}'
+TOKEN = re.compile(r"[!-~]+")
+NOT_A_TOKEN = "that doesn't look like a Discogs token"
+REJECTED = "Discogs didn't accept that token"
+WARNINGS: dict[discogs.Verdict, dict[str, str]] = {
+    "unchecked": {"warning": "Couldn't reach Discogs to check the token, so it was saved unchecked"},
+}
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
@@ -107,6 +114,13 @@ class Downloads:
 @dataclass(frozen=True)
 class Helpers:
     downloads: Downloads = field(default_factory=Downloads)
+    check_token: Callable[[str], discogs.Verdict] = discogs.check_token
+
+
+def token_in(payload: object) -> str | None:
+    given = payload.get("token") if isinstance(payload, dict) else None
+    token = given.strip() if isinstance(given, str) else ""
+    return token if TOKEN.fullmatch(token) else None
 
 
 def root_problems(payload: object) -> list[str]:

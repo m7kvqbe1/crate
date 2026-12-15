@@ -1,4 +1,10 @@
+import http.client
+import io
 import json
+import stat
+import urllib.error
+import urllib.request
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -68,3 +74,58 @@ def test_only_retries_unmatched_releases_when_asked(config: Config) -> None:
     discogs.lookup(config, search=search)
     assert discogs.lookup(config, search=search)["looked up"] == 0
     assert discogs.lookup(config, retry_missing=True, search=search)["looked up"] == 2
+
+
+class Identity(io.BytesIO):
+    status = 200
+
+
+@pytest.mark.parametrize(
+    ("outcome", "verdict"),
+    [
+        (200, "accepted"),
+        (401, "rejected"),
+        (403, "rejected"),
+        (429, "unchecked"),
+        (502, "unchecked"),
+        (urllib.error.URLError("nodename nor servname provided, or not known"), "unchecked"),
+        (TimeoutError("timed out"), "unchecked"),
+        (http.client.RemoteDisconnected("Remote end closed connection without response"), "unchecked"),
+    ],
+)
+def test_checks_a_token_with_discogs(monkeypatch: pytest.MonkeyPatch, outcome: int | Exception, verdict: discogs.Verdict) -> None:
+    asked: list[tuple[str, dict[str, str], float]] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> Identity:
+        asked.append((request.full_url, dict(request.header_items()), timeout))
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome != 200:
+            raise urllib.error.HTTPError(request.full_url, outcome, "refused", Message(), None)
+        return Identity(b'{"username": "someone"}')
+
+    monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
+    assert discogs.check_token("s3cr3t") == verdict
+    assert asked == [("https://api.discogs.com/oauth/identity", {"Authorization": "Discogs token=s3cr3t", "User-agent": "crate-sort/0.1"}, 10)]
+
+
+def modes(path: Path) -> tuple[int, int]:
+    return stat.S_IMODE(path.stat().st_mode), stat.S_IMODE(path.parent.stat().st_mode)
+
+
+def test_saves_the_token_where_only_you_can_read_it(tmp_path: Path) -> None:
+    path = tmp_path / ".config" / "discogs" / "token"
+    discogs.save_token(path, "s3cr3t")
+    assert (path.read_text(), modes(path)) == ("s3cr3t\n", (0o600, 0o700))
+    assert discogs.saved_token(path) == "s3cr3t"
+
+
+def test_replaces_a_readable_token_file_but_leaves_its_folder_alone(tmp_path: Path) -> None:
+    path = tmp_path / "discogs" / "token"
+    path.parent.mkdir()
+    path.parent.chmod(0o755)
+    path.write_text("old")
+    path.chmod(0o644)
+    discogs.save_token(path, "n3w")
+    assert (path.read_text(), modes(path)) == ("n3w\n", (0o600, 0o755))
+    assert sorted(item.name for item in path.parent.iterdir()) == ["token"]
