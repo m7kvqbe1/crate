@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,19 @@ def test_removes_tracks_that_have_gone(library: Config) -> None:
     (library.roots[0] / "Ben Buitendijk - Colourblind.mp3").unlink()
     assert scan.scan(library)["removed"] == 1
     assert "Ben Buitendijk - Colourblind.mp3" not in tracks(library)
+
+
+def test_keeps_the_tracks_of_a_music_folder_that_is_not_plugged_in(library: Config, tmp_path: Path) -> None:
+    scan.scan(library)
+    (tmp_path / "Soulseek").rename(tmp_path / "Unplugged")
+    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 2, "tags": 1, "slsk": 1, "folder": 1}
+    assert sorted(tracks(library)) == ["01 Lovin U.flac", "01 Track.wav", "Ben Buitendijk - Colourblind.mp3"]
+
+
+def test_forgets_the_tracks_of_a_music_folder_no_longer_used(library: Config) -> None:
+    scan.scan(library)
+    assert scan.scan(replace(library, roots=library.roots[:1]))["removed"] == 2
+    assert sorted(tracks(library)) == ["Ben Buitendijk - Colourblind.mp3"]
 
 
 def test_falls_back_to_the_filename_for_untagged_tracks(library: Config) -> None:

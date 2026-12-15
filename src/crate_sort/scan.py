@@ -231,7 +231,10 @@ def scan(config: Config) -> dict[str, int]:
         )
         report(index / len(seen), f"scanning {index}/{len(seen)}")
     present = {str(path) for path, _ in seen}
-    stale = [row["path"] for row in connection.execute("SELECT path FROM tracks") if row["path"] not in present]
+    unplugged = {str(root) for root in config.roots if not root.exists()}
+    known = connection.execute("SELECT path, root FROM tracks").fetchall()
+    stale = [row["path"] for row in known if row["path"] not in present and row["root"] not in unplugged]
+    missing = sum(row["root"] in unplugged for row in known)
     connection.executemany("DELETE FROM tracks WHERE path = ?", [(path,) for path in stale])
     connection.executemany("DELETE FROM analysis WHERE path = ?", [(path,) for path in stale])
     connection.commit()
@@ -240,4 +243,4 @@ def scan(config: Config) -> dict[str, int]:
             "SELECT r.source, count(*) FROM tracks t JOIN releases r ON r.key = t.release_key GROUP BY r.source"
         ).fetchall()
     )
-    return {"tracks": len(seen), "removed": len(stale), **sources}
+    return {"tracks": len(seen), "removed": len(stale), "missing": missing, **sources}

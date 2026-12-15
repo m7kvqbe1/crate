@@ -29,7 +29,8 @@ def plural(number: int, noun: str) -> str:
 
 def scan_line(found: dict[str, int]) -> str:
     removed = f", {found['removed']:,} removed" if found["removed"] else ""
-    return f"Found {plural(found['tracks'], 'track')}{removed}"
+    missing = f"; {found['missing']:,} more in folders that aren't there" if found.get("missing") else ""
+    return f"Found {plural(found['tracks'], 'track')}{removed}{missing}"
 
 
 def lookup_line(looked: dict[str, int]) -> str:
