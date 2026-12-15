@@ -715,6 +715,40 @@ group("runs", () => {
     vi.advanceTimersByTime(6000);
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
+
+  it("keeps a run that didn't save through a library update, so F9 saves your copy", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    server.use(
+      http.post("/api/runs", () => HttpResponse.json({ error: "disk full" }, { status: 500 }), {
+        once: true,
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Delete}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn't save your runs"));
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Library updated"));
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(tracks()).toEqual(["Kerri Chandler — Rain"]);
+    await user.keyboard("{F9}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved your runs"));
+    expect(posted).toEqual([{ runs: [expect.objectContaining({ tracks: ["/music/c.mp3"] })], deleted: [] }]);
+  });
 });
 
 async function openMixes() {

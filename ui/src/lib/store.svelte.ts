@@ -174,7 +174,9 @@ export class Store {
       const [library, settings] = await Promise.all([api.library(), api.settings()]);
       this.library = library;
       this.crates = library.vibes;
-      this.runs = (library.runs ?? []).map(describeRun);
+      if (!this.runsUnsaved) {
+        this.runs = (library.runs ?? []).map(describeRun);
+      }
       this.settings = settings;
       this.loadError = null;
     } catch (error) {
