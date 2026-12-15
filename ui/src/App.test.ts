@@ -665,14 +665,15 @@ group("first run", () => {
     );
     await user.click(screen.getByRole("button", { name: "Build my crates" }));
     expect(await screen.findByText("Your crates are ready.", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(started).toEqual([{ steps: ["scan", "discogs", "analyse", "cluster", "export"] }]);
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Skip setup for now" })).not.toBeInTheDocument();
     const open = screen.getByRole("button", { name: "Open my crates" });
     const output = screen.getByRole("log", { name: "Output" });
     expect(open.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.keyboard("b");
     await user.click(open);
     expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
+    expect(started).toEqual([{ steps: ["scan", "discogs", "analyse", "cluster", "export"] }]);
   });
 
   it("counts the music once the crates are built", async () => {
