@@ -1,5 +1,5 @@
 import types
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Literal, Union, get_args, get_origin, get_type_hints
 
@@ -25,6 +25,7 @@ Curve = Literal["linear", "sine", "cosine", "log"]
 Phase = Literal["warm-up", "build", "peak", "release"]
 Arc = Literal["journey", "rise", "peak", "warm-up", "closing", "flat"]
 SectionKind = Literal["breakdown", "break", "bass_drop"]
+Verdict = Literal["good", "fair", "poor"]
 
 KIND_LABELS: dict[str, str] = {
     "blend": "bass swap",
@@ -227,6 +228,65 @@ class Timeline:
     @property
     def seconds(self) -> float:
         return float(np.sum(self.beat_seconds))
+
+
+@dataclass(frozen=True)
+class RenderOptions:
+    high_quality: bool = True
+    stems: bool = True
+    target_lufs: float = -14.0
+    ceiling_db: float = -1.0
+    workers: int = 3
+
+
+@dataclass(frozen=True)
+class Window:
+    index: int
+    start: float
+    rate: int
+    beats: tuple[float, ...]
+    origin: float
+    swap: float
+    end: float
+    peak_dbtp: float
+    outgoing_dry: np.ndarray = field(repr=False, compare=False)
+    incoming_dry: np.ndarray = field(repr=False, compare=False)
+    outgoing: np.ndarray = field(repr=False, compare=False)
+    incoming: np.ndarray = field(repr=False, compare=False)
+    mix: np.ndarray = field(repr=False, compare=False)
+    kicks: tuple[bool, ...] | None = field(default=None, repr=False, compare=False)
+    basslines: tuple[tuple[bool, ...], tuple[bool, ...]] | None = field(default=None, repr=False, compare=False)
+
+
+@dataclass(frozen=True)
+class Rendered:
+    path: Path
+    seconds: float
+    lufs: float
+    peak_dbtp: float
+    windows: tuple[Window, ...] = field(repr=False, compare=False)
+
+
+@dataclass(frozen=True)
+class TransitionCheck:
+    index: int
+    alignment_ms: float
+    drift_ms: float
+    double_bass_beats: int
+    loudness_dev_lu: float
+    peak_dbtp: float
+    beat_rms_ms: float | None
+    verdict: Verdict
+    notes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Report:
+    seconds: float
+    lufs: float
+    peak_dbtp: float
+    transitions: tuple[TransitionCheck, ...]
+    verdict: Verdict
 
 
 @dataclass(frozen=True)

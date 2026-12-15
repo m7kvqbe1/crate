@@ -44,3 +44,7 @@ class Config:
     @property
     def rekordbox_xml_path(self) -> Path:
         return self.home / "rekordbox.xml"
+
+    @property
+    def mixes_dir(self) -> Path:
+        return self.home / "mixes"

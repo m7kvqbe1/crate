@@ -5,6 +5,7 @@ description = "Group a music collection into vibe and mix playlists and export t
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "beat-this>=1.1.0",
+    "demucs>=4.1.0",
     "essentia>=2.1b6.dev1110",
     "mutagen>=1.47",
     "numpy>=1.26,<2",
