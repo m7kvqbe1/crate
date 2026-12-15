@@ -5,6 +5,7 @@
   import { playOrPause, run, skip } from "../lib/actions";
   import { clock } from "../lib/format";
   import { prefs } from "../lib/prefs.svelte";
+  import { scrub } from "../lib/scrub";
   import { player } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
 
@@ -34,11 +35,6 @@
     observer.observe(bar);
     return () => observer.disconnect();
   });
-
-  function seek(event: MouseEvent): void {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    player.seekShare((event.clientX - box.left) / box.width);
-  }
 
   function nudge(event: KeyboardEvent): void {
     const steps: Record<string, number> = { ArrowLeft: -5, ArrowRight: 5 };
@@ -77,7 +73,7 @@
         aria-valuenow={Math.round(player.time)}
         aria-valuetext="{clock(player.time)} of {clock(player.duration)}"
         bind:this={progress.value}
-        onclick={seek}
+        {@attach scrub((at) => player.seekShare(at))}
         onkeydown={nudge}
       >
         <span class="lit">{"■".repeat(lit)}</span><span class="unlit">
@@ -187,6 +183,7 @@
     overflow: hidden;
     cursor: pointer;
     height: 16px;
+    touch-action: none;
   }
 
   .lit {

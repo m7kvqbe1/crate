@@ -2,6 +2,7 @@
   import { clock, groupBy, VERDICT_COLOUR } from "../lib/format";
   import { mixLength } from "../lib/mixes.svelte";
   import { mixTrackAt } from "../lib/player.svelte";
+  import { scrub } from "../lib/scrub";
   import type { Check, MixDocument } from "../lib/types";
 
   type Props = { mix: MixDocument; time: number | null; onseek: (seconds: number) => void };
@@ -33,11 +34,6 @@
 
   function cellOf(seconds: number): number {
     return Math.min(box.cells - 1, Math.max(0, Math.floor(seconds / perCell)));
-  }
-
-  function seek(event: MouseEvent): void {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    onseek(((event.clientX - rect.left) / rect.width) * total);
   }
 
   function nudge(event: KeyboardEvent): void {
@@ -73,7 +69,7 @@
   aria-valuenow={Math.round(time ?? 0)}
   aria-valuetext={clock(time ?? 0)}
   bind:this={box.element}
-  onclick={seek}
+  {@attach scrub((at) => onseek(at * total))}
   onkeydown={nudge}
 >
   <div class="marks" aria-hidden="true">
@@ -111,6 +107,7 @@
     grid-template-rows: 16px 16px 16px;
     cursor: pointer;
     overflow: hidden;
+    touch-action: none;
   }
 
   .marks,

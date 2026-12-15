@@ -66,6 +66,11 @@ function deck(): HTMLElement {
   return screen.getByRole("region", { name: "Deck" });
 }
 
+function sized(element: HTMLElement, width: number): HTMLElement {
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, width, 16));
+  return element;
+}
+
 function highlighted(): string | null {
   return (
     within(screen.getByRole("listbox", { name: "Tracks" }))
@@ -842,6 +847,19 @@ group("mixes", () => {
     );
   });
 
+  it("scrubs through the mix by dragging along the timeline", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openMixes();
+    const timeline = sized(screen.getByRole("slider", { name: "Mix timeline" }), 480);
+    await user.pointer({ keys: "[MouseLeft>]", target: timeline, coords: { clientX: 120 } });
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect(audio.currentTime).toBe(120);
+    await user.pointer({ target: timeline, coords: { clientX: 300 } });
+    expect(audio.currentTime).toBe(300);
+    await user.pointer({ keys: "[/MouseLeft]", target: timeline });
+    expect(deck()).toHaveTextContent(/House journey ▸ Kerri Chandler — Rain/);
+  });
+
   it("shows the open mix in Finder", async () => {
     const revealed = capture<{ path: string }>("post", "/api/reveal", (body) => ({ revealed: body.path }));
     const user = await openMixes();
@@ -1428,6 +1446,24 @@ group("setup", () => {
     await user.keyboard("{Escape}");
     expect(posted).toEqual([]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+group("deck", () => {
+  it("scrubs through a clip by dragging along the position bar", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    Object.defineProperty(audio, "duration", { configurable: true, value: 30 });
+    audio.dispatchEvent(new Event("durationchange"));
+    const bar = sized(within(deck()).getByRole("slider", { name: "Position" }), 300);
+    await user.pointer({ keys: "[MouseLeft>]", target: bar, coords: { clientX: 60 } });
+    expect(audio.currentTime).toBe(6);
+    await user.pointer({ target: bar, coords: { clientX: 150 } });
+    expect(audio.currentTime).toBe(15);
+    await user.pointer({ keys: "[/MouseLeft]", target: bar });
+    expect(bar).toHaveAttribute("aria-valuenow", "15");
   });
 });
 
