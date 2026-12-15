@@ -270,8 +270,8 @@ class Rendered:
 @dataclass(frozen=True)
 class TransitionCheck:
     index: int
-    alignment_ms: float
-    drift_ms: float
+    alignment_ms: float | None
+    drift_ms: float | None
     double_bass_beats: int
     loudness_dev_lu: float
     peak_dbtp: float
