@@ -109,6 +109,10 @@ export class Store {
     return isListTab(this.tab) ? this.tab : null;
   }
 
+  get exploring(): Next | null {
+    return this.listTab ? this.next : null;
+  }
+
   get editable(): boolean {
     return this.tab === "crates";
   }

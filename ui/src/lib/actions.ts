@@ -5,7 +5,7 @@ import { updater } from "./pipeline.svelte";
 import { prefs, savePrefs } from "./prefs.svelte";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
-import { store } from "./store.svelte";
+import { store, type Next } from "./store.svelte";
 import type { MixDocument } from "./types";
 
 export type Command = Action | "audition" | "reveal" | "auto";
@@ -18,6 +18,24 @@ function audition(): void {
     store.moveCursor(store.paths.indexOf(first));
     player.playTrack(first, paths);
   }
+}
+
+function startSuggestions(next: Next): void {
+  const queue = (next.suggestions ?? []).map((item) => item.path);
+  const first = queue[0];
+  if (first) {
+    next.cursor = 0;
+    player.playTrack(first, queue);
+  }
+}
+
+function startList(): void {
+  const next = store.exploring;
+  if (next) {
+    startSuggestions(next);
+    return;
+  }
+  audition();
 }
 
 function cuedMix(): MixDocument | null {
@@ -35,7 +53,7 @@ export function playOrPause(): void {
     player.toggle();
     return;
   }
-  audition();
+  startList();
 }
 
 export function skip(offset: number): void {
@@ -47,7 +65,7 @@ export function skip(offset: number): void {
     player.step(offset);
     return;
   }
-  audition();
+  startList();
 }
 
 async function mixFromRun(): Promise<void> {

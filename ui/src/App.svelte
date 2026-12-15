@@ -39,7 +39,7 @@
       desktop: inDesktop,
       updating: updater.running,
       welcome: sources.welcome,
-      exploring: store.next !== null && store.listTab !== null,
+      exploring: store.exploring !== null,
     }),
   );
   const status = $derived.by(() => {

@@ -478,6 +478,29 @@ group("what goes next", () => {
     expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
   });
 
+  it.each<[string, (user: User) => Promise<void>]>([
+    ["Space", (user) => user.keyboard(" ")],
+    ["n", (user) => user.keyboard("n")],
+    ["p", (user) => user.keyboard("p")],
+    ["The Deck's play button", (user) => user.click(within(deck()).getByRole("button", { name: "Play" }))],
+    ["The Deck's next button", (user) => user.click(within(deck()).getByRole("button", { name: "Next" }))],
+  ])("%s starts the suggestions, not the crate underneath, when nothing is loaded", async (_label, press) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}{F3}");
+    const panel = await screen.findByRole("listbox", { name: "Suggestions" });
+    await within(panel).findByRole("option", { name: "Kerri Chandler — Rain" });
+    await user.keyboard("{ArrowDown}");
+    await press(user);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
+    expect(within(panel).getByRole("option", { selected: true })).toHaveAccessibleName(
+      "Kerri Chandler — Rain",
+    );
+    await user.keyboard("{Escape}");
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+  });
+
   it("explains how suggestions are picked and names each step on hover", async () => {
     const user = await renderApp();
     await user.keyboard("{F3}");
