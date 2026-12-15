@@ -318,6 +318,20 @@ def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
     assert all(part in body for part in (b'data-tab="made"', b'id="mix-run"', b"/api/mixes/job"))
 
 
+@pytest.mark.parametrize("host", ["rebind.example:{port}", "192.168.1.5:{port}", "localhost:1", ""])
+def test_refuses_requests_addressed_to_another_host(mixes: Config, host: str) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        found = request(port, "/api/mixes", headers={"Host": host.format(port=port)})
+        posted = request(port, "/api/runs", "POST", b'{"runs": []}', {"Host": host.format(port=port), "Content-Type": "application/json"})
+    assert (found[0], posted[0]) == (403, 403)
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}"])
+def test_answers_requests_addressed_to_the_review_server(mixes: Config, host: str) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        assert request(port, "/api/mixes", headers={"Host": host.format(port=port)})[0] == 200
+
+
 def test_merges_run_saves_with_runs_saved_elsewhere(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     friday: runs.Run = {"id": "run-1", "name": "Friday", "tracks": ["/1", "/2"]}

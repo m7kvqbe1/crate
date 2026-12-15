@@ -30,7 +30,8 @@ SNIPPET_SECONDS = 30
 SNIPPET_START = 0.35
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
-FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found"}
+FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found", HTTPStatus.FORBIDDEN: "wrong host"}
+LOCAL_NAMES = ("127.0.0.1", "localhost")
 STOPPED = "the review server stopped"
 TYPE_CHECKS: dict[object, Callable[[object], bool]] = {
     bool: lambda value: isinstance(value, bool),
@@ -296,6 +297,18 @@ class Handler(BaseHTTPRequestHandler):
         if end >= start:
             with path.open("rb") as handle, contextlib.suppress(ConnectionError):
                 self.connection.sendfile(handle, start, end - start + 1)
+
+    def addressed_here(self) -> bool:
+        port = self.server.server_address[1]
+        return self.headers.get("Host", "") in {f"{name}:{port}" for name in LOCAL_NAMES}
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        if self.addressed_here():
+            return True
+        self.send_failure(HTTPStatus.FORBIDDEN)
+        return False
 
     def do_GET(self) -> None:
         url = urllib.parse.urlparse(self.path)
