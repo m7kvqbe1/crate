@@ -101,6 +101,31 @@ def test_renames_a_track_whose_analysis_folder_is_taken() -> None:
     assert len({paths.anlz_folder(path) for path in planned.values()}) == 2
 
 
+def test_steps_around_files_crate_sort_did_not_write() -> None:
+    planned = paths.plan([Source("/Music/one.mp3", "A", "B", ".mp3")], taken=["/Contents/a/b/ONE.mp3"])
+    assert planned == {"/Music/one.mp3": "/Contents/A/B/one (2).mp3"}
+
+
+def test_steps_around_analysis_folders_crate_sort_did_not_write() -> None:
+    planned = paths.plan([Source("/Music/one.mp3", "A", "B", ".mp3")], folders=["P03B/0002F797"])
+    assert planned == {"/Music/one.mp3": "/Contents/A/B/one (2).mp3"}
+
+
+def test_follows_spellings_already_on_the_stick() -> None:
+    spellings = {
+        "/contents/daft punk": "/Contents/DAFT PUNK",
+        "/contents/daft punk/homework/da funk.mp3": "/Contents/DAFT PUNK/Homework/da funk.mp3",
+    }
+    planned = paths.plan(
+        [Source("/Music/Da Funk.mp3", "Daft Punk", "Homework", ".mp3"), Source("/Music/Intro.mp3", "Daft punk", "Homework", ".mp3")],
+        spellings=spellings,
+    )
+    assert planned == {
+        "/Music/Da Funk.mp3": "/Contents/DAFT PUNK/Homework/da funk.mp3",
+        "/Music/Intro.mp3": "/Contents/DAFT PUNK/Homework/Intro.mp3",
+    }
+
+
 def test_keeps_device_ids_stable_and_never_reuses_them(tmp_path: Path) -> None:
     connection = db.connect(tmp_path / "state.db")
     first = paths.device_ids(connection, "track", ["/a.mp3", "/b.mp3", "/a.mp3"], now=100.0)

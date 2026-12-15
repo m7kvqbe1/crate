@@ -1,7 +1,7 @@
 import sqlite3
 import struct
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import reduce
 from itertools import count
@@ -96,18 +96,23 @@ def candidates(directory: str, stem: str, extension: str) -> Iterator[str]:
     return (f"{directory}/{file_name(stem, extension, number)}" for number in count(1))
 
 
-def plan(sources: Iterable[Source]) -> dict[str, str]:
-    spellings: dict[str, str] = {}
-    taken: set[str] = set()
-    folders: set[str] = set()
+def plan(
+    sources: Iterable[Source],
+    taken: Iterable[str] = (),
+    folders: Iterable[str] = (),
+    spellings: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    known = dict(spellings or {})
+    used = {path.lower() for path in taken}
+    hashed = set(folders)
     planned: dict[str, str] = {}
     for source in sources:
-        artist = spellings.setdefault(*keyed(f"{CONTENTS}/{component(source.artist, UNKNOWN_ARTIST)}"))
-        album = spellings.setdefault(*keyed(f"{artist}/{component(source.album, UNKNOWN_ALBUM)}"))
-        options = candidates(album, PurePosixPath(source.path).stem, source.extension)
-        path = next(path for path in options if path.lower() not in taken and anlz_folder(path) not in folders)
-        taken.add(path.lower())
-        folders.add(anlz_folder(path))
+        artist = known.setdefault(*keyed(f"{CONTENTS}/{component(source.artist, UNKNOWN_ARTIST)}"))
+        album = known.setdefault(*keyed(f"{artist}/{component(source.album, UNKNOWN_ALBUM)}"))
+        options = (known.get(path.lower(), path) for path in candidates(album, PurePosixPath(source.path).stem, source.extension))
+        path = next(path for path in options if path.lower() not in used and anlz_folder(path) not in hashed)
+        used.add(path.lower())
+        hashed.add(anlz_folder(path))
         planned[source.path] = path
     return planned
 
