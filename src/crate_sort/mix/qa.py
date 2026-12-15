@@ -34,6 +34,8 @@ OFF_BEAT = (0.4, 0.95)
 HOLE_DB = 8.0
 HOLE_BARS = 16
 LEAD_BARS = 4
+HEARD_DB = 12.0
+HEARD_HZ = 200.0
 PEAK_CEILING = -0.5
 RANKS: dict[Verdict, int] = {"good": 0, "fair": 1, "poor": 2}
 
@@ -318,6 +320,14 @@ def decibels(power: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(power, 1e-12))
 
 
+def heard_together(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges: np.ndarray) -> np.ndarray:
+    if len(edges) < 2:
+        return np.zeros(0, dtype=bool)
+    above = butter(4, HEARD_HZ, "highpass", fs=rate, output="sos")
+    first, second = (decibels(bar_levels(sosfiltfilt(above, deck), rate, edges)) for deck in (outgoing, incoming))
+    return (np.abs(first - second) <= HEARD_DB) & (np.minimum(first, second) > -100.0)
+
+
 def overlap_change(window: Window, beats: np.ndarray, origin: float, end: float) -> float:
     edges = bar_edges(beats, origin, end)
     if len(edges) < 2:
@@ -430,6 +440,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     shift = round(level_change(window, beats, origin, end), 2)
     wander = None if tracker is None else round(beat_wander(window.mix, window.rate, beats, tracker, scored(beats, origin, end)), 2)
     holes = bass_holes(window.mix, window.rate, beats, origin, window.swap - window.start)
+    heard = heard_together(window.outgoing, window.incoming, window.rate, bar_edges(beats, origin, end))
     verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes)
     return TransitionCheck(
         index=window.index,
@@ -442,6 +453,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
         verdict=verdict,
         notes=notes,
         bass_hole_bars=holes,
+        heard_bars=int(np.sum(heard)),
     )
 
 
