@@ -76,11 +76,12 @@ class Setup:
     incoming_tone: float = 330.0
     incoming_breakdowns: tuple[tuple[int, int], ...] = ()
     incoming_bass_level: float = 1.0
+    outgoing_outro: int = 0
 
 
 @cache
 def window(setup: Setup) -> Window:
-    outgoing_dry = deck(0.0, outro=25) if setup.drums else deck(0.0)
+    outgoing_dry = deck(0.0, outro=25) if setup.drums else deck(0.0, outro=setup.outgoing_outro)
     incoming_dry = SHAPES[setup.spectrum](
         deck(
             ORIGIN + setup.lag / 1000,
@@ -299,6 +300,13 @@ def test_flags_keys_that_clash_while_both_decks_are_heard(tone: float, verdict: 
     assert lowest <= result.key_clash <= highest
     assert result.verdict == verdict
     assert any(note.startswith("keys clash") for note in result.notes) == (verdict == "poor")
+
+
+def test_ignores_harmony_the_decks_never_play_together() -> None:
+    result = checked(Setup(outgoing_outro=17, incoming_intro=8, incoming_tone=233.08))
+    assert result.heard_bars > 8
+    assert result.key_clash is None or result.key_clash <= qa.LIMITS["good"].key_clash
+    assert not any(note.startswith("keys clash") for note in result.notes)
 
 
 def test_leaves_key_clash_unmeasured_without_an_overlap() -> None:
