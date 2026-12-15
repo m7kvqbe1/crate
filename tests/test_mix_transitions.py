@@ -494,6 +494,13 @@ def test_salience_counts_bs_bassless_bars_over_sixteen_bars_after_the_swap(entry
     assert transitions.costs(candidate, pair(deck(structure()), deck(structure(intro=24))))["salience"] == missing
 
 
+def test_key_clashes_cost_more_the_longer_both_decks_play() -> None:
+    a, b = deck(structure(192), key="8A"), deck(structure(), key="3A")
+    short = transitions.costs(Candidate("blend", 56, 0, 16, 8), pair(a, b))["key"]
+    long = transitions.costs(Candidate("long_blend", 48, 0, 32, 16), pair(a, b))["key"]
+    assert long == pytest.approx(2 * short)
+
+
 def test_unclear_downbeat_costs_one() -> None:
     clear = transitions.costs(Candidate("blend", 56, 8, 16, 8), pair(deck(structure()), deck(structure())))
     unclear = transitions.costs(Candidate("blend", 56, 8, 16, 8), pair(deck(structure()), deck(structure(), confidence=0.3)))
