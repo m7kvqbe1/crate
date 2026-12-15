@@ -26,6 +26,7 @@ from crate_sort.cluster import Curated, Playlist, Track
 from crate_sort.config import Config
 from crate_sort.files import staged
 from crate_sort.mix.model import Json, MixOptions, decode, encode
+from crate_sort.pipeline import InvalidSteps, Pipeline
 from crate_sort.settings import DEFAULT_LENGTH, LENGTHS, Length
 
 SNIPPET_START = 0.35
@@ -312,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         self,
         config: Config,
         jobs: Jobs,
+        pipeline: Pipeline,
         helpers: setup.Helpers,
         request: socket.socket,
         client_address: tuple[str, int],
@@ -319,6 +321,7 @@ class Handler(BaseHTTPRequestHandler):
     ) -> None:
         self.config = config
         self.jobs = jobs
+        self.pipeline = pipeline
         self.helpers = helpers
         super().__init__(request, client_address, server)
 
@@ -378,6 +381,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
             "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
             "/api/setup": self.send_setup,
+            "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -512,6 +516,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json({"revealed": path})
 
+    def start_pipeline(self, payload: Json) -> None:
+        try:
+            started = self.pipeline.start(payload.get("steps") if isinstance(payload, dict) else None)
+        except InvalidSteps as error:
+            self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json(encode(started or self.pipeline.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
+    def stop_pipeline(self, _: Json) -> None:
+        self.pipeline.stop()
+        self.send_json(encode(self.pipeline.status()))
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
@@ -523,6 +539,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/setup/models": self.download_models,
             "/api/pick-folder": self.pick_folder,
             "/api/reveal": self.reveal,
+            "/api/pipeline": self.start_pipeline,
+            "/api/pipeline/stop": self.stop_pipeline,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
@@ -538,18 +556,26 @@ class Handler(BaseHTTPRequestHandler):
         routes[self.path](payload)
 
 
-def server(config: Config, port: int, jobs: Jobs, helpers: setup.Helpers | None = None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, helpers or setup.Helpers()))
+def server(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, helpers: setup.Helpers | None = None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers()))
+
+
+def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
+    if pipeline.status().state == "running":
+        print("Stopping the pipeline…", flush=True)
+    pipeline.stop()
+    if jobs.status().state == "running":
+        print("Stopping the mix being made…", flush=True)
+    jobs.stop()
 
 
 def serve(config: Config, port: int) -> None:
     jobs = Jobs()
-    running = server(config, port, jobs)
+    pipeline = Pipeline()
+    running = server(config, port, jobs, pipeline)
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     try:
         running.serve_forever()
     except KeyboardInterrupt:
         running.server_close()
-        if jobs.status().state == "running":
-            print("Stopping the mix being made…", flush=True)
-        jobs.stop()
+        wind_down(jobs, pipeline)

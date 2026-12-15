@@ -5,18 +5,21 @@ import subprocess
 import threading
 import time
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import fake_steps
 import numpy as np
 import pytest
+from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
 from crate_sort import db, discogs, models, review, runs, settings, setup
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
+from crate_sort.pipeline import Pipeline, Status
 
 MP3 = bytes(range(256)) * 8192
 CUE = 'PERFORMER "crate-sort"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
@@ -122,8 +125,8 @@ def unused(config: Config, options: MixOptions, progress: review.Progress) -> Pa
 
 
 @contextmanager
-def serving(config: Config, jobs: review.Jobs, helpers: setup.Helpers | None = None) -> Iterator[int]:
-    server = review.server(config, 0, jobs, helpers)
+def serving(config: Config, jobs: review.Jobs, pipeline: Pipeline | None = None, helpers: setup.Helpers | None = None) -> Iterator[int]:
+    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers)
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
@@ -148,8 +151,8 @@ def get_json(port: int, path: str) -> Json:
     return json.loads(request(port, path)[2])
 
 
-def post(port: int, payload: Json) -> tuple[int, Json]:
-    status, _, body = request(port, "/api/mixes", "POST", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+def post(port: int, payload: Json, path: str = "/api/mixes") -> tuple[int, Json]:
+    status, _, body = request(port, path, "POST", json.dumps(payload).encode(), {"Content-Type": "application/json"})
     return status, json.loads(body)
 
 
@@ -549,7 +552,7 @@ class Discogs:
 def test_saves_a_discogs_token_without_sending_it_back(tmp_path: Path, verdict: discogs.Verdict, warning: str | None) -> None:
     config = setup_config(tmp_path)
     check = Discogs(verdict)
-    with serving(config, review.Jobs(unused), setup.Helpers(check_token=check)) as port:
+    with serving(config, review.Jobs(unused), helpers=setup.Helpers(check_token=check)) as port:
         status, found = post_json(port, "/api/setup/discogs", {"token": f"  {TOKEN}\n"})
     assert (status, found["discogs"], found.get("warning")) == (200, {"configured": True, "masked": "••••wxyz"}, warning)
     assert (check.checked, config.discogs_token.read_text(), stat.S_IMODE(config.discogs_token.stat().st_mode)) == ([TOKEN], f"{TOKEN}\n", 0o600)
@@ -560,7 +563,7 @@ def test_keeps_the_old_token_when_discogs_refuses_the_new_one(tmp_path: Path) ->
     config = setup_config(tmp_path)
     config.discogs_token.parent.mkdir()
     config.discogs_token.write_text("0ld-t0ken-1234\n")
-    with serving(config, review.Jobs(unused), setup.Helpers(check_token=Discogs("rejected"))) as port:
+    with serving(config, review.Jobs(unused), helpers=setup.Helpers(check_token=Discogs("rejected"))) as port:
         refused = post_json(port, "/api/setup/discogs", {"token": TOKEN})
     assert refused == (400, {"error": "Discogs didn't accept that token"})
     assert config.discogs_token.read_text() == "0ld-t0ken-1234\n"
@@ -570,7 +573,7 @@ def test_keeps_the_old_token_when_discogs_refuses_the_new_one(tmp_path: Path) ->
 def test_refuses_what_cannot_be_a_discogs_token(tmp_path: Path, payload: Json) -> None:
     config = setup_config(tmp_path)
     check = Discogs("accepted")
-    with serving(config, review.Jobs(unused), setup.Helpers(check_token=check)) as port:
+    with serving(config, review.Jobs(unused), helpers=setup.Helpers(check_token=check)) as port:
         refused = post_json(port, "/api/setup/discogs", payload)
     assert (refused, check.checked, config.discogs_token.exists()) == ((400, {"error": "that doesn't look like a Discogs token"}), [], False)
 
@@ -597,7 +600,7 @@ def test_downloads_the_missing_models_in_the_background(tmp_path: Path) -> None:
             (models_dir / f"{name}{suffix}").write_bytes(b"weights")
         return models_dir / f"{name}.onnx"
 
-    with serving(config, review.Jobs(unused), setup.Helpers(downloads=setup.Downloads(fetch))) as port:
+    with serving(config, review.Jobs(unused), helpers=setup.Helpers(downloads=setup.Downloads(fetch))) as port:
         started = post_json(port, "/api/setup/models", {})
         again = post_json(port, "/api/setup/models", {})
         release.set()
@@ -642,7 +645,7 @@ CHOOSE = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a
 )
 def test_asks_which_music_folder_to_add(tmp_path: Path, outcome: subprocess.CompletedProcess[str] | Exception, status: int, answer: Json) -> None:
     commands = Commands(outcome)
-    with serving(setup_config(tmp_path), review.Jobs(unused), setup.Helpers(run=commands)) as port:
+    with serving(setup_config(tmp_path), review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
         assert post_json(port, "/api/pick-folder", {}) == (status, answer)
     assert commands.ran == [(CHOOSE, 300)]
 
@@ -659,7 +662,7 @@ def revealing(mixes: Config) -> Config:
 def test_reveals_a_track_or_a_mix_in_finder(revealing: Config, shown: str) -> None:
     path = shown.replace("{mixes}", str(revealing.mixes_dir))
     commands = Commands(subprocess.CompletedProcess(["open"], 0, "", ""))
-    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+    with serving(revealing, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
         assert post_json(port, "/api/reveal", {"path": path}) == (200, {"revealed": path})
     assert commands.ran == [(["open", "-R", path], 10)]
 
@@ -671,14 +674,14 @@ def test_reveals_a_track_or_a_mix_in_finder(revealing: Config, shown: str) -> No
 def test_refuses_to_reveal_anything_else(revealing: Config, payload: dict[str, Json]) -> None:
     filled = json.loads(json.dumps(payload).replace("{home}", str(revealing.home)))
     commands = Commands(subprocess.CompletedProcess(["open"], 0, "", ""))
-    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+    with serving(revealing, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
         assert post_json(port, "/api/reveal", filled) == (404, {"error": "unknown path"})
     assert commands.ran == []
 
 
 def test_explains_when_finder_cannot_show_a_track(revealing: Config) -> None:
     commands = Commands(subprocess.CompletedProcess(["open"], 1, "", "The file /Music/Tunes/a.flac does not exist.\n"))
-    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+    with serving(revealing, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
         refused = post_json(port, "/api/reveal", {"path": "/Music/Tunes/a.flac"})
     assert refused == (500, {"error": "couldn't show it in Finder: The file /Music/Tunes/a.flac does not exist."})
 
@@ -686,7 +689,7 @@ def test_explains_when_finder_cannot_show_a_track(revealing: Config) -> None:
 @pytest.mark.parametrize(("path", "payload"), [("/api/pick-folder", {}), ("/api/reveal", {"path": "/Music/Tunes/a.flac"})])
 def test_runs_nothing_for_requests_addressed_to_another_host(revealing: Config, path: str, payload: Json) -> None:
     commands = Commands(subprocess.CompletedProcess(["open"], 0, "/Music/\n", ""))
-    with serving(revealing, review.Jobs(unused), setup.Helpers(run=commands)) as port:
+    with serving(revealing, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
         headers = {"Host": f"rebind.example:{port}", "Content-Type": "application/json"}
         found = request(port, path, "POST", json.dumps(payload).encode(), headers)
     assert (found[0], commands.ran) == (403, [])
@@ -753,10 +756,13 @@ def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("host", ["rebind.example:{port}", "192.168.1.5:{port}", "localhost:1", ""])
 def test_refuses_requests_addressed_to_another_host(mixes: Config, host: str) -> None:
-    with serving(mixes, review.Jobs(unused)) as port:
+    pipeline = Pipeline(fake_steps.unexpected)
+    with serving(mixes, review.Jobs(unused), pipeline) as port:
         found = request(port, "/api/mixes", headers={"Host": host.format(port=port)})
-        posted = request(port, "/api/runs", "POST", b'{"runs": []}', {"Host": host.format(port=port), "Content-Type": "application/json"})
-    assert (found[0], posted[0]) == (403, 403)
+        sent = {"Host": host.format(port=port), "Content-Type": "application/json"}
+        posted = request(port, "/api/runs", "POST", b'{"runs": []}', sent)
+        started = request(port, "/api/pipeline", "POST", b'{"steps": ["scan"]}', sent)
+    assert (found[0], posted[0], started[0], pipeline.status()) == (403, 403, 403, Status())
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}"])
@@ -810,3 +816,104 @@ def test_stopping_cancels_a_running_mix_and_waits_for_it_to_clean_up(mixes: Conf
     jobs.stop()
     assert unwound.is_set()
     assert (jobs.status().state, jobs.status().error) == ("failed", "the review server stopped")
+
+
+def step(name: str, label: str, state: str = "waiting", **fields: Json) -> dict[str, Json]:
+    blank: dict[str, Json] = {"share": None, "message": None, "summary": None, "started": None, "finished": None}
+    return {"name": name, "label": label, "state": state, **blank, **fields}
+
+
+def watched(port: int, check: Callable[[Json], bool]) -> Json:
+    for _ in range(500):
+        status = get_json(port, "/api/pipeline")
+        if check(status):
+            return status
+        time.sleep(0.01)
+    raise AssertionError("the pipeline never got there")
+
+
+def test_runs_the_pipeline_from_the_page(tmp_path: Path) -> None:
+    release = tmp_path / "release"
+    scripts = {"scan": printing("@progress 0.500 scanning 1/2", "scanned 2 tracks"), "cluster": fake_steps.WAITING}
+    scanned = step("scan", "Scan", "done", share=1.0, message="scanning 1/2", summary="scanned 2 tracks", started=STAMP, finished=STAMP)
+    clustering = step("cluster", "Cluster", "running", share=0.5, message="grouping vibes", started=STAMP)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), fake_steps.pipeline(scripts, str(release))) as port:
+        assert get_json(port, "/api/pipeline") == {"state": "idle", "steps": [], "log": [], "error": None}
+        assert post(port, {"steps": ["cluster", "scan"]}, "/api/pipeline") == (
+            202,
+            {"state": "running", "steps": [step("scan", "Scan"), step("cluster", "Cluster")], "log": [], "error": None},
+        )
+        running = {"state": "running", "steps": [scanned, clustering], "log": ["scanned 2 tracks"], "error": None}
+        assert watched(port, lambda status: status["steps"][1]["share"] is not None) == running
+        assert post(port, {"steps": ["export"]}, "/api/pipeline") == (409, running)
+        release.touch()
+        assert watched(port, lambda status: status["state"] != "running") == {
+            "state": "done",
+            "steps": [scanned, {**clustering, "state": "done", "share": 1.0, "summary": "6 vibe playlists", "finished": STAMP}],
+            "log": ["scanned 2 tracks", "6 vibe playlists"],
+            "error": None,
+        }
+
+
+def test_stops_the_pipeline_from_the_page(tmp_path: Path) -> None:
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER, "discogs": printing("never")})
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline) as port:
+        assert post(port, {"steps": ["scan", "discogs"]}, "/api/pipeline")[0] == 202
+        line = watched(port, lambda status: bool(status["log"]))["log"][0]
+        assert post(port, {}, "/api/pipeline/stop") == (
+            200,
+            {
+                "state": "stopped",
+                "steps": [
+                    step("scan", "Scan", "stopped", summary=line, started=STAMP, finished=STAMP),
+                    step("discogs", "Discogs", "skipped"),
+                ],
+                "log": [line],
+                "error": None,
+            },
+        )
+    assert all(fake_steps.gone(int(pid)) for pid in line.split())
+
+
+def test_stopping_an_idle_pipeline_answers_with_its_status(tmp_path: Path) -> None:
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused)) as port:
+        assert post(port, {}, "/api/pipeline/stop") == (200, {"state": "idle", "steps": [], "log": [], "error": None})
+
+
+CHOOSE_STEPS = "choose one or more steps: scan, discogs, analyse, cluster, export"
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "content_type", "status", "error"),
+    [
+        ("/api/pipeline", b'{"steps": []}', "application/json", 400, CHOOSE_STEPS),
+        ("/api/pipeline", b"{}", "application/json", 400, CHOOSE_STEPS),
+        ("/api/pipeline", b'["scan"]', "application/json", 400, CHOOSE_STEPS),
+        ("/api/pipeline", b'{"steps": ["scan", "tidy"]}', "application/json", 400, 'unknown step "tidy"'),
+        ("/api/pipeline", b'{"steps": ["scan", "scan"]}', "application/json", 400, "scan is listed more than once"),
+        ("/api/pipeline", b'{"steps": ', "application/json", 400, "send a JSON body"),
+        ("/api/pipeline", b'{"steps": ["scan"]}', "text/plain", 415, "send JSON"),
+        ("/api/pipeline/stop", b"", "application/json", 400, "send a JSON body"),
+        ("/api/pipeline/stop", b"{}", "text/plain", 415, "send JSON"),
+    ],
+)
+def test_rejects_bad_pipeline_requests(tmp_path: Path, path: str, body: bytes, content_type: str, status: int, error: str) -> None:
+    pipeline = Pipeline(fake_steps.unexpected)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline) as port:
+        found, _, answer = request(port, path, "POST", body, {"Content-Type": content_type})
+    assert (found, json.loads(answer)) == (status, {"error": error})
+    assert pipeline.status() == Status()
+
+
+def test_winding_down_stops_the_running_pipeline(capsys: pytest.CaptureFixture[str]) -> None:
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+    pipeline.start(["scan"])
+    pids = [int(pid) for pid in fake_steps.logged(pipeline).log[0].split()]
+    review.wind_down(review.Jobs(unused), pipeline)
+    assert (pipeline.status().state, capsys.readouterr().out) == ("stopped", "Stopping the pipeline…\n")
+    assert all(fake_steps.gone(pid) for pid in pids)
+
+
+def test_winds_down_quietly_when_nothing_runs(capsys: pytest.CaptureFixture[str]) -> None:
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected))
+    assert capsys.readouterr().out == ""
