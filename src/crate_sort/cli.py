@@ -23,12 +23,45 @@ def status(config: Config, _: argparse.Namespace) -> None:
         print(f"{name.replace('_', ' '):>22}: {count}")
 
 
+def plural(number: int, noun: str) -> str:
+    return f"{number:,} {noun}{'' if number == 1 else 's'}"
+
+
+def scan_line(found: dict[str, int]) -> str:
+    removed = f", {found['removed']:,} removed" if found["removed"] else ""
+    return f"Found {plural(found['tracks'], 'track')}{removed}"
+
+
+def lookup_line(looked: dict[str, int]) -> str:
+    if not looked["looked up"]:
+        return "No new releases to look up"
+    return f"Looked up {plural(looked['looked up'], 'release')}: {looked['matched']:,} found on Discogs"
+
+
+def analysis_line(analysed: dict[str, int]) -> str:
+    if not analysed["analysed"]:
+        return "No new tracks to analyse"
+    unreadable = f", {analysed['errors']:,} couldn't be read" if analysed["errors"] else ""
+    return f"Analysed {plural(analysed['analysed'], 'track')}{unreadable}"
+
+
+def cluster_line(proposed: dict[str, int]) -> str:
+    unsorted = f"; {plural(proposed['unsorted'], 'track')} left unsorted" if proposed["unsorted"] else ""
+    playlists = f"{plural(proposed['mix playlists'], 'mix playlist')} and {plural(proposed['role playlists'], 'role playlist')}"
+    return f"Sorted {plural(proposed['tracks'], 'track')} into {plural(proposed['crates'], 'crate')}, {playlists}{unsorted}"
+
+
+def export_line(exported: dict[str, int]) -> str:
+    playlists = sum(exported[kind] for kind in ("crates", "mix playlists", "role playlists", "runs"))
+    return f"Wrote {plural(exported['tracks'], 'track')} in {plural(playlists, 'playlist')} for rekordbox"
+
+
 def run_scan(config: Config, _: argparse.Namespace) -> None:
-    print(scan.scan(config))
+    print(scan_line(scan.scan(config)))
 
 
 def run_discogs(config: Config, args: argparse.Namespace) -> None:
-    print(discogs.lookup(config, retry_missing=args.retry_missing))
+    print(lookup_line(discogs.lookup(config, retry_missing=args.retry_missing)))
 
 
 def discogs_arguments(command: argparse.ArgumentParser) -> None:
@@ -36,7 +69,7 @@ def discogs_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def run_analyse(config: Config, args: argparse.Namespace) -> None:
-    print(analyse.analyse(config, workers=args.workers, limit=args.limit, retry_errors=args.retry_errors))
+    print(analysis_line(analyse.analyse(config, workers=args.workers, limit=args.limit, retry_errors=args.retry_errors)))
 
 
 def analyse_arguments(command: argparse.ArgumentParser) -> None:
@@ -46,11 +79,11 @@ def analyse_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def run_cluster(config: Config, _: argparse.Namespace) -> None:
-    print(propose.propose(config))
+    print(cluster_line(propose.propose(config)))
 
 
 def run_export(config: Config, _: argparse.Namespace) -> None:
-    print(rekordbox.export(config))
+    print(export_line(rekordbox.export(config)))
 
 
 def run_review(config: Config, args: argparse.Namespace) -> None:
@@ -179,11 +212,11 @@ def prepare_arguments(command: argparse.ArgumentParser) -> None:
 
 def run_all(config: Config, _: argparse.Namespace) -> None:
     steps = {
-        "scan": lambda: scan.scan(config),
-        "discogs": lambda: discogs.lookup(config),
-        "analyse": lambda: analyse.analyse(config),
-        "cluster": lambda: propose.propose(config),
-        "export": lambda: rekordbox.export(config),
+        "scan": lambda: scan_line(scan.scan(config)),
+        "discogs": lambda: lookup_line(discogs.lookup(config)),
+        "analyse": lambda: analysis_line(analyse.analyse(config)),
+        "cluster": lambda: cluster_line(propose.propose(config)),
+        "export": lambda: export_line(rekordbox.export(config)),
     }
     for name, step in steps.items():
         print(f"== {name}", flush=True)

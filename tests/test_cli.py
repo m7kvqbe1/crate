@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -138,6 +139,37 @@ def test_shows_what_has_been_scanned_looked_up_and_analysed(
         "              analysed: 2",
         "       analysis errors: 1",
     ]
+
+
+CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "mix playlists": 3, "role playlists": 1}
+
+
+@pytest.mark.parametrize(
+    ("line", "result", "expected"),
+    [
+        (cli.scan_line, {"tracks": 54, "removed": 0, "tags": 54}, "Found 54 tracks"),
+        (cli.scan_line, {"tracks": 4565, "removed": 3, "slsk": 4000, "tags": 565}, "Found 4,565 tracks, 3 removed"),
+        (cli.lookup_line, {"looked up": 48, "matched": 40}, "Looked up 48 releases: 40 found on Discogs"),
+        (cli.lookup_line, {"looked up": 1, "matched": 0}, "Looked up 1 release: 0 found on Discogs"),
+        (cli.lookup_line, {"looked up": 0, "matched": 0}, "No new releases to look up"),
+        (cli.analysis_line, {"analysed": 54, "errors": 0}, "Analysed 54 tracks"),
+        (cli.analysis_line, {"analysed": 1, "errors": 1}, "Analysed 1 track, 1 couldn't be read"),
+        (cli.analysis_line, {"analysed": 0, "errors": 0}, "No new tracks to analyse"),
+        (cli.cluster_line, CRATES, "Sorted 54 tracks into 6 crates, 3 mix playlists and 1 role playlist"),
+        (
+            cli.cluster_line,
+            {**CRATES, "unsorted": 5},
+            "Sorted 54 tracks into 6 crates, 3 mix playlists and 1 role playlist; 5 tracks left unsorted",
+        ),
+        (
+            cli.export_line,
+            {"tracks": 54, "crates": 6, "mix playlists": 3, "role playlists": 4, "runs": 1, "vocal tracks": 9},
+            "Wrote 54 tracks in 14 playlists for rekordbox",
+        ),
+    ],
+)
+def test_sums_up_each_step_in_a_sentence(line: Callable[[dict[str, int]], str], result: dict[str, int], expected: str) -> None:
+    assert line(result) == expected
 
 
 def test_runs_as_a_python_module(tmp_path: Path) -> None:
