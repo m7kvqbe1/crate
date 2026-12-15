@@ -19,6 +19,8 @@ OPEN_LOWPASS = 20000.0
 
 Control = Literal["fader", "trim", "low", "mid", "high", "highpass", "lowpass", "echo", "vocal"]
 Curve = Literal["linear", "sine", "cosine", "log"]
+Phase = Literal["warm-up", "build", "peak", "release"]
+Arc = Literal["journey", "rise", "peak", "warm-up", "closing", "flat"]
 SectionKind = Literal["breakdown", "break", "bass_drop"]
 
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
@@ -117,6 +119,23 @@ class Analysis:
 
 
 @dataclass(frozen=True)
+class Choice:
+    path: str
+    artist: str | None
+    title: str | None
+    key: str | None
+    bpm: float
+    family: str | None
+    energy: float
+    target: float
+    target_bpm: float
+    phase: Phase
+    reason: str
+    seconds: float
+    boost: bool = False
+
+
+@dataclass(frozen=True)
 class Point:
     beat: float
     value: float
@@ -127,6 +146,22 @@ class Point:
 class Lane:
     control: Control
     points: tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class MixOptions:
+    family: str | None = None
+    minutes: float = 60.0
+    arc: Arc = "journey"
+    start: str | None = None
+    run: str | None = None
+    seed: int = 0
+    name: str | None = None
+    plan_only: bool = False
+    preview: bool = False
+    stems: bool = True
+    loudness: float = -14.0
+    save_run: bool = False
 
 
 def encode(value: object) -> Json:

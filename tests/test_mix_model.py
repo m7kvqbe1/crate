@@ -8,7 +8,7 @@ import synth
 from scipy.io import wavfile
 
 from crate_sort.mix import audio
-from crate_sort.mix.model import Analysis, Grid, Section, Structure, decode, encode
+from crate_sort.mix.model import Analysis, Grid, MixOptions, Section, Structure, decode, encode
 
 
 def analysis() -> Analysis:
@@ -34,9 +34,10 @@ def analysis() -> Analysis:
     [
         (Analysis, analysis()),
         (Analysis, replace(analysis(), grid=Grid(124.0, 0.25, True, 6.5, 0.8, ((10.0, 0.004), (70.0, -0.006)), (0, 1, 3)))),
+        (MixOptions, MixOptions(family="Techno", minutes=30)),
     ],
 )
-def test_round_trips_through_json(kind: type[Analysis], value: Analysis) -> None:
+def test_round_trips_through_json(kind: type[Analysis | MixOptions], value: Analysis | MixOptions) -> None:
     assert decode(kind, json.loads(json.dumps(encode(value)))) == value
 
 
