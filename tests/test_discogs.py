@@ -127,7 +127,7 @@ class Page(io.BytesIO):
     headers = {"X-Discogs-Ratelimit-Remaining": "50"}
 
 
-Outcome = int | Exception
+Outcome = int | bytes | Exception
 
 
 def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.MonkeyPatch) -> list[float]:
@@ -139,6 +139,8 @@ def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.Mon
         outcome = next(replies)
         if isinstance(outcome, Exception):
             raise outcome
+        if isinstance(outcome, bytes):
+            return Page(outcome)
         if outcome != 200:
             raise urllib.error.HTTPError(request.full_url, outcome, "refused", Message(), None)
         return Page(json.dumps({"results": [DEEP]}).encode())
@@ -150,6 +152,8 @@ def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.Mon
 
 OFFLINE = urllib.error.URLError("nodename nor servname provided, or not known")
 DROPPED = http.client.RemoteDisconnected("Remote end closed connection without response")
+SIGN_IN_PAGE = b"<html>Sign in to the Wi-Fi</html>"
+CUT_SHORT = http.client.IncompleteRead(b'{"results": [')
 
 
 NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
@@ -167,6 +171,7 @@ SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
             [5, 10, 15, 20, 1.0],
             [NOT_ANSWERING.format(seconds) for seconds in (5, 10, 15, 20)],
         ),
+        ([SIGN_IN_PAGE, CUT_SHORT, 200], [1.0, 5, 10, 1.0], [NOT_ANSWERING.format(5), NOT_ANSWERING.format(10)]),
     ],
 )
 def test_tries_again_while_discogs_is_busy_or_out_of_reach(
