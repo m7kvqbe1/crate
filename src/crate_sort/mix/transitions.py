@@ -87,7 +87,7 @@ FLOW_NOTES: dict[tuple[str, str], str] = {
     ("drop", "drop"): "two drops in a row",
 }
 KIND_NOTES: dict[str, tuple[str, str]] = {
-    "long_blend": ("techno layering", "long blend outside techno"),
+    "long_blend": ("long blend suits house and techno", "long blend outside house and techno"),
     "drop_swap": ("drops swapped at peak time", ""),
     "filter": ("filter smooths the key or style change", ""),
     "drum_blend": ("drums only for the warm-up", ""),
