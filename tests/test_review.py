@@ -82,6 +82,12 @@ def test_tags_each_track_with_its_dance_family() -> None:
     assert [info[path]["family"] for path in ("/a", "/b", "/c")] == ["Techno", None, "House"]
 
 
+def test_names_each_heard_style_once() -> None:
+    classes = ["Electronic---Electro", "Hip Hop---Electro", "Electronic---Freestyle", "Electronic---Techno"]
+    info = review.track_info([track("/a", [0.9, 0.7, 0.5, 0.3])], classes, {})
+    assert info["/a"]["heard"] == ["Electro", "Freestyle", "Techno"]
+
+
 def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[str, Json]:
     check = {
         "index": 1, "alignment_ms": 1.2, "drift_ms": 0.4, "double_bass_beats": 3, "loudness_dev_lu": 0.6, "peak_dbtp": -1.1,
