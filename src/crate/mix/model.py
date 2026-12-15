@@ -279,6 +279,7 @@ class TransitionCheck:
     verdict: Verdict
     notes: tuple[str, ...]
     bass_hole_bars: int = 0
+    heard_bars: int = 0
 
 
 @dataclass(frozen=True)
