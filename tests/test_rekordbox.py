@@ -53,10 +53,11 @@ def test_encodes_locations_as_rekordbox_expects(path: str, location: str) -> Non
     assert rekordbox.location(path) == location
 
 
-def test_nests_vibes_by_folder_and_mixes_under_crate_sort(tree: ET.Element) -> None:
+def test_nests_crates_by_folder_and_mixes_under_crate_sort(tree: ET.Element) -> None:
     root = tree.find("PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate Sort']")
-    assert [node.get("Name") for node in root.iterfind("NODE[@Name='Vibes']/NODE")] == ["Acid", "Deep House"]
-    deep = root.find("NODE[@Name='Vibes']/NODE[@Name='Deep House']/NODE")
+    assert [node.get("Name") for node in root.iterfind("NODE")] == ["Crates", "Mix", "Roles", "Runs"]
+    assert [node.get("Name") for node in root.iterfind("NODE[@Name='Crates']/NODE")] == ["Acid", "Deep House"]
+    deep = root.find("NODE[@Name='Crates']/NODE[@Name='Deep House']/NODE")
     assert (deep.get("Name"), deep.get("Type"), deep.get("Entries")) == ("Deep · 118–122", "1", "1")
 
 

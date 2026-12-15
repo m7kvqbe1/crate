@@ -85,7 +85,7 @@ def document(
         for name, entries in groupby(sorted(vibes, key=lambda entry: entry["folder"]), key=lambda entry: entry["folder"])
     ]
     sections = [
-        folder("Vibes", vibe_folders),
+        folder("Crates", vibe_folders),
         folder("Mix", [playlist(entry, ids) for entry in mixes]),
         *([folder("Roles", grouped(sets, ids))] if sets else []),
         *([folder("Runs", [playlist(entry, ids) for entry in saved])] if saved else []),
@@ -114,7 +114,7 @@ def export(config: Config) -> dict[str, int]:
     print(config.rekordbox_xml_path)
     return {
         "tracks": len(tree.getroot().findall("COLLECTION/TRACK")),
-        "vibe playlists": len(playlists["vibes"]),
+        "crates": len(playlists["vibes"]),
         "mix playlists": len(playlists["mixes"]),
         "role playlists": len(playlists.get("roles", [])),
         "runs": len(saved),

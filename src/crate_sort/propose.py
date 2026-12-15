@@ -15,7 +15,7 @@ def propose(config: Config) -> dict[str, int]:
     unsorted = sum(len(p["tracks"]) for p in vibes if p["id"] == "unsorted")
     return {
         "tracks": len(tracks),
-        "vibe playlists": len(vibes),
+        "crates": len(vibes),
         "unsorted": unsorted,
         "mix playlists": len(mixes),
         "role playlists": len(sets),

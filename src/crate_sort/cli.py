@@ -203,7 +203,7 @@ COMMANDS: dict[str, Command] = {
     "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
-    "cluster": Command("Propose vibe, mix and set-role playlists", run_cluster),
+    "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
     "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),
