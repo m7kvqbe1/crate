@@ -21,12 +21,31 @@
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
   const isRun = $derived(tab === "runs");
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
+  const clearing = $derived(store.marked.size > 0);
 
   function marker(path: string): string {
     if (player.path !== path) {
       return "";
     }
     return player.paused ? "♪" : "♫";
+  }
+
+  function mark(index: number): void {
+    const path = paths[index];
+    if (path && store.markable) {
+      store.pane = "tracks";
+      store.toggleMark(path);
+      store.moveCursor(index);
+    }
+  }
+
+  function markOrClear(): void {
+    store.pane = "tracks";
+    if (clearing) {
+      store.marked.clear();
+      return;
+    }
+    store.markAll();
   }
 
   function select(index: number, event: MouseEvent): void {
@@ -36,8 +55,7 @@
       return;
     }
     if (store.markable && (event.metaKey || event.ctrlKey)) {
-      store.toggleMark(path);
-      store.moveCursor(index);
+      mark(index);
       return;
     }
     if (store.markable && event.shiftKey) {
@@ -120,14 +138,29 @@
       {/if}
     </div>
     <div class="rule"></div>
-    <div class="grid header" class:run={isRun} aria-hidden="true">
-      <span class="th r">#</span><span class="th"></span><span class="th">Artist</span><span class="th">
-        Title
-      </span><span class="th r">BPM</span><span class="th">Key</span><span class="th">Energy</span><span
-        class="th"
-      >
-        Heard
-      </span>{#if isRun}<span class="th"></span>{/if}
+    <div class="grid header" class:run={isRun}>
+      {#if store.markable}
+        <button
+          type="button"
+          class="th r all"
+          tabindex="-1"
+          aria-label={clearing ? "Clear the marks" : "Mark every track"}
+          title={clearing ? "Clear the marks (Esc)" : "Mark every track (Ctrl+A)"}
+          onclick={markOrClear}
+        >
+          #
+        </button>
+      {:else}
+        <span class="th r" aria-hidden="true">#</span>
+      {/if}
+      <span class="th" aria-hidden="true"></span>
+      <span class="th" aria-hidden="true">Artist</span>
+      <span class="th" aria-hidden="true">Title</span>
+      <span class="th r" aria-hidden="true">BPM</span>
+      <span class="th" aria-hidden="true">Key</span>
+      <span class="th" aria-hidden="true">Energy</span>
+      <span class="th" aria-hidden="true">Heard</span>
+      {#if isRun}<span class="th" aria-hidden="true"></span>{/if}
     </div>
     <div
       class="scroll grid tracks-grid"
@@ -157,7 +190,24 @@
             onclick={(event) => select(index, event)}
             ondblclick={() => play(index)}
           >
-            <span class="n">{store.marked.has(path) ? " √ " : ordinal(index)}</span>
+            {#if store.markable}
+              <button
+                type="button"
+                class="n"
+                tabindex="-1"
+                aria-label="Mark"
+                aria-pressed={store.marked.has(path)}
+                title="Mark or unmark this track (X)"
+                onclick={(event) => {
+                  event.stopPropagation();
+                  mark(index);
+                }}
+              >
+                {store.marked.has(path) ? " √ " : ordinal(index)}
+              </button>
+            {:else}
+              <span class="n">{ordinal(index)}</span>
+            {/if}
             <button
               type="button"
               class="mk"
@@ -343,6 +393,12 @@
 
   .n {
     color: var(--cyan);
+  }
+
+  button.n:hover,
+  .all:hover {
+    background: var(--lcyan);
+    color: var(--black);
   }
 
   .mk {

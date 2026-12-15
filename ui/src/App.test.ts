@@ -148,6 +148,19 @@ group("crates", () => {
     expect(screen.getByRole("button", { name: "9Save" })).toBeDisabled();
   });
 
+  it("marks and clears tracks with the mouse", async () => {
+    const user = await renderApp();
+    const row = (name: string) =>
+      within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", { name });
+    await user.click(within(row("Theo Parrish — Falling Up")).getByRole("button", { name: "Mark" }));
+    expect(row("Theo Parrish — Falling Up")).toHaveTextContent("√");
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+    await user.click(screen.getByRole("button", { name: "Clear the marks" }));
+    expect(row("Theo Parrish — Falling Up")).not.toHaveTextContent("√");
+    await user.click(screen.getByRole("button", { name: "Mark every track" }));
+    expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("3 marked");
+  });
+
   it("makes a new crate from the highlighted track", async () => {
     const user = await renderApp();
     await user.keyboard("{ArrowDown}{F7}");
