@@ -1,10 +1,12 @@
 import contextlib
 import hashlib
 import json
+import os
 import re
 import socket
 import socketserver
 import subprocess
+import tempfile
 import threading
 import traceback
 import types
@@ -98,18 +100,28 @@ def save(config: Config, vibes: list[Playlist]) -> int:
     return len(curated)
 
 
+def transcode(path: str, duration: float, target: Path) -> None:
+    start = max(duration * SNIPPET_START, 0) if duration > SNIPPET_SECONDS * 2 else 0
+    handle, staged = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".mp3")
+    os.close(handle)
+    try:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.1f}", "-t", str(SNIPPET_SECONDS), "-i", path,
+             "-vn", "-ac", "2", "-b:a", "160k", "-f", "mp3", staged],
+            check=True,
+            timeout=60,
+        )
+        os.replace(staged, target)
+    finally:
+        Path(staged).unlink(missing_ok=True)
+
+
 def snippet(config: Config, path: str, duration: float) -> Path:
     config.snippets_dir.mkdir(parents=True, exist_ok=True)
     stat = Path(path).stat()
     target = config.snippets_dir / f"{hashlib.sha1(f'{path}:{stat.st_mtime}'.encode()).hexdigest()}.mp3"
     if not target.exists():
-        start = max(duration * SNIPPET_START, 0) if duration > SNIPPET_SECONDS * 2 else 0
-        subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.1f}", "-t", str(SNIPPET_SECONDS), "-i", path,
-             "-vn", "-ac", "2", "-b:a", "160k", "-f", "mp3", str(target)],
-            check=True,
-            timeout=60,
-        )
+        transcode(path, duration, target)
     return target
 
 

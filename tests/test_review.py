@@ -1,5 +1,6 @@
 import http.client
 import json
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -330,6 +331,21 @@ def test_refuses_requests_addressed_to_another_host(mixes: Config, host: str) ->
 def test_answers_requests_addressed_to_the_review_server(mixes: Config, host: str) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         assert request(port, "/api/mixes", headers={"Host": host.format(port=port)})[0] == 200
+
+
+def test_leaves_no_partial_snippet_behind_when_transcoding_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = tmp_path / "tune.flac"
+    source.write_bytes(b"not really audio")
+
+    def interrupted(command: list[str], **_: object) -> None:
+        Path(command[-1]).write_bytes(b"half an mp3")
+        raise subprocess.TimeoutExpired(command, 60)
+
+    monkeypatch.setattr(review.subprocess, "run", interrupted)
+    with pytest.raises(subprocess.TimeoutExpired):
+        review.snippet(config, str(source), 300.0)
+    assert list(config.snippets_dir.iterdir()) == []
 
 
 def test_merges_run_saves_with_runs_saved_elsewhere(tmp_path: Path) -> None:
