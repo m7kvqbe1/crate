@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -180,15 +180,22 @@ def lookup(config: Config, retry_missing: bool = False, search: Search | None = 
     searcher = search or token_search(config.discogs_token)
     if searcher is None:
         return {"looked up": 0, "matched": 0, "skipped": len(pending)}
-    report = progress.reporter()
-    outcomes: list[bool] = []
+    results = list(outcomes(connection, pending, searcher, progress.reporter()))
+    stored = [result for result in results if isinstance(result, bool)]
+    stopped = {result.reason: len(pending) - len(stored) for result in results if isinstance(result, Unavailable)}
+    return {"looked up": len(stored), "matched": sum(stored), **stopped}
+
+
+def outcomes(
+    connection: sqlite3.Connection, pending: list[sqlite3.Row], searcher: Search, report: progress.Report
+) -> Iterator[bool | Unavailable]:
     for index, release in enumerate(pending, 1):
         try:
             match = find(release, searcher)
         except Unavailable as error:
-            return {"looked up": len(outcomes), "matched": sum(outcomes), error.reason: len(pending) - len(outcomes)}
-        outcomes.append(store(connection, release, match, index, len(pending), report))
-    return {"looked up": len(pending), "matched": sum(outcomes)}
+            yield error
+            return
+        yield store(connection, release, match, index, len(pending), report)
 
 
 def store(
