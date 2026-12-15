@@ -226,18 +226,25 @@ def run_round(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job]
     return crashed
 
 
+def run_rounds(pool: ProcessPool, connection: sqlite3.Connection, jobs: list[Job], report: progress.Report) -> list[Job]:
+    try:
+        crashed = run_round(pool, connection, jobs, force_ffmpeg=False, report=report)
+        if crashed:
+            print(f"Retrying {len(crashed)} tracks that crashed the decoder, using ffmpeg", flush=True)
+        return run_round(pool, connection, crashed, force_ffmpeg=True, report=report)
+    except BaseException:
+        pool.stop()
+        raise
+
+
 def analyse(config: Config, workers: int | None = None, limit: int | None = None, retry_errors: bool = False) -> dict[str, int]:
     connection = db.connect(config.database_path)
     model = ensure_model(config.models_dir)
     jobs = pending_jobs(connection, retry_errors)[:limit]
     pool_size = workers or max((os.cpu_count() or 4) - 2, 1)
     context = multiprocessing.get_context("spawn")
-    report = progress.reporter()
     with ProcessPool(max_workers=pool_size, initializer=init_worker, initargs=(str(model),), context=context) as pool:
-        crashed = run_round(pool, connection, jobs, force_ffmpeg=False, report=report)
-        if crashed:
-            print(f"Retrying {len(crashed)} tracks that crashed the decoder, using ffmpeg", flush=True)
-        still_crashed = run_round(pool, connection, crashed, force_ffmpeg=True, report=report)
+        still_crashed = run_rounds(pool, connection, jobs, progress.reporter())
     for path, mtime in still_crashed:
         store(connection, Result(path, mtime, error="decoder crashed"))
     connection.commit()

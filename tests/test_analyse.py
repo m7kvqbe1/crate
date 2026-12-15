@@ -1,3 +1,4 @@
+import errno
 import wave
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -10,6 +11,7 @@ from crate_sort import analyse, db, models
 from crate_sort.config import Config
 
 MODELS = Config().models_dir
+JOBS = [(f"/music/{name}.flac", 0.0) for name in ("a", "b", "c", "d")]
 
 
 def click_track(path: Path, bpm: float, seconds: int = 30) -> None:
@@ -53,16 +55,32 @@ def test_falls_back_to_ffmpeg_for_surround_files(tmp_path: Path) -> None:
 
 
 class InstantPool:
+    def __init__(self) -> None:
+        self.stopped = False
+
     def schedule(self, function: Callable[..., analyse.Result], args: tuple[str, float, bool], timeout: float) -> Future[analyse.Result]:
         finished: Future[analyse.Result] = Future()
         finished.set_result(analyse.Result(args[0], args[1], error="not really audio"))
         return finished
 
+    def stop(self) -> None:
+        self.stopped = True
+
 
 @pytest.mark.parametrize(("force_ffmpeg", "stage"), [(False, "analysing"), (True, "retrying with ffmpeg")])
 def test_reports_progress_as_each_track_finishes(tmp_path: Path, force_ffmpeg: bool, stage: str) -> None:
     reports: list[tuple[float, str]] = []
-    jobs = [(f"/music/{name}.flac", 0.0) for name in ("a", "b", "c", "d")]
     connection = db.connect(tmp_path / "state.db")
-    analyse.run_round(InstantPool(), connection, jobs, force_ffmpeg, lambda share, message: reports.append((share, message)))
+    analyse.run_round(InstantPool(), connection, JOBS, force_ffmpeg, lambda share, message: reports.append((share, message)))
     assert reports == [(index / 4, f"{stage} {index}/4, ~0 min left") for index in range(1, 5)]
+
+
+@pytest.mark.parametrize("error", [BrokenPipeError(errno.EPIPE, "Broken pipe"), KeyboardInterrupt()], ids=["broken pipe", "ctrl-c"])
+def test_stops_the_pool_rather_than_analysing_every_queued_track_when_interrupted(tmp_path: Path, error: BaseException) -> None:
+    def interrupted(share: float, message: str) -> None:
+        raise error
+
+    pool = InstantPool()
+    with pytest.raises(type(error)):
+        analyse.run_rounds(pool, db.connect(tmp_path / "state.db"), JOBS, interrupted)
+    assert pool.stopped
