@@ -1841,6 +1841,13 @@ group("setup", () => {
 });
 
 group("deck", () => {
+  it("says how to start playing when nothing is loaded", async () => {
+    await renderApp();
+    expect(
+      within(deck()).getByText("No track loaded. Press Enter on a track, or Space to play from the top."),
+    ).toBeInTheDocument();
+  });
+
   it("turns the volume down and up with - and +, mutes with 0 and remembers it", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();

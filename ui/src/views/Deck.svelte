@@ -70,7 +70,7 @@
         {:else if track}
           <span class="ar">{track.artist}</span> — {track.title}
         {:else}
-          No track loaded. Pick one and press Enter.
+          No track loaded. Press Enter on a track, or Space to play from the top.
         {/if}
       </div>
       <div
