@@ -404,6 +404,15 @@ group("what goes next", () => {
 });
 
 group("runs", () => {
+  it("says where tempo playlists and runs live in rekordbox", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}t{/Alt}");
+    expect(screen.getByTitle("By tempo › 120–123 BPM")).toBeInTheDocument();
+    expect(screen.getByText(/\(Crate Sort › Mix in rekordbox\)/)).toBeInTheDocument();
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(screen.getByText(/Exported to rekordbox under Crate Sort › Runs/)).toBeInTheDocument();
+  });
+
   it("marks tracks in runs but not in tempo playlists", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}t{/Alt}");

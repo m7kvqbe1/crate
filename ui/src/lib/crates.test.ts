@@ -169,3 +169,12 @@ it.each([
 ])("matches %j against a crate", (filter, expected) => {
   expect(matchesFilter({ name: "Ambient · Abstract", folder: "Ambient" }, filter)).toBe(expected);
 });
+
+it.each([
+  ["tempo", true],
+  ["by tempo 120", true],
+  ["mix 123", true],
+  ["tempo 130", false],
+])("matches %j against a tempo playlist by its folder label too", (filter, expected) => {
+  expect(matchesFilter({ name: "120–123 BPM", folder: "Mix" }, filter)).toBe(expected);
+});

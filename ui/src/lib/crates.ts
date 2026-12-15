@@ -1,4 +1,4 @@
-import { crateName } from "./format";
+import { crateName, folderLabel } from "./format";
 import type { Playlist, Track } from "./types";
 
 export const UNSORTED = "unsorted";
@@ -108,6 +108,6 @@ export function neighbour(before: Playlist[], after: Playlist[], removedId: stri
 
 export function matchesFilter(playlist: Pick<Playlist, "name" | "folder">, filter: string): boolean {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-  const haystack = `${playlist.folder} ${playlist.name}`.toLowerCase();
+  const haystack = `${playlist.folder} ${folderLabel(playlist.folder)} ${playlist.name}`.toLowerCase();
   return words.every((word) => haystack.includes(word));
 }

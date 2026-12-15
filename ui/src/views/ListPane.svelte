@@ -1,14 +1,13 @@
 <script lang="ts">
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { bpmRange, crateName, groupBy } from "../lib/format";
+  import { bpmRange, crateName, folderLabel, groupBy } from "../lib/format";
   import type { Playlist } from "../lib/types";
   import { store, type ListTab } from "../lib/store.svelte";
 
   type Props = { tab: ListTab };
 
   const TITLES: Record<ListTab, string> = { crates: "Crates", tempo: "Tempo", roles: "Roles", runs: "Runs" };
-  const FOLDERS: Record<string, string> = { Mix: "By tempo" };
 
   const { tab }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
@@ -58,7 +57,7 @@
     onfocus={() => (store.pane = "lists")}
   >
     {#each groups as [folder, playlists] (folder)}
-      <div class="folder" role="presentation">■ {FOLDERS[folder] ?? folder}</div>
+      <div class="folder" role="presentation">■ {folderLabel(folder)}</div>
       {#each playlists as playlist (playlist.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div

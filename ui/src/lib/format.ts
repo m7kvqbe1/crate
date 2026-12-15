@@ -17,6 +17,7 @@ const HALVES: Record<string, string> = { "11": "█", "10": "▀", "01": "▄", 
 const BPM_RANGE = /^\d+(–\d+)?$/;
 const STYLE_SHARE = /^(.*) (\d+)%$/;
 const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
+const FOLDER_LABELS: Record<string, string> = { Mix: "By tempo" };
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 
@@ -64,6 +65,10 @@ export function crateName(playlist: Pick<Playlist, "name" | "folder">): string {
   const withoutFolder =
     withoutRange.length > 1 && withoutRange[0] === playlist.folder ? withoutRange.slice(1) : withoutRange;
   return withoutFolder.join(" · ");
+}
+
+export function folderLabel(folder: string): string {
+  return FOLDER_LABELS[folder] ?? folder;
 }
 
 export function bpmRange(paths: string[], tracks: Record<string, Track>): string {

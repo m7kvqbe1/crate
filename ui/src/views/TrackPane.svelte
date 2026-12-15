@@ -3,7 +3,16 @@
   import Meter from "../components/Meter.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { bpmRange, crateName, describe, litCells, ordinal, styleTags, trackLabel } from "../lib/format";
+  import {
+    bpmRange,
+    crateName,
+    describe,
+    folderLabel,
+    litCells,
+    ordinal,
+    styleTags,
+    trackLabel,
+  } from "../lib/format";
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
@@ -105,8 +114,8 @@
 >
   {#if playlist}
     <div class="head">
-      <div class="crumb" title="{playlist.folder} › {heading}">
-        <span class="folder-name">{playlist.folder} ›</span>
+      <div class="crumb" title="{folderLabel(playlist.folder)} › {heading}">
+        <span class="folder-name">{folderLabel(playlist.folder)} ›</span>
         <span class="name">{heading}</span>
         {#if playlist.new}<span class="fresh" title="New since the last update">new</span>{/if}
       </div>
@@ -143,7 +152,9 @@
       {#if REBUILT[tab]}
         <div class="hint">{REBUILT[tab]}</div>
       {:else if isRun}
-        <div class="hint">Exported to rekordbox under Runs, in this order. Changes save straight away.</div>
+        <div class="hint">
+          Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.
+        </div>
       {/if}
     </div>
     <div class="rule"></div>
