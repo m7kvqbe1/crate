@@ -183,7 +183,7 @@ const ARCS = {
 };
 const state = {
   vibes: [], mixes: [], tracks: {}, tab: "vibes", current: null, selected: new Set(), playing: null, dirty: false, filter: "", trail: [], suggestions: [], runs: [], roles: [],
-  made: [], documents: {}, shown: null, positions: {}, fresh: null, poller: null, making: "", formError: "", startQuery: "",
+  made: [], documents: {}, shown: null, positions: {}, fresh: null, poller: null, making: "", formError: "", startQuery: "", deletedRuns: new Set(),
   job: { state: "idle", stage: "", share: 0, mix: null, error: null },
   form: { family: "House", minutes: 60, arc: "journey", start: null, seed: 0, preview: false, name: "" },
 };
@@ -775,8 +775,21 @@ async function explore(trail) {
 
 async function saveRuns(message) {
   const runs = state.runs.map(({ id, name, tracks }) => ({ id, name, tracks }));
-  const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ runs }) });
-  $("status").textContent = response.ok ? message : "Couldn't save runs";
+  const deleted = [...state.deletedRuns];
+  const body = JSON.stringify({ runs, deleted });
+  const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+  if (!response.ok) {
+    $("status").textContent = "Couldn't save runs";
+    return;
+  }
+  const result = await response.json();
+  deleted.forEach((id) => state.deletedRuns.delete(id));
+  const known = new Set(state.runs.map((run) => run.id));
+  state.runs = result.runs.map((run) => describeRun({ ...run, folder: "Runs" }));
+  $("status").textContent = message;
+  if (state.runs.some((run) => !known.has(run.id))) {
+    renderNav();
+  }
 }
 
 function describeRun(run) {
@@ -805,6 +818,7 @@ function saveRun() {
 
 function deleteRun() {
   const run = currentPlaylist();
+  state.deletedRuns.add(run.id);
   state.runs = state.runs.filter((other) => other.id !== run.id);
   state.current = null;
   render();
@@ -815,6 +829,7 @@ function removeFromRun(path) {
   const run = currentPlaylist();
   run.tracks = run.tracks.filter((other) => other !== path);
   describeRun(run);
+  state.runs.filter((other) => other.tracks.length === 0).forEach((other) => state.deletedRuns.add(other.id));
   state.runs = state.runs.filter((other) => other.tracks.length > 0);
   render();
   saveRuns("Run updated");

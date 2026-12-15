@@ -358,10 +358,14 @@ class Handler(BaseHTTPRequestHandler):
         started = self.jobs.start(self.config, decode(MixOptions, payload))
         self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
+    def save_runs(self, payload: Json) -> None:
+        merged = runs.update(self.config.runs_path, payload["runs"], payload.get("deleted", []))
+        self.send_json({"saved": len(merged), "runs": merged})
+
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
-            "/api/runs": lambda payload: self.send_json({"saved": runs.save(self.config.runs_path, payload["runs"])}),
+            "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
         }
         if self.path not in routes:

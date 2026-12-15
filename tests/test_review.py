@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from crate_sort import db, review
+from crate_sort import db, review, runs
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
 from crate_sort.mix.model import Json, MixOptions, encode
@@ -316,6 +316,17 @@ def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
         status, headers, body = request(port, "/")
     assert (status, headers["content-type"]) == (200, "text/html; charset=utf-8")
     assert all(part in body for part in (b'data-tab="made"', b'id="mix-run"', b"/api/mixes/job"))
+
+
+def test_merges_run_saves_with_runs_saved_elsewhere(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    friday: runs.Run = {"id": "run-1", "name": "Friday", "tracks": ["/1", "/2"]}
+    late: runs.Run = {"id": "mix-20261215-0300-late-one", "name": "Late one", "tracks": ["/3"]}
+    runs.save(config.runs_path, [friday, late])
+    body = json.dumps({"runs": [{**friday, "name": "Friday night"}], "deleted": []}).encode()
+    with serving(config, review.Jobs(unused)) as port:
+        status, _, answer = request(port, "/api/runs", "POST", body, {"Content-Type": "application/json"})
+    assert (status, json.loads(answer)) == (200, {"saved": 2, "runs": [{**friday, "name": "Friday night"}, late]})
 
 
 def test_stopping_cancels_a_running_mix_and_waits_for_it_to_clean_up(mixes: Config) -> None:
