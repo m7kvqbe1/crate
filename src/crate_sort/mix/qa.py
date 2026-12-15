@@ -6,7 +6,7 @@ from pyloudnorm import IIRfilter
 from scipy.signal import butter, lfilter, sosfiltfilt
 
 from crate_sort.mix.grid import KICK_LEAD, KICK_STEP, KICK_TAIL, MIN_CORRELATION, Lags, kick_band, realigned_lags
-from crate_sort.mix.harmony import clash, harmonic_chroma
+from crate_sort.mix.harmony import clash, harmonic_chroma, played_together
 from crate_sort.mix.model import BEATS_PER_BAR, Rendered, Report, TransitionCheck, Verdict, Window
 from crate_sort.mix.onsets import ON_BEAT, band_onsets, frame_times, nearest, onset_envelope, phase_offset, spacing
 
@@ -339,13 +339,12 @@ def heard_together(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges:
     return (np.abs(first - second) <= HEARD_DB) & (np.minimum(first, second) > -100.0)
 
 
-def key_clash(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges: np.ndarray, heard: np.ndarray) -> float | None:
-    if int(np.sum(heard)) < MIN_HEARD:
+def key_clash(outgoing: np.ndarray, incoming: np.ndarray, rate: int, edges: np.ndarray) -> float | None:
+    first, second = (harmonic_chroma(deck, rate, edges) for deck in (outgoing, incoming))
+    both = played_together(first, second)
+    if int(np.sum(both)) < MIN_HEARD:
         return None
-    first, second = (harmonic_chroma(deck, rate, edges)[heard].sum(axis=0) for deck in (outgoing, incoming))
-    if min(float(first.sum()), float(second.sum())) <= 0:
-        return None
-    return round(clash(first, second), 2)
+    return round(clash(first[both].sum(axis=0), second[both].sum(axis=0)), 2)
 
 
 def overlap_change(window: Window, beats: np.ndarray, origin: float, end: float) -> float:
@@ -470,7 +469,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     holes = bass_holes(window.mix, window.rate, beats, origin, window.swap - window.start)
     edges = bar_edges(beats, origin, end)
     heard = heard_together(window.outgoing, window.incoming, window.rate, edges)
-    clash = key_clash(window.outgoing, window.incoming, window.rate, edges, heard) if overlap else None
+    clash = key_clash(window.outgoing, window.incoming, window.rate, edges) if overlap else None
     verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes, clash)
     return TransitionCheck(
         index=window.index,

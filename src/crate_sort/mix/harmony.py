@@ -7,6 +7,7 @@ CHROMA_HOP = 1024
 CHROMA_BAND = (100.0, 4000.0)
 SUSTAIN_FRAMES = 9
 STRIKE_BINS = 17
+HEARD_DB = 12.0
 MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 KEY_PROFILES = np.array([np.roll(shape, tonic) for shape in (MAJOR, MINOR) for tonic in range(12)])
@@ -26,6 +27,11 @@ def harmonic_chroma(signal: np.ndarray, rate: int, edges: np.ndarray) -> np.ndar
     folded = np.eye(12)[classes].T @ kept[band]
     owners = np.searchsorted(edges - edges[0], times, side="right") - 1
     return np.array([folded[:, owners == bar].sum(axis=1) for bar in range(len(edges) - 1)])
+
+
+def played_together(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    totals = first.sum(axis=1), second.sum(axis=1)
+    return np.minimum(*totals) > 10 ** (-HEARD_DB / 20) * np.maximum(*totals)
 
 
 def key_fit(chroma: np.ndarray) -> float:
