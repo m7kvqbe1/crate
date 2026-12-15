@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -118,6 +121,16 @@ def test_runs_commands_with_the_saved_music_folders(tmp_path: Path, monkeypatch:
     monkeypatch.setitem(cli.COMMANDS, "status", cli.Command("Show status", lambda config, _: given.append(config)))
     cli.main(["status"])
     assert [(config.home, config.roots) for config in given] == [(tmp_path, (Path("/Volumes/DJ USB/Music"),))]
+
+def test_runs_as_a_python_module(tmp_path: Path) -> None:
+    finished = subprocess.run(
+        [sys.executable, "-m", "crate_sort", "mixes"],
+        env={**os.environ, "CRATE_SORT_HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert (finished.returncode, finished.stdout) == (0, "No mixes yet: make one with crate mix\n")
 
 
 @pytest.mark.parametrize(
