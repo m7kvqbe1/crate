@@ -269,6 +269,12 @@ def bar_means(values: np.ndarray, numbers: np.ndarray) -> tuple[np.ndarray, np.n
     return whole, np.array([float(np.mean(values[numbers == number])) for number in whole])
 
 
+def thin(power: np.ndarray, floor: float) -> np.ndarray:
+    paired = decibels((power[:-1] + power[1:]) / 2) < floor
+    padded = np.concatenate([[False], paired, [False]])
+    return padded[:-1] | padded[1:]
+
+
 def bass_holes(mix: np.ndarray, rate: int, beats: np.ndarray, origin: float, swap: float) -> int:
     heard = beats[beats <= len(mix) / rate]
     if len(heard) < 2:
@@ -281,8 +287,8 @@ def bass_holes(mix: np.ndarray, rate: int, beats: np.ndarray, origin: float, swa
     medians = [float(np.median(part)) for part in references if len(part)]
     if not medians:
         return 0
-    after = levels[(bars >= swap_bar) & (bars < swap_bar + HOLE_BARS)]
-    return int(np.sum(after < max(medians) - HOLE_DB))
+    holes = thin(power, max(medians) - HOLE_DB)
+    return int(np.sum(holes[(bars >= swap_bar) & (bars < swap_bar + HOLE_BARS)]))
 
 
 def k_weighted(mono: np.ndarray, rate: int) -> np.ndarray:

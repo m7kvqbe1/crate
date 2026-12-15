@@ -38,9 +38,19 @@ def deck(
     bars: int = 33,
     breakdowns: tuple[tuple[int, int], ...] = (),
     steps: tuple[tuple[int, int, float], ...] = (),
+    bass_level: float = 1.0,
 ) -> np.ndarray:
     made = synth.track(
-        bpm=bpm, bars=bars, intro=intro, outro=outro, breakdowns=breakdowns, lead=lead, seed=seed, tone=tone, steps=steps
+        bpm=bpm,
+        bars=bars,
+        intro=intro,
+        outro=outro,
+        breakdowns=breakdowns,
+        lead=lead,
+        seed=seed,
+        tone=tone,
+        steps=steps,
+        bass_level=bass_level,
     )
     mono = resample_poly(made.audio[0].astype(np.float64), QA_RATE, SAMPLE_RATE)
     return np.pad(mono, (0, max(SAMPLES - len(mono), 0)))[:SAMPLES]
@@ -64,6 +74,8 @@ class Setup:
     bpm: float = BPM
     incoming_intro: int = 0
     incoming_tone: float = 330.0
+    incoming_breakdowns: tuple[tuple[int, int], ...] = ()
+    incoming_bass_level: float = 1.0
 
 
 @cache
@@ -77,6 +89,8 @@ def window(setup: Setup) -> Window:
             tone=setup.incoming_tone,
             intro=16 if setup.drums else setup.incoming_intro,
             bars=25,
+            breakdowns=setup.incoming_breakdowns,
+            bass_level=setup.incoming_bass_level,
         )
     )
     swapped = setup.lows == "swap"
@@ -231,6 +245,18 @@ def test_counts_bars_without_a_bassline_after_the_swap(intro: int, holes: int, v
     result = checked(Setup(incoming_intro=intro))
     assert (result.bass_hole_bars, result.verdict) == (holes, verdict)
     assert holes == 0 or f"bassline drops out for {holes} bars after the swap" in result.notes
+
+
+RIFF = tuple((bar, bar + 1) for bar in range(9, 25, 2))
+
+
+@pytest.mark.parametrize(
+    ("breakdowns", "level", "holes"),
+    [(RIFF, 1.0, 0), (((9, 11),), 1.0, 2), (((9, 10),), 1.0, 0), (RIFF, 0.4, 15)],
+    ids=["riff", "two bars", "one bar", "thin riff"],
+)
+def test_counts_a_bassline_missing_or_thin_across_two_bars(breakdowns: tuple[tuple[int, int], ...], level: float, holes: int) -> None:
+    assert checked(Setup(incoming_breakdowns=breakdowns, incoming_bass_level=level)).bass_hole_bars == holes
 
 
 def test_a_clean_bass_swap_is_good() -> None:
