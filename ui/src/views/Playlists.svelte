@@ -91,7 +91,7 @@
       crates: { e: () => run("edit"), m: () => run("merge"), d: () => run("dissolve") },
       runs: { r: () => run("rename"), k: () => run("mix"), d: () => run("delete") },
     };
-    return { a: () => run("audition"), ...byTab[tab] };
+    return { a: () => run("audition"), f: () => run("reveal"), ...byTab[tab] };
   }
 
   $effect(() => {

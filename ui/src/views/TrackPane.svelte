@@ -7,9 +7,9 @@
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
-  import type { Action } from "../lib/commands";
+  import type { Command } from "../lib/actions";
 
-  type Props = { tab: ListTab; onaction: (action: Action | "audition") => void };
+  type Props = { tab: ListTab; onaction: (command: Command) => void };
 
   const { tab, onaction }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
@@ -202,7 +202,15 @@
     <div class="status" aria-live="polite">
       {#if cursorTrack}
         <span class="k">Folder</span>
-        <span class="v">{cursorTrack.folder}</span>
+        <button
+          type="button"
+          class="v reveal"
+          title="Show in Finder (F)"
+          aria-label="Show {cursorTrack.title} in Finder"
+          onclick={() => onaction("reveal")}
+        >
+          {cursorTrack.folder}
+        </button>
         {#if cursorTrack.styles.length}<span class="k">Discogs</span>
           <span class="v">{cursorTrack.styles.join(", ")}</span>{/if}
         {#if cursorTrack.family}<span class="k">Family</span> <span class="v">{cursorTrack.family}</span>{/if}
@@ -433,6 +441,17 @@
 
   .v {
     color: var(--white);
+  }
+
+  .reveal {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+
+  .reveal:hover,
+  .reveal:focus-visible {
+    background: var(--cyan);
+    color: var(--black);
   }
 
   .empty {

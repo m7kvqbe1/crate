@@ -142,7 +142,8 @@ export class Sources {
       await api.reveal(path);
       return null;
     } catch (error) {
-      return { text: problemText(error), tone: "error" };
+      const gone = error instanceof ApiError && error.status === 404;
+      return { text: gone ? "That file isn't in your library any more." : problemText(error), tone: "error" };
     }
   }
 }

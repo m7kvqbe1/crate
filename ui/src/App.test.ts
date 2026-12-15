@@ -166,6 +166,22 @@ group("crates", () => {
     expect(screen.getByText("Techno ›")).toBeInTheDocument();
   });
 
+  it("shows the highlighted track in Finder", async () => {
+    const revealed = capture<{ path: string }>("post", "/api/reveal", (body) => ({ revealed: body.path }));
+    const user = await renderApp();
+    await user.keyboard("f");
+    await waitFor(() => expect(revealed).toEqual([{ path: "/music/a.mp3" }]));
+    await user.click(screen.getByRole("button", { name: "Show Shades of Jae in Finder" }));
+    await waitFor(() => expect(revealed).toHaveLength(2));
+  });
+
+  it("says when a track has gone before it can be shown in Finder", async () => {
+    server.use(http.post("/api/reveal", () => HttpResponse.json({ error: "unknown path" }, { status: 404 })));
+    const user = await renderApp();
+    await user.keyboard("f");
+    expect(await screen.findByText("That file isn't in your library any more.")).toBeInTheDocument();
+  });
+
   it("filters the list as you type", async () => {
     const user = await renderApp();
     await user.keyboard("/");
