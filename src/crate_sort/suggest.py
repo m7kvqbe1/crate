@@ -1,7 +1,7 @@
 import math
 from contextlib import closing
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cached_property, lru_cache
 
 import numpy as np
 
@@ -9,6 +9,7 @@ from crate_sort import cluster, db
 from crate_sort.analyse import style_classes
 from crate_sort.cluster import Track
 from crate_sort.config import Config
+from crate_sort.tunes import tune
 
 PITCH_RANGE = 0.06
 TEMPO_FACTORS = {1.0: "", 2.0: "half-time", 0.5: "double-time"}
@@ -33,6 +34,10 @@ class Library:
     @property
     def positions(self) -> dict[str, int]:
         return {track.path: index for index, track in enumerate(self.tracks)}
+
+    @cached_property
+    def tunes(self) -> tuple[str, ...]:
+        return tuple(tune(track) for track in self.tracks)
 
 
 def key_move(current: str | None, candidate: str | None) -> tuple[str, float] | None:
@@ -81,10 +86,16 @@ def suggestion(library: Library, current: int, candidate: int, sound: float) -> 
 
 
 def suggestions(library: Library, path: str, count: int = 12, leaving_out: frozenset[str] = frozenset()) -> list[dict[str, object]]:
-    current = library.positions[path]
+    positions = library.positions
+    current = positions[path]
+    played = {library.tunes[positions[each]] for each in {path, *leaving_out} if each in positions}
     sounds = library.matrix @ library.matrix[current]
-    ranked = (suggestion(library, current, int(index), float(sounds[index])) for index in np.argsort(sounds)[::-1])
-    return sorted((found for found in ranked if found and found["path"] not in leaving_out), key=lambda found: -found["score"])[:count]
+    ranked = (
+        suggestion(library, current, int(index), float(sounds[index]))
+        for index in np.argsort(sounds)[::-1]
+        if library.tunes[index] not in played
+    )
+    return sorted((found for found in ranked if found), key=lambda found: -found["score"])[:count]
 
 
 def fingerprint(config: Config) -> tuple[float, ...]:

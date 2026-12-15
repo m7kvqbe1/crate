@@ -1,4 +1,5 @@
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,20 @@ def test_suggests_mixable_tracks_best_first(library: Library) -> None:
 def test_leaves_out_the_tracks_already_in_the_run(library: Library) -> None:
     found = suggest.suggestions(library, "/start", 2, leaving_out=frozenset({"/close-sound"}))
     assert [item["path"] for item in found] == ["/half-time", "/same-key-far-sound"]
+
+
+@pytest.mark.parametrize(
+    ("titles", "run", "paths"),
+    [
+        ({"/start": "Deeper", "/close-sound": "Deeper (Dub Mix)"}, frozenset(), ["/half-time", "/same-key-far-sound"]),
+        ({"/close-sound": "Deeper", "/half-time": "Deeper - Hilo Edit"}, frozenset({"/close-sound"}), ["/same-key-far-sound"]),
+    ],
+)
+def test_leaves_out_other_versions_of_the_tunes_in_the_run(
+    library: Library, titles: dict[str, str], run: frozenset[str], paths: list[str]
+) -> None:
+    retitled = Library([replace(track, title=titles.get(track.path, track.title)) for track in library.tracks], library.matrix, library.energy)
+    assert [item["path"] for item in suggest.suggestions(retitled, "/start", leaving_out=run)] == paths
 
 
 @pytest.mark.parametrize(("query", "paths"), [("close", ["/close-sound"]), ("ARTIST far", ["/same-key-far-sound"]), ("nothing", [])])
