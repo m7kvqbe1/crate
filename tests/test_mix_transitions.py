@@ -129,16 +129,16 @@ EXACT = [
         "long_blend",
         {},
         {
-            "high": lane_points((32, 0.0), (64, -6.0)),
+            "high": lane_points((0, 0.0), (64, -6.0)),
             "low": lane_points((64 - EPS, 0.0), (64, -80.0)),
-            "mid": lane_points((48, 0.0), (64, -6.0), (96, -6.0), (128, -27.0)),
+            "mid": lane_points((0, 0.0), (64, -6.0), (96, -6.0), (128, -27.0)),
             "fader": lane_points((96, 1.0), (128, 0.0, "cosine")),
         },
         {
             "fader": lane_points((0, 0.0), (4, 1.0, "sine")),
             "low": lane_points((0, -80.0), (64 - EPS, -80.0), (64, 0.0)),
-            "mid": lane_points((0, -27.0), (64, 0.0)),
-            "high": lane_points((0, -12.0), (32, -12.0), (64, 0.0)),
+            "mid": lane_points((0, -12.0), (64, 0.0)),
+            "high": lane_points((0, -6.0), (64, 0.0)),
         },
     ),
     (
