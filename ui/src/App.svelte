@@ -30,7 +30,7 @@
     fkeys({
       tab: store.tab,
       pane: store.pane,
-      dirty: store.dirty,
+      dirty: store.unsaved,
       hasPlaylist: Boolean(store.playlist),
       hasTrack: Boolean(store.cursorPath),
       unsorted: store.playlist?.id === UNSORTED,
@@ -43,6 +43,9 @@
   const status = $derived.by(() => {
     if (store.message) {
       return store.message;
+    }
+    if (store.runsUnsaved) {
+      return { text: "Runs not saved · F9 tries again", tone: "error" as const };
     }
     if (store.dirty) {
       return { text: "Unsaved changes · F9 saves", tone: "dirty" as const };
@@ -102,7 +105,7 @@
     const remove = keys.push(appKeys, PRIORITY.app);
     const listen = (event: KeyboardEvent) => keys.handle(event);
     const guard = (event: BeforeUnloadEvent) => {
-      if (store.dirty) {
+      if (store.unsaved) {
         event.preventDefault();
       }
     };
@@ -258,12 +261,12 @@
 {:else if dialog?.kind === "quit"}
   <ConfirmDialog
     title="Quit"
-    message="You have unsaved changes to your crates. Save them before you go?"
+    message="You have unsaved changes. Save them before you go?"
     confirm=" Save and quit "
     onconfirm={async () => {
       close();
-      await store.save();
-      if (!store.dirty) {
+      await store.saveChanges();
+      if (!store.unsaved) {
         quitApp();
       }
     }}

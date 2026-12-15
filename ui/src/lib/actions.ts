@@ -109,14 +109,14 @@ const COMMANDS: Record<Command, () => void> = {
     }
   },
   save: () => {
-    if (store.dirty) {
-      void store.save();
+    if (store.unsaved) {
+      void store.saveChanges();
     }
   },
   update,
   stop: () => void updater.stop(),
   quit: () => {
-    if (store.dirty) {
+    if (store.unsaved) {
       store.dialog = { kind: "quit" };
       return;
     }

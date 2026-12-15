@@ -88,6 +88,7 @@ export class Store {
   pane = $state<Pane>("tracks");
   filter = $state("");
   dirty = $state(false);
+  runsUnsaved = $state(false);
   saving = $state(false);
   message = $state<{ text: string; tone: Tone } | null>(null);
   dialog = $state<Dialog | null>(null);
@@ -107,6 +108,10 @@ export class Store {
 
   get editable(): boolean {
     return this.tab === "crates";
+  }
+
+  get unsaved(): boolean {
+    return this.dirty || this.runsUnsaved;
   }
 
   playlists(tab: ListTab): Playlist[] {
@@ -308,10 +313,19 @@ export class Store {
       );
       this.#deletedRuns = this.#deletedRuns.filter((id) => !sending.includes(id));
       this.runs = result.runs.map(describeRun);
+      this.runsUnsaved = false;
       this.flash(message);
     } catch (error) {
+      this.runsUnsaved = true;
       this.flash(failure(error, "Couldn't save your runs"), "error");
     }
+  }
+
+  async saveChanges(): Promise<void> {
+    await Promise.all([
+      this.dirty ? this.save() : undefined,
+      this.runsUnsaved ? this.#persistRuns(this.runs, [], "Saved your runs") : undefined,
+    ]);
   }
 
   renameRun(id: string, name: string): Promise<void> {

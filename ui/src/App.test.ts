@@ -72,6 +72,7 @@ function highlighted(): string | null {
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   vi.restoreAllMocks();
+  vi.useRealTimers();
   localStorage.clear();
   Reflect.deleteProperty(window, "__TAURI__");
 });
@@ -296,6 +297,33 @@ group("runs", () => {
     await user.keyboard("{Delete}");
     await waitFor(() => expect(posted[1]).toEqual({ runs: [], deleted: ["run-1"] }));
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
+  });
+
+  it("keeps saying runs aren't saved until F9 gets them through", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    server.use(
+      http.post("/api/runs", () => HttpResponse.json({ error: "disk full" }, { status: 500 }), {
+        once: true,
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Delete}");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't save your runs: disk full"),
+    );
+    vi.advanceTimersByTime(6000);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Runs not saved · F9 tries again"),
+    );
+    await user.keyboard("{Alt>}c{/Alt}{F9}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved your runs"));
+    expect(posted).toEqual([{ runs: [expect.objectContaining({ tracks: ["/music/c.mp3"] })], deleted: [] }]);
+    vi.advanceTimersByTime(6000);
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
 });
 
@@ -1006,6 +1034,24 @@ group("quitting", () => {
     const dialog = screen.getByRole("dialog", { name: "Quit" });
     await user.click(within(dialog).getByRole("button", { name: "Don't save" }));
     expect(invoke).toHaveBeenCalledWith("quit");
+  });
+
+  it("saves a run that didn't save before quitting", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    server.use(http.post("/api/runs", () => HttpResponse.error(), { once: true }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Delete}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn't save your runs"));
+    await user.keyboard("{F10}");
+    const dialog = screen.getByRole("dialog", { name: "Quit" });
+    await user.click(within(dialog).getByRole("button", { name: "Save and quit" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("quit"));
+    expect(posted).toEqual([{ runs: [expect.objectContaining({ tracks: ["/music/c.mp3"] })], deleted: [] }]);
   });
 
   it("does not offer quitting in a browser tab", async () => {
