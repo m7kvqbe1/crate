@@ -380,17 +380,63 @@ def test_saves_settings_from_the_page(tmp_path: Path) -> None:
     ]
 
 
-def test_serves_the_page_with_a_mixes_tab(mixes: Config) -> None:
+def test_serves_the_classic_page_with_a_mixes_tab(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
-        status, headers, body = request(port, "/")
+        status, headers, body = request(port, "/classic")
     assert (status, headers["content-type"]) == (200, "text/html; charset=utf-8")
     assert all(part in body for part in (b'data-tab="made"', b'id="mix-run"', b"/api/mixes/job"))
 
 
-def test_serves_the_page_with_a_clip_length_setting(mixes: Config) -> None:
+def test_serves_the_classic_page_with_a_clip_length_setting(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
-        body = request(port, "/")[2]
+        body = request(port, "/classic")[2]
     assert all(part in body for part in (b'id="settings-toggle"', b'id="clip-length"', b'<option value="full">', b"&length=${state.settings.clip}"))
+
+
+def built_ui(tmp_path: Path) -> Config:
+    web = tmp_path / "web"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text('<!doctype html><div id="app"></div><script type="module" src="/assets/index-Ab12.js"></script>')
+    (web / "assets" / "index-Ab12.js").write_text("console.log('crate')")
+    (web / "assets" / "index-Cd34.css").write_text("body{}")
+    (web / "assets" / "vga-Ef56.woff").write_bytes(b"wOFF")
+    (web / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "secret.txt").write_text("not for the page")
+    return Config(home=tmp_path, roots=(), web_root=web)
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type", "cache"),
+    [
+        ("/", "text/html; charset=utf-8", "no-cache"),
+        ("/assets/index-Ab12.js", "text/javascript; charset=utf-8", "public, max-age=31536000, immutable"),
+        ("/assets/index-Cd34.css", "text/css; charset=utf-8", "public, max-age=31536000, immutable"),
+        ("/assets/vga-Ef56.woff", "font/woff", "public, max-age=31536000, immutable"),
+        ("/favicon.svg", "image/svg+xml", "no-cache"),
+    ],
+)
+def test_serves_the_built_ui(tmp_path: Path, path: str, content_type: str, cache: str) -> None:
+    config = built_ui(tmp_path)
+    with serving(config, review.Jobs(unused)) as port:
+        status, headers, body = request(port, path)
+    assert (status, headers["content-type"], headers["cache-control"]) == (200, content_type, cache)
+    assert body == (config.web_root / ("index.html" if path == "/" else path.lstrip("/"))).read_bytes()
+
+
+@pytest.mark.parametrize("path", ["/assets/missing.js", "/assets/..%2Fsecret.txt", "/assets/.hidden", "/..%2Fsecret.txt", "/secret.txt", "/assets/"])
+def test_serves_nothing_outside_the_built_ui(tmp_path: Path, path: str) -> None:
+    with serving(built_ui(tmp_path), review.Jobs(unused)) as port:
+        status, _, body = request(port, path)
+    assert status == 404
+    assert b"not for the page" not in body
+
+
+def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=(), web_root=tmp_path / "web")
+    with serving(config, review.Jobs(unused)) as port:
+        status, headers, body = request(port, "/")
+    assert (status, headers["content-type"]) == (503, "text/html; charset=utf-8")
+    assert b"npm --prefix ui run build" in body
 
 
 @pytest.mark.parametrize("host", ["rebind.example:{port}", "192.168.1.5:{port}", "localhost:1", ""])

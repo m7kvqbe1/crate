@@ -16,6 +16,7 @@ class Config:
     roots: tuple[Path, ...] = field(default_factory=default_roots)
     slsk_db: Path = Path.home() / ".slsk-search" / "state.db"
     discogs_token: Path = Path.home() / ".config" / "discogs" / "token"
+    web_root: Path = Path(__file__).parent / "web"
 
     @property
     def database_path(self) -> Path:

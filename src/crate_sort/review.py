@@ -36,6 +36,29 @@ MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
 FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found", HTTPStatus.FORBIDDEN: "wrong host"}
 LOCAL_NAMES = ("127.0.0.1", "localhost")
+WEB_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".json": "application/json",
+    ".txt": "text/plain; charset=utf-8",
+}
+WEB_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
+IMMUTABLE = "public, max-age=31536000, immutable"
+UNBUILT = (
+    "<!doctype html><html lang=\"en-GB\"><meta charset=\"utf-8\"><title>Crate Sort</title>"
+    "<body style=\"margin:0;padding:32px;background:#0000aa;color:#aaaaaa;font:16px/1.5 monospace\">"
+    "<h1 style=\"color:#ffffff;font-size:16px\">Crate's interface hasn't been built yet</h1>"
+    "<p>From the crate-sort folder, run:</p>"
+    "<pre style=\"color:#ffff55\">npm --prefix ui ci &amp;&amp; npm --prefix ui run build</pre>"
+    "<p>then reload this page. The classic page is still at <a style=\"color:#55ffff\" href=\"/classic\">/classic</a>.</p>"
+    "</body></html>"
+).encode()
 STOPPED = "the review server stopped"
 TYPE_CHECKS: dict[object, Callable[[object], bool]] = {
     bool: lambda value: isinstance(value, bool),
@@ -314,13 +337,13 @@ class Handler(BaseHTTPRequestHandler):
     def send_failure(self, status: HTTPStatus) -> None:
         self.send_json({"error": FAILURES[status]}, status)
 
-    def send_file(self, path: Path, content_type: str) -> None:
+    def send_file(self, path: Path, content_type: str, headers: dict[str, str] | None = None) -> None:
         size = path.stat().st_size
         requested = byte_range(self.headers.get("Range"), size)
         start, end = requested or (0, size - 1)
         ranged = {"Content-Range": f"bytes {start}-{end}/{size}"} if requested else {}
         status = HTTPStatus.PARTIAL_CONTENT if requested else HTTPStatus.OK
-        self.send_headers(status, content_type, end - start + 1, {"Accept-Ranges": "bytes", **ranged})
+        self.send_headers(status, content_type, end - start + 1, {"Accept-Ranges": "bytes", **ranged, **(headers or {})})
         if end >= start:
             with path.open("rb") as handle, contextlib.suppress(ConnectionError):
                 self.connection.sendfile(handle, start, end - start + 1)
@@ -340,7 +363,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         url = urllib.parse.urlparse(self.path)
         routes = {
-            "/": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
+            "/": self.send_ui,
+            "/classic": lambda: self.send_body(resources.files("crate_sort").joinpath("review.html").read_bytes(), "text/html; charset=utf-8"),
             "/api/library": lambda: self.send_json(library(self.config)),
             "/snippet": lambda: self.send_snippet(urllib.parse.parse_qs(url.query, keep_blank_values=True)),
             "/api/next": lambda: self.send_next(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
@@ -351,9 +375,25 @@ class Handler(BaseHTTPRequestHandler):
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
             r"/mixes/([^/]+)/([^/]+)": lambda found: self.send_mix_file(found[1], found[2]),
+            r"/assets/([^/]+)": lambda found: self.send_web(("assets", found[1]), IMMUTABLE),
+            r"/([^/]+)": lambda found: self.send_web((found[1],), "no-cache"),
         }
         matched = [partial(handler, found) for pattern, handler in patterns.items() for found in [re.fullmatch(pattern, url.path)] if found]
         routes.get(url.path, matched[0] if matched else lambda: self.send_failure(HTTPStatus.NOT_FOUND))()
+
+    def send_ui(self) -> None:
+        if not (self.config.web_root / "index.html").is_file():
+            self.send_body(UNBUILT, "text/html; charset=utf-8", HTTPStatus.SERVICE_UNAVAILABLE)
+            return
+        self.send_web(("index.html",), "no-cache")
+
+    def send_web(self, parts: tuple[str, ...], cache: str) -> None:
+        target = self.config.web_root.joinpath(*parts)
+        servable = all(WEB_NAME.fullmatch(part) for part in parts) and target.suffix in WEB_TYPES and target.is_file()
+        if not servable:
+            self.send_failure(HTTPStatus.NOT_FOUND)
+            return
+        self.send_file(target, WEB_TYPES[target.suffix], {"Cache-Control": cache})
 
     def send_next(self, path: str) -> None:
         library = suggest.load(self.config)
