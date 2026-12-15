@@ -50,6 +50,7 @@ WEB_TYPES = {
 }
 WEB_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 IMMUTABLE = "public, max-age=31536000, immutable"
+UNBUILT_LIBRARY: dict[str, list[object]] = {"vibes": [], "mixes": [], "roles": []}
 UNBUILT = (
     "<!doctype html><html lang=\"en-GB\"><meta charset=\"utf-8\"><title>Crate Sort</title>"
     "<body style=\"margin:0;padding:32px;background:#0000aa;color:#aaaaaa;font:16px/1.5 monospace\">"
@@ -79,6 +80,8 @@ Runner = Callable[[Config, MixOptions, Progress], Path]
 
 
 def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
+    if not tracks:
+        return {}
     energy = cluster.energies(tracks)
     return {
         track.path: {
@@ -97,16 +100,23 @@ def track_info(tracks: list[Track], classes: list[str], durations: dict[str, flo
     }
 
 
+def known_styles(models_dir: Path) -> list[str]:
+    try:
+        return style_classes(models_dir)
+    except FileNotFoundError:
+        return []
+
+
 def library(config: Config) -> dict[str, object]:
     connection = db.connect(config.database_path)
     tracks = cluster.load_tracks(connection)
     durations = dict(connection.execute("SELECT path, duration FROM analysis WHERE error IS NULL").fetchall())
-    playlists = json.loads(config.playlists_path.read_text())
+    playlists = json.loads(config.playlists_path.read_text()) if config.playlists_path.exists() else UNBUILT_LIBRARY
     saved = [
         {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
         for run in runs.load(config.runs_path)
     ]
-    return {**playlists, "runs": saved, "tracks": track_info(tracks, style_classes(config.models_dir), durations)}
+    return {**playlists, "runs": saved, "tracks": track_info(tracks, known_styles(config.models_dir), durations)}
 
 
 def curated_from(vibes: list[Playlist]) -> list[Curated]:

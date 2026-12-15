@@ -169,6 +169,10 @@ def test_lists_mixes_newest_first(mixes: Config) -> None:
         ]
 
 
+def test_describes_an_empty_library_before_the_first_run(tmp_path: Path) -> None:
+    assert review.library(Config(home=tmp_path, roots=())) == {"vibes": [], "mixes": [], "roles": [], "runs": [], "tracks": {}}
+
+
 def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
     assert review.mix_list(tmp_path / "mixes") == []
 
