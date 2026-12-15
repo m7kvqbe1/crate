@@ -80,6 +80,7 @@ def track(
     wander: float = 0.0,
     wander_seconds: float = 60.0,
     steps: tuple[tuple[int, int, float], ...] = (),
+    bass_level: float = 1.0,
 ) -> Synth:
     period = 60.0 / bpm
     n = int(round((lead + bars * BEATS_PER_BAR * period + 1.0) * rate))
@@ -94,7 +95,7 @@ def track(
     pad = 0.05 * arranged * sum(np.sin(2 * np.pi * frequency * t) for frequency in (tone, tone * 1.26, tone * 1.5))
     signal = (
         0.9 * hits(times[~quiet[owner]], kick(rate), n, rate)
-        + hits(times[groove[owner]] + period / 2, bass(rate), n, rate)
+        + bass_level * hits(times[groove[owner]] + period / 2, bass(rate), n, rate)
         + hits(times + period / 2, hat(rate, seed), n, rate)
         + pad
     )

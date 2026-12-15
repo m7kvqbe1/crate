@@ -12,6 +12,8 @@ KICK_BLOCK_BEATS = 4 * BEATS_PER_BAR
 PHRASE_BARS = 8
 KILL_DB = -80.0
 FULL_DB = -3.0
+BASSLINE_DB = -6.0
+KICK_GAP_DB = 12.0
 KICK_DB = -10.0
 BREAKDOWN_DB = -6.0
 CLEAR_DOWNBEAT = 0.5
@@ -110,16 +112,24 @@ class Structure:
     high: tuple[float, ...]
     loudness: tuple[float, ...]
     vocal: tuple[float, ...]
+    bassline: tuple[float, ...] = ()
+    kick_gap: tuple[float, ...] = ()
 
     def phrase_line(self, bar: int) -> bool:
         return (bar - self.phrase_offset) % PHRASE_BARS == 0
 
     def bass(self, bar: int) -> bool:
-        return 0 <= bar < self.bars and self.low[bar] >= FULL_DB
+        return bool(self.basses(np.array([bar]))[0])
 
     def basses(self, bars: np.ndarray) -> np.ndarray:
         inside = (bars >= 0) & (bars < self.bars)
-        return inside & (np.asarray(self.low, dtype=np.float64)[np.clip(bars, 0, max(self.bars - 1, 0))] >= FULL_DB)
+        index = np.clip(bars, 0, max(self.bars - 1, 0))
+        low = np.asarray(self.low, dtype=np.float64)[index] >= FULL_DB if self.bars else np.zeros(len(bars), dtype=bool)
+        if not self.bassline or not self.kick_gap:
+            return inside & low
+        level = np.asarray(self.bassline, dtype=np.float64)[index] >= BASSLINE_DB
+        between = np.asarray(self.kick_gap, dtype=np.float64)[index] <= KICK_GAP_DB
+        return inside & low & (level | between)
 
 
 @dataclass(frozen=True)
