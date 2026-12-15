@@ -999,6 +999,13 @@ group("mixes", () => {
     expect(within(dialog).getByText("Basic Channel — Phylyps · 128.5 BPM · 4A")).toBeInTheDocument();
   });
 
+  it("says what the Mixes tab holds on hover", async () => {
+    await renderApp();
+    expect(
+      within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Mixes" }),
+    ).toHaveAttribute("title", "DJ mixes made here or with crate mix (Alt+M)");
+  });
+
   it("doesn't make a mix when Enter is pressed on an opener search that found nothing", async () => {
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
       idleJob({ state: "running", stage: "planning" }),

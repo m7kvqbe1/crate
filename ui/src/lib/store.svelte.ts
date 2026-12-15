@@ -19,12 +19,12 @@ export type ListTab = Exclude<Tab, "mixes" | "library">;
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
 
-export const TABS: { id: Tab; label: string; hotkey: number }[] = [
+export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] = [
   { id: "crates", label: "Crates", hotkey: 0 },
   { id: "tempo", label: "Tempo", hotkey: 0 },
   { id: "roles", label: "Roles", hotkey: 0 },
   { id: "runs", label: "Runs", hotkey: 1 },
-  { id: "mixes", label: "Mixes", hotkey: 0 },
+  { id: "mixes", label: "Mixes", hotkey: 0, about: "DJ mixes made here or with crate mix" },
   { id: "library", label: "Library", hotkey: 0 },
 ];
 
