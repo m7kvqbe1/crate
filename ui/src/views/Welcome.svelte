@@ -2,6 +2,7 @@
   import Button from "../components/Button.svelte";
   import Window from "../components/Window.svelte";
   import { run } from "../lib/actions";
+  import { UNSORTED } from "../lib/crates";
   import { keys, PRIORITY } from "../lib/keys";
   import { updater } from "../lib/pipeline.svelte";
   import { sources } from "../lib/sources.svelte";
@@ -12,9 +13,14 @@
   const status = $derived(sources.status);
   const hasMusic = $derived(Boolean(status?.roots.some((root) => root.exists)));
   const modelsReady = $derived(Boolean(status?.models.ready));
-  const finished = $derived(updater.status.state === "done");
+  const finished = $derived(updater.status.state === "done" && !updater.finishing);
   const empty = $derived(finished && !status?.library.tracks);
-  const built = $derived(finished && !empty);
+  const sorted = $derived(
+    updater.status.steps.some((step) => step.name === "cluster" && step.state === "done"),
+  );
+  const crates = $derived(store.crates.some((crate) => crate.id !== UNSORTED));
+  const built = $derived(finished && !empty && crates);
+  const alone = $derived(finished && !empty && !crates && sorted);
   const waitingFor = $derived(
     [hasMusic ? "" : "a music folder that exists", modelsReady ? "" : "the analysis models"].filter(Boolean),
   );
@@ -76,6 +82,11 @@
               <p class="waiting" role="status">
                 Crate didn't find any music in your folders. Add the folder your music is in, then build
                 again.
+              </p>
+            {/if}
+            {#if alone}
+              <p class="waiting" role="status">
+                Too few of your tracks sound alike to make crates yet. Add more music, then build again.
               </p>
             {/if}
             {#if built}

@@ -79,6 +79,7 @@ export class Updater {
     export: true,
   });
   problem = $state<string | null>(null);
+  finishing = $state(false);
   #poller: ReturnType<typeof setTimeout> | undefined;
   #started = false;
 
@@ -124,7 +125,10 @@ export class Updater {
       return;
     }
     if (before.state === "running" && !this.running) {
-      await this.#finish();
+      this.finishing = true;
+      await this.#finish().finally(() => {
+        this.finishing = false;
+      });
     }
     if (this.running && finishedSteps(this.status) > finishedSteps(before)) {
       void Promise.all([this.refreshFacts(), sources.load()]);
