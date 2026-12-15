@@ -33,6 +33,9 @@ def scan_line(found: dict[str, int]) -> str:
 
 
 def lookup_line(looked: dict[str, int]) -> str:
+    skipped = looked.get("skipped", 0)
+    if skipped:
+        return f"No Discogs token yet, so {plural(skipped, 'release')} {'wasn' if skipped == 1 else 'weren'}'t looked up"
     if not looked["looked up"]:
         return "No new releases to look up"
     return f"Looked up {plural(looked['looked up'], 'release')}: {looked['matched']:,} found on Discogs"

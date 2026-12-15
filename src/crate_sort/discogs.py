@@ -112,6 +112,11 @@ def http_search(token: str) -> Search:
     return search
 
 
+def token_search(path: Path) -> Search | None:
+    token = saved_token(path)
+    return http_search(token) if token else None
+
+
 def saved_token(path: Path) -> str | None:
     try:
         return path.read_text(encoding="utf-8").strip() or None
@@ -147,7 +152,9 @@ def lookup(config: Config, retry_missing: bool = False, search: Search | None = 
         """,
         (retry_missing,),
     ).fetchall()
-    searcher = search or http_search(config.discogs_token.read_text().strip())
+    searcher = search or token_search(config.discogs_token)
+    if searcher is None:
+        return {"looked up": 0, "matched": 0, "skipped": len(pending)}
     report = progress.reporter()
     outcomes = [
         store(connection, release, find(release, searcher), index, len(pending), report) for index, release in enumerate(pending, 1)

@@ -4,6 +4,7 @@ import json
 import stat
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from email.message import Message
 from pathlib import Path
 
@@ -81,6 +82,12 @@ def test_reports_progress_between_lookups_when_asked(
     monkeypatch.setenv("CRATE_PROGRESS", switch)
     discogs.lookup(config, search=fake_search({}, []))
     assert [line for line in capsys.readouterr().out.splitlines() if not line.startswith("[")] == reports
+
+
+def test_leaves_releases_waiting_when_there_is_no_token(config: Config, tmp_path: Path) -> None:
+    tokenless = replace(config, discogs_token=tmp_path / "no-token")
+    assert discogs.lookup(tokenless) == {"looked up": 0, "matched": 0, "skipped": 2}
+    assert [release(config, key)["looked_up_at"] for key in ("slsk:1", "tags:a|b")] == [None, None]
 
 
 def test_only_retries_unmatched_releases_when_asked(config: Config) -> None:
