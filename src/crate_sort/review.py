@@ -1,6 +1,7 @@
 import contextlib
 import hashlib
 import json
+import os
 import re
 import signal
 import socket
@@ -18,7 +19,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
-from typing import BinaryIO, Literal, Union, get_args, get_origin, get_type_hints
+from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
@@ -578,8 +579,8 @@ def tell(message: str) -> None:
         print(message, flush=True)
 
 
-def stop_at_end_of(stream: BinaryIO, running: ThreadingHTTPServer) -> None:
-    while stream.read(4096):
+def stop_at_end_of(stream: int, running: ThreadingHTTPServer) -> None:
+    while os.read(stream, 4096):
         pass
     running.shutdown()
 
@@ -594,7 +595,7 @@ def wind_down(jobs: Jobs, pipeline: Pipeline) -> None:
 
 
 def serve(
-    config: Config, port: int, stop_with: BinaryIO | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
+    config: Config, port: int, stop_with: int | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
 ) -> None:
     mixing = jobs or Jobs()
     steps = pipeline or Pipeline()

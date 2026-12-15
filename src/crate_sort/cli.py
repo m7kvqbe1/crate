@@ -103,7 +103,7 @@ def run_export(config: Config, _: argparse.Namespace) -> None:
 
 
 def run_review(config: Config, args: argparse.Namespace) -> None:
-    review.serve(config, args.port, sys.stdin.buffer if args.stop_with_stdin else None)
+    review.serve(config, args.port, sys.stdin.fileno() if args.stop_with_stdin else None)
 
 
 def review_arguments(command: argparse.ArgumentParser) -> None:

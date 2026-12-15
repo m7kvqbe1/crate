@@ -968,15 +968,20 @@ signal.signal(signal.SIGINT, signal.default_int_handler)
 pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
 pipeline.start(["scan"])
 print(fake_steps.logged(pipeline).log[0], flush=True)
-review.serve(Config(home=Path(sys.argv[1]), roots=()), 0, pipeline=pipeline)
+review.serve(Config(home=Path(sys.argv[1]), roots=()), 0, sys.stdin.fileno(), pipeline=pipeline)
 print(pipeline.status().state, flush=True)
 """
+STOPS: dict[str, Callable[[subprocess.Popen[str]], None]] = {
+    "SIGINT": lambda server: server.send_signal(signal.SIGINT),
+    "SIGTERM": lambda server: server.send_signal(signal.SIGTERM),
+    "closed input": lambda server: server.stdin.close() if server.stdin else None,
+}
 
 
 @contextmanager
 def review_server(home: Path) -> Iterator[subprocess.Popen[str]]:
     command = [sys.executable, "-c", SERVING, str(home)]
-    with subprocess.Popen(command, cwd=Path(__file__).parent, stdout=subprocess.PIPE, text=True) as process:
+    with subprocess.Popen(command, cwd=Path(__file__).parent, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
         try:
             yield process
         finally:
@@ -994,15 +999,15 @@ def review_process(home: Path, *flags: str) -> Iterator[subprocess.Popen[str]]:
             process.kill()
 
 
-@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
-def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize("stop", STOPS)
+def test_stopping_the_server_stops_the_pipeline(tmp_path: Path, stop: str) -> None:
     with review_server(tmp_path) as server:
         assert server.stdout is not None
         pids = [int(pid) for pid in server.stdout.readline().split()]
         address = re.search(r"http://127\.0\.0\.1:(\d+)/", server.stdout.readline())
         assert address is not None
         assert get_json(int(address[1]), "/api/pipeline")["state"] == "running"
-        server.send_signal(signal.Signals[name])
+        STOPS[stop](server)
         assert (server.wait(10), server.stdout.read()) == (0, "Stopping the pipeline…\nstopped\n")
     assert all(fake_steps.gone(pid) for pid in pids)
 
@@ -1065,12 +1070,12 @@ def test_stops_the_mix_being_made_when_its_input_closes_with_no_one_reading(mixe
     jobs = review.Jobs(runner)
     monkeypatch.setattr(sys, "stdout", PipeClosedAfterFirstLine())
     reading, writing = os.pipe()
-    with open(reading, "rb") as stdin:
-        serving = threading.Thread(target=review.serve, args=(mixes, 0, stdin, jobs))
-        serving.start()
-        jobs.start(mixes, MixOptions())
-        assert started.wait(5)
-        os.close(writing)
-        serving.join(5)
+    serving = threading.Thread(target=review.serve, args=(mixes, 0, reading, jobs))
+    serving.start()
+    jobs.start(mixes, MixOptions())
+    assert started.wait(5)
+    os.close(writing)
+    serving.join(5)
+    os.close(reading)
     assert not serving.is_alive()
     assert (unwound.is_set(), jobs.status().error) == (True, review.STOPPED)
