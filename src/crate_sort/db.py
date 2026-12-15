@@ -56,6 +56,15 @@ CREATE TABLE IF NOT EXISTS mix_analysis (
 """
 
 
+COUNTS = {
+    "tracks": "SELECT count(*) FROM tracks",
+    "releases": "SELECT count(*) FROM releases",
+    "releases_with_styles": "SELECT count(*) FROM releases WHERE styles IS NOT NULL AND styles != '[]'",
+    "analysed": "SELECT count(*) FROM analysis WHERE error IS NULL",
+    "analysis_errors": "SELECT count(*) FROM analysis WHERE error IS NOT NULL",
+}
+
+
 def connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=120)
@@ -63,3 +72,7 @@ def connect(path: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA journal_mode = WAL")
     connection.executescript(SCHEMA)
     return connection
+
+
+def counts(connection: sqlite3.Connection) -> dict[str, int]:
+    return {name: connection.execute(query).fetchone()[0] for name, query in COUNTS.items()}

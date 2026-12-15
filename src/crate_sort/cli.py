@@ -19,16 +19,8 @@ class Command:
 
 
 def status(config: Config, _: argparse.Namespace) -> None:
-    connection = db.connect(config.database_path)
-    queries = {
-        "tracks": "SELECT count(*) FROM tracks",
-        "releases": "SELECT count(*) FROM releases",
-        "releases with styles": "SELECT count(*) FROM releases WHERE styles IS NOT NULL AND styles != '[]'",
-        "analysed": "SELECT count(*) FROM analysis WHERE error IS NULL",
-        "analysis errors": "SELECT count(*) FROM analysis WHERE error IS NOT NULL",
-    }
-    for label, query in queries.items():
-        print(f"{label:>22}: {connection.execute(query).fetchone()[0]}")
+    for name, count in db.counts(db.connect(config.database_path)).items():
+        print(f"{name.replace('_', ' '):>22}: {count}")
 
 
 def run_scan(config: Config, _: argparse.Namespace) -> None:

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import seeded
 
 from crate_sort import cli, settings
 from crate_sort.config import Config
@@ -121,6 +122,21 @@ def test_runs_commands_with_the_saved_music_folders(tmp_path: Path, monkeypatch:
     monkeypatch.setitem(cli.COMMANDS, "status", cli.Command("Show status", lambda config, _: given.append(config)))
     cli.main(["status"])
     assert [(config.home, config.roots) for config in given] == [(tmp_path, (Path("/Volumes/DJ USB/Music"),))]
+
+def test_shows_what_has_been_scanned_looked_up_and_analysed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    seeded.database(tmp_path / "state.db")
+    cli.main(["status"])
+    assert capsys.readouterr().out.splitlines() == [
+        "                tracks: 4",
+        "              releases: 3",
+        "  releases with styles: 1",
+        "              analysed: 2",
+        "       analysis errors: 1",
+    ]
+
 
 def test_runs_as_a_python_module(tmp_path: Path) -> None:
     finished = subprocess.run(
