@@ -1,5 +1,4 @@
 import io
-from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -10,18 +9,25 @@ from crate_sort.mix import vocals
 ESSENTIA = "https://essentia.upf.edu/models"
 
 
-class Published(io.BytesIO):
-    def info(self) -> Message:
-        return Message()
+class Dropped(io.BytesIO):
+    def read(self, size: int | None = -1) -> bytes:
+        chunk = super().read(size)
+        if not chunk:
+            raise ConnectionResetError("connection reset by peer")
+        return chunk
 
 
 class Network:
-    def __init__(self) -> None:
+    def __init__(self, dropping: bool = False) -> None:
+        self.dropping = dropping
         self.requested: list[str] = []
+        self.timeouts: list[float | None] = []
 
-    def __call__(self, url: str, data: bytes | None = None, timeout: float | None = None) -> Published:
+    def __call__(self, url: str, timeout: float | None = None) -> io.BytesIO:
         self.requested.append(url)
-        return Published(f"weights from {url}".encode())
+        self.timeouts.append(timeout)
+        body = f"weights from {url}".encode()
+        return Dropped(body) if self.dropping else io.BytesIO(body)
 
 
 @pytest.fixture
@@ -82,3 +88,15 @@ def test_refuses_to_download_a_model_that_is_not_listed(tmp_path: Path, network:
     with pytest.raises(KeyError):
         analyse.download(tmp_path, "mood_electronic-discogs-effnet-1")
     assert network.requested == []
+
+
+def test_leaves_no_half_downloaded_model_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(analyse.urllib.request, "urlopen", Network(dropping=True))
+    with pytest.raises(ConnectionResetError):
+        analyse.download(tmp_path, models.EXTRACTOR)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_gives_up_on_a_download_that_stalls(tmp_path: Path, network: Network) -> None:
+    analyse.download(tmp_path, models.EXTRACTOR)
+    assert network.timeouts == [60, 60]

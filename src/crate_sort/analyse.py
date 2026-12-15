@@ -2,6 +2,7 @@ import json
 import math
 import multiprocessing
 import os
+import shutil
 import sqlite3
 import subprocess
 import time
@@ -15,7 +16,9 @@ from pebble import ProcessExpired, ProcessPool
 
 from crate_sort import db, models
 from crate_sort.config import Config
+from crate_sort.files import staged
 
+DOWNLOAD_SECONDS = 60
 ANALYSIS_RATE = 44100
 MODEL_RATE = 16000
 PATCH_FRAMES = 128
@@ -42,13 +45,22 @@ class Result:
     error: str | None = None
 
 
+def fetch(url: str, target: Path) -> None:
+    with (
+        staged(target, ".part") as temp,
+        urllib.request.urlopen(url, timeout=DOWNLOAD_SECONDS) as response,
+        temp.open("wb") as file,
+    ):
+        shutil.copyfileobj(response, file)
+
+
 def download(models_dir: Path, name: str) -> Path:
     url = models.SOURCES[name]
     models_dir.mkdir(parents=True, exist_ok=True)
     for suffix in models.SUFFIXES:
         target = models_dir / f"{name}{suffix}"
         if not target.exists():
-            urllib.request.urlretrieve(f"{url}/{name}{suffix}", target)
+            fetch(f"{url}/{name}{suffix}", target)
     return models_dir / f"{name}.onnx"
 
 
