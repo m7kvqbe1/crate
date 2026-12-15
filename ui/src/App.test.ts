@@ -291,6 +291,27 @@ group("crates", () => {
     expect(screen.getByText("Techno ›")).toBeInTheDocument();
   });
 
+  it("keeps a crate's full name unless you rename it", async () => {
+    const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const user = await renderApp();
+    await user.keyboard("e");
+    expect(screen.getByRole("dialog", { name: "Edit crate" })).toHaveTextContent(
+      "In rekordbox: Deep House · Soulful, Jazzy · 118–124",
+    );
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    await user.keyboard("e");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Edit crate" })).getByRole("button", { name: "Techno" }),
+    );
+    await user.keyboard("{Enter}{F9}");
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.vibes[0]).toMatchObject({
+      name: "Deep House · Soulful, Jazzy · 118–124",
+      folder: "Techno",
+    });
+  });
+
   it("shows the highlighted track in Finder", async () => {
     const revealed = capture<{ path: string }>("post", "/api/reveal", (body) => ({ revealed: body.path }));
     const user = await renderApp();

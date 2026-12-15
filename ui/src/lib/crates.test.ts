@@ -127,8 +127,17 @@ group("editCrate", () => {
       { name: "  ", folder: "  " },
       { name: "House · a", folder: "Unfiled" },
     ],
+    [
+      { name: " a ", folder: "Techno" },
+      { name: "House · a", folder: "Techno" },
+    ],
   ])("applies %j", (fields, expected) => {
     expect(editCrate([crate("a", ["slow"])], "a", fields)[0]).toMatchObject(expected);
+  });
+
+  it("changes nothing when the name and folder stay as they were", () => {
+    const crates = [crate("a", ["slow"])];
+    expect(editCrate(crates, "a", { name: "a", folder: "House" })).toBe(crates);
   });
 });
 

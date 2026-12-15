@@ -291,7 +291,11 @@ export class Store {
   }
 
   editCrate(id: string, fields: CrateFields): void {
-    this.#changeCrates(editCrate(this.crates, id, fields), id, "Crate updated");
+    const edited = editCrate(this.crates, id, fields);
+    if (edited === this.crates) {
+      return;
+    }
+    this.#changeCrates(edited, id, "Crate updated");
   }
 
   async save(): Promise<void> {

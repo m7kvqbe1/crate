@@ -1,3 +1,4 @@
+import { crateName } from "./format";
 import type { Playlist, Track } from "./types";
 
 export const UNSORTED = "unsorted";
@@ -69,8 +70,25 @@ export function createCrate(
   return moveTracks([...crates, crate], paths, id, tracks, id);
 }
 
+export function storedName(crate: Pick<Playlist, "name" | "folder">, name: string): string {
+  const typed = name.trim();
+  return !typed || typed === crateName(crate) ? crate.name : typed;
+}
+
 export function editCrate(crates: Playlist[], id: string, fields: CrateFields): Playlist[] {
-  return crates.map((crate) => (crate.id === id ? { ...crate, ...tidy(fields, crate) } : crate));
+  const crate = crates.find((each) => each.id === id);
+  if (!crate) {
+    return crates;
+  }
+  const edited = {
+    ...crate,
+    name: storedName(crate, fields.name),
+    folder: fields.folder.trim() || "Unfiled",
+  };
+  if (edited.name === crate.name && edited.folder === crate.folder) {
+    return crates;
+  }
+  return crates.map((each) => (each.id === id ? edited : each));
 }
 
 export function folderNames(crates: Playlist[]): string[] {

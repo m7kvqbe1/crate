@@ -205,6 +205,7 @@
     title="Edit crate"
     initial={{ name: crateName(editing), folder: editing.folder }}
     count={null}
+    crate={editing}
     onsave={(fields) => {
       store.editCrate(editing.id, fields);
       close();

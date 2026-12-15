@@ -2,18 +2,20 @@
   import { untrack } from "svelte";
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
-  import { folderNames, type CrateFields } from "../lib/crates";
+  import { folderNames, storedName, type CrateFields } from "../lib/crates";
   import { store } from "../lib/store.svelte";
+  import type { Playlist } from "../lib/types";
 
   type Props = {
     title: string;
     initial: CrateFields;
     count: number | null;
+    crate?: Pick<Playlist, "name" | "folder">;
     onsave: (fields: CrateFields) => void;
     onclose: () => void;
   };
 
-  const { title, initial, count, onsave, onclose }: Props = $props();
+  const { title, initial, count, crate, onsave, onclose }: Props = $props();
   const draft = $state(untrack(() => ({ ...initial })));
   const folders = $derived(folderNames(store.crates));
   const typed = $derived(draft.folder.trim().toLowerCase());
@@ -44,6 +46,9 @@
   {/if}
   <label class="label" for="crate-name"><u>N</u>ame</label>
   <input id="crate-name" class="field" bind:value={draft.name} spellcheck="false" autocomplete="off" />
+  {#if crate}
+    <div class="hint">In rekordbox: {storedName(crate, draft.name)}</div>
+  {/if}
   <label class="label" for="crate-folder"><u>F</u>older</label>
   <input
     id="crate-folder"
