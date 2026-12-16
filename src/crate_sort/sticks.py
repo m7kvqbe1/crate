@@ -49,6 +49,8 @@ KINDS: dict[str, media.Kind] = {
     ".aac": "aac",
 }
 NOT_PLUGGED_IN = "that stick isn't plugged in"
+ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
+TRY_IT = "Try it in the deck before you rely on it."
 
 
 @dataclass(frozen=True)
@@ -140,6 +142,22 @@ def delivered(place: export.Destination) -> Manifest:
         return Manifest()
 
 
+def partition_advice(found: volume.Volume) -> str:
+    label = found.label
+    checks = (
+        (found.whole_disk, f"{label} has no partition table, which the XDJ-700 may not read. {ERASE}"),
+        (bool(volume.GUID.fullmatch(found.content)), f"{label} uses a GUID partition map, which the XDJ-700 may not read. {ERASE}"),
+        (found.content == "DOS_FAT_32", f"{label} is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"),
+        (found.partition_type != volume.FAT32_LBA, f"{label} is set up in a way not yet tried on a real XDJ-700. {TRY_IT}"),
+    )
+    return next((text for failed, text in checks if failed), "")
+
+
+def advice(found: volume.Volume) -> list[str]:
+    later = f"{found.label} isn't the first partition on its stick, and the XDJ-700 may read only the first. {ERASE}"
+    return [text for text in (partition_advice(found), "" if found.partition in (None, 1) else later) if text]
+
+
 def described(config: Config, path: Path, found: volume.Volume, files: Sequence[Sized]) -> dict[str, Json] | None:
     try:
         usage = shutil.disk_usage(path)
@@ -156,7 +174,7 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         "free": usage.free,
         "usable": not refused,
         "reason": "; ".join(refused) or None,
-        "warnings": list(volume.warnings(found)),
+        "warnings": [] if refused else advice(found),
         "needed": estimates(files, delivered(place), found.cluster or TYPICAL_CLUSTER),
     }
 

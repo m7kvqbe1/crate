@@ -114,8 +114,9 @@
         </div>
       {/if}
       <p class="hint">
-        Plug in a stick formatted as MS-DOS (FAT32). The XDJ-700 can't read exFAT or Mac (APFS) sticks. Press
-        R to look again.
+        Plug in a stick formatted as MS-DOS (FAT32): the XDJ-700 can't read exFAT or Mac (APFS) sticks. To
+        format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as
+        MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.
       </p>
       {#if status?.last}
         <p class="hint">

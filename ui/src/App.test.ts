@@ -2234,6 +2234,9 @@ group("usb sticks", () => {
     expect(screen.getByText("about 38 GB")).toBeInTheDocument();
     expect(screen.getByText("about 14 GB")).toBeInTheDocument();
     expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Plug in a stick/)).toHaveTextContent(
+      "Plug in a stick formatted as MS-DOS (FAT32): the XDJ-700 can't read exFAT or Mac (APFS) sticks. To format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.",
+    );
     expect(screen.getByText(/rekordbox library the XDJ-700 can read/)).toHaveTextContent(
       "with waveforms for every track, and beat grids for the tracks that have been analysed for a mix.",
     );

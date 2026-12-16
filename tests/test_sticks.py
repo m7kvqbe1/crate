@@ -49,12 +49,29 @@ def test_says_why_a_stick_cannot_be_written(tmp_path: Path, changes: dict[str, o
     assert (shown["usable"], shown["reason"]) == (False, reason)
 
 
-def test_warns_about_a_partition_type_not_confirmed_on_the_deck(tmp_path: Path) -> None:
+ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
+TRY_IT = "Try it in the deck before you rely on it."
+BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+
+
+@pytest.mark.parametrize(
+    ("changes", "warnings"),
+    [
+        ({}, []),
+        ({"content": "DOS_FAT_32"}, [f"TOMDJ is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"]),
+        ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which the XDJ-700 may not read. {ERASE}"]),
+        ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which the XDJ-700 may not read. {ERASE}"]),
+        ({"content": "Apple_HFS", "file_system": "HFS+"}, [f"TOMDJ is set up in a way not yet tried on a real XDJ-700. {TRY_IT}"]),
+        ({"device": "disk4s2"}, [f"TOMDJ isn't the first partition on its stick, and the XDJ-700 may read only the first. {ERASE}"]),
+        ({"file_system": "ExFAT", "content": "Windows_NTFS"}, []),
+    ],
+    ids=["fat32-lba", "fat32-mac", "guid", "whole-disk", "other-type", "later-partition", "refused"],
+)
+def test_says_in_plain_words_what_might_stop_the_deck_reading_it(tmp_path: Path, changes: dict[str, object], warnings: list[str]) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    (shown,) = sticks.Sticks(inspect=lambda target: stick(target, content="DOS_FAT_32"), mounts=lambda: [path]).status(config)["volumes"]
-    assert shown["usable"] is True
-    assert [volume.CONFIRMED in warning for warning in shown["warnings"]] == [True]
+    (shown,) = sticks.Sticks(inspect=lambda target: stick(target, **changes), mounts=lambda: [path]).status(config)["volumes"]
+    assert shown["warnings"] == warnings
 
 
 def test_tells_sticks_apart_by_their_volume(tmp_path: Path) -> None:
