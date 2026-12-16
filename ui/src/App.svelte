@@ -9,7 +9,7 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { losing, playOrPause, run, skip, startUpdate } from "./lib/actions";
+  import { losing, playOrPause, quit, run, skip, startUpdate } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
@@ -159,7 +159,7 @@
     };
     window.addEventListener("keydown", listen);
     window.addEventListener("beforeunload", guard);
-    window.crate = { quit: () => run("quit") };
+    window.crate = { quit };
     return () => {
       remove();
       window.removeEventListener("keydown", listen);
@@ -337,22 +337,25 @@
     onclose={close}
   />
 {:else if dialog?.kind === "quit"}
-  <ConfirmDialog
-    title="Quit"
-    message={quitMessage(losing())}
-    confirm={store.unsaved ? " Save and quit " : " Quit anyway "}
-    onconfirm={async () => {
-      close();
-      if (store.unsaved) {
-        await store.saveChanges();
-      }
-      if (!store.unsaved) {
-        quitApp();
-      }
-    }}
-    alternative={store.unsaved ? { label: " Don't save ", run: quitApp } : undefined}
-    onclose={close}
-  />
+  {#key dialog}
+    <ConfirmDialog
+      title="Quit"
+      message={quitMessage(losing())}
+      confirm={store.unsaved ? " Save and quit " : " Quit anyway "}
+      onconfirm={async () => {
+        close();
+        if (store.unsaved) {
+          await store.saveChanges();
+        }
+        if (!store.unsaved) {
+          quitApp();
+        }
+      }}
+      alternative={store.unsaved ? { label: " Don't save ", run: quitApp } : undefined}
+      unprompted={dialog.unprompted}
+      onclose={close}
+    />
+  {/key}
 {/if}
 
 {#if prefs.textMouse}

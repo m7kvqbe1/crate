@@ -3,12 +3,25 @@ use std::sync::Mutex;
 use crate::lock;
 
 pub const QUIT_ITEM: &str = "quit";
-pub const ASK_PAGE: &str = "if (window.crate) { window.crate.quit(); } else { window.__TAURI__.core.invoke('quit'); }";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Quit {
     Now,
     AskPage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    InCrate,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    ByMacos,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum Reply {
+    Cancel = 0,
+    Now = 1,
 }
 
 #[derive(Default)]
@@ -32,12 +45,25 @@ impl Guard {
     }
 }
 
+pub fn ask_page(asked: Asked) -> &'static str {
+    match asked {
+        Asked::InCrate => "if (window.crate) { window.crate.quit(); } else { window.__TAURI__.core.invoke('quit'); }",
+        Asked::ByMacos => "if (window.crate) { window.crate.quit({ unprompted: true }); } else { window.__TAURI__.core.invoke('quit'); }",
+    }
+}
+
+pub fn reply(step: Quit, ask_page: impl FnOnce() -> bool) -> Reply {
+    if step == Quit::AskPage && ask_page() { Reply::Cancel } else { Reply::Now }
+}
+
 pub fn is_quit(text: &str) -> bool {
     text.starts_with("Quit")
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::*;
 
     #[test]
@@ -49,6 +75,38 @@ mod tests {
         assert_eq!(guard.step(true), Quit::Now);
         guard.set(None);
         assert_eq!(guard.step(false), Quit::Now);
+    }
+
+    #[test]
+    fn cancels_the_quit_only_while_the_review_page_is_asking() {
+        let cases = [(Quit::Now, None, Reply::Now), (Quit::AskPage, Some(true), Reply::Cancel), (Quit::AskPage, Some(false), Reply::Now)];
+        for (step, asking, expected) in cases {
+            let asked = Cell::new(false);
+            let answer = reply(step, || {
+                asked.set(true);
+                asking.unwrap_or(true)
+            });
+            assert_eq!((answer, asked.get()), (expected, asking.is_some()), "{asking:?}");
+        }
+    }
+
+    #[test]
+    fn tells_the_review_page_when_macos_asked_so_it_can_default_to_cancel() {
+        let cases = [
+            (Asked::InCrate, "if (window.crate) { window.crate.quit(); } else { window.__TAURI__.core.invoke('quit'); }"),
+            (
+                Asked::ByMacos,
+                "if (window.crate) { window.crate.quit({ unprompted: true }); } else { window.__TAURI__.core.invoke('quit'); }",
+            ),
+        ];
+        for (asked, script) in cases {
+            assert_eq!(ask_page(asked), script, "{asked:?}");
+        }
+    }
+
+    #[test]
+    fn answers_macos_with_its_terminate_reply_values() {
+        assert_eq!([Reply::Cancel as usize, Reply::Now as usize], [0, 1]);
     }
 
     #[test]
