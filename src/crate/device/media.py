@@ -202,7 +202,7 @@ def reason(source: Source) -> str:
     checks = (
         (source.kind in KIND_NAMES, KIND_NAMES.get(source.kind, "")),
         (bool(source.quirk), source.quirk),
-        (pcm and source.sample_rate not in COPY_RATES, f"{source.sample_rate / 1000:g} kHz"),
+        (source.sample_rate not in COPY_RATES, f"{source.sample_rate / 1000:g} kHz"),
         (pcm and source.depth not in COPY_DEPTHS, f"{source.depth}-bit"),
         (source.channels > 2, f"{source.channels} channels"),
     )

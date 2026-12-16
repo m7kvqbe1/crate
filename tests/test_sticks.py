@@ -176,6 +176,21 @@ def test_needs_only_the_tracks_a_stick_does_not_have_yet(tmp_path: Path) -> None
     assert shown["needed"]["mp3"] == status["estimates"]["mp3"]
 
 
+@pytest.mark.parametrize(("rate", "kept"), [(44_100, True), (32_000, False)])
+def test_needs_room_to_convert_an_mp3_copied_at_a_rate_some_players_cannot_play(tmp_path: Path, rate: int, kept: bool) -> None:
+    config = library(tmp_path, {"/music/a.mp3": (MP3_BYTES, 4 * MINUTES)})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    found = stick(path)
+    place = export.Destination(root=path, workspace=export.workspace(config, path, found), label="TOMDJ")
+    place.workspace.mkdir(parents=True)
+    copied = Delivery("/music/a.mp3", MP3_BYTES, 1.0, "", DeviceAudio("/Contents/a.mp3", 1, rate, 16, 320, 240.0, MP3_BYTES))
+    manifest.save(place.manifest_path, Manifest(deliveries=(copied,)))
+    status = sticks.Sticks(inspect=lambda _: found, mounts=lambda: [path]).status(config)
+    (shown,) = status["volumes"]
+    assert status["estimates"]["mp3"] > 0
+    assert shown["needed"]["mp3"] == (0 if kept else status["estimates"]["mp3"])
+
+
 def track(source: str) -> export.Track:
     return export.Track(source, None, None, 1, 1.0)
 

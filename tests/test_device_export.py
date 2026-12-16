@@ -629,6 +629,20 @@ def test_recopies_a_copy_left_on_the_stick_under_the_wrong_extension(
     assert sorted(path.name for path in (root / "Contents/Odd/Files").iterdir()) == ["really-wav.wav"]
 
 
+def test_converts_a_32_khz_mp3_an_earlier_crate_copied(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "stick"
+    low = add_track(config, "low/Track.mp3", audio_files.RECIPES["cbr_lavc_32k.mp3"](tmp_path / "made.mp3"), "Low", "Rate")
+    crate(config, low)
+    with monkeypatch.context() as patched:
+        patched.setattr(media, "COPY_RATES", media.COPY_RATES | {32000})
+        assert counts(stage(config, root, analysis=False, format="mp3")) == (1, 0, 0, 0, 0)
+    assert media.source(root / "Contents/Low/Rate/Track.mp3").sample_rate == 32000
+
+    assert counts(stage(config, root, analysis=False, format="mp3")) == (0, 1, 0, 0, 0)
+    assert media.source(root / "Contents/Low/Rate/Track.mp3").sample_rate == 44100
+    assert counts(stage(config, root, analysis=False, format="mp3")) == (0, 0, 1, 0, 0)
+
+
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)
