@@ -18,7 +18,7 @@
   const log = $state<{ element: HTMLElement | null }>({ element: null });
   const status = $derived(usb.status);
   const volume = $derived(usb.volume);
-  const job = $derived(usb.job);
+  const job = $derived(usb.shown);
   const plan = $derived(usb.plan);
   const guesses = $derived(volume?.needed ?? status?.estimates);
   const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);

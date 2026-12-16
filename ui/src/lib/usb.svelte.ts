@@ -124,6 +124,11 @@ export class Usb {
     return this.volumes.find((volume) => volume.path === this.target) ?? null;
   }
 
+  get shown(): UsbJob | null {
+    const job = this.job;
+    return job?.target && job.target === this.target ? job : null;
+  }
+
   get ready(): boolean {
     return this.#readyFor(this.target);
   }
@@ -178,12 +183,19 @@ export class Usb {
   #keepTarget(): void {
     const job = this.job;
     if (job?.state === "running" && job.target) {
-      this.target = job.target;
+      this.#retarget(job.target);
       this.format = job.format ?? this.format;
       return;
     }
     if (!this.volume) {
-      this.target = (this.volumes.find((volume) => volume.usable) ?? this.volumes[0])?.path ?? null;
+      this.#retarget((this.volumes.find((volume) => volume.usable) ?? this.volumes[0])?.path ?? null);
+    }
+  }
+
+  #retarget(path: string | null): void {
+    if (path !== this.target) {
+      this.target = path;
+      this.problem = null;
     }
   }
 

@@ -2414,6 +2414,48 @@ group("usb sticks", () => {
     );
   });
 
+  it("keeps a failed write's problem and output with the stick it was for", async () => {
+    const failed = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      error: "rekordbox is running: quit it first",
+      log: ["Planning", "rekordbox is running: quit it first"],
+    });
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare], job: failed })),
+      ),
+    );
+    const user = await openUsb();
+    expect(screen.getByRole("log", { name: "Output" })).toHaveTextContent("Planning");
+    await user.click(screen.getByRole("option", { name: /SPARE/ }));
+    expect(screen.getByText("Write to SPARE")).toBeInTheDocument();
+    expect(screen.queryAllByText("rekordbox is running: quit it first")).toEqual([]);
+    expect(screen.queryByRole("log", { name: "Output" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /TOMDJ/ }));
+    expect(screen.getByRole("log", { name: "Output" })).toHaveTextContent("Planning");
+  });
+
+  it("drops a stick's problem once crate moves on to another stick", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
+    server.use(
+      http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))),
+      http.post("/api/usb", () =>
+        HttpResponse.json({ error: "that stick isn't plugged in" }, { status: 404 }),
+      ),
+    );
+    const user = await openUsb();
+    await user.click(screen.getByRole("button", { name: "Check first" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That stick isn't plugged in");
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [spare] }))));
+    await vi.advanceTimersByTimeAsync(5000);
+    await screen.findByText("Write to SPARE");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("writes to the stick once you say so", async () => {
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
