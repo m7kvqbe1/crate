@@ -1,0 +1,23 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
+    ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
+    ["@semantic-release/exec", { "prepareCmd": "sh desktop/scripts/bundle.sh ${nextRelease.version}" }],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "desktop/src-tauri/target/release/bundle/dmg/Crate_*.dmg",
+            "label": "Crate ${nextRelease.version} for Apple silicon Macs (DMG)"
+          }
+        ],
+        "successComment": false,
+        "failComment": false,
+        "releasedLabels": false
+      }
+    ]
+  ]
+}
