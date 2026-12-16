@@ -10,6 +10,9 @@ TARGET = Path("/Volumes/TOMDJ")
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
 SECOND = "TOMDJ is partition 2; players read the first partition unless another holds the library"
 EXFAT = {"FilesystemType": "exfat", "FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}
+FAT16 = {"FilesystemName": "MS-DOS FAT16", "FilesystemUserVisibleName": "MS-DOS (FAT16)", "Content": "Windows_FAT_16"}
+HFS = {"FilesystemType": "hfs", "FilesystemName": "Journaled HFS+", "FilesystemUserVisibleName": "Mac OS Extended (Journaled)"}
+REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
 
 
 def stick(**changes: object) -> dict[str, object]:
@@ -45,8 +48,8 @@ def test_finds_no_volume_when_diskutil_prints_nonsense(tmp_path: Path, monkeypat
     ("changes", "file_system"),
     [
         ({}, "FAT32"),
-        ({"FilesystemName": "MS-DOS FAT16", "FilesystemUserVisibleName": "MS-DOS (FAT16)"}, "FAT16"),
-        ({"FilesystemType": "hfs", "FilesystemName": "Journaled HFS+", "FilesystemUserVisibleName": "Mac OS Extended (Journaled)"}, "HFS+"),
+        (FAT16, "FAT16"),
+        (HFS, "HFS+"),
         (EXFAT, "ExFAT"),
         ({"FilesystemType": "apfs", "FilesystemName": "APFS", "FilesystemUserVisibleName": "APFS"}, "APFS"),
         ({"FilesystemName": "MS-DOS FAT12", "FilesystemUserVisibleName": "MS-DOS (FAT12)"}, "MS-DOS (FAT12)"),
@@ -60,12 +63,14 @@ def test_names_the_file_system(changes: dict[str, object], file_system: str) -> 
     ("target", "changes", "refusals"),
     [
         (TARGET, {}, []),
+        (TARGET, FAT16, []),
         (TARGET / "Contents", {}, ["/Volumes/TOMDJ/Contents is not the root of a volume: export to /Volumes/TOMDJ instead"]),
-        (TARGET, EXFAT, ["TOMDJ is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"]),
+        (TARGET, EXFAT, ["TOMDJ is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player"]),
+        (TARGET, {**HFS, "Content": "Apple_HFS"}, [REFORMAT]),
         (TARGET, {"WritableVolume": False}, ["TOMDJ is read-only"]),
     ],
 )
-def test_refuses_anything_but_the_root_of_a_writable_fat_or_hfs_volume(
+def test_refuses_anything_but_the_root_of_a_writable_fat_volume(
     target: Path, changes: dict[str, object], refusals: list[str]
 ) -> None:
     assert volume.refusals(target, described(**changes)) == refusals

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 
-SUPPORTED = frozenset({"FAT32", "FAT16", "HFS+"})
+SUPPORTED = frozenset({"FAT32", "FAT16"})
 FILE_SYSTEMS = {"FAT32": "FAT32", "FAT16": "FAT16", "HFS+": "HFS+", "Mac OS Extended": "HFS+"}
 PARTITION_TYPES = {
     "DOS_FAT_12": 0x01,
@@ -24,7 +24,8 @@ GUID = re.compile(r"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}", re.IGNORECASE)
 PARTITION = re.compile(r"disk\d+s(\d+)")
 TIMEOUT_SECONDS = 30
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
-EVERY_PLAYER = "only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"
+EVERY_PLAYER = "and only FAT16 or FAT32 sticks work in every Pioneer player"
+WHY_NOT = {"HFS+": "where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"}
 
 
 @dataclass(frozen=True)
@@ -107,7 +108,7 @@ def refusals(target: Path, found: Volume | None) -> list[str]:
         return [f"{target} is not the root of a mounted volume"]
     checks = (
         (Path(found.mount_point) != target, f"{target} is not the root of a volume: export to {found.mount_point} instead"),
-        (found.file_system not in SUPPORTED, f"{found.label} is {found.file_system}, and {EVERY_PLAYER}"),
+        (found.file_system not in SUPPORTED, f"{found.label} is {found.file_system}, {WHY_NOT.get(found.file_system, EVERY_PLAYER)}"),
         (not found.writable, f"{found.label} is read-only"),
     )
     return [text for failed, text in checks if failed]
