@@ -9,7 +9,7 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { losing, playOrPause, run, skip } from "./lib/actions";
+  import { losing, playOrPause, run, skip, startUpdate } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
@@ -324,7 +324,7 @@
       close();
       await store.save();
       if (!store.dirty) {
-        void updater.start();
+        void startUpdate();
       }
     }}
     onclose={close}

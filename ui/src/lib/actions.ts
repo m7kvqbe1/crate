@@ -95,6 +95,12 @@ async function mixFromRun(): Promise<void> {
   await mixes.start({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
 }
 
+export async function startUpdate(): Promise<void> {
+  if (await updater.start()) {
+    usb.outdate();
+  }
+}
+
 function update(): void {
   if (updater.running || usb.running) {
     return;
@@ -103,7 +109,7 @@ function update(): void {
     store.dialog = { kind: "update-unsaved" };
     return;
   }
-  void updater.start();
+  void startUpdate();
 }
 
 function revealTarget(): string | null {

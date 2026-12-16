@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
 import type { MixOptions, MixSummary, Playlist, Run, StepName, UsbFormat, UsbStatus } from "./lib/types";
 import {
@@ -2532,6 +2532,43 @@ group("usb sticks", () => {
         { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 0, stick: "6E5F-1A2B" },
       ]),
     );
+  });
+
+  it("forgets how many tracks a refused write would take off once you start a library update", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      stick: "6E5F-1A2B",
+      format: "aiff",
+      error: GUARD,
+      dropping: 480,
+      log: [GUARD],
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const user = await openUsb();
+    expect(await screen.findByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    await user.keyboard("{Alt>}l{/Alt}");
+    server.use(
+      http.get("/api/usb", () => delay("infinite")),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await waitFor(() => expect(within(menu()).getByRole("status")).toHaveTextContent("Library updated"), {
+      timeout: 3000,
+    });
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByRole("listbox", { name: "Sticks" });
+    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    expect(within(dialog).getByRole("button", { name: "Write" })).toBeInTheDocument();
   });
 
   it("keeps a failed write's problem and output with the stick it was for", async () => {

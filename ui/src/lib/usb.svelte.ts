@@ -187,6 +187,14 @@ export class Usb {
     }
   }
 
+  outdate(): void {
+    const status = this.status;
+    if (!status?.job || status.job.state === "running") {
+      return;
+    }
+    this.status = { ...status, job: { ...status.job, plan: null, dropping: 0 } };
+  }
+
   async load(): Promise<void> {
     clearTimeout(this.#poller);
     const before = this.job;
