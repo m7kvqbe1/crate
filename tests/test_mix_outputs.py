@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -135,6 +136,40 @@ def test_clears_away_mixes_whose_maker_stopped_before_finishing(tmp_path: Path) 
     assert sorted(path.name for path in mixes.iterdir()) == sorted(
         [finished.name, rendering.name, "20261215-0115-made-by-hand", latest.name]
     )
+
+
+def ended_pid() -> int:
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait()
+    return ended.pid
+
+
+@pytest.mark.parametrize(("owner", "made"), [("{mine}", True), ("{ended}", False), ("pid?", False), (None, False)])
+def test_knows_which_mixes_are_still_being_made(tmp_path: Path, owner: str | None, made: bool) -> None:
+    if owner is not None:
+        (tmp_path / ".owner").write_text(owner.format(mine=os.getpid(), ended=ended_pid()))
+    assert outputs.being_made(tmp_path) is made
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        ("20261216-1623-techno-flat", True),
+        ("20261216-1623-TECHNO-FLAT", False),
+        ("20261216-1624-linked", False),
+        ("20261216-1625-file", False),
+        ("20261216-1626-missing", False),
+    ],
+)
+def test_finds_only_real_folders_named_exactly(tmp_path: Path, name: str, found: bool) -> None:
+    (tmp_path / "20261216-1623-techno-flat").mkdir()
+    (tmp_path / "20261216-1624-linked").symlink_to(tmp_path / "20261216-1623-techno-flat")
+    (tmp_path / "20261216-1625-file").write_text("{}")
+    assert outputs.folder_named(tmp_path, name) == (tmp_path / name if found else None)
+
+
+def test_finds_no_folder_before_the_first_mix(tmp_path: Path) -> None:
+    assert outputs.folder_named(tmp_path / "mixes", "20261216-1623-techno-flat") is None
 
 
 def test_documents_tracks_in_mix_seconds() -> None:
