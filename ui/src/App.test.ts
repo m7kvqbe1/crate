@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
-import type { MixOptions, MixSummary, Playlist, Run, StepName, UsbFormat } from "./lib/types";
+import type { MixOptions, MixSummary, Playlist, Run, StepName, UsbFormat, UsbStatus } from "./lib/types";
 import {
   idleJob,
   library,
@@ -2436,6 +2436,36 @@ group("usb sticks", () => {
     expect(screen.queryByRole("log", { name: "Output" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /TOMDJ/ }));
     expect(screen.getByRole("log", { name: "Output" })).toHaveTextContent("Planning");
+  });
+
+  it("leaves the output where you scrolled it until a new line comes in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const log = ["Planning", "rekordbox is running: quit it first"];
+    const failed = usbJob({ state: "failed", target: "/Volumes/TOMDJ", format: "aiff", error: log[1], log });
+    const looked: UsbStatus[] = [];
+    server.use(
+      http.get("/api/usb", () => {
+        const status = usbStatus({ job: failed });
+        looked.push(status);
+        return HttpResponse.json(status);
+      }),
+    );
+    await openUsb();
+    const output = screen.getByRole("log", { name: "Output" });
+    const scrolled: number[] = [];
+    Object.defineProperty(output, "scrollTop", {
+      configurable: true,
+      get: () => 0,
+      set: (value: number) => scrolled.push(value),
+    });
+    const before = looked.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(looked.length).toBeGreaterThan(before));
+    expect(scrolled).toEqual([]);
+    const later = usbJob({ ...failed, log: [...log, "Stopped"] });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: later }))));
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(scrolled).toHaveLength(1));
   });
 
   it("drops a stick's problem once crate moves on to another stick", async () => {

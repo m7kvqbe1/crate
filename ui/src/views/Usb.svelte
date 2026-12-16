@@ -20,6 +20,7 @@
   const volume = $derived(usb.volume);
   const job = $derived(usb.shown);
   const chosen = $derived(usb.volumes.findIndex((each) => each.path === usb.target));
+  const tail = $derived(job ? `${job.log.length} ${job.log.at(-1) ?? ""}` : "");
   const plan = $derived(usb.plan);
   const guesses = $derived(volume?.needed ?? status?.estimates);
   const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);
@@ -41,7 +42,7 @@
   });
 
   $effect(() => {
-    void job?.log.length;
+    void tail;
     const element = log.element;
     if (element) {
       element.scrollTop = element.scrollHeight;
