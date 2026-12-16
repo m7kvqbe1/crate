@@ -26,6 +26,11 @@ from crate.tree import Node
 PDB_PATH = "/PIONEER/rekordbox/export.pdb"
 ARTWORK_PATHS = tuple(str(PurePosixPath(pdb.ARTWORK_PATH).parent / name) for name in pdb.ARTWORK_SIZES)
 FIXED = (*ARTWORK_PATHS, PDB_PATH)
+REKORDBOX_COPY = tuple(
+    str(PurePosixPath(PDB_PATH).with_name(name + suffix))
+    for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db")
+    for suffix in ("", "-wal", "-shm")
+)
 FILE_TYPE_NAMES = {number: name for name, number in pdb.FILE_TYPES.items()}
 NAMED_AS = {FILE_TYPE_NAMES[media.FILE_TYPES[kind]]: suffixes for kind, suffixes in media.SUFFIXES.items()}
 ANLZ_VERSION = 1
@@ -144,6 +149,7 @@ class Layout:
     free: int
     refusals: tuple[str, ...]
     dropping: int = 0
+    cleared: tuple[str, ...] = ()
 
     def of(self, action: Action) -> list[Planned]:
         return [item for item in self.planned if item.action == action]
@@ -173,6 +179,7 @@ class Summary:
     warnings: tuple[str, ...]
     stick_warnings: tuple[str, ...] = ()
     left_off: int = 0
+    cleared: int = 0
 
 
 class Ledger:
@@ -471,8 +478,17 @@ def pruning(destination: Destination, found: Manifest, removed: Sequence[str], o
     return gone, [f"this would remove {gone} of the {total} tracks on {destination.label}, with any cues set on the deck: {check}"]
 
 
+def ours(destination: Destination, found: Manifest) -> bool:
+    return PDB_PATH.lower() in found.owned and sync.location(destination.root, PDB_PATH).is_file()
+
+
+def rekordbox_copy(destination: Destination) -> tuple[str, ...]:
+    return tuple(path for path in REKORDBOX_COPY if sync.location(destination.root, path).is_file())
+
+
 def foreign(destination: Destination, found: Manifest) -> list[str]:
-    present = [path for path in FIXED if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
+    checked = FIXED if ours(destination, found) else (*FIXED, *REKORDBOX_COPY)
+    present = [path for path in checked if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
     move = "use another stick, or move its PIONEER folder aside first"
     return [f"{destination.label} already has {', '.join(present)}, which Crate didn't write: {move}"] if present else []
 
@@ -516,7 +532,8 @@ def layout(
     dropping, guarded = pruning(destination, found, removed, options)
     refusals = (*foreign(destination, found), *short, *guarded)
     warnings = (*unknown, *explained(problems, stranded))
-    return Layout(planned, removed, warnings, needed, space.free, refusals, dropping)
+    cleared = rekordbox_copy(destination) if ours(destination, found) else ()
+    return Layout(planned, removed, warnings, needed, space.free, refusals, dropping, cleared)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
@@ -704,15 +721,22 @@ def backup(destination: Destination, current_pdb: Path) -> Path:
     return copy
 
 
-def publish_library(destination: Destination, ledger: Ledger, data: bytes, report: Report) -> None:
+def replace_library(destination: Destination, target: Path, data: bytes, report: Report) -> list[str]:
+    kept = backup(destination, target) if target.is_file() else None
+    cleared = sync.remove(destination.root, REKORDBOX_COPY)
+    sync.put(target, data)
+    if target.read_bytes() != data:
+        raise ExportError(["export.pdb didn't read back as written" + (f"; the previous one is in {kept}" if kept else "")])
+    report(Progress("writing", PDB_PATH, 1, 1))
+    return cleared
+
+
+def publish_library(destination: Destination, ledger: Ledger, data: bytes, report: Report) -> list[str]:
     target = sync.location(destination.root, PDB_PATH)
-    if not (target.is_file() and target.read_bytes() == data):
-        kept = backup(destination, target) if target.is_file() else None
-        sync.put(target, data)
-        if target.read_bytes() != data:
-            raise ExportError(["export.pdb didn't read back as written" + (f"; the previous one is in {kept}" if kept else "")])
-        report(Progress("writing", PDB_PATH, 1, 1))
+    current = target.is_file() and target.read_bytes() == data
+    cleared = [] if current else replace_library(destination, target, data, report)
     ledger.files[PDB_PATH] = digest(data)
+    return cleared
 
 
 def tidy(destination: Destination, ledger: Ledger, deliveries: Mapping[str, Delivery], files: Collection[str]) -> list[str]:
@@ -788,7 +812,7 @@ def publish_all(
     ledger: Ledger,
     report: Report,
     stop: threading.Event | None,
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     report(Progress("library", PDB_PATH, 0, 1))
     data = build(config, connection, root, outcome, place.staging)
     report(Progress("checking", PDB_PATH, 0, 1))
@@ -800,14 +824,14 @@ def publish_all(
     ledger.save()
     publish(place, ledger, sorted(files), report, stop)
     stop_before("writing export.pdb", stop)
-    publish_library(place, ledger, data, report)
+    cleared = publish_library(place, ledger, data, report)
     report(Progress("tidying", str(place.root), 0, 1))
     if options.analysis:
         tidy_staging(place.staging, files)
-    return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH))
+    return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH)), cleared
 
 
-def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int) -> Summary:
+def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int, cleared: Sequence[str]) -> Summary:
     def delivered_by(action: Action) -> int:
         return sum(item.track.source in outcome.fresh for item in plan.of(action))
 
@@ -824,6 +848,7 @@ def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequenc
         warnings=(*plan.skipped, *outcome.warnings),
         stick_warnings=place.warnings,
         left_off=left_off,
+        cleared=len(cleared),
     )
 
 
@@ -845,10 +870,10 @@ def run(
     ledger.save()
     try:
         outcome = prepare(config, place, options, plan, ledger, report, stop)
-        removed = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
+        removed, cleared = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
     finally:
         ledger.save()
-    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()))
+    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()), cleared)
 
 
 def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
@@ -880,6 +905,7 @@ def describe(found: Preview) -> str:
         "Copy": [f"{item.track.source} -> {item.path}" for item in plan.of("copy")],
         "Transcode": [f"{item.track.source} -> {item.path} ({item.reason})" for item in plan.of("transcode")],
         "Remove": list(plan.removed),
+        "Clear rekordbox's copy of the library": list(plan.cleared),
         "Renamed to avoid a collision": [f"{item.track.source} -> {item.path}" for item in plan.planned if item.renamed],
         "Warnings": [*place.warnings, *plan.skipped],
         "Would refuse": [*found.refusals, *([PRUNE_HINT] if plan.dropping else [])],
@@ -900,5 +926,7 @@ def summarise(summary: Summary) -> str:
     )
     noted = (*summary.stick_warnings, *summary.warnings)
     warnings = ["Warnings:", *listed(noted)] if noted else []
+    files = "file" if summary.cleared == 1 else "files"
+    cleared = [f"Cleared rekordbox's copy of the library: {summary.cleared} {files}"] if summary.cleared else []
     eject = [f"Eject {summary.label} before unplugging it."] if summary.stick else []
-    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *warnings, *eject])
+    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *cleared, *warnings, *eject])

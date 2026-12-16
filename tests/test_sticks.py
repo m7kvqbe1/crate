@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -63,13 +64,23 @@ REKORDBOX = (
 )
 
 
-@pytest.mark.parametrize(("ours", "reason"), [(False, REKORDBOX), (True, None)], ids=["rekordbox", "crate"])
-def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, ours: bool, reason: str | None) -> None:
+@pytest.mark.parametrize(
+    ("names", "ours", "reason"),
+    [
+        (["export.pdb"], False, REKORDBOX),
+        (["export.pdb"], True, None),
+        (["exportLibrary.db"], False, REKORDBOX),
+        (["export.pdb", "exportLibrary.db"], True, None),
+    ],
+    ids=["rekordbox", "crate", "onelibrary", "crate-converted-by-rekordbox"],
+)
+def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, names: list[str], ours: bool, reason: str | None) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    pdb = path / "PIONEER" / "rekordbox" / "export.pdb"
-    pdb.parent.mkdir(parents=True)
-    pdb.write_bytes(b"rekordbox")
+    folder = path / "PIONEER" / "rekordbox"
+    folder.mkdir(parents=True)
+    for name in names:
+        (folder / name).write_bytes(b"rekordbox")
     if ours:
         place = export.Destination(path, export.workspace(config, path, stick(path)), "TOMDJ")
         manifest.save(place.manifest_path, Manifest(files={export.PDB_PATH: ""}))
@@ -176,7 +187,9 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         export.Planned(track("/music/a.flac"), "/Contents/a.aiff", "transcode", renamed=True),
         export.Planned(track("/music/b.mp3"), "/Contents/b.mp3", "keep"),
     )
-    fake = FakeExport(export.Layout(planned, ("/Contents/old.mp3",), ("/music/c.mp3 is missing",), 5_000_000, 9_000_000, ("not enough room",)))
+    cleared = ("/PIONEER/rekordbox/exportLibrary.db", "/PIONEER/rekordbox/exportSyncCore.db")
+    layout = export.Layout(planned, ("/Contents/old.mp3",), ("/music/c.mp3 is missing",), 5_000_000, 9_000_000, ("not enough room",))
+    fake = FakeExport(replace(layout, cleared=cleared))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     started = found.start(config, path, "mp3", check=True)
@@ -194,6 +207,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "keep": 1,
         "remove": 1,
         "renamed": 1,
+        "cleared": 2,
         "bytes_needed": 5_000_000,
         "free": 9_000_000,
         "warnings": ["/music/c.mp3 is missing"],

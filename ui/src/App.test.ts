@@ -2809,7 +2809,7 @@ group("usb sticks", () => {
       "Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer CDJ and XDJ players can read, with waveforms for every track, and beat grids for the tracks that have been analysed for a mix. Music some players can't play, like FLAC, is converted on the way.",
     );
     expect(within(screen.getByRole("region", { name: "Sticks" })).getByText(/^Works with/)).toHaveTextContent(
-      "Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older.",
+      "Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older. The CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD and OMNIS-DUO need OneLibrary: connect the stick to rekordbox 7.3 or later once after writing.",
     );
   });
 
@@ -2895,7 +2895,7 @@ group("usb sticks", () => {
       check: true,
       target: "/Volumes/TOMDJ",
       format: "aiff",
-      plan: usbPlan(),
+      plan: usbPlan({ cleared: 5 }),
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     await user.keyboard("k");
@@ -2908,6 +2908,7 @@ group("usb sticks", () => {
     expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
     expect(plan).toHaveTextContent(/Convert\s*2,587/);
     expect(plan).toHaveTextContent(/Renamed to fit the stick\s*2/);
+    expect(plan).toHaveTextContent(/Clear rekordbox's copy\s*5 files/);
     expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
     expect(within(menu()).getByRole("status")).toHaveTextContent(
       "Checked TOMDJ: see USB for what a write would do",
@@ -2952,6 +2953,7 @@ group("usb sticks", () => {
     await openUsb();
     const plan = screen.getByLabelText("What a write would do once that's fixed");
     expect(screen.getByText("What a write would do once that's fixed")).toBeVisible();
+    expect(plan).not.toHaveTextContent("rekordbox's copy");
     expect(
       screen.getByText(problem).compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -3274,7 +3276,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before and leaves everything else on the stick alone.",
+      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));

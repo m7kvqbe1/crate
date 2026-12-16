@@ -130,7 +130,12 @@
         View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot
         Record scheme. Press R to look again.
       </p>
-      <p class="hint">Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older.</p>
+      <p class="hint players">
+        Works with <span>CDJ-3000</span>, <span>XDJ-XZ</span>, <span>XDJ-RX3</span> and older. The
+        <span>CDJ-3000X</span>, <span>CDJ-1500X</span>, <span>XDJ-AZ</span>, <span>XDJ-AN</span>,
+        <span>OPUS-QUAD</span> and <span>OMNIS-DUO</span> need OneLibrary: connect the stick to rekordbox 7.3 or
+        later once after writing.
+      </p>
       {#if status?.last}
         <p class="hint">
           Last written to {status.last.name} on {dated(status.last.finished)}: {count.format(
@@ -244,6 +249,10 @@
             <dt>Renamed to fit the stick</dt>
             <dd>{count.format(plan.renamed)}</dd>
           {/if}
+          {#if plan.cleared}
+            <dt>Clear rekordbox's copy</dt>
+            <dd>{count.format(plan.cleared)} {plan.cleared === 1 ? "file" : "files"}</dd>
+          {/if}
         </dl>
         {#each plan.warnings as warning (warning)}
           <p class="warning">! {warning}</p>
@@ -335,6 +344,10 @@
   .intro {
     margin: 8px 0 16px;
     max-width: var(--measure);
+  }
+
+  .players span {
+    white-space: nowrap;
   }
 
   .label {

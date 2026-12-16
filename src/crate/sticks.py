@@ -232,6 +232,7 @@ def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str
         "keep": len(layout.of("keep")),
         "remove": len(layout.removed),
         "renamed": sum(item.renamed for item in layout.planned),
+        "cleared": len(layout.cleared),
         "bytes_needed": layout.needed,
         "free": layout.free,
         "warnings": list(layout.skipped),
