@@ -2,6 +2,7 @@
 name = "crate-desktop"
 version = "0.1.0"
 description = "Crate as a macOS app: a Tauri shell around crate review"
+license = "MIT"
 edition = "2024"
 rust-version = "1.92"
 publish = false
