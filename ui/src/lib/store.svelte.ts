@@ -31,6 +31,10 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
   { id: "usb", label: "USB", hotkey: 1, about: "Write your crates to a USB stick for the XDJ-700" },
 ];
 
+export function shortcut({ label, hotkey }: (typeof TABS)[number]): string {
+  return `Alt+${label.charAt(hotkey).toUpperCase()}`;
+}
+
 const OTHER_TABS: readonly Tab[] = ["mixes", "library", "usb"];
 const VOLUME_SETTLE_MS = 400;
 

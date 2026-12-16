@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TABS, type Tab } from "../lib/store.svelte";
+  import { shortcut, TABS, type Tab } from "../lib/store.svelte";
 
   type Props = {
     tab: Tab | null;
@@ -29,8 +29,8 @@
       class="item"
       class:on={item.id === tab}
       aria-current={item.id === tab ? "page" : undefined}
-      aria-keyshortcuts="Alt+{item.label[item.hotkey]}"
-      title={item.about ? `${item.about} (Alt+${item.label[item.hotkey]})` : undefined}
+      aria-keyshortcuts={shortcut(item)}
+      title={item.about ? `${item.about} (${shortcut(item)})` : undefined}
       onclick={() => onselect(item.id)}
     >
       {item.label.slice(0, item.hotkey)}<u>{item.label[item.hotkey]}</u>{item.label.slice(item.hotkey + 1)}

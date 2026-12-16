@@ -128,6 +128,17 @@ afterEach(() => {
   Reflect.deleteProperty(window, "__TAURI__");
 });
 
+group("menu bar", () => {
+  it("gives every tab's Alt shortcut in capitals", async () => {
+    await renderApp();
+    expect(
+      within(screen.getByRole("navigation", { name: "Sections" }))
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("aria-keyshortcuts")),
+    ).toEqual(["Alt+C", "Alt+T", "Alt+R", "Alt+U", "Alt+M", "Alt+L", "Alt+S"]);
+  });
+});
+
 group("crates", () => {
   it("lists crates by folder with their live size and tempo range", async () => {
     await renderApp();

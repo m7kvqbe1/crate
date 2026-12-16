@@ -20,7 +20,7 @@
   import { prefs } from "./lib/prefs.svelte";
   import { quitMessage, quitReason } from "./lib/quitting";
   import { desktop, guardQuit, player, quitApp } from "./lib/session.svelte";
-  import { store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
+  import { shortcut, store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
@@ -131,9 +131,7 @@
     const functionMap = Object.fromEntries(
       functionKeys.flatMap((key) => (key ? [[`F${key.key}`, () => press(key)]] : [])),
     );
-    const tabMap = Object.fromEntries(
-      TABS.map((tab) => [`Alt+${tab.label[tab.hotkey]?.toUpperCase()}`, () => selectTab(tab.id)]),
-    );
+    const tabMap = Object.fromEntries(TABS.map((tab) => [shortcut(tab), () => selectTab(tab.id)]));
     return {
       ...functionMap,
       ...tabMap,
