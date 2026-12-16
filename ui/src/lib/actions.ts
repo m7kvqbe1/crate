@@ -4,11 +4,12 @@ import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
 import { prefs } from "./prefs.svelte";
 import { quitReason, type Losing } from "./quitting";
-import { player, quitApp, type QuitRequest } from "./session.svelte";
+import { player, quitApp, shown, zoomApp, type QuitRequest } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store, type Next } from "./store.svelte";
 import { usb } from "./usb.svelte";
-import type { MixDocument } from "./types";
+import type { MixDocument, Zoom } from "./types";
+import { percent, stepZoom, type ZoomStep } from "./zoom";
 
 export type Command = Action | "audition" | "reveal" | "auto";
 
@@ -237,4 +238,44 @@ const COMMANDS: Record<Command, () => void> = {
 
 export function run(command: Command): void {
   COMMANDS[command]();
+}
+
+const zooming = { queue: Promise.resolve() };
+
+function inTurn(next: () => Promise<void>): Promise<void> {
+  zooming.queue = zooming.queue.then(next);
+  return zooming.queue;
+}
+
+async function zoomTo(level: Zoom): Promise<Zoom | null> {
+  try {
+    return await zoomApp(level);
+  } catch (error) {
+    store.flash(`Couldn't zoom: ${error instanceof Error ? error.message : String(error)}`, "error");
+    return null;
+  }
+}
+
+async function zoomStep(step: ZoomStep): Promise<void> {
+  const asked = stepZoom(shown.zoom ?? 1, step);
+  const applied = asked === null ? null : await zoomTo(asked);
+  if (applied === null) {
+    return;
+  }
+  if (applied !== asked) {
+    store.flash(`This screen has room for up to ${percent(applied)}`, "error");
+    return;
+  }
+  store.savePrefs({ zoom: applied });
+  store.flash(applied === 1 ? "Zoom 100%" : `Zoom ${percent(applied)} · ⌘0 goes back to 100%`);
+}
+
+export function applyZoom(level: Zoom): Promise<void> {
+  return inTurn(async () => {
+    await zoomTo(level);
+  });
+}
+
+export function zoom(step: ZoomStep): Promise<void> {
+  return inTurn(() => zoomStep(step));
 }

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
-use tauri::{Url, WebviewWindow};
+use tauri::{LogicalRect, LogicalSize, Url, WebviewWindow};
 
 use crate::applog::AppLog;
 use crate::boot::Status;
@@ -12,6 +12,7 @@ use crate::quitting::{Asked, Guard, Reply};
 #[cfg(target_os = "macos")]
 use crate::reveal;
 use crate::shell::Screen;
+use crate::zoom::{self, Geometry};
 use crate::{lock, opener, quitting};
 
 #[derive(Debug, PartialEq)]
@@ -22,22 +23,26 @@ pub enum Step {
 
 pub struct MainWindow {
     window: WebviewWindow,
+    smallest: LogicalSize<f64>,
     boot: Url,
     log: Arc<AppLog>,
     latest: Mutex<Status>,
     on_boot_page: AtomicBool,
     quitting: Guard,
+    zoomed: Mutex<f64>,
 }
 
 impl MainWindow {
-    pub fn new(window: WebviewWindow, boot: Url, log: Arc<AppLog>) -> Self {
+    pub fn new(window: WebviewWindow, smallest: LogicalSize<f64>, boot: Url, log: Arc<AppLog>) -> Self {
         Self {
             window,
+            smallest,
             boot,
             log,
             latest: Mutex::new(Status::starting("Starting the review server")),
             on_boot_page: AtomicBool::new(true),
             quitting: Guard::default(),
+            zoomed: Mutex::new(zoom::LEVELS[0]),
         }
     }
 
@@ -58,6 +63,39 @@ impl MainWindow {
         if let Some(line) = self.quitting.set(reason) {
             self.log.write("shell", &line);
         }
+    }
+
+    pub fn ask_to_zoom(&self, step: zoom::Step) {
+        if let Err(error) = self.window.eval(zoom::ask_page(step)) {
+            self.log.write("shell", &format!("Couldn't ask the review page to zoom: {error}"));
+        }
+    }
+
+    pub fn zoom(&self, asked: f64) -> Result<f64, String> {
+        self.try_to_zoom(asked).map_err(|error| {
+            self.log.write("shell", &format!("Couldn't zoom: {error}"));
+            error.to_string()
+        })
+    }
+
+    fn try_to_zoom(&self, asked: f64) -> Result<f64, Box<dyn Error>> {
+        let scale = self.window.scale_factor()?;
+        let area = self.window.current_monitor()?.map(|monitor| {
+            let (work, scale) = (monitor.work_area(), monitor.scale_factor());
+            LogicalRect { position: work.position.to_logical(scale), size: work.size.to_logical(scale) }
+        });
+        let geometry =
+            Geometry { inner: self.window.inner_size()?.to_logical(scale), outer: self.window.outer_size()?.to_logical(scale), area };
+        let plan = zoom::plan(asked, *lock(&self.zoomed), &geometry)?;
+        if let Some(growth) = plan.growth {
+            self.window.set_size(growth.size)?;
+            self.window.set_position(growth.position)?;
+        }
+        self.window.set_min_size(Some(zoom::min_size(plan.level, self.smallest)))?;
+        self.window.set_zoom(plan.level)?;
+        *lock(&self.zoomed) = plan.level;
+        self.log.write("shell", &zoom::report(asked, &plan));
+        Ok(plan.level)
     }
 
     pub fn ask_before_quitting(&self, asked: Asked) -> Reply {

@@ -1,13 +1,16 @@
 <script lang="ts">
   import { shortcut, TABS, type Tab } from "../lib/store.svelte";
+  import type { Zoom } from "../lib/types";
+  import { percent } from "../lib/zoom";
 
   type Props = {
     tab: Tab | null;
     onselect: (tab: Tab) => void;
     status: { text: string; tone: "ok" | "error" | "dirty" } | null;
+    zoom: Zoom;
   };
 
-  const { tab, onselect, status }: Props = $props();
+  const { tab, onselect, status, zoom }: Props = $props();
   const now = $state({ value: new Date() });
 
   $effect(() => {
@@ -39,6 +42,9 @@
   <span class="gap"></span>
   {#if status}
     <span class="status {status.tone}" role="status">{status.text}</span>
+  {/if}
+  {#if zoom !== 1}
+    <span class="zoom" title="Zoom {percent(zoom)} · ⌘0 goes back to 100%">{percent(zoom)}</span>
   {/if}
   <span class="clock">Crate │ {stamp}</span>
 </nav>
@@ -87,6 +93,12 @@
   .status.error {
     background: var(--black);
     color: var(--yellow);
+  }
+
+  .zoom {
+    padding: 0 1ch;
+    background: var(--black);
+    color: var(--white);
   }
 
   .clock {

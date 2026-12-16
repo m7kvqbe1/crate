@@ -1,9 +1,16 @@
 <script lang="ts">
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
+  import { desktop } from "../lib/session.svelte";
 
   type Props = { onclose: () => void };
 
+  const ZOOM: [string, string][] = desktop()
+    ? [
+        ["⌘=  ⌘−", "Zoom in or out, from 100% to 200%"],
+        ["⌘0", "Back to 100%"],
+      ]
+    : [["⌘+  ⌘−", "Zoom in or out with your browser"]];
   const SECTIONS: [string, [string, string][]][] = [
     [
       "Moving around",
@@ -74,6 +81,7 @@
         ["R", "Look for sticks again"],
       ],
     ],
+    ["Zoom", ZOOM],
   ];
 
   const { onclose }: Props = $props();

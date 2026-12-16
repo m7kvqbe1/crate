@@ -25,4 +25,5 @@ signal-hook = "0.4"
 objc2 = "0.6.5"
 
 [dev-dependencies]
+muda = { version = "0.22.2", default-features = false }
 tempfile = "3"

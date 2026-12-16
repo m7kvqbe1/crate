@@ -1,9 +1,10 @@
 import type { Prefs, Settings } from "./types";
+import { isZoom } from "./zoom";
 
 type Unchecked = Partial<Record<keyof Prefs, unknown>>;
 
 const LEGACY = "crate-sort:prefs";
-const DEFAULTS: Prefs = { auto: true, textMouse: false, volume: 1, muted: false };
+const DEFAULTS: Prefs = { auto: true, textMouse: false, volume: 1, muted: false, zoom: 1 };
 const NAMES = Object.keys(DEFAULTS) as (keyof Prefs)[];
 
 function flag(value: unknown, fallback: boolean): boolean {
@@ -22,6 +23,7 @@ export function validPrefs(source: Unchecked): Prefs {
     textMouse: flag(source.textMouse, DEFAULTS.textMouse),
     volume: level(source.volume),
     muted: flag(source.muted, DEFAULTS.muted),
+    zoom: isZoom(source.zoom) ? source.zoom : DEFAULTS.zoom,
   };
 }
 
