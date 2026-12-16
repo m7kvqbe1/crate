@@ -27,6 +27,7 @@ Target = Literal["aiff", "mp3"]
 FILE_TYPES: dict[Format, int] = {"mp3": 1, "wav": 11, "aiff": 12}
 FORMATS: dict[Kind, Format] = {"mp3": "mp3", "wav": "wav", "aiff": "aiff"}
 EXTENSIONS: dict[Format, str] = {"mp3": ".mp3", "wav": ".wav", "aiff": ".aiff"}
+SUFFIXES: dict[Format, frozenset[str]] = {"mp3": frozenset({".mp3"}), "wav": frozenset({".wav"}), "aiff": frozenset({".aiff", ".aif"})}
 KIND_NAMES: dict[Kind, str] = {"flac": "FLAC", "alac": "ALAC", "aac": "AAC", "other": "unsupported format"}
 MP4_KINDS: dict[str, Kind] = {"alac": "alac", "mp4a": "aac"}
 WAVE_QUIRKS = {1: "", 3: "float WAV", 0xFFFE: "extensible WAV header"}
@@ -77,7 +78,8 @@ class Plan:
 
     @property
     def extension(self) -> str:
-        return self.source.path.suffix.lower() if self.copy else EXTENSIONS[self.format]
+        suffix = self.source.path.suffix.lower()
+        return suffix if self.copy and suffix in SUFFIXES[self.format] else EXTENSIONS[self.format]
 
     @property
     def file_type(self) -> int:

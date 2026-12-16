@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import audio_files
@@ -89,6 +90,24 @@ def test_plans_the_delivered_format(
     plan = media.plan(media.source(files[name]), target)
     assert (plan.format, plan.sample_rate, plan.channels, plan.extension) == (format, rate, channels, extension)
     assert plan.file_type == media.FILE_TYPES[plan.format]
+
+
+@pytest.mark.parametrize(
+    ("name", "copied_as", "extension"),
+    [
+        ("wav16_44.wav", "really-wav.mp3", ".wav"),
+        ("cbr_lavc.mp3", "really-mp3.wav", ".mp3"),
+        ("aiff16_44.aiff", "really-aiff.wav", ".aiff"),
+        ("aiff16_44.aiff", "short.aif", ".aif"),
+        ("aiff16_44.aiff", "SHOUTY.AIF", ".aif"),
+        ("cbr_lavc.mp3", "SHOUTY.MP3", ".mp3"),
+    ],
+)
+def test_names_copies_after_the_format_they_hold(files: dict[str, Path], tmp_path: Path, name: str, copied_as: str, extension: str) -> None:
+    path = tmp_path / copied_as
+    shutil.copyfile(files[name], path)
+    plan = media.plan(media.source(path), "aiff")
+    assert (plan.copy, plan.extension) == (True, extension)
 
 
 @pytest.mark.parametrize(
