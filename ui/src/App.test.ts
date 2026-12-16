@@ -1852,6 +1852,17 @@ group("deck", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["Library", "l"],
+    ["USB", "s"],
+  ])("points at the crates on the %s tab, where nothing can play", async (_tab, key) => {
+    const user = await renderApp();
+    await user.keyboard(`{Alt>}${key}{/Alt}`);
+    expect(
+      await within(deck()).findByText("No track loaded. Open a crate and press Enter on a track."),
+    ).toBeInTheDocument();
+  });
+
   it("turns the volume down and up with - and +, mutes with 0 and remembers it", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();

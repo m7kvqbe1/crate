@@ -69,6 +69,8 @@
           <span class="ar">{mixTrack.artist}</span> — {mixTrack.title}
         {:else if track}
           <span class="ar">{track.artist}</span> — {track.title}
+        {:else if idle}
+          No track loaded. Open a crate and press Enter on a track.
         {:else}
           No track loaded. Press Enter on a track, or Space to play from the top.
         {/if}
