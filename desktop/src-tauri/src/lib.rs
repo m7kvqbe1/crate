@@ -127,9 +127,9 @@ fn swap_quit(app: &AppHandle, submenu: &Submenu<Wry>) -> tauri::Result<bool> {
 }
 
 pub fn run() {
-    let (crate_home, home) = (env::var_os("CRATE_HOME"), env::var_os("HOME"));
-    let moved = applog::move_old_home(crate_home.as_deref(), home.as_deref());
-    let log = Arc::new(AppLog::new(applog::location(crate_home, home), applog::ROTATE_AFTER));
+    let (crate_home, crate_sort_home, home) = (env::var_os("CRATE_HOME"), env::var_os("CRATE_SORT_HOME"), env::var_os("HOME"));
+    let moved = applog::move_old_home(crate_home.as_deref(), crate_sort_home.as_deref(), home.as_deref());
+    let log = Arc::new(AppLog::new(applog::location(crate_home, crate_sort_home, home), applog::ROTATE_AFTER));
     if let Some(folder) = moved {
         log.write("shell", &format!("Moved the library from ~/.crate-sort to {}", folder.display()));
     }

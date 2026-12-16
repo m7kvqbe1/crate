@@ -8,11 +8,26 @@ from crate import settings
 AUDIO_EXTENSIONS = frozenset({".flac", ".mp3", ".aiff", ".aif", ".wav", ".m4a"})
 
 
+def leftover_home() -> str | None:
+    old = os.environ.get("CRATE_SORT_HOME")
+    return old if old and not os.environ.get("CRATE_HOME") else None
+
+
+def old_home_moves(old: Path, new: Path) -> bool:
+    return old.is_dir() and not old.is_symlink() and not (new.exists() or new.is_symlink())
+
+
+def unsetting_is_enough(folder: str) -> bool:
+    old, new = Path.home() / ".crate-sort", Path.home() / ".crate"
+    left_behind = (old.is_dir() or old.is_symlink()) and not old_home_moves(old, new)
+    return not left_behind and os.path.realpath(os.path.expanduser(folder)) == os.path.realpath(old)
+
+
 def move_old_home() -> Path | None:
     if os.environ.get("CRATE_HOME"):
         return None
     old, new = Path.home() / ".crate-sort", Path.home() / ".crate"
-    if new.exists() or new.is_symlink() or not old.is_dir() or old.is_symlink():
+    if not old_home_moves(old, new):
         return None
     old.rename(new)
     return new
