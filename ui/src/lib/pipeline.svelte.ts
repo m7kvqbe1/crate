@@ -1,6 +1,6 @@
 import { api, ApiError } from "./api";
 import { clock } from "./format";
-import { sources } from "./sources.svelte";
+import { problemText, sources } from "./sources.svelte";
 import { store, type Tone } from "./store.svelte";
 import type {
   LibraryStatus,
@@ -58,13 +58,10 @@ function finishedSteps(status: PipelineStatus): number {
 }
 
 function startProblem(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) {
+  if (error instanceof ApiError && error.status === 409 && !error.explained) {
     return "The library is already being updated.";
   }
-  if (error instanceof ApiError && error.status) {
-    return error.message;
-  }
-  return "Crate isn't answering. Is it still running?";
+  return problemText(error);
 }
 
 export class Updater {

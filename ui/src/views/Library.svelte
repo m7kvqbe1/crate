@@ -7,6 +7,7 @@
   import { updater } from "../lib/pipeline.svelte";
   import { sources } from "../lib/sources.svelte";
   import { store } from "../lib/store.svelte";
+  import { usb } from "../lib/usb.svelte";
   import SourcesPanel from "./SourcesPanel.svelte";
   import UpdatePanel from "./UpdatePanel.svelte";
 
@@ -75,7 +76,11 @@
       Turns your music folders into crates and a rekordbox library. Each track is looked up and analysed once,
       so later updates only do what's new.
     </p>
-    <UpdatePanel choosable start="&Update the library" />
+    <UpdatePanel choosable start="&Update the library" ready={!usb.running}>
+      {#if usb.activity}
+        <p class="hint">{usb.activity}. You can update the library once that's done.</p>
+      {/if}
+    </UpdatePanel>
   </Window>
 </div>
 

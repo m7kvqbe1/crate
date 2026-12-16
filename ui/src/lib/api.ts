@@ -22,14 +22,16 @@ import type {
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly explained: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, explained = false) {
     super(message);
     this.status = status;
+    this.explained = explained;
   }
 }
 
-type ErrorBody = { error?: string };
+type ErrorBody = { error?: string | null };
 
 function address(path: string): URL {
   return new URL(path, window.location.href);
@@ -38,9 +40,12 @@ function address(path: string): URL {
 async function parse<T>(response: Response): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    const reason = (body as ErrorBody | null)?.error;
+    const explained = typeof reason === "string";
     throw new ApiError(
       response.status,
-      (body as ErrorBody | null)?.error ?? `${response.status} ${response.statusText}`,
+      explained ? reason : `${response.status} ${response.statusText}`,
+      explained,
     );
   }
   return body as T;

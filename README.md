@@ -33,7 +33,7 @@ State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders 
 
 `crate review` also runs the steps and writes sticks for the desktop app. Each step runs in the background as `python -m crate_sort <step>`, one after another, in pipeline order whatever order they're asked for:
 
-- `POST /api/pipeline` with `{"steps": ["scan", "discogs", "analyse", "cluster", "export"]}` starts a run, or answers 409 while one is running.
+- `POST /api/pipeline` with `{"steps": ["scan", "discogs", "analyse", "cluster", "export"]}` starts a run, or answers 409 while one is running, or with an `error` while a stick is being written or checked.
 - `GET /api/pipeline` shows the run: each step's state, progress and last line of output, plus the last 400 lines of output. A step that fails skips the rest.
 - `POST /api/pipeline/stop` with `{}` ends the running step and skips the rest. Stopping `crate review` with Ctrl+C or `kill` does the same.
 - `GET /api/status` shows what `crate status` shows, whether there are playlists yet, and where `rekordbox.xml` is and when it was last written.
@@ -43,7 +43,7 @@ With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines
 Writing to a stick runs in the review server itself, one stick at a time:
 
 - `GET /api/usb` lists the sticks in `/Volumes`: each one's file system, size and free space, whether it can be written to and why not, its warnings, and roughly how many bytes a write needs in each format given what's already on it. It also gives the whole library's estimates, the last write and the current job.
-- `POST /api/usb` with `{"target": "/Volumes/TOMDJ", "format": "aiff", "check": true}` checks what a write would do, and `"check": false` writes. A write that would take every track off the stick, or more than a tenth of them, is refused, and the check's plan and the refused job say how many in `dropping`; send `"prune": true` to write anyway. It answers 202 with the job, 409 while another is running, 404 for a stick that isn't plugged in and 400 for anything else wrong with the request.
+- `POST /api/usb` with `{"target": "/Volumes/TOMDJ", "format": "aiff", "check": true}` checks what a write would do, and `"check": false` writes. A write that would take every track off the stick, or more than a tenth of them, is refused, and the check's plan and the refused job say how many in `dropping`; send `"prune": true` to write anyway. It answers 202 with the job, 409 while another is running, 409 with an `error` while the library is being updated, 404 for a stick that isn't plugged in and 400 for anything else wrong with the request.
 - `POST /api/usb/stop` with `{}` stops a check straight away and a write after the files in progress. Stopping `crate review` stops a write the same way.
 - `POST /api/usb/eject` with `{"target": "/Volumes/TOMDJ"}` ejects the stick, or answers 409 while it's being written.
 

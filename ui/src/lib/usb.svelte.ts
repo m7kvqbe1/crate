@@ -61,7 +61,7 @@ export function outcome(job: UsbJob, name: string): Note | null {
 }
 
 function startProblem(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) {
+  if (error instanceof ApiError && error.status === 409 && !error.explained) {
     return "A stick is already being written.";
   }
   return problemText(error);
@@ -88,7 +88,15 @@ export class Usb {
     if (job?.state !== "running" || job.check) {
       return null;
     }
-    return this.volumes.find((volume) => volume.path === job.target)?.name ?? "The stick";
+    return this.#name(job.target);
+  }
+
+  get activity(): string | null {
+    const job = this.job;
+    if (job?.state !== "running") {
+      return null;
+    }
+    return `${this.#name(job.target)} is being ${job.check ? "checked" : "written"}`;
   }
 
   get dropping(): number {
@@ -142,6 +150,10 @@ export class Usb {
     if (this.running) {
       this.#poller = setTimeout(() => void this.load(), POLL_MS);
     }
+  }
+
+  #name(path: string | null): string {
+    return this.volumes.find((volume) => volume.path === path)?.name ?? "The stick";
   }
 
   #keepTarget(): void {

@@ -127,7 +127,7 @@ const LIBRARY: (Slot | null)[] = [
   SETUP,
   null,
   null,
-  { label: "Update", action: "update", enabled: (context) => !context.updating },
+  { label: "Update", action: "update", enabled: (context) => !context.updating && !context.writing },
   null,
   null,
   { label: "Stop", action: "stop", enabled: (context) => context.updating },

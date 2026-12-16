@@ -96,7 +96,7 @@ async function mixFromRun(): Promise<void> {
 }
 
 function update(): void {
-  if (updater.running) {
+  if (updater.running || usb.running) {
     return;
   }
   if (store.dirty && updater.rebuildsCrates) {

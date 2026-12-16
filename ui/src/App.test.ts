@@ -1486,6 +1486,19 @@ group("library", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The library is already being updated.");
     await waitFor(() => expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled());
   });
+
+  it("says when crate won't update the library because a stick is being written", async () => {
+    const user = await openLibrary();
+    server.use(
+      http.post("/api/pipeline", () =>
+        HttpResponse.json({ error: "a stick is being written: try again once that's done" }, { status: 409 }),
+      ),
+    );
+    await user.keyboard("u");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A stick is being written: try again once that's done",
+    );
+  });
 });
 
 group("first run", () => {
@@ -2482,5 +2495,38 @@ group("usb sticks", () => {
     expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
+  });
+
+  it("says when crate won't use a stick because the library is being updated", async () => {
+    server.use(
+      http.post("/api/usb", () =>
+        HttpResponse.json(
+          { error: "your library is being updated: try again once that's done" },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = await openUsb();
+    await user.click(screen.getByRole("button", { name: "Check first" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your library is being updated: try again once that's done",
+    );
+  });
+
+  it("holds off updating the library while a stick is being written", async () => {
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
+    const user = await openUsb();
+    await screen.findByText("Copying and converting music · 12 of 4,264");
+    await user.keyboard("{Alt>}l{/Alt}");
+    expect(
+      await screen.findByText("TOMDJ is being written. You can update the library once that's done."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update the library" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "5Update" })).toBeDisabled();
+    await user.keyboard("u{F5}");
+    expect(started).toEqual([]);
   });
 });

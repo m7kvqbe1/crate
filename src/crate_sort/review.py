@@ -63,6 +63,8 @@ UNBUILT = (
     "</body></html>"
 ).encode()
 STOPPED = "the review server stopped"
+UPDATING = "your library is being updated: try again once that's done"
+STARTING = threading.Lock()
 TYPE_CHECKS: dict[object, Callable[[object], bool]] = {
     bool: lambda value: isinstance(value, bool),
     int: lambda value: isinstance(value, int) and not isinstance(value, bool),
@@ -79,6 +81,10 @@ OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
 JobState = Literal["idle", "running", "done", "failed"]
 Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
+
+
+def stick_busy(job: sticks.Job) -> str:
+    return f"a stick is being {'checked' if job.check else 'written'}: try again once that's done"
 
 
 def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
@@ -491,7 +497,12 @@ class Handler(BaseHTTPRequestHandler):
         if target is None:
             self.send_json({"error": sticks.NOT_PLUGGED_IN}, HTTPStatus.NOT_FOUND)
             return
-        started = self.usb.start(self.config, target, asked.format, asked.check, asked.prune)
+        with STARTING:
+            updating = self.pipeline.status().state == "running"
+            started = None if updating else self.usb.start(self.config, target, asked.format, asked.check, asked.prune)
+        if updating:
+            self.send_json({"error": UPDATING}, HTTPStatus.CONFLICT)
+            return
         self.send_json(encode(started or self.usb.current()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
     def eject_stick(self, payload: Json) -> None:
@@ -565,10 +576,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"revealed": path})
 
     def start_pipeline(self, payload: Json) -> None:
+        steps = payload.get("steps") if isinstance(payload, dict) else None
         try:
-            started = self.pipeline.start(payload.get("steps") if isinstance(payload, dict) else None)
+            with STARTING:
+                stick = self.usb.current()
+                started = None if stick.state == "running" else self.pipeline.start(steps)
         except InvalidSteps as error:
             self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            return
+        if stick.state == "running":
+            self.send_json({"error": stick_busy(stick)}, HTTPStatus.CONFLICT)
             return
         self.send_json(encode(started or self.pipeline.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 

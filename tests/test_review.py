@@ -1182,6 +1182,40 @@ def test_writes_one_stick_at_a_time_from_the_page(tmp_path: Path) -> None:
     assert fake_sticks.settle(usb).state == "done"
 
 
+@pytest.mark.parametrize(("check", "doing"), [(False, "written"), (True, "checked")])
+def test_holds_off_updating_the_library_while_a_stick_is_in_use(tmp_path: Path, check: bool, doing: str) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    pipeline = Pipeline(fake_steps.unexpected)
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), pipeline, usb=usb) as port:
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "check": check})[0] == 202
+        assert fake.reached.wait(5)
+        refused = post(port, {"steps": ["scan"]}, "/api/pipeline")
+        fake.carry_on.set()
+    assert refused == (409, {"error": f"a stick is being {doing}: try again once that's done"})
+    assert pipeline.status() == Status()
+    assert fake_sticks.settle(usb).state == "done"
+
+
+@pytest.mark.parametrize("check", [False, True])
+def test_holds_off_using_a_stick_while_the_library_is_being_updated(tmp_path: Path, check: bool) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    try:
+        with serving(config, review.Jobs(unused), pipeline, usb=usb) as port:
+            assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
+            refused = post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "check": check})
+    finally:
+        pipeline.stop()
+    assert refused == (409, {"error": "your library is being updated: try again once that's done"})
+    assert (fake.ran, usb.current().state) == ([], "idle")
+
+
 @pytest.mark.parametrize(
     ("payload", "status", "error"),
     [

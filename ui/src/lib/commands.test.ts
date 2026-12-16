@@ -67,6 +67,10 @@ it.each([
     ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "9Save-", "10Quit"],
   ],
   [
+    context({ tab: "library", writing: true }),
+    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop-", "9Save-", "10Quit"],
+  ],
+  [
     context({ tab: "usb" }),
     ["1Help", "2Setup", "", "", "5Write", "6Check", "7Eject", "8Stop-", "9Save-", "10Quit"],
   ],
