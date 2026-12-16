@@ -1194,9 +1194,9 @@ def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
     fake.carry_on.set()
     usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
     with serving(config, review.Jobs(unused), usb=usb) as port:
-        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "prune": True})[0] == 202
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "prune": 480})[0] == 202
         assert fake_sticks.settle(usb).state == "done"
-    assert fake.ran == [(path, export.Options(format="aiff", prune=True))]
+    assert fake.ran == [(path, export.Options(format="aiff", prune_up_to=480))]
 
 
 def test_writes_only_the_stick_the_page_picked(tmp_path: Path) -> None:

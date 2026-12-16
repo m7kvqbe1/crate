@@ -106,11 +106,11 @@
     if (store.unsaved) {
       await store.saveChanges();
       if (!store.unsaved) {
-        void usb.start(false, false, target, stick);
+        void usb.start(false, 0, target, stick);
       }
       return;
     }
-    void usb.start(false, dropping > 0, target, stick);
+    void usb.start(false, dropping, target, stick);
   }
 
   function close(): void {

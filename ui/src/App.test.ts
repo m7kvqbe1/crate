@@ -2194,7 +2194,7 @@ group("quitting", () => {
 });
 
 group("usb sticks", () => {
-  type Started = { target: string; format: UsbFormat; check: boolean; prune: boolean; stick: string };
+  type Started = { target: string; format: UsbFormat; check: boolean; prune: number; stick: string };
 
   const WRITING = usbJob({
     state: "running",
@@ -2330,7 +2330,7 @@ group("usb sticks", () => {
     await user.keyboard("k");
     await waitFor(() =>
       expect(started).toEqual([
-        { target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: false, stick: "6E5F-1A2B" },
+        { target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: 0, stick: "6E5F-1A2B" },
       ]),
     );
     const plan = await screen.findByLabelText("What a write does");
@@ -2479,7 +2479,7 @@ group("usb sticks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
       expect(started).toEqual([
-        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true, stick: "6E5F-1A2B" },
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 480, stick: "6E5F-1A2B" },
       ]),
     );
   });
@@ -2504,7 +2504,7 @@ group("usb sticks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
       expect(started).toEqual([
-        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true, stick: "6E5F-1A2B" },
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 480, stick: "6E5F-1A2B" },
       ]),
     );
   });
@@ -2529,7 +2529,7 @@ group("usb sticks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
     await waitFor(() =>
       expect(started).toEqual([
-        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false, stick: "6E5F-1A2B" },
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 0, stick: "6E5F-1A2B" },
       ]),
     );
   });
@@ -2619,7 +2619,7 @@ group("usb sticks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
     await waitFor(() =>
       expect(started).toEqual([
-        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false, stick: "6E5F-1A2B" },
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 0, stick: "6E5F-1A2B" },
       ]),
     );
     expect(await screen.findByText("Copying and converting music · 12 of 4,264")).toBeInTheDocument();

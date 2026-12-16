@@ -84,6 +84,7 @@ class Options:
     workers: int = DEFAULT_WORKERS
     stage: bool = False
     prune: bool = False
+    prune_up_to: int = 0
     stick: str | None = None
 
 
@@ -462,7 +463,7 @@ def pruning(destination: Destination, found: Manifest, planned: Sequence[Planned
     stuck = [delivery.source for delivery in found.deliveries if sync.location(destination.root, delivery.audio.path).is_file()]
     wanted = {item.track.source for item in planned}
     gone = sum(source not in wanted for source in stuck)
-    if options.prune or not too_many(gone, len(stuck)):
+    if options.prune or gone <= options.prune_up_to or not too_many(gone, len(stuck)):
         return 0, []
     check = "check the music is reachable and the playlists are the ones you meant"
     return gone, [f"this would remove {gone} of the {len(stuck)} tracks on {destination.label}, with any cues set on the deck: {check}"]

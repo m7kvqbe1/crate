@@ -373,8 +373,8 @@ def test_says_how_many_tracks_a_refused_write_would_take_off(tmp_path: Path) -> 
     assert (job.state, job.error, job.dropping) == ("failed", GUARD, 480)
 
 
-@pytest.mark.parametrize("prune", [False, True])
-def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: bool) -> None:
+@pytest.mark.parametrize("prune", [0, 480])
+def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: int) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
     fake = FakeExport()
@@ -382,7 +382,7 @@ def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: bool) -> Non
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False, prune=prune)
     settle(found)
-    assert fake.ran == [(path, export.Options(format="aiff", prune=prune))]
+    assert fake.ran == [(path, export.Options(format="aiff", prune_up_to=prune))]
 
 
 @pytest.mark.parametrize("check", [False, True], ids=["write", "check"])
@@ -419,6 +419,9 @@ def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
     assert looked == [path, path]
 
 
+PRUNE = "prune must be how many tracks the write may take off"
+
+
 @pytest.mark.parametrize(
     ("payload", "parsed"),
     [
@@ -429,9 +432,11 @@ def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
         ({"target": "/Volumes/TOMDJ", "format": "flac"}, "format must be one of aiff, mp3"),
         ({"target": "/Volumes/TOMDJ", "format": ["aiff"]}, "format must be one of aiff, mp3"),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "check": "yes"}, "check must be true or false"),
-        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": True}, sticks.Request("/Volumes/TOMDJ", "aiff", False, True)),
-        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": 1}, "prune must be true or false"),
-        ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": "6E5F"}, sticks.Request("/Volumes/TOMDJ", "aiff", False, False, "6E5F")),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": 480}, sticks.Request("/Volumes/TOMDJ", "aiff", False, 480)),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": True}, PRUNE),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": -1}, PRUNE),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": "480"}, PRUNE),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": "6E5F"}, sticks.Request("/Volumes/TOMDJ", "aiff", False, 0, "6E5F")),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": ""}, "stick must be the id of a stick from the list"),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": 7}, "stick must be the id of a stick from the list"),
     ],

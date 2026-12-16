@@ -92,7 +92,7 @@ class Request:
     target: str
     format: media.Target
     check: bool
-    prune: bool = False
+    prune: int = 0
     stick: str | None = None
 
 
@@ -269,7 +269,7 @@ def stopped(job: Job) -> Job:
 def request_from(payload: Json) -> Request | str:
     if not isinstance(payload, dict):
         return "send the stick, the format and whether to check first"
-    target, chosen, check, prune = payload.get("target"), payload.get("format"), payload.get("check", False), payload.get("prune", False)
+    target, chosen, check, prune = payload.get("target"), payload.get("format"), payload.get("check", False), payload.get("prune", 0)
     picked = payload.get("stick")
     found = FORMATS.get(chosen) if isinstance(chosen, str) else None
     if not isinstance(target, str) or not target:
@@ -278,8 +278,8 @@ def request_from(payload: Json) -> Request | str:
         return f"format must be one of {', '.join(FORMATS)}"
     if not isinstance(check, bool):
         return "check must be true or false"
-    if not isinstance(prune, bool):
-        return "prune must be true or false"
+    if isinstance(prune, bool) or not isinstance(prune, int) or prune < 0:
+        return "prune must be how many tracks the write may take off"
     if picked is not None and (not isinstance(picked, str) or not picked):
         return "stick must be the id of a stick from the list"
     return Request(target, found, check, prune, picked)
@@ -334,7 +334,7 @@ class Sticks:
         return {"volumes": listed, "playlists": crates, "estimates": guessed, "last": last_write(config), "job": encode(job)}
 
     def start(
-        self, config: Config, target: Path, chosen: media.Target, check: bool, prune: bool = False, stick: str | None = None
+        self, config: Config, target: Path, chosen: media.Target, check: bool, prune: int = 0, stick: str | None = None
     ) -> Job | None:
         with self.lock:
             if self.job.state == "running":
@@ -342,7 +342,7 @@ class Sticks:
             self.stopping.clear()
             self.job = Job("running", check, str(target), chosen, stick, started=now())
             started = self.job
-            options = export.Options(format=chosen, prune=prune, stick=stick)
+            options = export.Options(format=chosen, prune_up_to=prune, stick=stick)
             self.worker = threading.Thread(target=self.work, args=(config, target, options, check), name="usb-job", daemon=True)
         self.worker.start()
         return started

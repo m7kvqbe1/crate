@@ -252,12 +252,7 @@ export class Usb {
     }
   }
 
-  async start(
-    check: boolean,
-    prune = false,
-    target = this.target,
-    stick = this.#idOf(target),
-  ): Promise<boolean> {
+  async start(check: boolean, prune = 0, target = this.target, stick = this.#idOf(target)): Promise<boolean> {
     if (!target || !this.#readyFor(target)) {
       return false;
     }

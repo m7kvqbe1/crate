@@ -374,7 +374,8 @@ def test_keeps_the_copy_on_the_stick_when_a_changed_source_cannot_be_read(config
     assert files(root) == before
 
 
-def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config, tmp_path: Path) -> None:
+@pytest.mark.parametrize("allowed", [{"prune": True}, {"prune_up_to": 7}], ids=["prune", "up-to-the-count"])
+def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config, tmp_path: Path, allowed: dict[str, object]) -> None:
     root = tmp_path / "stick"
     stage(config, root)
     before = files(root)
@@ -389,9 +390,12 @@ def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config,
         stage(config, root)
     assert raised.value.dropping == 7
     assert not [problem for problem in raised.value.problems if "--prune" in problem]
+    with pytest.raises(ExportError, match=refusal) as fewer:
+        stage(config, root, prune_up_to=6)
+    assert fewer.value.dropping == 7
     assert files(root) == before
 
-    summary = stage(config, root, prune=True)
+    summary = stage(config, root, **allowed)
     assert (summary.tracks, summary.removed) == (0, 7)
     assert not [path for path in files(root) if path.startswith(("/Contents/", "/PIONEER/USBANLZ/"))]
     assert verify.tracks(database(root)) == []
