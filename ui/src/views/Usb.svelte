@@ -286,6 +286,7 @@
   .formats {
     display: grid;
     grid-template-columns: 14ch minmax(0, 1fr) auto;
+    column-gap: 1ch;
     padding: 0 0 8px 2ch;
   }
 
