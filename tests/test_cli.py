@@ -12,7 +12,7 @@ import fakes
 import pytest
 import seeded
 
-from crate_sort import cli, pipeline, settings
+from crate_sort import cli, pipeline, settings, sticks
 from crate_sort.config import Config
 from crate_sort.device import export
 from crate_sort.mix import outputs
@@ -317,6 +317,21 @@ def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pyt
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", str(tmp_path / "stick")])
     assert str(raised.value).splitlines() == ["Couldn't export:", f"  {guard}", f"  {export.PRUNE_HINT}"]
+
+
+@pytest.mark.parametrize(("argv", "stick"), [([], True), (["--stage"], False)], ids=["stick", "staged"])
+def test_remembers_a_stick_it_wrote_for_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str], stick: bool) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    target = tmp_path / "TOMDJ"
+
+    def write(config: Config, root: Path, options: export.Options, *_: object) -> export.Summary:
+        return export.Summary(root, root.name, not options.stage, 60, 6, 0, 54, 0, 6, ())
+
+    monkeypatch.setattr(export, "export", write)
+    cli.main(["usb", *argv, str(target), "--format", "mp3"])
+    last = sticks.last_write(Config(home=tmp_path / "home", roots=()))
+    expected = {"target": str(target), "name": "TOMDJ", "tracks": 60, "format": "mp3"}
+    assert (last and {key: last[key] for key in expected}) == (expected if stick else None)
 
 
 def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:

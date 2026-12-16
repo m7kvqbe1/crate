@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate_sort import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, suggest
+from crate_sort import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, sticks, suggest
 from crate_sort.config import Config
 from crate_sort.device import export
 from crate_sort.mix import generate, outputs, plan
@@ -264,7 +264,10 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
             print(export.describe(export.preview(config, target, options, usb_progress)))
             return
         with interruptible() as stop:
-            print(export.summarise(export.export(config, target, options, usb_progress, stop)))
+            summary = export.export(config, target, options, usb_progress, stop)
+        if summary.stick:
+            sticks.remember(config, summary, options.format)
+        print(export.summarise(summary))
     except export.ExportError as error:
         reasons = [*error.problems, *([export.PRUNE_HINT] if error.dropping else [])]
         sys.exit("\n".join(["Couldn't export:", *(f"  {reason}" for reason in reasons)]))
