@@ -491,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
         if target is None:
             self.send_json({"error": sticks.NOT_PLUGGED_IN}, HTTPStatus.NOT_FOUND)
             return
-        started = self.usb.start(self.config, target, asked.format, asked.check)
+        started = self.usb.start(self.config, target, asked.format, asked.check, asked.prune)
         self.send_json(encode(started or self.usb.current()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
     def eject_stick(self, payload: Json) -> None:

@@ -80,6 +80,25 @@
     store.setTab(tab);
   }
 
+  const count = new Intl.NumberFormat("en-GB");
+
+  function writeMessage(name: string): string {
+    if (store.unsaved) {
+      return `You have unsaved changes. Save them first so ${name} gets them?`;
+    }
+    if (usb.dropping) {
+      return `This write takes ${count.format(usb.dropping)} tracks off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. Write anyway?`;
+    }
+    return `Write your crates, tempo playlists, roles and runs to ${name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`;
+  }
+
+  function writeLabel(): string {
+    if (store.unsaved) {
+      return " Save and write ";
+    }
+    return usb.dropping ? " Remove and write " : " Write ";
+  }
+
   function close(): void {
     store.dialog = null;
   }
@@ -288,18 +307,18 @@
 {:else if dialog?.kind === "write-usb" && usb.volume}
   <ConfirmDialog
     title="Write to {usb.volume.name}"
-    message={store.unsaved
-      ? `You have unsaved changes. Save them first so ${usb.volume.name} gets them?`
-      : `Write your crates, tempo playlists, roles and runs to ${usb.volume.name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`}
-    confirm={store.unsaved ? " Save and write " : " Write "}
+    message={writeMessage(usb.volume.name)}
+    confirm={writeLabel()}
     onconfirm={async () => {
       close();
       if (store.unsaved) {
         await store.saveChanges();
+        if (!store.unsaved) {
+          void usb.start(false);
+        }
+        return;
       }
-      if (!store.unsaved) {
-        void usb.start(false);
-      }
+      void usb.start(false, usb.dropping > 0);
     }}
     onclose={close}
   />

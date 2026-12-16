@@ -381,9 +381,14 @@ def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config,
     playlists(config, music(config), without=frozenset(SOURCES))
     refusal = f"this would remove 7 of the 7 tracks on {root}, with any cues set on the deck"
 
-    assert refusal in export.describe(export.preview(config, root, Options(stage=True))).split("Would refuse:\n")[1]
-    with pytest.raises(ExportError, match=refusal):
+    found = export.preview(config, root, Options(stage=True))
+    assert found.layout.dropping == 7
+    assert refusal in export.describe(found).split("Would refuse:\n")[1]
+    assert export.describe(found).splitlines()[-1] == f"  {export.PRUNE_HINT}"
+    with pytest.raises(ExportError, match=refusal) as raised:
         stage(config, root)
+    assert raised.value.dropping == 7
+    assert not [problem for problem in raised.value.problems if "--prune" in problem]
     assert files(root) == before
 
     summary = stage(config, root, prune=True)

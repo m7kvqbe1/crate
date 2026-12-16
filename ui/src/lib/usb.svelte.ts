@@ -91,6 +91,14 @@ export class Usb {
     return this.volumes.find((volume) => volume.path === job.target)?.name ?? "The stick";
   }
 
+  get dropping(): number {
+    const job = this.job;
+    if (!job || job.target !== this.target || job.format !== this.format) {
+      return 0;
+    }
+    return job.plan?.dropping ?? job.dropping;
+  }
+
   get volumes(): Volume[] {
     return this.status?.volumes ?? [];
   }
@@ -157,14 +165,14 @@ export class Usb {
     }
   }
 
-  async start(check: boolean): Promise<boolean> {
+  async start(check: boolean, prune = false): Promise<boolean> {
     const target = this.target;
     if (!target || !this.ready) {
       return false;
     }
     this.problem = null;
     try {
-      const job = await api.startUsb(target, this.format, check);
+      const job = await api.startUsb(target, this.format, check, prune);
       this.status = this.status ? { ...this.status, job } : this.status;
       void this.load();
       return true;

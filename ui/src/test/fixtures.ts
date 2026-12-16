@@ -318,6 +318,7 @@ export function usbJob(overrides: Partial<UsbJob> = {}): UsbJob {
     started: null,
     finished: null,
     error: null,
+    dropping: 0,
     plan: null,
     log: [],
     ...overrides,
@@ -338,6 +339,7 @@ export function usbPlan(overrides: Partial<UsbPlan> = {}): UsbPlan {
     free: 41_200_000_000,
     warnings: [],
     problems: [],
+    dropping: 0,
     ...overrides,
   };
 }

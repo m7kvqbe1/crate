@@ -235,6 +235,7 @@ export type UsbPlan = {
   free: number;
   warnings: string[];
   problems: string[];
+  dropping: number;
 };
 
 export type UsbJob = {
@@ -249,6 +250,7 @@ export type UsbJob = {
   started: string | null;
   finished: string | null;
   error: string | null;
+  dropping: number;
   plan: UsbPlan | null;
   log: string[];
 };

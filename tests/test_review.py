@@ -27,6 +27,7 @@ from scipy.io import wavfile
 from crate_sort import cli, db, discogs, models, review, runs, settings, setup, sticks
 from crate_sort.cluster import Playlist, Track
 from crate_sort.config import Config
+from crate_sort.device import export
 from crate_sort.mix.model import Json, MixOptions, encode
 from crate_sort.pipeline import GRACE_SECONDS, Pipeline, Status
 
@@ -1151,6 +1152,18 @@ def test_checks_a_stick_from_the_page(tmp_path: Path) -> None:
         assert fake_sticks.settle(usb).state == "done"
         job = get_json(port, "/api/usb")["job"]
     assert (job["state"], job["plan"]["format"]) == ("done", "mp3")
+
+
+def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    fake.carry_on.set()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "prune": True})[0] == 202
+        assert fake_sticks.settle(usb).state == "done"
+    assert fake.ran == [(path, export.Options(format="aiff", prune=True))]
 
 
 def test_writes_one_stick_at_a_time_from_the_page(tmp_path: Path) -> None:

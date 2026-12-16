@@ -2143,7 +2143,7 @@ group("quitting", () => {
 });
 
 group("usb sticks", () => {
-  type Started = { target: string; format: UsbFormat; check: boolean };
+  type Started = { target: string; format: UsbFormat; check: boolean; prune: boolean };
 
   const WRITING = usbJob({
     state: "running",
@@ -2267,7 +2267,9 @@ group("usb sticks", () => {
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     await user.keyboard("c");
-    await waitFor(() => expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: true }]));
+    await waitFor(() =>
+      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: false }]),
+    );
     const plan = await screen.findByLabelText("What a write does");
     expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
     expect(plan).toHaveTextContent(/Convert\s*2,587/);
@@ -2294,6 +2296,56 @@ group("usb sticks", () => {
     expect(screen.getByText(/^Needs about 14 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
   });
 
+  const GUARD =
+    "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
+
+  it("asks before a write takes a lot of tracks off the stick", async () => {
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan({ dropping: 480, problems: [GUARD] }),
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    expect(screen.getByText(GUARD)).toBeInTheDocument();
+    expect(screen.getByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    expect(dialog).toHaveTextContent(
+      "This write takes 480 tracks off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. Write anyway?",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true }]),
+    );
+  });
+
+  it("offers to take the tracks off after a write was refused for them", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      error: GUARD,
+      dropping: 480,
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    expect(screen.getByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Smaller" }));
+    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Lossless" }));
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true }]),
+    );
+  });
+
   it("writes to the stick once you say so", async () => {
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
@@ -2306,7 +2358,7 @@ group("usb sticks", () => {
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
     await waitFor(() =>
-      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false }]),
+      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false }]),
     );
     expect(await screen.findByText("Copying and converting music · 12 of 4,264")).toBeInTheDocument();
     expect(screen.getByText("Shades of Jae.aiff")).toBeInTheDocument();

@@ -64,6 +64,7 @@ class Job:
     started: str | None = None
     finished: str | None = None
     error: str | None = None
+    dropping: int = 0
     plan: dict[str, Json] | None = None
     log: tuple[str, ...] = ()
 
@@ -81,6 +82,7 @@ class Request:
     target: str
     format: media.Target
     check: bool
+    prune: bool = False
 
 
 def mounted(folder: Path = VOLUMES, is_mount: Callable[[Path], bool] = os.path.ismount) -> list[Path]:
@@ -193,6 +195,7 @@ def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str
         "free": layout.free,
         "warnings": list(layout.skipped),
         "problems": list(found.refusals),
+        "dropping": layout.dropping,
     }
 
 
@@ -200,8 +203,8 @@ def noted(log: tuple[str, ...], *lines: str) -> tuple[str, ...]:
     return (*log, *lines)[-LOG_LINES:]
 
 
-def failed(problems: Sequence[str]) -> Change:
-    return lambda job: replace(job, state="failed", error="; ".join(problems), log=noted(job.log, *problems))
+def failed(problems: Sequence[str], dropping: int = 0) -> Change:
+    return lambda job: replace(job, state="failed", error="; ".join(problems), dropping=dropping, log=noted(job.log, *problems))
 
 
 def stopped(job: Job) -> Job:
@@ -211,7 +214,7 @@ def stopped(job: Job) -> Job:
 def request_from(payload: Json) -> Request | str:
     if not isinstance(payload, dict):
         return "send the stick, the format and whether to check first"
-    target, chosen, check = payload.get("target"), payload.get("format"), payload.get("check", False)
+    target, chosen, check, prune = payload.get("target"), payload.get("format"), payload.get("check", False), payload.get("prune", False)
     found = FORMATS.get(chosen) if isinstance(chosen, str) else None
     if not isinstance(target, str) or not target:
         return "target must be the folder of a stick that's plugged in"
@@ -219,7 +222,9 @@ def request_from(payload: Json) -> Request | str:
         return f"format must be one of {', '.join(FORMATS)}"
     if not isinstance(check, bool):
         return "check must be true or false"
-    return Request(target, found, check)
+    if not isinstance(prune, bool):
+        return "prune must be true or false"
+    return Request(target, found, check, prune)
 
 
 def eject(run: setup.Run, path: Path) -> None:
@@ -269,14 +274,15 @@ class Sticks:
         listed, guessed = self.surveyed if job.state == "running" and self.surveyed else self.survey(config)
         return {"volumes": listed, "estimates": guessed, "last": last_write(config), "job": encode(job)}
 
-    def start(self, config: Config, target: Path, chosen: media.Target, check: bool) -> Job | None:
+    def start(self, config: Config, target: Path, chosen: media.Target, check: bool, prune: bool = False) -> Job | None:
         with self.lock:
             if self.job.state == "running":
                 return None
             self.stopping.clear()
             self.job = Job("running", check, str(target), chosen, started=now())
             started = self.job
-            self.worker = threading.Thread(target=self.work, args=(config, target, export.Options(format=chosen), check), name="usb-job", daemon=True)
+            options = export.Options(format=chosen, prune=prune)
+            self.worker = threading.Thread(target=self.work, args=(config, target, options, check), name="usb-job", daemon=True)
         self.worker.start()
         return started
 
@@ -314,7 +320,7 @@ class Sticks:
         try:
             return self.checked(config, target, options) if check else self.written(config, target, options)
         except export.ExportError as error:
-            return failed(error.problems)
+            return failed(error.problems, error.dropping)
         except export.Stopped:
             return stopped
         except Exception as error:

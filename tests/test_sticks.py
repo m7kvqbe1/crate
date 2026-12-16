@@ -130,6 +130,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "free": 9_000_000,
         "warnings": ["/music/c.mp3 is missing"],
         "problems": ["not enough room"],
+        "dropping": 0,
     }
     assert job.log == ("Reading your tracks", "Checked TOMDJ: 2 tracks, 5.0 MB to write")
     assert job.finished is not None
@@ -202,6 +203,43 @@ def test_says_why_a_write_failed(tmp_path: Path, failure: Exception, error: str)
     assert (job.state, job.error) == ("failed", error)
 
 
+GUARD = "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck"
+
+
+def test_says_how_many_tracks_a_check_found_only_pruning_would_take_off(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    fake = FakeExport(export.Layout((), (), (), 0, 0, (GUARD,), dropping=480))
+    fake.carry_on.set()
+    found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=True)
+    job = settle(found)
+    assert job.plan is not None and (job.plan["dropping"], job.plan["problems"]) == (480, [GUARD])
+
+
+def test_says_how_many_tracks_a_refused_write_would_take_off(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    fake = FakeExport(failure=export.ExportError([GUARD], dropping=480))
+    fake.carry_on.set()
+    found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False)
+    job = settle(found)
+    assert (job.state, job.error, job.dropping) == ("failed", GUARD, 480)
+
+
+@pytest.mark.parametrize("prune", [False, True])
+def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: bool) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    fake = FakeExport()
+    fake.carry_on.set()
+    found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False, prune=prune)
+    settle(found)
+    assert fake.ran == [(path, export.Options(format="aiff", prune=prune))]
+
+
 def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
@@ -234,6 +272,8 @@ def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
         ({"target": "/Volumes/TOMDJ", "format": "flac"}, "format must be one of aiff, mp3"),
         ({"target": "/Volumes/TOMDJ", "format": ["aiff"]}, "format must be one of aiff, mp3"),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "check": "yes"}, "check must be true or false"),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": True}, sticks.Request("/Volumes/TOMDJ", "aiff", False, True)),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": 1}, "prune must be true or false"),
     ],
 )
 def test_reads_what_to_write_from_the_page(payload: Json, parsed: sticks.Request | str) -> None:

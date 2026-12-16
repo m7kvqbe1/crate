@@ -306,6 +306,19 @@ def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert str(raised.value).splitlines() == ["Couldn't export:", f"  {export.RUNNING}", nowhere]
 
 
+def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    guard = "this would remove 7 of the 7 tracks on TOMDJ, with any cues set on the deck: check the music is reachable"
+
+    def refuse(*_: object) -> export.Summary:
+        raise export.ExportError([guard], dropping=7)
+
+    monkeypatch.setattr(export, "export", refuse)
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["usb", str(tmp_path / "stick")])
+    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {guard}", f"  {export.PRUNE_HINT}"]
+
+
 def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
     before = signal.getsignal(signal.SIGINT)
     with cli.interruptible() as stop:

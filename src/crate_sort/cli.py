@@ -266,7 +266,8 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
         with interruptible() as stop:
             print(export.summarise(export.export(config, target, options, usb_progress, stop)))
     except export.ExportError as error:
-        sys.exit("\n".join(["Couldn't export:", *(f"  {problem}" for problem in error.problems)]))
+        reasons = [*error.problems, *([export.PRUNE_HINT] if error.dropping else [])]
+        sys.exit("\n".join(["Couldn't export:", *(f"  {reason}" for reason in reasons)]))
     except export.Stopped as error:
         sys.exit(f"Export {error}. Run the same command again to carry on.")
     except OSError as error:

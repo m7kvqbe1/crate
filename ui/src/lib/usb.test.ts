@@ -27,6 +27,7 @@ function job(overrides: Partial<UsbJob> = {}): UsbJob {
     started: "2026-12-15T21:00:00",
     finished: null,
     error: null,
+    dropping: 0,
     plan: null,
     log: [],
     ...overrides,

@@ -68,6 +68,12 @@
   );
 </script>
 
+{#snippet overrule()}
+  {#if usb.dropping && volume}
+    <p class="hint">Press F5 to write anyway and take them off {volume.name}.</p>
+  {/if}
+{/snippet}
+
 <div class="usb">
   <Window title="Sticks" foot={usb.volumes.length ? `${usb.volumes.length} plugged in` : ""}>
     <div class="scroll column">
@@ -172,6 +178,7 @@
     {/if}
     {#if job?.error && job.state === "failed"}
       <p class="problem">{job.error}</p>
+      {@render overrule()}
     {/if}
     {#if plan}
       <dl class="plan" aria-label="What a write does">
@@ -193,6 +200,7 @@
       {#each plan.problems as problem (problem)}
         <p class="problem">{problem}</p>
       {/each}
+      {@render overrule()}
       {#each plan.warnings as warning (warning)}
         <p class="warning">! {warning}</p>
       {/each}

@@ -37,6 +37,7 @@ PDB_BYTES = 256 * 1024
 PDB_BYTES_PER_TRACK = 1024
 DROP_SHARE = 0.1
 DROP_FLOOR = 5
+PRUNE_HINT = "pass --prune to remove them anyway"
 ARTWORK_BYTES = 64 * 1024
 DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
@@ -50,9 +51,10 @@ Action = Literal["copy", "transcode", "keep"]
 
 
 class ExportError(Exception):
-    def __init__(self, problems: Sequence[str]) -> None:
+    def __init__(self, problems: Sequence[str], dropping: int = 0) -> None:
         super().__init__("\n".join(problems))
         self.problems = tuple(problems)
+        self.dropping = dropping
 
 
 class Stopped(Exception):
@@ -138,6 +140,7 @@ class Layout:
     needed: int
     free: int
     refusals: tuple[str, ...]
+    dropping: int = 0
 
     def of(self, action: Action) -> list[Planned]:
         return [item for item in self.planned if item.action == action]
@@ -448,14 +451,14 @@ def too_many(gone: int, total: int) -> bool:
     return gone > 0 and (gone == total or gone > max(DROP_FLOOR, total * DROP_SHARE))
 
 
-def pruning(destination: Destination, found: Manifest, planned: Sequence[Planned], options: Options) -> list[str]:
+def pruning(destination: Destination, found: Manifest, planned: Sequence[Planned], options: Options) -> tuple[int, list[str]]:
     stuck = [delivery.source for delivery in found.deliveries if sync.location(destination.root, delivery.audio.path).is_file()]
     wanted = {item.track.source for item in planned}
     gone = sum(source not in wanted for source in stuck)
     if options.prune or not too_many(gone, len(stuck)):
-        return []
-    check = "check the music is reachable and the playlists are the ones you meant, or pass --prune to remove them"
-    return [f"this would remove {gone} of the {len(stuck)} tracks on {destination.label}, with any cues set on the deck: {check}"]
+        return 0, []
+    check = "check the music is reachable and the playlists are the ones you meant"
+    return gone, [f"this would remove {gone} of the {len(stuck)} tracks on {destination.label}, with any cues set on the deck: {check}"]
 
 
 def foreign(destination: Destination, found: Manifest) -> list[str]:
@@ -499,9 +502,10 @@ def layout(
     space = volume.space(destination.root, destination.cluster)
     needed = needed_bytes(planned, space, options, first_analyses(planned, listing))
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
-    refusals = (*foreign(destination, found), *short, *pruning(destination, found, planned, options))
+    dropping, guarded = pruning(destination, found, planned, options)
+    refusals = (*foreign(destination, found), *short, *guarded)
     warnings = (*unknown, *explained(problems, stranded))
-    return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals)
+    return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals, dropping)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
@@ -842,7 +846,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         found = previous(place)
         plan = layout(place, options, connection, root, found, report, stop)
         if plan.refusals:
-            raise ExportError(plan.refusals)
+            raise ExportError(plan.refusals, plan.dropping)
         return run(config, place, options, connection, root, found, plan, report, stop)
 
 
@@ -864,7 +868,7 @@ def describe(found: Preview) -> str:
         "Remove": list(plan.removed),
         "Renamed to avoid a collision": [f"{item.track.source} -> {item.path}" for item in plan.planned if item.renamed],
         "Warnings": [*place.warnings, *plan.skipped],
-        "Would refuse": list(found.refusals),
+        "Would refuse": [*found.refusals, *([PRUNE_HINT] if plan.dropping else [])],
     }
     return "\n".join([*head, *(line for title, items in sections.items() if items for line in (f"{title}:", *listed(items)))])
 
