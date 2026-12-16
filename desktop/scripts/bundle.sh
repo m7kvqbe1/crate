@@ -26,5 +26,5 @@ install -m 0755 "$(command -v uv)" "$engine/bin/uv"
 cat "$engine"/crate-*.whl "$engine/requirements.txt" | shasum -a 256 | cut -c1-16 > "$engine/stamp"
 
 npm --prefix "$repo/desktop" ci
-CI=true npm --prefix "$repo/desktop" run build -- --bundles app \
+CI=true npm --prefix "$repo/desktop" run build -- --bundles app,dmg \
   --config "{\"version\":\"$version\",\"bundle\":{\"resources\":{\"../build/engine/\":\"engine/\"}}}"
