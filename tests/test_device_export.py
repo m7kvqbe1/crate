@@ -13,8 +13,9 @@ import pytest
 
 from crate_sort import db
 from crate_sort.config import Config
-from crate_sort.device import anlz, anlzverify, export, manifest, media, sync, verify
+from crate_sort.device import anlz, anlzverify, export, manifest, media, paths, sync, verify
 from crate_sort.device.export import ExportError, Options, Progress, Stopped
+from crate_sort.device.model import DeviceAnalysis
 from crate_sort.mix import analysis as mix_analysis
 from crate_sort.mix.model import Analysis, Grid, Structure
 
@@ -167,6 +168,48 @@ def test_stages_a_stick_layout_that_passes_every_check(config: Config, tmp_path:
         "/PIONEER/rekordbox/export.pdb",
     ]
     assert len([path for path in stuck if path.startswith("/PIONEER/USBANLZ/")]) == 14
+
+
+@pytest.mark.parametrize("target", ["aiff", "mp3"])
+def test_draws_waveforms_from_the_source_unless_the_transcode_changes_the_samples(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: media.Target
+) -> None:
+    real, decoded = anlz.analyse, []
+
+    def spied(path: Path, file_path: str, probe: media.Probe, grid: Grid | None) -> DeviceAnalysis:
+        decoded.append(str(path))
+        return real(path, file_path, probe, grid)
+
+    monkeypatch.setattr(anlz, "analyse", spied)
+    root = tmp_path / "stick"
+    stage(config, root, format=target)
+    on_stick = stick_paths(f".{target}")
+    read_back = {name for name in TRANSCODED if target == "mp3"}
+    expected = [str(sync.location(root, on_stick[name]) if name in read_back else music(config) / name) for name in SOURCES]
+    assert sorted(decoded) == sorted(expected)
+
+
+def test_draws_the_same_waveform_from_the_source_as_from_a_lossless_transcode(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    path = stick_paths(".aiff")["Röyksopp - Eple.flac"]
+    delivered = sync.location(root, path)
+    drawn = anlzverify.columns(anlzverify.parse(anlz.locations(root, path)[1].read_bytes()), "PWV3")
+    assert drawn == anlz.analyse(delivered, path, media.probe(delivered), None).waveforms.detail
+
+
+def test_redraws_a_copy_from_the_stick_when_its_source_is_missing(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    dat = sync.location(root, paths.analyze_path(stick_paths(".aiff")[GRIDDED]))
+    before = anlzverify.beats(anlzverify.parse(dat.read_bytes()))
+    regrid(config, GRIDDED)
+    music(config).rename(tmp_path / "unplugged")
+
+    summary = stage(config, root)
+    assert (summary.tracks, summary.analysed) == (7, 1)
+    after = anlzverify.beats(anlzverify.parse(dat.read_bytes()))
+    assert after and after != before
 
 
 def test_builds_the_crate_sort_playlist_tree(config: Config, tmp_path: Path) -> None:

@@ -42,6 +42,7 @@ UNITS = ("bytes", "KB", "MB", "GB", "TB")
 RUNNING = "rekordbox is running: quit it first, because it rewrites any device library it can see"
 STAYS = "so its copy on the stick stays as it is"
 ANALYSIS_STAYS = "so its waveforms and beat grid on the stick stay as they are"
+SAME_SAMPLES = frozenset({"", "aiff"})
 MISSING = object()
 
 Action = Literal["copy", "transcode", "keep"]
@@ -551,14 +552,21 @@ def analysed_before(staging: Path, delivery: Delivery) -> bool:
     return bool(delivery.anlz) and staged(staging, delivery)
 
 
-def analysed_audio(root: Path, delivery: Delivery) -> Path:
-    return Path(delivery.source) if delivery.format == "" else sync.location(root, delivery.audio.path)
+def unchanged(delivery: Delivery) -> bool:
+    found = stat(delivery.source)
+    return found is not None and (found.st_size, found.st_mtime) == (delivery.size, delivery.mtime)
+
+
+def analysed_audio(root: Path, delivery: Delivery) -> tuple[Path, Path]:
+    stick = sync.location(root, delivery.audio.path)
+    source = Path(delivery.source) if unchanged(delivery) else stick
+    return source if delivery.format == "" else stick, source if delivery.format in SAME_SAMPLES else stick
 
 
 def analysed(destination: Destination, delivery: Delivery, grid: Grid | None) -> Delivery | str:
-    audio = analysed_audio(destination.root, delivery)
+    probed, decoded = analysed_audio(destination.root, delivery)
     try:
-        anlz.write(destination.staging, anlz.analyse(audio, delivery.audio.path, media.probe(audio), grid))
+        anlz.write(destination.staging, anlz.analyse(decoded, delivery.audio.path, media.probe(probed), grid))
     except (media.MediaError, subprocess.SubprocessError, OSError, ValueError) as error:
         return f"couldn't analyse {delivery.audio.path}: {error}"
     return replace(delivery, anlz=fingerprint(delivery, grid))
