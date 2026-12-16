@@ -146,6 +146,6 @@
 
   .intro {
     margin: 8px 0 16px;
-    max-width: 80ch;
+    max-width: var(--measure);
   }
 </style>

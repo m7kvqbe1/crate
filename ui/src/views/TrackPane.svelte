@@ -117,7 +117,7 @@
   class="track-window"
 >
   {#if playlist}
-    <div class="head">
+    <div class="head" class:charted={Boolean(described?.styles.length)}>
       <div class="crumb" title="{folderLabel(playlist.folder)} › {heading}">
         <span class="folder-name">{folderLabel(playlist.folder)} ›</span>
         <span class="name">{heading}</span>
@@ -332,9 +332,13 @@
 
   .head {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 0 8px;
+  }
+
+  .head.charted {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 4ch;
-    padding: 8px 0 8px;
   }
 
   .crumb {
@@ -361,6 +365,11 @@
     padding-top: 16px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .head:not(.charted) .meta {
+    padding-top: 0;
+    text-align: right;
   }
 
   .styles {
@@ -399,6 +408,7 @@
     color: var(--cyan);
     padding-top: 8px;
     grid-column: 1;
+    max-width: var(--measure);
   }
 
   .rule {

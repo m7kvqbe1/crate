@@ -287,7 +287,7 @@
 <style>
   .intro {
     padding-top: 8px;
-    max-width: 72ch;
+    max-width: var(--measure);
   }
 
   .intro p {
