@@ -53,15 +53,15 @@ group("usb sticks", () => {
   it.each([
     [38_000_000_000, false, "Needs about 38 GB"],
     [37_400_000_000, true, "Needs 37 GB"],
-    [0, false, "Nothing new to copy"],
-    [0, true, "Nothing new to copy"],
+    [0, false, "No new music to copy (writing still updates the playlists)"],
+    [0, true, "No new music to copy (writing still updates the playlists)"],
   ])("says a write of %d bytes (checked: %s) as %s", (bytes, checked, expected) => {
     expect(needs(bytes, checked)).toBe(expected);
   });
 
   it.each([
     [109_000_000, "about 109 MB"],
-    [0, "nothing new"],
+    [0, "no new music"],
   ])("estimates %d bytes as %s", (bytes, expected) => {
     expect(estimate(bytes)).toBe(expected);
   });

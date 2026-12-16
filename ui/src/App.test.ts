@@ -2242,15 +2242,19 @@ group("usb sticks", () => {
     );
   });
 
-  it("says when a stick already has everything in the sound you pick", async () => {
+  it("says when a stick has all the music in the sound you pick, but still needs writing", async () => {
     server.use(
       http.get("/api/usb", () =>
         HttpResponse.json(usbStatus({ volumes: [stickVolume({ needed: { aiff: 0, mp3: 109_000_000 } })] })),
       ),
     );
     await openUsb();
-    expect(screen.getByText(/^Nothing new to copy · TOMDJ has 41 GB free$/)).toBeInTheDocument();
-    expect(screen.getByText("nothing new")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^No new music to copy \(writing still updates the playlists\) · TOMDJ has 41 GB free$/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("no new music")).toBeInTheDocument();
     expect(screen.getByText("about 109 MB")).toBeInTheDocument();
   });
 
@@ -2736,7 +2740,7 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(UNBUILT)));
     await openUsb();
     expect(screen.getByText("No crates yet. Open Library (Alt+L) and update it first.")).toBeInTheDocument();
-    expect(screen.queryByText(/nothing new/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no new music/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
@@ -2753,7 +2757,7 @@ group("usb sticks", () => {
     );
     await openUsb();
     await screen.findByText("Your library is being updated. You can write to a stick once that's done.");
-    expect(screen.queryByText(/nothing new/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no new music/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^No crates yet/)).not.toBeInTheDocument();
   });
 

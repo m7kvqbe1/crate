@@ -21,13 +21,13 @@ export function size(bytes: number): string {
 
 export function needs(bytes: number, checked: boolean): string {
   if (!bytes) {
-    return "Nothing new to copy";
+    return "No new music to copy (writing still updates the playlists)";
   }
   return `${checked ? "Needs" : "Needs about"} ${size(bytes)}`;
 }
 
 export function estimate(bytes: number): string {
-  return bytes ? `about ${size(bytes)}` : "nothing new";
+  return bytes ? `about ${size(bytes)}` : "no new music";
 }
 
 export function volumeLine(volume: Volume): string {
