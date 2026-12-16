@@ -3,6 +3,7 @@ import { UNSORTED } from "./crates";
 import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
 import { prefs, savePrefs } from "./prefs.svelte";
+import { quitReason, type Losing } from "./quitting";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store, type Next } from "./store.svelte";
@@ -42,6 +43,10 @@ function startList(): void {
 function cuedMix(): MixDocument | null {
   const shown = store.tab === "mixes" ? mixes.document : null;
   return shown?.file && player.mix?.id !== shown.id ? shown : null;
+}
+
+export function losing(): Losing {
+  return { unsaved: store.unsaved, stick: usb.writing, mixing: mixes.busy, updating: updater.running };
 }
 
 export function keysDriveDeck(): boolean {
@@ -187,7 +192,7 @@ const COMMANDS: Record<Command, () => void> = {
   check: () => void usb.start(true),
   eject: () => void usb.eject(),
   quit: () => {
-    if (store.unsaved || usb.writing) {
+    if (quitReason(losing())) {
       store.dialog = { kind: "quit" };
       return;
     }

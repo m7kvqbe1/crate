@@ -9,7 +9,7 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { playOrPause, run, skip } from "./lib/actions";
+  import { losing, playOrPause, run, skip } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
@@ -18,7 +18,8 @@
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
-  import { desktop, guardQuit, player, quitApp, quitMessage, quitReason } from "./lib/session.svelte";
+  import { quitMessage, quitReason } from "./lib/quitting";
+  import { desktop, guardQuit, player, quitApp } from "./lib/session.svelte";
   import { store, TABS, type Tab } from "./lib/store.svelte";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
@@ -134,7 +135,7 @@
     };
   });
 
-  $effect(() => guardQuit(quitReason(store.unsaved, usb.writing)));
+  $effect(() => guardQuit(quitReason(losing())));
 
   $effect(() => {
     document.body.classList.toggle("crt", prefs.crt);
@@ -305,7 +306,7 @@
 {:else if dialog?.kind === "quit"}
   <ConfirmDialog
     title="Quit"
-    message={quitMessage(store.unsaved, usb.writing)}
+    message={quitMessage(losing())}
     confirm={store.unsaved ? " Save and quit " : " Quit anyway "}
     onconfirm={async () => {
       close();

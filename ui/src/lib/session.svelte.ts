@@ -26,21 +26,3 @@ export function quitApp(): void {
 export function guardQuit(reason: string | null): void {
   void tauri()?.core.invoke("guard", { reason });
 }
-
-export function quitReason(unsaved: boolean, stick: string | null): string | null {
-  return (
-    [unsaved ? "unsaved changes" : "", stick ? "a stick being written" : ""].filter(Boolean).join(" and ") ||
-    null
-  );
-}
-
-export function quitMessage(unsaved: boolean, stick: string | null): string {
-  const saving = "You have unsaved changes. Save them before you go?";
-  if (!stick) {
-    return saving;
-  }
-  if (!unsaved) {
-    return `${stick} is still being written. If you quit now, it keeps the crates it had before this write.`;
-  }
-  return `${saving} ${stick} is still being written, so it keeps the crates it had before this write.`;
-}

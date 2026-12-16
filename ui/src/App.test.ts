@@ -2071,7 +2071,43 @@ group("quitting", () => {
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
     await user.keyboard("{F10}");
     expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
-      "You have unsaved changes. Save them before you go? TOMDJ is still being written, so it keeps the crates it had before this write.",
+      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+    );
+  });
+
+  it("asks before quitting the desktop app while a mix is being made", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
+    );
+    const user = await renderApp();
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await user.keyboard("{F10}");
+    const dialog = screen.getByRole("dialog", { name: "Quit" });
+    expect(dialog).toHaveTextContent(
+      "A mix is still being made. If you quit now, you'll need to make it again.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
+    expect(invoke).toHaveBeenCalledWith("quit");
+  });
+
+  it("asks before quitting the desktop app while the library is being updated", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "running", steps: [pipelineStep("analyse", { state: "running" })] }),
+        ),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}l{/Alt}");
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a library update" }));
+    await user.keyboard("{F10}");
+    expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
+      "Your library is still being updated. If you quit now, the next update picks up where this one stopped.",
     );
   });
 
