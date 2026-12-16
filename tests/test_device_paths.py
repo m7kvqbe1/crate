@@ -1,3 +1,7 @@
+import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, suppress
 from pathlib import Path
 
 import pytest
@@ -136,3 +140,24 @@ def test_keeps_device_ids_stable_and_never_reuses_them(tmp_path: Path) -> None:
     assert artists == {"Zed": DeviceId(1, 300.0)}
     reopened = paths.device_ids(db.connect(tmp_path / "state.db"), "track", ["/b.mp3", "/d.mp3"], now=400.0)
     assert reopened == {"/b.mp3": DeviceId(2, 100.0), "/d.mp3": DeviceId(4, 400.0)}
+
+
+@pytest.mark.parametrize(("keys", "expected"), [(("/b.mp3", "/c.mp3"), [2, 3]), (("/b.mp3", "/b.mp3"), [2, 2])], ids=["two", "same"])
+def test_hands_out_device_ids_to_two_exports_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, keys: tuple[str, str], expected: list[int]
+) -> None:
+    paths.device_ids(db.connect(tmp_path / "state.db"), "track", ["/a.mp3"], now=100.0)
+    real, together = paths.stored, threading.Barrier(2)
+
+    def overlapping(connection: sqlite3.Connection, kind: str) -> dict[str, DeviceId]:
+        with suppress(threading.BrokenBarrierError):
+            together.wait(timeout=0.5)
+        return real(connection, kind)
+
+    def assign(key: str) -> int:
+        with closing(db.connect(tmp_path / "state.db")) as connection:
+            return paths.device_ids(connection, "track", [key], now=200.0)[key].id
+
+    monkeypatch.setattr(paths, "stored", overlapping)
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(assign, keys)) == expected

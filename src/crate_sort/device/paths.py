@@ -124,14 +124,15 @@ def keyed(path: str) -> tuple[str, str]:
 
 def device_ids(connection: sqlite3.Connection, kind: str, keys: Iterable[str], now: float) -> dict[str, DeviceId]:
     wanted = list(dict.fromkeys(keys))
-    known = stored(connection, kind)
-    start = max((device.id for device in known.values()), default=0)
-    fresh = [key for key in wanted if key not in known]
-    connection.executemany(
-        "INSERT INTO device_ids (kind, key, id, added) VALUES (?, ?, ?, ?)",
-        [(kind, key, start + offset, now) for offset, key in enumerate(fresh, 1)],
-    )
-    connection.commit()
+    connection.execute("BEGIN IMMEDIATE")
+    with connection:
+        known = stored(connection, kind)
+        start = max((device.id for device in known.values()), default=0)
+        fresh = [key for key in wanted if key not in known]
+        connection.executemany(
+            "INSERT INTO device_ids (kind, key, id, added) VALUES (?, ?, ?, ?)",
+            [(kind, key, start + offset, now) for offset, key in enumerate(fresh, 1)],
+        )
     assigned = {**known, **{key: DeviceId(start + offset, now) for offset, key in enumerate(fresh, 1)}}
     return {key: assigned[key] for key in wanted}
 
