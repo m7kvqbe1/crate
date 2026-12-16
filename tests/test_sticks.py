@@ -185,11 +185,18 @@ def test_stops_when_asked(tmp_path: Path, check: bool) -> None:
     assert sticks.Sticks(mounts=lambda: []).status(config)["last"] is None
 
 
+FAILED_CHECKS = "the new library failed its checks, so export.pdb and the analysis files were left as they were:"
+MISCOUNTED = "export.pdb has 2 tracks, but 3 were delivered"
+NOT_THERE = "/Contents/a.mp3 isn't on the stick under exactly that name"
+
+
 @pytest.mark.parametrize(
     ("failure", "error"),
     [
         (export.ExportError(["rekordbox is running", "TOMDJ needs 9 GB but has 2 GB free"]), "rekordbox is running; TOMDJ needs 9 GB but has 2 GB free"),
         (OSError(28, "No space left on device"), "[Errno 28] No space left on device"),
+        (export.ExportError([FAILED_CHECKS, MISCOUNTED]), f"{FAILED_CHECKS} {MISCOUNTED}"),
+        (export.ExportError([FAILED_CHECKS, MISCOUNTED, NOT_THERE, NOT_THERE]), f"{FAILED_CHECKS} {MISCOUNTED} (see Output for 2 more)"),
     ],
 )
 def test_says_why_a_write_failed(tmp_path: Path, failure: Exception, error: str) -> None:

@@ -203,8 +203,15 @@ def noted(log: tuple[str, ...], *lines: str) -> tuple[str, ...]:
     return (*log, *lines)[-LOG_LINES:]
 
 
+def summed_up(problems: Sequence[str]) -> str:
+    if len(problems) < 2 or not problems[0].endswith(":"):
+        return "; ".join(problems)
+    heading, first, *more = problems
+    return f"{heading} {first}" + (f" (see Output for {len(more)} more)" if more else "")
+
+
 def failed(problems: Sequence[str], dropping: int = 0) -> Change:
-    return lambda job: replace(job, state="failed", error="; ".join(problems), dropping=dropping, log=noted(job.log, *problems))
+    return lambda job: replace(job, state="failed", error=summed_up(problems), dropping=dropping, log=noted(job.log, *problems))
 
 
 def stopped(job: Job) -> Job:
