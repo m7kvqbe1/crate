@@ -1,11 +1,11 @@
 # crate-sort
 
-Groups the music in your music folders (`~/Music/Tunes` and `~/Music/Soulseek` unless you choose others) into playlists and exports them to rekordbox.
+Groups the music in your music folders (`~/Music/Tunes` and `~/Music/Soulseek` unless you choose others) into playlists and exports them to rekordbox, or straight onto a USB stick for the XDJ-700.
 
 - **Crates**: playlists of tracks that sound alike, using Discogs release styles plus the Essentia Discogs-EffNet style model.
 - **Mix playlists**: 4-BPM bands, split by energy when a band gets large, ordered by Camelot key.
 - **Roles**: warm-up, peak time and closing playlists for each dance family (House, Techno, Electro & Breaks). Drive comes from the Essentia mood models (party, aggressive, relaxed) plus tempo, loudness and percussiveness; peak time is the most driving fifth, warm-up the most relaxed danceable quarter, and closing the most emotional (happy or sad) of the middle.
-- **What goes next**: for any track, the tracks you could mix into: within ±6% pitch (half- and double-time count), a Camelot-compatible key, ranked by how alike they sound, with whether energy lifts, holds or drops. Press → on a track in the review page and keep following suggestions to build a run, or use `crate next <search>`. Save a run and it lands in the Runs tab and in rekordbox under Crate Sort › Runs, in the order you built it; reruns never touch it.
+- **What goes next**: for any track, the tracks you could mix into: within ±6% pitch (half- and double-time count), a Camelot-compatible key, ranked by how alike they sound, with whether energy lifts, holds or drops. Press → on a track in the app and keep following suggestions to build a run (other versions of the tunes already in it are left out), or use `crate next <search>`. Save a run and it lands in the Runs tab and in rekordbox under Crate Sort › Runs, in the order you built it; reruns never touch it.
 - **Duplicates**: when the same recording exists twice (same artist and title, same length, same sound), only one copy is used, preferring lossless and then the larger file.
 - **Deck notes**: every exported track carries an energy score (E1–E10) and a vocal flag in Comments, its crate in Grouping, and an energy colour, from blue (calm) to red (peak).
 
@@ -24,20 +24,27 @@ uv run crate next jamiroquai high times   # what to mix into after a track
 uv run crate status
 ```
 
-Every step is incremental. After new downloads land, `uv run crate all` reruns everything, then `crate review` to check the new tracks. Playlists saved from the review page are kept, and new tracks join the closest one.
+Every step is incremental. After new downloads land, `uv run crate all` reruns everything (or press F5 on the app's Library tab), then `crate review` to check the new tracks. Playlists saved from the review page are kept, and new tracks join the closest one.
 
 State lives in `~/.crate-sort` (override with `CRATE_SORT_HOME`). Music folders other than the defaults are saved as `roots` in `~/.crate-sort/settings.json`, and every command uses them.
 
-## Running the pipeline from the review server
+## Review server API
 
-`crate review` can also run the steps for the desktop app. Each runs in the background as `python -m crate_sort <step>`, one after another, in pipeline order whatever order they're asked for:
+`crate review` also runs the steps and writes sticks for the desktop app. Each step runs in the background as `python -m crate_sort <step>`, one after another, in pipeline order whatever order they're asked for:
 
 - `POST /api/pipeline` with `{"steps": ["scan", "discogs", "analyse", "cluster", "export"]}` starts a run, or answers 409 while one is running.
 - `GET /api/pipeline` shows the run: each step's state, progress and last line of output, plus the last 400 lines of output. A step that fails skips the rest.
 - `POST /api/pipeline/stop` with `{}` ends the running step and skips the rest. Stopping `crate review` with Ctrl+C or `kill` does the same.
-- `GET /api/status` shows what `crate status` shows, whether there are playlists yet and when `rekordbox.xml` was last written.
+- `GET /api/status` shows what `crate status` shows, whether there are playlists yet, and where `rekordbox.xml` is and when it was last written.
 
 With `CRATE_PROGRESS=1` set, the steps print `@progress <share> <message>` lines as they go. With `CRATE_STOP_WITH_STDIN=1` set, they stop, with everything they started, once their standard input closes: the review server holds it open, so a step never outlives a server that crashes or is killed.
+
+Writing to a stick runs in the review server itself, one stick at a time:
+
+- `GET /api/usb` lists the sticks in `/Volumes`: each one's file system, size and free space, whether it can be written to and why not, its warnings, and roughly how many bytes a write needs in each format given what's already on it. It also gives the whole library's estimates, the last write and the current job.
+- `POST /api/usb` with `{"target": "/Volumes/TOMDJ", "format": "aiff", "check": true}` checks what a write would do, and `"check": false` writes. It answers 202 with the job, 409 while another is running, 404 for a stick that isn't plugged in and 400 for anything else wrong with the request.
+- `POST /api/usb/stop` with `{}` stops a check straight away and a write after the files in progress. Stopping `crate review` stops a write the same way.
+- `POST /api/usb/eject` with `{"target": "/Volumes/TOMDJ"}` ejects the stick, or answers 409 while it's being written.
 
 ## Desktop app
 
@@ -47,7 +54,16 @@ Crate Sort also comes as a Mac app that starts `crate review` and shows the revi
 sh desktop/scripts/install.sh
 ```
 
-The app runs `crate review` from the checkout it was built from, so run the script again if the checkout moves. Quitting the app (⌘Q, closing its window, or F10 on the review page) stops the review server and any mix being made. Files you download from the review page, such as a mix's MP3, go to your Downloads folder.
+The first time it opens, it asks for your music folders, a Discogs token (optional, but the crates come out sharper with it) and the analysis models, then builds your crates.
+
+The tabs along the top open with Alt and their highlighted letter. The function keys along the bottom change with the tab: F1 lists every key, and F2 sets the clip length (15 seconds up to the full track) and auto-advance.
+
+- **Crates, Tempo (the mix playlists), Roles and Runs**: browse and audition the playlists, move tracks between crates, and build runs with What goes next.
+- **Mixes**: play finished mixes and make new ones.
+- **Library**: the music folders, the Discogs token and the models, and updating the library (F5), with every step or just the ones you tick.
+- **USB**: write the crates to a stick for the XDJ-700, as `crate usb` does. Pick the stick and the sound (Lossless turns FLAC and ALAC into AIFF, Smaller into 320 kbps MP3), check what a write would do (F6), write (F5), then eject (F7) before unplugging it.
+
+The app runs `crate review` from the checkout it was built from, so run the script again if the checkout moves. Quitting the app (⌘Q, closing its window, or F10 on the review page) stops the review server, any mix being made and any library update, and stops a stick write after the files in progress. Files you download from the review page, such as a mix's MP3, go to your Downloads folder.
 
 The app logs what it does, and everything the review server prints, to `~/.crate-sort/app.log` (or `app.log` in `CRATE_SORT_HOME`). When the log passes 5 MB it moves to `app.log.1` and a new one starts.
 
@@ -100,6 +116,8 @@ uv run crate usb /Volumes/TOMDJ             # export: AIFF for anything the deck
 uv run crate usb /Volumes/TOMDJ --format mp3 --no-analysis
 uv run crate usb --stage ~/stick-test       # the same layout in a plain folder, to inspect
 ```
+
+The app's USB tab does the same for the sticks plugged in.
 
 - Files the deck plays as they are (CBR MP3, and 16- or 24-bit WAV and AIFF at 44.1 or 48 kHz) are copied. Everything else (FLAC, ALAC, AAC, VBR MP3, other sample rates) is transcoded to AIFF, or 320 kbps MP3 with `--format mp3`, straight onto the stick. Paths on the stick are plain ASCII.
 - Waveforms and beat grids are built for every track (`--no-analysis` leaves them out). Beat grids come from the mix analysis (`crate prepare`) where a track has a steady one.
