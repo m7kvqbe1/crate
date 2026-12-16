@@ -380,6 +380,7 @@
     display: grid;
     grid-template-rows: 16px minmax(0, 1fr) auto 16px;
     height: 100vh;
+    overflow: clip;
   }
 
   .desk {
