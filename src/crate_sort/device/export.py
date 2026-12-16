@@ -41,6 +41,7 @@ DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
 RUNNING = "rekordbox is running: quit it first, because it rewrites any device library it can see"
 STAYS = "so its copy on the stick stays as it is"
+ANALYSIS_STAYS = "so its waveforms and beat grid on the stick stay as they are"
 MISSING = object()
 
 Action = Literal["copy", "transcode", "keep"]
@@ -354,8 +355,8 @@ def unplanned(tracks: Sequence[Track], unreadable: Mapping[str, str]) -> dict[st
     return {**{track.source: f"{track.source} is missing" for track in tracks if track.missing}, **unreadable}
 
 
-def skipped(problems: Mapping[str, str], stranded: Collection[str]) -> list[str]:
-    return [f"{problem}, {STAYS}" if source in stranded else problem for source, problem in problems.items()]
+def explained(problems: Mapping[str, str], recovered: Collection[str], outcome: str = STAYS) -> list[str]:
+    return [f"{problem}, {outcome}" if source in recovered else problem for source, problem in problems.items()]
 
 
 def reusable(delivery: Delivery | None, plan: media.Plan) -> str | None:
@@ -457,7 +458,7 @@ def layout(
     needed = needed_bytes(planned, space, options)
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
     refusals = (*foreign(destination, found), *short, *pruning(destination, found, planned, options))
-    warnings = (*unknown, *skipped(problems, stranded))
+    warnings = (*unknown, *explained(problems, stranded))
     return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals)
 
 
@@ -492,17 +493,17 @@ def delivered(root: Path, item: Planned, plan: media.Plan) -> Delivery | str:
 
 def deliver_all(
     destination: Destination, options: Options, planned: Sequence[Planned], ledger: Ledger, report: Report, stop: threading.Event | None
-) -> tuple[dict[str, Delivery], list[str]]:
+) -> tuple[dict[str, Delivery], dict[str, str]]:
     jobs = [(item, item.plan) for item in planned if item.plan]
     fresh: dict[str, Delivery] = {}
-    failures: list[str] = []
+    failures: dict[str, str] = {}
 
     def work(job: tuple[Planned, media.Plan]) -> Delivery | str:
         return delivered(destination.root, *job)
 
     for (item, _), outcome in run_all("audio", jobs, work, lambda job: job[0].path, options, report, stop):
         if isinstance(outcome, str):
-            failures.append(outcome)
+            failures[item.track.source] = outcome
             continue
         fresh[item.track.source] = outcome
         ledger.deliveries[item.track.source] = outcome
@@ -515,8 +516,16 @@ def fingerprint(delivery: Delivery, grid: Grid | None) -> str:
     return digest(json.dumps(facts, sort_keys=True).encode())[:24]
 
 
+def staged(staging: Path, delivery: Delivery) -> bool:
+    return all(path.is_file() for path in anlz.locations(staging, delivery.audio.path))
+
+
 def cached(staging: Path, delivery: Delivery, grid: Grid | None) -> bool:
-    return delivery.anlz == fingerprint(delivery, grid) and all(path.is_file() for path in anlz.locations(staging, delivery.audio.path))
+    return delivery.anlz == fingerprint(delivery, grid) and staged(staging, delivery)
+
+
+def analysed_before(staging: Path, delivery: Delivery) -> bool:
+    return bool(delivery.anlz) and staged(staging, delivery)
 
 
 def analysed_audio(root: Path, delivery: Delivery) -> Path:
@@ -540,17 +549,17 @@ def analyse_all(
     ledger: Ledger,
     report: Report,
     stop: threading.Event | None,
-) -> tuple[dict[str, Delivery], list[str]]:
+) -> tuple[dict[str, Delivery], dict[str, str]]:
     stale = [delivery for delivery in deliveries.values() if not cached(destination.staging, delivery, grids.get(delivery.source))]
     fresh: dict[str, Delivery] = {}
-    failures: list[str] = []
+    failures: dict[str, str] = {}
 
     def work(delivery: Delivery) -> Delivery | str:
         return analysed(destination, delivery, grids.get(delivery.source))
 
     for delivery, outcome in run_all("analysis", stale, work, lambda delivery: delivery.audio.path, options, report, stop):
         if isinstance(outcome, str):
-            failures.append(outcome)
+            failures[delivery.source] = outcome
             continue
         fresh[delivery.source] = outcome
         ledger.deliveries[delivery.source] = outcome
@@ -678,8 +687,14 @@ class Outcome:
     warnings: tuple[str, ...]
 
 
-def final_deliveries(planned: Sequence[Planned], fresh: Mapping[str, Delivery]) -> dict[str, Delivery]:
-    found = {**{item.track.source: item.delivery for item in planned if item.action == "keep" and item.delivery}, **fresh}
+def previous_copies(root: Path, failed: Collection[str], ledger: Ledger) -> dict[str, Delivery]:
+    present = presence(root)
+    return {source: ledger.deliveries[source] for source in failed if on_stick(ledger.deliveries.get(source), present)}
+
+
+def final_deliveries(planned: Sequence[Planned], fresh: Mapping[str, Delivery], previous: Mapping[str, Delivery]) -> dict[str, Delivery]:
+    kept = {item.track.source: item.delivery for item in planned if item.action == "keep" and item.delivery}
+    found = {**previous, **kept, **fresh}
     return {item.track.source: found[item.track.source] for item in planned if item.track.source in found}
 
 
@@ -687,13 +702,15 @@ def prepare(
     config: Config, place: Destination, options: Options, plan: Layout, ledger: Ledger, report: Report, stop: threading.Event | None
 ) -> Outcome:
     fresh, failed = deliver_all(place, options, plan.planned, ledger, report, stop)
-    delivered_now = final_deliveries(plan.planned, fresh)
+    previous = previous_copies(place.root, failed, ledger)
+    delivered_now = final_deliveries(plan.planned, fresh, previous)
     grids = anlz.stored_grids(config, delivered_now) if options.analysis else {}
-    reanalysed, unanalysed = analyse_all(place, options, delivered_now, grids, ledger, report, stop) if options.analysis else ({}, [])
+    reanalysed, unanalysed = analyse_all(place, options, delivered_now, grids, ledger, report, stop) if options.analysis else ({}, {})
     deliveries = {source: reanalysed.get(source, delivery) for source, delivery in delivered_now.items()}
-    ready = (source for source, delivery in deliveries.items() if cached(place.staging, delivery, grids.get(source)))
+    ready = (source for source, delivery in deliveries.items() if analysed_before(place.staging, delivery))
     sources = frozenset(ready) if options.analysis else frozenset()
-    return Outcome(deliveries, frozenset(fresh), len(reanalysed), sources, tempos(grids, sources), (*failed, *unanalysed))
+    warnings = (*explained(failed, previous), *explained(unanalysed, sources, ANALYSIS_STAYS))
+    return Outcome(deliveries, frozenset(fresh), len(reanalysed), sources, tempos(grids, sources), warnings)
 
 
 def publish_all(
@@ -736,7 +753,7 @@ def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequenc
         tracks=len(outcome.deliveries),
         copied=delivered_by("copy"),
         transcoded=delivered_by("transcode"),
-        kept=len(plan.of("keep")),
+        kept=len(outcome.deliveries) - len(outcome.fresh),
         removed=len(removed),
         analysed=outcome.reanalysed,
         warnings=(*place.warnings, *plan.skipped, *outcome.warnings),

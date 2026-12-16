@@ -421,6 +421,44 @@ def test_stops_before_export_pdb_when_stopped_during_the_checks(config: Config, 
     assert files(root) == before
 
 
+def test_keeps_the_previous_copy_when_a_changed_source_fails_to_transcode(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    touch(config, "Röyksopp - Eple.flac")
+
+    def broken(plan: media.Plan, destination: Path) -> None:
+        raise media.MediaError(f"couldn't transcode {plan.source.path.name}: Conversion failed!")
+
+    monkeypatch.setattr(media, "transcode", broken)
+    summary = stage(config, root)
+    assert files(root) == before
+    assert (summary.tracks, summary.transcoded, summary.kept, summary.removed) == (7, 0, 7, 0)
+    assert summary.warnings == (f"couldn't transcode Röyksopp - Eple.flac: Conversion failed!, {export.STAYS}",)
+
+
+def test_keeps_the_previous_analysis_when_reanalysing_a_track_fails(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    regrid(config, GRIDDED)
+
+    def broken(*_: object) -> None:
+        raise subprocess.CalledProcessError(1, ["ffmpeg"])
+
+    monkeypatch.setattr(anlz, "analyse", broken)
+    summary = stage(config, root)
+    path = stick_paths(".aiff")[GRIDDED]
+    assert all(row.analyze_path for row in verify.tracks(database(root)))
+    assert files(root) == before
+    assert (summary.tracks, summary.kept, summary.analysed) == (7, 7, 0)
+    assert summary.warnings == (f"couldn't analyse {path}: Command '['ffmpeg']' returned non-zero exit status 1., {export.ANALYSIS_STAYS}",)
+
+
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)
