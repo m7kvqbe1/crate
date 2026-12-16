@@ -35,6 +35,12 @@ function capture<T>(method: "post", path: string, reply: (body: T) => object): T
   return bodies;
 }
 
+function signal(): { promise: Promise<void>; fire: () => void } {
+  const resolvers: (() => void)[] = [];
+  const promise = new Promise<void>((resolve) => resolvers.push(resolve));
+  return { promise, fire: () => resolvers.forEach((resolve) => resolve()) };
+}
+
 const cleanups: (() => void)[] = [];
 
 async function mountApp() {
@@ -2569,6 +2575,59 @@ group("usb sticks", () => {
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(within(dialog).getByRole("button", { name: "Write" })).toBeInTheDocument();
+  });
+
+  it("forgets the count even when a stick look-up was on its way as the update started", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      stick: "6E5F-1A2B",
+      format: "aiff",
+      error: GUARD,
+      dropping: 480,
+      log: [GUARD],
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const user = await openUsb();
+    expect(await screen.findByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    const reached = signal();
+    const released = signal();
+    server.use(
+      http.get(
+        "/api/usb",
+        async () => {
+          reached.fire();
+          await released.promise;
+          return HttpResponse.json(
+            usbStatus({ volumes: [stickVolume({ free: 12_000_000_000 })], job: refused }),
+          );
+        },
+        { once: true },
+      ),
+    );
+    await user.keyboard("r");
+    await reached.promise;
+    server.use(http.get("/api/usb", () => delay("infinite")));
+    await user.keyboard("{Alt>}l{/Alt}");
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await waitFor(() => expect(within(menu()).getByRole("status")).toHaveTextContent("Library updated"), {
+      timeout: 3000,
+    });
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByRole("listbox", { name: "Sticks" });
+    released.fire();
+    expect(await screen.findByText("FAT32 · 64 GB · 12 GB free")).toBeInTheDocument();
+    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
   });
 
   it("keeps a failed write's problem and output with the stick it was for", async () => {

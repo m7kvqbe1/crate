@@ -35,6 +35,14 @@ export function volumeLine(volume: Volume): string {
   return [volume.filesystem, size(volume.size), `${size(volume.free)} free`].join(" · ");
 }
 
+function forgotten(status: UsbStatus): UsbStatus {
+  const job = status.job;
+  if (!job || job.state === "running") {
+    return status;
+  }
+  return { ...status, job: { ...job, plan: null, dropping: 0 } };
+}
+
 export function fits(needed: number, volume: Volume): boolean {
   return needed <= volume.free;
 }
@@ -105,6 +113,7 @@ export class Usb {
   problem = $state<string | null>(null);
   unreadable = $state(false);
   #poller: ReturnType<typeof setTimeout> | undefined;
+  #outdated = 0;
 
   get job(): UsbJob | null {
     return this.status?.job ?? null;
@@ -188,18 +197,19 @@ export class Usb {
   }
 
   outdate(): void {
-    const status = this.status;
-    if (!status?.job || status.job.state === "running") {
-      return;
+    this.#outdated += 1;
+    if (this.status) {
+      this.status = forgotten(this.status);
     }
-    this.status = { ...status, job: { ...status.job, plan: null, dropping: 0 } };
   }
 
   async load(): Promise<void> {
     clearTimeout(this.#poller);
     const before = this.job;
+    const outdated = this.#outdated;
     try {
-      this.status = await api.usb();
+      const status = await api.usb();
+      this.status = outdated === this.#outdated ? status : forgotten(status);
       this.unreadable = false;
     } catch {
       this.unreadable = this.status === null;
