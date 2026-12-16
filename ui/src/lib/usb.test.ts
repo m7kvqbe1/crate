@@ -120,7 +120,7 @@ group("usb sticks", () => {
         tone: "error",
       },
     ],
-    [job({ state: "stopped", check: true }), { text: "Stopped checking TOMDJ.", tone: "error" }],
+    [job({ state: "stopped", check: true }), { text: "Stopped checking TOMDJ.", tone: "ok" }],
     [
       job({ state: "idle" }),
       {

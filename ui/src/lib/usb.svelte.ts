@@ -84,7 +84,7 @@ export function outcome(job: UsbJob, name: string): Note | null {
   const outcomes: Partial<Record<PipelineState, () => Note>> = {
     done: () => (job.check ? checkedNote(job, name) : writtenNote(job, name)),
     failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
-    stopped: () => ({ text: stoppedText(job, name), tone: "error" }),
+    stopped: () => ({ text: stoppedText(job, name), tone: job.check ? "ok" : "error" }),
     idle: () => ({ text: restartedText(job, name), tone: "error" }),
   };
   return outcomes[job.state]?.() ?? null;
