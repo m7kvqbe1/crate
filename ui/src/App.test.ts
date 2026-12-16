@@ -2637,6 +2637,25 @@ group("usb sticks", () => {
     expect(screen.getByRole("button", { name: "8Stop" })).toBeDisabled();
   });
 
+  it.each([
+    [
+      "write",
+      false,
+      "Crate restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
+    ],
+    ["check", true, "Crate restarted before it finished checking TOMDJ."],
+  ])("says when crate restarted before a %s finished", async (_job, check, said) => {
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: { ...WRITING, check } }))));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByText("Copying and converting music · 12 of 4,264");
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus())));
+    await waitFor(() => expect(within(menu()).getByRole("status")).toHaveTextContent(said), {
+      timeout: 4000,
+    });
+    expect(screen.getByRole("button", { name: "8Stop" })).toBeDisabled();
+  });
+
   it("closes the write dialog when its stick goes, rather than writing to another", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });

@@ -66,6 +66,13 @@ function stoppedText(job: UsbJob, name: string): string {
   return `Stopped writing ${name}. It still has the crates from its last write, if it had one. Write again to carry on.`;
 }
 
+function restartedText(job: UsbJob, name: string): string {
+  if (job.check) {
+    return `Crate restarted before it finished checking ${name}.`;
+  }
+  return `Crate restarted before ${name} was written. It still has the crates from its last write, if it had one. Write again to carry on.`;
+}
+
 function checkedNote(job: UsbJob, name: string): Note {
   if (job.plan?.problems.length) {
     return { text: `${name} can't be written yet: see USB`, tone: "error" };
@@ -78,6 +85,7 @@ export function outcome(job: UsbJob, name: string): Note | null {
     done: () => (job.check ? checkedNote(job, name) : writtenNote(job, name)),
     failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
     stopped: () => ({ text: stoppedText(job, name), tone: "error" }),
+    idle: () => ({ text: restartedText(job, name), tone: "error" }),
   };
   return outcomes[job.state]?.() ?? null;
 }
@@ -180,7 +188,7 @@ export class Usb {
 
   async load(): Promise<void> {
     clearTimeout(this.#poller);
-    const before = this.job?.state;
+    const before = this.job;
     try {
       this.status = await api.usb();
       this.unreadable = false;
@@ -190,8 +198,8 @@ export class Usb {
       return;
     }
     this.#keepTarget();
-    if (before === "running" && !this.running) {
-      this.#finish();
+    if (before?.state === "running" && !this.running) {
+      this.#finish(before);
     }
     this.#pollAgain();
   }
@@ -234,8 +242,8 @@ export class Usb {
     }
   }
 
-  #finish(): void {
-    const job = this.job;
+  #finish(before: UsbJob): void {
+    const job = this.job?.state === "idle" ? { ...before, state: "idle" as const } : this.job;
     const name = this.volumes.find((volume) => volume.path === job?.target)?.name ?? "the stick";
     const result = job ? outcome(job, name) : null;
     if (result) {
