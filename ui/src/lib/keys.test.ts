@@ -11,6 +11,17 @@ function press(
   return event;
 }
 
+function focused(kind: "checkbox" | "radio" | "log"): HTMLElement {
+  if (kind === "log") {
+    const log = document.createElement("div");
+    log.setAttribute("role", "log");
+    return log;
+  }
+  const input = document.createElement("input");
+  input.type = kind;
+  return input;
+}
+
 group("combo", () => {
   it.each([
     [{ key: "ArrowDown", code: "ArrowDown" }, "ArrowDown"],
@@ -102,14 +113,24 @@ group("KeyStack", () => {
     ["checkbox", " ", false],
     ["radio", " ", false],
     ["checkbox", "n", true],
-    ["radio", "ArrowDown", true],
-  ])("on an input of type %s, %j reaches the app: %s", (type, key, reaches) => {
+    ["checkbox", "ArrowDown", true],
+    ["radio", "ArrowDown", false],
+    ["radio", "ArrowUp", false],
+    ["radio", "ArrowLeft", false],
+    ["radio", "ArrowRight", false],
+    ["log", "ArrowDown", false],
+    ["log", "ArrowUp", false],
+    ["log", "PageDown", false],
+    ["log", "PageUp", false],
+    ["log", "Home", false],
+    ["log", "End", false],
+    ["log", " ", true],
+    ["log", "n", true],
+  ] as const)("on a %s, %j reaches the app: %s", (kind, key, reaches) => {
     const stack = new KeyStack();
     const handler = vi.fn();
     stack.push(() => ({ [key]: handler }), PRIORITY.app);
-    const input = document.createElement("input");
-    input.type = type;
-    stack.handle(press(key, {}, input));
+    stack.handle(press(key, {}, focused(kind)));
     expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
   });
 

@@ -2594,6 +2594,16 @@ group("usb sticks", () => {
     expect(within(help).getByText("F6 K")).toBeInTheDocument();
   });
 
+  it("leaves the arrow keys to the Sound choice when it has focus", async () => {
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
+    const user = await openUsb();
+    await user.click(screen.getByRole("radio", { name: "Lossless" }));
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("radio", { name: "Smaller" })).toBeChecked();
+    expect(screen.getByText("Write to TOMDJ")).toBeInTheDocument();
+  });
+
   it("leaves C to auto-advance on the USB tab", async () => {
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();

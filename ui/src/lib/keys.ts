@@ -17,7 +17,12 @@ const PASSES_INPUTS = new Set([
 ]);
 const FUNCTION_KEY = /^F\d{1,2}$/;
 const TYPED = "input:not([type=radio]):not([type=checkbox]), textarea, select";
-const TOGGLE = "input[type=radio], input[type=checkbox]";
+const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+const NATIVE: Record<string, string[]> = {
+  "input[type=radio]": [" ", ...ARROWS],
+  "input[type=checkbox]": [" "],
+  "[role=log]": ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"],
+};
 const NAMED = /^[A-Z][A-Za-z0-9]+$/;
 
 export function combo(
@@ -43,11 +48,18 @@ export function passesInputs(name: string): boolean {
   return PASSES_INPUTS.has(name) || FUNCTION_KEY.test(name);
 }
 
+function keptBy(target: EventTarget | null, name: string): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return Object.entries(NATIVE).some(([selector, kept]) => kept.includes(name) && target.closest(selector));
+}
+
 function reaches(name: string, target: EventTarget | null): boolean {
   if (typingIn(target)) {
     return passesInputs(name);
   }
-  return !(name === " " && target instanceof HTMLElement && target.matches(TOGGLE));
+  return !keptBy(target, name);
 }
 
 export class KeyStack {
