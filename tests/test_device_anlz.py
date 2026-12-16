@@ -307,3 +307,20 @@ def test_takes_grids_only_from_current_stored_analyses(tmp_path: Path) -> None:
         mix_analysis.store(connection, "/music/c.mp3", 7.0, stored("/music/c.mp3", grid()))
     found = anlz.stored_grids(config, ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3", "/music/d.mp3"])
     assert found == {"/music/a.mp3": grid(bpm=124.0)}
+
+
+@pytest.mark.parametrize(
+    ("version", "kept"),
+    [
+        pytest.param(3, True, id="analysed before the mix structure last changed"),
+        pytest.param(2, False, id="analysed before the grid last changed"),
+        pytest.param(mix_analysis.ANALYSIS_VERSION + 1, False, id="analysed by a newer version"),
+    ],
+)
+def test_keeps_grids_from_analyses_whose_grid_is_still_current(tmp_path: Path, version: int, kept: bool) -> None:
+    config = Config(home=tmp_path, roots=())
+    with closing(db.connect(config.database_path)) as connection:
+        mix_analysis.store(connection, "/music/a.mp3", 0.0, stored("/music/a.mp3", grid(bpm=124.0)))
+        connection.execute("UPDATE mix_analysis SET version = ?", (version,))
+        connection.commit()
+    assert anlz.stored_grids(config, ["/music/a.mp3"]) == ({"/music/a.mp3": grid(bpm=124.0)} if kept else {})
