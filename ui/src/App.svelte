@@ -18,7 +18,7 @@
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
-  import { desktop, player, quitApp } from "./lib/session.svelte";
+  import { desktop, guardQuit, player, quitApp, quitMessage, quitReason } from "./lib/session.svelte";
   import { store, TABS, type Tab } from "./lib/store.svelte";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
@@ -125,12 +125,16 @@
     };
     window.addEventListener("keydown", listen);
     window.addEventListener("beforeunload", guard);
+    window.crateSort = { quit: () => run("quit") };
     return () => {
       remove();
       window.removeEventListener("keydown", listen);
       window.removeEventListener("beforeunload", guard);
+      Reflect.deleteProperty(window, "crateSort");
     };
   });
+
+  $effect(() => guardQuit(quitReason(store.unsaved, usb.writing)));
 
   $effect(() => {
     document.body.classList.toggle("crt", prefs.crt);
@@ -301,16 +305,18 @@
 {:else if dialog?.kind === "quit"}
   <ConfirmDialog
     title="Quit"
-    message="You have unsaved changes. Save them before you go?"
-    confirm=" Save and quit "
+    message={quitMessage(store.unsaved, usb.writing)}
+    confirm={store.unsaved ? " Save and quit " : " Quit anyway "}
     onconfirm={async () => {
       close();
-      await store.saveChanges();
+      if (store.unsaved) {
+        await store.saveChanges();
+      }
       if (!store.unsaved) {
         quitApp();
       }
     }}
-    alternative={{ label: " Don't save ", run: quitApp }}
+    alternative={store.unsaved ? { label: " Don't save ", run: quitApp } : undefined}
     onclose={close}
   />
 {/if}

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/svelte";
+import { act, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
@@ -2021,6 +2021,83 @@ group("quitting", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save and quit" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("quit"));
     expect(posted).toEqual([{ runs: [expect.objectContaining({ tracks: ["/music/c.mp3"] })], deleted: [] }]);
+  });
+
+  it("asks before quitting the desktop app while a stick is being written", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(
+          usbStatus({
+            job: usbJob({
+              state: "running",
+              target: "/Volumes/TOMDJ",
+              format: "aiff",
+              step: "Copying",
+              done: 12,
+              total: 4264,
+            }),
+          }),
+        ),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByText("Copying · 12 of 4,264");
+    await user.keyboard("{Alt>}c{/Alt}{F10}");
+    const dialog = screen.getByRole("dialog", { name: "Quit" });
+    expect(dialog).toHaveTextContent(
+      "TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
+    expect(invoke).toHaveBeenCalledWith("quit");
+  });
+
+  it("asks about both unsaved changes and the stick being written", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(
+          usbStatus({ job: usbJob({ state: "running", target: "/Volumes/TOMDJ", format: "aiff" }) }),
+        ),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByText("Starting…");
+    await user.keyboard("{Alt>}c{/Alt}{F7}");
+    await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+    await user.keyboard("{F10}");
+    expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
+      "You have unsaved changes. Save them before you go? TOMDJ is still being written, so it keeps the crates it had before this write.",
+    );
+  });
+
+  it("tells the desktop app when quitting would lose something", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    const user = await renderApp();
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: null }));
+    await user.keyboard("{F7}");
+    await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "unsaved changes" }));
+    await user.keyboard("{F9}");
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: null }));
+  });
+
+  it("asks about unsaved changes when the desktop app is told to quit", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    const user = await renderApp();
+    await user.keyboard("{F7}");
+    await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+    await act(() => window.crateSort?.quit());
+    expect(await screen.findByRole("dialog", { name: "Quit" })).toHaveTextContent(
+      "You have unsaved changes.",
+    );
+    expect(invoke).not.toHaveBeenCalledWith("quit");
   });
 
   it("does not offer quitting in a browser tab", async () => {

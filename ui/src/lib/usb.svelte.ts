@@ -83,6 +83,14 @@ export class Usb {
     return this.job?.state === "running";
   }
 
+  get writing(): string | null {
+    const job = this.job;
+    if (job?.state !== "running" || job.check) {
+      return null;
+    }
+    return this.volumes.find((volume) => volume.path === job.target)?.name ?? "The stick";
+  }
+
   get volumes(): Volume[] {
     return this.status?.volumes ?? [];
   }

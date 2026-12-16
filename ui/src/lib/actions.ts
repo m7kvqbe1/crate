@@ -187,7 +187,7 @@ const COMMANDS: Record<Command, () => void> = {
   check: () => void usb.start(true),
   eject: () => void usb.eject(),
   quit: () => {
-    if (store.unsaved) {
+    if (store.unsaved || usb.writing) {
       store.dialog = { kind: "quit" };
       return;
     }
