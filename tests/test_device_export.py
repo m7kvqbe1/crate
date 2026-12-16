@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import threading
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 import audio_files
@@ -457,6 +458,60 @@ def test_keeps_the_previous_analysis_when_reanalysing_a_track_fails(
     assert files(root) == before
     assert (summary.tracks, summary.kept, summary.analysed) == (7, 7, 0)
     assert summary.warnings == (f"couldn't analyse {path}: Command '['ffmpeg']' returned non-zero exit status 1., {export.ANALYSIS_STAYS}",)
+
+
+def add_track(config: Config, name: str, made: Path, artist: str, album: str) -> str:
+    path = music(config) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(made, path)
+    stat = path.stat()
+    with closing(db.connect(config.database_path)) as connection:
+        row = (str(path), str(music(config)), stat.st_size, stat.st_mtime, artist, path.stem, album, "House", str(path))
+        connection.execute("INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+        connection.commit()
+    return str(path)
+
+
+def crate(config: Config, *tracks: str) -> None:
+    config.playlists_path.write_text(json.dumps({"vibes": [{"name": "Deep", "folder": "House", "tracks": list(tracks)}], "mixes": []}))
+    config.runs_path.write_text("[]")
+
+
+@pytest.mark.parametrize("older_manifest", [False, True], ids=["evicted", "older manifest"])
+def test_never_plans_two_tracks_at_one_path_after_an_interrupted_swap(config: Config, tmp_path: Path, older_manifest: bool) -> None:
+    root = tmp_path / "stick"
+    made = {name: audio_files.RECIPES[name](tmp_path / name) for name in ("flac44_16.flac", "flac_mono.flac")}
+    cd = add_track(config, "cd/Track.flac", made["flac44_16.flac"], "Artist", "Album")
+    web = add_track(config, "web/Track.flac", made["flac_mono.flac"], "Artist", "Album")
+    other = str(music(config) / "uehinq.mp3")
+    crate(config, cd, other)
+    stage(config, root, analysis=False)
+    first = manifest.load(workspace(config) / "manifest.json")
+
+    crate(config, web, other)
+    stop = threading.Event()
+
+    def report(progress: Progress) -> None:
+        if progress.step == "library":
+            stop.set()
+
+    with pytest.raises(Stopped):
+        export.export(config, root, Options(workers=1, stage=True, analysis=False), report, stop)
+    interrupted = manifest.load(workspace(config) / "manifest.json")
+    assert [delivery.source for delivery in interrupted.deliveries if delivery.audio.path.endswith("Track.aiff")] == [web]
+    if older_manifest:
+        manifest.save(workspace(config) / "manifest.json", replace(interrupted, deliveries=(first.tracks[cd], *interrupted.deliveries)))
+
+    crate(config, cd, web, other)
+    summary = stage(config, root, analysis=False)
+    rows = verify.tracks(database(root))
+    assert summary.tracks == 3
+    assert sorted(row.file_path for row in rows) == [
+        "/Contents/A/B/uehinq.mp3",
+        "/Contents/Artist/Album/Track (2).aiff",
+        "/Contents/Artist/Album/Track.aiff",
+    ]
+    assert counts(stage(config, root, analysis=False)) == (0, 0, 3, 0, 0)
 
 
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:

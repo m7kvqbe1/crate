@@ -6,7 +6,7 @@ import sqlite3
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
@@ -185,6 +185,14 @@ class Ledger:
         if self.changes >= SAVE_EVERY:
             self.save()
 
+    def record(self, delivery: Delivery) -> None:
+        path = delivery.audio.path.lower()
+        clashing = [source for source, found in self.deliveries.items() if source != delivery.source and found.audio.path.lower() == path]
+        for source in clashing:
+            del self.deliveries[source]
+        self.deliveries[delivery.source] = delivery
+        self.note()
+
 
 def size_text(count: int) -> str:
     power = next((power for power in reversed(range(len(UNITS))) if count >= 1000**power), 0)
@@ -359,6 +367,20 @@ def explained(problems: Mapping[str, str], recovered: Collection[str], outcome: 
     return [f"{problem}, {outcome}" if source in recovered else problem for source, problem in problems.items()]
 
 
+def first_claims(claims: Iterable[tuple[str, str]], taken: Iterable[str] = ()) -> dict[str, str]:
+    held = {path.lower() for path in taken}
+    found: dict[str, str] = {}
+    for source, path in claims:
+        if source not in found and path.lower() not in held:
+            found[source] = path
+            held.add(path.lower())
+    return found
+
+
+def recorded_paths(sources: Iterable[str], known: Mapping[str, Delivery]) -> list[tuple[str, str]]:
+    return [(source, known[source].audio.path) for source in sources]
+
+
 def reusable(delivery: Delivery | None, plan: media.Plan) -> str | None:
     return delivery.audio.path if delivery and PurePosixPath(delivery.audio.path).suffix.lower() == plan.extension else None
 
@@ -437,18 +459,20 @@ def layout(
     tracks, unknown = wanted(connection, root)
     known = found.tracks
     present = presence(destination.root)
-    kept = {track.source for track in tracks if current(known.get(track.source), track, options, present)}
+    up_to_date = [track.source for track in tracks if current(known.get(track.source), track, options, present)]
+    kept = first_claims(recorded_paths(up_to_date, known))
     stale = [track for track in tracks if track.source not in kept and not track.missing]
     plans, unreadable = read_plans(stale, options, report, stop)
     problems = unplanned(tracks, unreadable)
-    stranded = {source for source in problems if on_stick(known.get(source), present)}
-    held = kept | stranded
-    reused = reused_paths(stale, plans, known)
-    fixed = [*(known[source].audio.path for source in held), *reused.values()]
+    left = [source for source in problems if on_stick(known.get(source), present)]
+    stranded = first_claims(recorded_paths(left, known), kept.values())
+    held = {**kept, **stranded}
+    reused = first_claims(reused_paths(stale, plans, known).items(), held.values())
+    fixed = [*held.values(), *reused.values()]
     fresh = [(track, plans[track.source]) for track in stale if track.source in plans and track.source not in reused]
     chosen = {**fresh_paths(fresh, sync.existing(destination.root), found.owned, fixed), **reused}
     planned = tuple(
-        Planned(track, known[track.source].audio.path, "keep", delivery=known[track.source])
+        Planned(track, held[track.source], "keep", delivery=known[track.source])
         if track.source in held
         else planned_track(track, plans[track.source], chosen[track.source], known.get(track.source))
         for track in tracks
@@ -506,8 +530,7 @@ def deliver_all(
             failures[item.track.source] = outcome
             continue
         fresh[item.track.source] = outcome
-        ledger.deliveries[item.track.source] = outcome
-        ledger.note()
+        ledger.record(outcome)
     return fresh, failures
 
 
@@ -562,8 +585,7 @@ def analyse_all(
             failures[delivery.source] = outcome
             continue
         fresh[delivery.source] = outcome
-        ledger.deliveries[delivery.source] = outcome
-        ledger.note()
+        ledger.record(outcome)
     return fresh, failures
 
 
@@ -693,8 +715,10 @@ def previous_copies(root: Path, failed: Collection[str], ledger: Ledger) -> dict
 
 
 def final_deliveries(planned: Sequence[Planned], fresh: Mapping[str, Delivery], previous: Mapping[str, Delivery]) -> dict[str, Delivery]:
-    kept = {item.track.source: item.delivery for item in planned if item.action == "keep" and item.delivery}
-    found = {**previous, **kept, **fresh}
+    kept = [item.delivery for item in planned if item.action == "keep" and item.delivery]
+    ranked = [*fresh.values(), *kept, *previous.values()]
+    held = first_claims((delivery.source, delivery.audio.path) for delivery in ranked)
+    found = {delivery.source: delivery for delivery in ranked if held.get(delivery.source) == delivery.audio.path}
     return {item.track.source: found[item.track.source] for item in planned if item.track.source in found}
 
 
