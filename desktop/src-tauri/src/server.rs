@@ -233,6 +233,7 @@ mod tests {
         let (server, output) = started("echo ready; cat; echo input closed");
         assert!(output.recv_timeout(Duration::from_millis(200)).is_err());
         drop(server);
-        assert_eq!(output.recv_timeout(Duration::from_secs(5)).ok(), Some(Output::Stdout("input closed".to_owned())));
+        let lines: Vec<Output> = heard(&output, 3).into_iter().filter(|line| *line != Output::Closed).collect();
+        assert_eq!(lines, [Output::Stdout("input closed".to_owned())]);
     }
 }
