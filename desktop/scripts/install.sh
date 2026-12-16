@@ -11,11 +11,11 @@ quit() {
   pattern="$1\.app/Contents/MacOS/$2"
   pgrep -f "$pattern" > /dev/null || return 0
   echo "Quitting $1"
-  osascript -e "tell application id \"$3\" to quit" > /dev/null 2>&1 || pkill -TERM -f "$pattern" || true
+  osascript -e "tell application id \"$3\" to quit" > /dev/null 2>&1 || true
   waited=0
   while pgrep -f "$pattern" > /dev/null; do
     if [ "$waited" -ge 40 ]; then
-      echo "$1 is still running. Quit it, then run this script again." >&2
+      echo "$1 is still running: it may be asking about unsaved changes. Quit it, then run this script again." >&2
       exit 1
     fi
     sleep 0.5
