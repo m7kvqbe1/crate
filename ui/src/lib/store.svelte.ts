@@ -12,7 +12,8 @@ import {
   type CrateFields,
 } from "./crates";
 import { crateName } from "./format";
-import type { ClipLength, Library, Playlist, Run, Settings, Suggestion, Track } from "./types";
+import { changedPrefs, forgetLegacyPrefs, hasPrefs, legacyPrefs, prefs, validPrefs } from "./prefs.svelte";
+import type { ClipLength, Library, Playlist, Prefs, Run, Settings, Suggestion, Track } from "./types";
 
 export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
 export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
@@ -31,6 +32,7 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
 ];
 
 const OTHER_TABS: readonly Tab[] = ["mixes", "library", "usb"];
+const VOLUME_SETTLE_MS = 400;
 
 function isListTab(tab: Tab): tab is ListTab {
   return !OTHER_TABS.includes(tab);
@@ -105,6 +107,11 @@ export class Store {
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
+  #prefsLoaded = false;
+  #savingPrefs = false;
+  #unsavedPrefs: Partial<Prefs> = {};
+  #failedPrefs: Partial<Prefs> = {};
+  #prefsTimer: ReturnType<typeof setTimeout> | undefined;
 
   get tracks(): Record<string, Track> {
     return this.library?.tracks ?? {};
@@ -176,13 +183,12 @@ export class Store {
 
   async load(): Promise<void> {
     try {
-      const [library, settings] = await Promise.all([api.library(), api.settings()]);
+      const [library] = await Promise.all([api.library(), this.#loadSettings()]);
       this.library = library;
       this.crates = library.vibes;
       if (!this.runsUnsaved) {
         this.runs = (library.runs ?? []).map(describeRun);
       }
-      this.settings = settings;
       this.loadError = null;
     } catch (error) {
       this.loadError =
@@ -448,6 +454,61 @@ export class Store {
       );
     } catch (error) {
       this.flash(failure(error, "Couldn't save the clip length"), "error");
+    }
+  }
+
+  savePrefs(changes: Partial<Prefs>): void {
+    const changed = changedPrefs(changes);
+    if (!Object.keys(changed).length) {
+      return;
+    }
+    Object.assign(prefs, changed);
+    this.#unsavedPrefs = { ...this.#unsavedPrefs, ...changed };
+    clearTimeout(this.#prefsTimer);
+    if ("volume" in changed) {
+      this.#prefsTimer = setTimeout(() => void this.#sendPrefs(), VOLUME_SETTLE_MS);
+      return;
+    }
+    void this.#sendPrefs();
+  }
+
+  async #loadSettings(): Promise<void> {
+    const settings = await api.settings();
+    this.settings = settings;
+    this.#adoptPrefs(settings);
+  }
+
+  #adoptPrefs(settings: Settings): void {
+    if (this.#prefsLoaded) {
+      return;
+    }
+    const legacy = hasPrefs(settings) ? null : legacyPrefs();
+    Object.assign(prefs, validPrefs({ ...settings, ...legacy, ...this.#unsavedPrefs }));
+    this.#prefsLoaded = true;
+    if (legacy) {
+      this.#unsavedPrefs = { ...prefs };
+    }
+    void this.#sendPrefs();
+  }
+
+  async #sendPrefs(): Promise<void> {
+    const unsaved = this.#unsavedPrefs;
+    if (!this.#prefsLoaded || this.#savingPrefs || !Object.keys(unsaved).length) {
+      return;
+    }
+    const changes = { ...this.#failedPrefs, ...unsaved };
+    this.#unsavedPrefs = {};
+    this.#savingPrefs = true;
+    try {
+      await api.saveSettings(changes);
+      this.#failedPrefs = {};
+      forgetLegacyPrefs();
+    } catch (error) {
+      this.#failedPrefs = changes;
+      this.flash(failure(error, "Couldn't save your settings"), "error");
+    } finally {
+      this.#savingPrefs = false;
+      void this.#sendPrefs();
     }
   }
 }

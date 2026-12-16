@@ -1,4 +1,5 @@
 import json
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -10,11 +11,16 @@ CLIP_LENGTHS = (15, 30, 60, 120)
 LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
 DEFAULT_LENGTH = 30
 MAX_ROOTS = 20
+SAVING = threading.Lock()
 
 
 class Settings(TypedDict, total=False):
     clip: Length
     roots: list[str] | None
+    auto: bool
+    textMouse: bool
+    volume: float
+    muted: bool
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -33,9 +39,21 @@ def folder_paths(value: object) -> bool:
     )
 
 
+def true_or_false(value: object) -> bool:
+    return isinstance(value, bool)
+
+
+def volume_level(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1
+
+
 RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "clip": (clip_length, f"clip must be one of {', '.join(LENGTHS)}"),
     "roots": (folder_paths, f"roots must be a list of 1 to {MAX_ROOTS} different absolute folder paths"),
+    "auto": (true_or_false, "auto must be true or false"),
+    "textMouse": (true_or_false, "textMouse must be true or false"),
+    "volume": (volume_level, "volume must be a number from 0 to 1"),
+    "muted": (true_or_false, "muted must be true or false"),
 }
 
 
@@ -63,8 +81,9 @@ def load(path: Path) -> Settings:
 
 
 def update(path: Path, changes: Settings) -> Settings:
-    merged: Settings = {**load(path), **changes}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with staged(path, ".json") as temp:
-        temp.write_text(json.dumps(merged, indent=1), encoding="utf-8")
-    return merged
+    with SAVING:
+        merged: Settings = {**load(path), **changes}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with staged(path, ".json") as temp:
+            temp.write_text(json.dumps(merged, indent=1), encoding="utf-8")
+        return merged

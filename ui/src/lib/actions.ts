@@ -2,7 +2,7 @@ import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
 import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
-import { prefs, savePrefs } from "./prefs.svelte";
+import { prefs } from "./prefs.svelte";
 import { quitReason, type Losing } from "./quitting";
 import { player, quitApp } from "./session.svelte";
 import { sources } from "./sources.svelte";
@@ -214,7 +214,7 @@ const COMMANDS: Record<Command, () => void> = {
   audition,
   reveal: () => void reveal(),
   auto: () => {
-    savePrefs({ auto: !prefs.auto });
+    store.savePrefs({ auto: !prefs.auto });
     store.flash(prefs.auto ? "Auto-advance on" : "Auto-advance off");
   },
 };

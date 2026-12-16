@@ -1,7 +1,10 @@
 import { Player } from "./player.svelte";
 import { store } from "./store.svelte";
 
-export const player = new Player(() => store.settings.clip);
+export const player = new Player(
+  () => store.settings.clip,
+  (changes) => store.savePrefs(changes),
+);
 
 export function desktop(): boolean {
   return typeof window !== "undefined" && "__TAURI__" in window;

@@ -1,3 +1,5 @@
+import math
+import threading
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,19 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "stored",
-    ["{not json", "[1, 2]", '{"clip": 45}', '{"clip": true}', '{"clip": 30.0}', '{"volume": 11}', '{"roots": []}', '{"roots": "/Music"}'],
+    [
+        "{not json",
+        "[1, 2]",
+        '{"clip": 45}',
+        '{"clip": true}',
+        '{"clip": 30.0}',
+        '{"volume": 11}',
+        '{"volume": NaN}',
+        '{"auto": "yes"}',
+        '{"muted": 1}',
+        '{"roots": []}',
+        '{"roots": "/Music"}',
+    ],
 )
 def test_falls_back_to_defaults_for_settings_it_cannot_use(tmp_path: Path, stored: str) -> None:
     path = tmp_path / "settings.json"
@@ -33,12 +47,77 @@ def test_remembers_the_chosen_clip_length(tmp_path: Path, clip: settings.Length)
         ({"clip": 45}, ["clip must be one of 15, 30, 60, 120, full"]),
         ({"clip": "60"}, ["clip must be one of 15, 30, 60, 120, full"]),
         ({"clip": True}, ["clip must be one of 15, 30, 60, 120, full"]),
-        ({"volume": 11}, ["unknown setting volume"]),
+        ({"crt": True}, ["unknown setting crt"]),
         ([60], ["send the settings as a JSON object"]),
     ],
 )
 def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) -> None:
     assert settings.problems(changes) == errors
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"auto": False},
+        {"textMouse": True},
+        {"muted": True},
+        {"volume": 0},
+        {"volume": 0.4},
+        {"volume": 1},
+        {"auto": True, "textMouse": False, "volume": 0.7, "muted": False},
+    ],
+)
+def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings.Settings) -> None:
+    path = tmp_path / "settings.json"
+    assert settings.problems(options) == []
+    settings.update(path, options)
+    assert settings.load(path) == {"clip": 30, **options}
+
+
+VOLUME_RULE = "volume must be a number from 0 to 1"
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [
+        ({"auto": "yes"}, "auto must be true or false"),
+        ({"textMouse": 1}, "textMouse must be true or false"),
+        ({"muted": None}, "muted must be true or false"),
+        ({"volume": 1.5}, VOLUME_RULE),
+        ({"volume": -0.1}, VOLUME_RULE),
+        ({"volume": True}, VOLUME_RULE),
+        ({"volume": "0.5"}, VOLUME_RULE),
+        ({"volume": math.nan}, VOLUME_RULE),
+        ({"volume": math.inf}, VOLUME_RULE),
+    ],
+)
+def test_refuses_options_it_cannot_use(changes: dict[str, object], error: str) -> None:
+    assert settings.problems(changes) == [error]
+
+
+def test_keeps_both_changes_when_two_saves_overlap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "settings.json"
+    load = settings.load
+    read, carry_on = threading.Event(), threading.Event()
+
+    def pausing_after_the_first_read(target: Path) -> settings.Settings:
+        loaded = load(target)
+        if not read.is_set():
+            read.set()
+            carry_on.wait(5)
+        return loaded
+
+    monkeypatch.setattr(settings, "load", pausing_after_the_first_read)
+    first = threading.Thread(target=settings.update, args=(path, {"clip": 60}))
+    first.start()
+    read.wait(5)
+    second = threading.Thread(target=settings.update, args=(path, {"roots": ["/Music/Tunes"]}))
+    second.start()
+    second.join(0.2)
+    carry_on.set()
+    first.join(5)
+    second.join(5)
+    assert load(path) == {"clip": 60, "roots": ["/Music/Tunes"]}
 
 
 def test_keeps_the_old_settings_when_saving_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
