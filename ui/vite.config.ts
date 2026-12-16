@@ -26,5 +26,10 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     alias: [{ find: /^@mswjs\/interceptors\/ClientRequest$/, replacement: NODE_INTERCEPTOR }],
     server: { deps: { inline: [/node_modules\/msw\//] } },
+    coverage: {
+      include: ["src/**/*.{ts,svelte}"],
+      exclude: ["src/test/**"],
+      reporter: ["text", "json-summary"],
+    },
   },
 });

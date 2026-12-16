@@ -7,6 +7,8 @@
 
 <p align="center">
   <a href="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml"><img src="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml/badge.svg?branch=main" alt="Release"></a>
+  <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-engine.svg" alt="Engine coverage">
+  <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
 Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for a Pioneer XDJ-700. It's a Mac app with a blue, MS-DOS-style interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
