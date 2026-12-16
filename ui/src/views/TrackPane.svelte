@@ -32,12 +32,16 @@
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
   const isRun = $derived(tab === "runs");
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
-  const EMPTY: Record<ListTab, string> = {
-    crates: "No crates yet. Open Library (Alt+L) and update it to sort your music into crates.",
-    tempo: "No tempo playlists yet. Open Library (Alt+L) and update it to make them.",
-    roles:
+  const EMPTY: Record<ListTab, string[]> = {
+    crates: ["No crates yet. Open Library (Alt+L) and update it to sort your music into crates."],
+    tempo: ["No tempo playlists yet. Open Library (Alt+L) and update it to make them."],
+    roles: [
       "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; they're made from your House, Techno and Electro & Breaks tracks.",
-    runs: "No runs yet. Pick a track, press F3 to see what goes next, follow the suggestions, then save the run.",
+    ],
+    runs: [
+      "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
+      "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
+    ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
   const clearing = $derived(store.marked.size > 0);
@@ -162,7 +166,8 @@
         <div class="hint">{REBUILT[tab]}</div>
       {:else if isRun}
         <div class="hint">
-          Exported to rekordbox under Crate › Runs, in this order. Changes save straight away.
+          Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next
+          library update and your USB stick at the next write. Changes save straight away.
         </div>
       {/if}
     </div>
@@ -320,7 +325,11 @@
       {/if}
     </div>
   {:else}
-    <div class="empty">{EMPTY[tab]}</div>
+    <div class="empty">
+      {#each EMPTY[tab] as line (line)}
+        <p>{line}</p>
+      {/each}
+    </div>
   {/if}
 </Window>
 
@@ -598,5 +607,10 @@
     padding-top: 16px;
     color: var(--cyan);
     white-space: normal;
+    max-width: var(--measure);
+  }
+
+  .empty p {
+    margin: 0 0 16px;
   }
 </style>

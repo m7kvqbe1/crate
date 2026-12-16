@@ -129,6 +129,16 @@ afterEach(() => {
 });
 
 group("menu bar", () => {
+  it.each([
+    ["Runs", "Chains of tracks you build with What goes next (Alt+U)"],
+    ["Mixes", "DJ mixes made here or with crate mix (Alt+M)"],
+  ])("says what the %s tab holds on hover", async (name, title) => {
+    await renderApp();
+    expect(
+      within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name }),
+    ).toHaveAttribute("title", title);
+  });
+
   it("gives every tab's Alt shortcut in capitals", async () => {
     await renderApp();
     expect(
@@ -657,7 +667,47 @@ group("runs", () => {
     expect(screen.getByTitle("By tempo › 120–123 BPM")).toBeInTheDocument();
     expect(screen.getByText(/\(Crate › Mix in rekordbox\)/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
-    expect(screen.getByText(/Exported to rekordbox under Crate › Runs/)).toBeInTheDocument();
+    expect(screen.getByText(/\(Crate › Runs in rekordbox\)/)).toHaveTextContent(
+      "Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away.",
+    );
+  });
+
+  it("says what a run is and how to build one when there are none", async () => {
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [] })));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(
+      within(screen.getByRole("region", { name: "Run" }))
+        .getAllByRole("paragraph")
+        .map((line) => line.textContent),
+    ).toEqual([
+      "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
+      "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
+    ]);
+  });
+
+  it("builds and saves a run with the keys the empty Runs tab gives", async () => {
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [] })));
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Alt>}c{/Alt}{F3}");
+    const panel = within(await screen.findByRole("listbox", { name: "Suggestions" }));
+    await panel.findByRole("option", { name: "Kerri Chandler — Rain" });
+    const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(steps()).toHaveLength(1));
+    await panel.findByRole("option", { name: "Kerri Chandler — Rain" });
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(steps()).toHaveLength(2));
+    await user.keyboard("s{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs).toEqual([expect.objectContaining({ tracks: ["/music/a.mp3", "/music/c.mp3"] })]);
+    expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
   });
 
   it("marks tracks in runs but not in tempo playlists", async () => {
@@ -1210,13 +1260,6 @@ group("mixes", () => {
     );
     await user.keyboard("{Enter}");
     expect(within(dialog).getByText("Basic Channel — Phylyps · 128.5 BPM · 4A")).toBeInTheDocument();
-  });
-
-  it("says what the Mixes tab holds on hover", async () => {
-    await renderApp();
-    expect(
-      within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Mixes" }),
-    ).toHaveAttribute("title", "DJ mixes made here or with crate mix (Alt+M)");
   });
 
   it("doesn't make a mix when Enter is pressed on an opener search that found nothing", async () => {

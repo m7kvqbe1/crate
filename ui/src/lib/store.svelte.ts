@@ -25,7 +25,7 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
   { id: "crates", label: "Crates", hotkey: 0 },
   { id: "tempo", label: "Tempo", hotkey: 0 },
   { id: "roles", label: "Roles", hotkey: 0 },
-  { id: "runs", label: "Runs", hotkey: 1 },
+  { id: "runs", label: "Runs", hotkey: 1, about: "Chains of tracks you build with What goes next" },
   { id: "mixes", label: "Mixes", hotkey: 0, about: "DJ mixes made here or with crate mix" },
   { id: "library", label: "Library", hotkey: 0 },
   { id: "usb", label: "USB", hotkey: 1, about: "Write your crates to a USB stick for the XDJ-700" },
