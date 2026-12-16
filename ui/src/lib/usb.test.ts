@@ -3,6 +3,7 @@ import type { UsbJob, Volume } from "./types";
 import { estimate, fits, needs, outcome, progressLine, size, volumeLine } from "./usb.svelte";
 
 const stick: Volume = {
+  id: "6E5F-1A2B",
   path: "/Volumes/TOMDJ",
   name: "TOMDJ",
   filesystem: "FAT32",

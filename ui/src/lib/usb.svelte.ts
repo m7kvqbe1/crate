@@ -2,7 +2,7 @@ import { api, ApiError } from "./api";
 import { updater } from "./pipeline.svelte";
 import { problemText, type Note } from "./sources.svelte";
 import { store } from "./store.svelte";
-import type { PipelineState, UsbFormat, UsbJob, UsbStatus, Volume } from "./types";
+import type { PipelineState, UsbFormat, UsbJob, UsbPlan, UsbStatus, Volume } from "./types";
 
 const POLL_MS = 1000;
 const UNITS = ["bytes", "KB", "MB", "GB", "TB"];
@@ -99,12 +99,21 @@ export class Usb {
     return `${this.#name(job.target)} is being ${job.check ? "checked" : "written"}`;
   }
 
+  get plan(): UsbPlan | null {
+    const job = this.job;
+    const volume = this.volume;
+    if (!job?.plan || !volume || job.target !== volume.path) {
+      return null;
+    }
+    return job.plan.stick === volume.id && job.plan.format === this.format ? job.plan : null;
+  }
+
   get dropping(): number {
     const job = this.job;
-    if (!job || job.target !== this.target || job.format !== this.format) {
-      return 0;
+    if (job?.plan) {
+      return this.plan?.dropping ?? 0;
     }
-    return job.plan?.dropping ?? job.dropping;
+    return job && job.target === this.target && job.format === this.format ? job.dropping : 0;
   }
 
   get volumes(): Volume[] {

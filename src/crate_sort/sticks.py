@@ -129,8 +129,11 @@ def estimates(files: Sequence[Sized], previous: Manifest, cluster: int) -> dict[
     return {name: needed(files, previous, target, cluster) for name, target in FORMATS.items()}
 
 
-def delivered(config: Config, path: Path, found: volume.Volume) -> Manifest:
-    place = export.Destination(root=path, workspace=export.workspace(config, path, found), label=found.label)
+def destination_of(config: Config, path: Path, found: volume.Volume) -> export.Destination:
+    return export.Destination(root=path, workspace=export.workspace(config, path, found), label=found.label)
+
+
+def delivered(place: export.Destination) -> Manifest:
     try:
         return manifest.load(place.manifest_path)
     except manifest.ManifestError:
@@ -142,8 +145,10 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         usage = shutil.disk_usage(path)
     except OSError:
         return None
+    place = destination_of(config, path, found)
     refused = volume.refusals(path, found)
     return {
+        "id": place.workspace.name,
         "path": str(path),
         "name": found.label,
         "filesystem": found.file_system,
@@ -152,7 +157,7 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         "usable": not refused,
         "reason": "; ".join(refused) or None,
         "warnings": list(volume.warnings(found)),
-        "needed": estimates(files, delivered(config, path, found), found.cluster or TYPICAL_CLUSTER),
+        "needed": estimates(files, delivered(place), found.cluster or TYPICAL_CLUSTER),
     }
 
 
@@ -183,6 +188,7 @@ def playlists(node: tree.Node) -> int:
 def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str, Json]:
     layout = found.layout
     return {
+        "stick": found.destination.workspace.name,
         "format": target,
         "tracks": len(layout.planned),
         "playlists": count,
@@ -292,6 +298,9 @@ class Sticks:
             self.worker = threading.Thread(target=self.work, args=(config, target, options, check), name="usb-job", daemon=True)
         self.worker.start()
         return started
+
+    def drop_plan(self) -> None:
+        self.update(lambda job: job if job.state == "running" else replace(job, plan=None))
 
     def reporter(self, halting: bool) -> export.Report:
         def report(progress: export.Progress) -> None:

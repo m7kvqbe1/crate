@@ -19,9 +19,7 @@
   const status = $derived(usb.status);
   const volume = $derived(usb.volume);
   const job = $derived(usb.job);
-  const plan = $derived(
-    job?.plan && job.target === volume?.path && job.plan.format === usb.format ? job.plan : null,
-  );
+  const plan = $derived(usb.plan);
   const guesses = $derived(volume?.needed ?? status?.estimates);
   const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);
   const share = $derived(job?.total ? job.done / job.total : 0);

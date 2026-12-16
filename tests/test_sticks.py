@@ -57,6 +57,14 @@ def test_warns_about_a_partition_type_not_confirmed_on_the_deck(tmp_path: Path) 
     assert [volume.CONFIRMED in warning for warning in shown["warnings"]] == [True]
 
 
+def test_tells_sticks_apart_by_their_volume(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    paths = plugged(tmp_path, "NO NAME", "SPARE")
+    found = {paths[0]: stick(paths[0], uuid="0B5E-11A1"), paths[1]: stick(paths[1], uuid="")}
+    listed = sticks.Sticks(inspect=found.get, mounts=lambda: paths).status(config)["volumes"]
+    assert [shown["id"] for shown in listed] == ["0B5E-11A1", export.folder_key(paths[1])]
+
+
 def test_leaves_out_volumes_it_cannot_describe(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     paths = plugged(tmp_path, "Share", "TOMDJ")
@@ -118,6 +126,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
     assert fake.ran == [(path, export.Options(format="mp3"))]
     assert (job.state, job.error, job.step, job.current) == ("done", None, None, None)
     assert job.plan == {
+        "stick": "6E5F-1A2B",
         "format": "mp3",
         "tracks": 2,
         "playlists": 1,

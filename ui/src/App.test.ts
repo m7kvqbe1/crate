@@ -2347,6 +2347,23 @@ group("usb sticks", () => {
     expect(screen.getByText(/^Needs about 14 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
   });
 
+  it("doesn't show a check made on another stick with the same name", async () => {
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan(),
+    });
+    const another = stickVolume({ id: "0B5E-11A1" });
+    server.use(
+      http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [another], job: checked }))),
+    );
+    await openUsb();
+    expect(screen.queryByLabelText("What a write does")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+  });
+
   const GUARD =
     "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
 

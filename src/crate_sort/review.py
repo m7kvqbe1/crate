@@ -587,7 +587,11 @@ class Handler(BaseHTTPRequestHandler):
         if stick.state == "running":
             self.send_json({"error": stick_busy(stick)}, HTTPStatus.CONFLICT)
             return
-        self.send_json(encode(started or self.pipeline.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+        if started is None:
+            self.send_json(encode(self.pipeline.status()), HTTPStatus.CONFLICT)
+            return
+        self.usb.drop_plan()
+        self.send_json(encode(started), HTTPStatus.ACCEPTED)
 
     def stop_pipeline(self, _: Json) -> None:
         self.pipeline.stop()

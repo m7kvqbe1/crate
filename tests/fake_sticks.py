@@ -60,7 +60,7 @@ class FakeExport:
         report(export.Progress("planning", "/music/b.flac", 2, 2))
         if self.failure:
             raise self.failure
-        place = export.Destination(root=target, workspace=config.home / "device" / "x", label=target.name, warnings=("a warning",))
+        place = export.Destination(target, export.workspace(config, target, stick(target)), target.name, warnings=("a warning",))
         return export.Preview(place, self.layout)
 
     def write(self, config: Config, target: Path, options: export.Options, report: export.Report, stop: threading.Event | None) -> export.Summary:

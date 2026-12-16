@@ -1155,6 +1155,22 @@ def test_checks_a_stick_from_the_page(tmp_path: Path) -> None:
     assert (job["state"], job["plan"]["format"]) == ("done", "mp3")
 
 
+def test_forgets_a_check_once_the_library_starts_updating(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    fake.carry_on.set()
+    pipeline = fake_steps.pipeline({"scan": printing("Found 2 tracks")})
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), pipeline, usb=usb) as port:
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "check": True})[0] == 202
+        assert fake_sticks.settle(usb).plan is not None
+        assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
+        job = get_json(port, "/api/usb")["job"]
+    fake_steps.settled(pipeline)
+    assert (job["state"], job["check"], job["plan"]) == ("done", True, None)
+
+
 def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
     config = fake_sticks.library(tmp_path, {})
     (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")

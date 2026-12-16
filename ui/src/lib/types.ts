@@ -211,6 +211,7 @@ export type PickedFolder = { path: string } | { cancelled: true };
 export type UsbFormat = "aiff" | "mp3";
 
 export type Volume = {
+  id: string;
   path: string;
   name: string;
   filesystem: string;
@@ -223,6 +224,7 @@ export type Volume = {
 };
 
 export type UsbPlan = {
+  stick: string;
   format: UsbFormat;
   tracks: number;
   playlists: number;

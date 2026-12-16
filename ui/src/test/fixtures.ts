@@ -292,6 +292,7 @@ export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
 
 export function stickVolume(overrides: Partial<Volume> = {}): Volume {
   return {
+    id: "6E5F-1A2B",
     path: "/Volumes/TOMDJ",
     name: "TOMDJ",
     filesystem: "FAT32",
@@ -327,6 +328,7 @@ export function usbJob(overrides: Partial<UsbJob> = {}): UsbJob {
 
 export function usbPlan(overrides: Partial<UsbPlan> = {}): UsbPlan {
   return {
+    stick: "6E5F-1A2B",
     format: "aiff",
     tracks: 4264,
     playlists: 131,
