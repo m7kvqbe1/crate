@@ -93,6 +93,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
+      - name: Lint the app shell
+        working-directory: desktop/src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test the app shell
+        working-directory: desktop/src-tauri
+        run: cargo test --locked
       - name: Build the DMG
         run: sh desktop/scripts/bundle.sh 0.0.${{ github.run_number }}
       - uses: actions/upload-artifact@v7
