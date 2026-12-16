@@ -38,6 +38,7 @@ PDB_BYTES_PER_TRACK = 1024
 DROP_SHARE = 0.1
 DROP_FLOOR = 5
 PRUNE_HINT = "pass --prune to remove them anyway"
+SWAPPED = "the {label} plugged in now isn't the stick you picked: look again and pick it"
 ARTWORK_BYTES = 64 * 1024
 DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
@@ -83,6 +84,7 @@ class Options:
     workers: int = DEFAULT_WORKERS
     stage: bool = False
     prune: bool = False
+    stick: str | None = None
 
 
 @dataclass(frozen=True)
@@ -248,7 +250,10 @@ def staged_folder(config: Config, target: Path) -> Destination:
 
 def destination(config: Config, target: Path, options: Options) -> Destination:
     resolved = target.expanduser().resolve()
-    return staged_folder(config, resolved) if options.stage else stick(config, resolved)
+    place = staged_folder(config, resolved) if options.stage else stick(config, resolved)
+    if options.stick is None or options.stick == place.workspace.name:
+        return place
+    return replace(place, refusals=(*place.refusals, SWAPPED.format(label=place.label)))
 
 
 def previous(destination: Destination) -> Manifest:

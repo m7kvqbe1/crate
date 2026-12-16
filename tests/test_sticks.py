@@ -356,6 +356,18 @@ def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: bool) -> Non
     assert fake.ran == [(path, export.Options(format="aiff", prune=prune))]
 
 
+@pytest.mark.parametrize("check", [False, True], ids=["write", "check"])
+def test_hands_the_stick_the_page_picked_to_the_export_and_keeps_it_on_the_job(tmp_path: Path, check: bool) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    fake = FakeExport()
+    fake.carry_on.set()
+    found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=check, stick="6E5F-1A2B")
+    job = settle(found)
+    assert (job.stick, fake.ran) == ("6E5F-1A2B", [(path, export.Options(format="aiff", stick="6E5F-1A2B"))])
+
+
 def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
@@ -390,6 +402,9 @@ def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "check": "yes"}, "check must be true or false"),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": True}, sticks.Request("/Volumes/TOMDJ", "aiff", False, True)),
         ({"target": "/Volumes/TOMDJ", "format": "aiff", "prune": 1}, "prune must be true or false"),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": "6E5F"}, sticks.Request("/Volumes/TOMDJ", "aiff", False, False, "6E5F")),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": ""}, "stick must be the id of a stick from the list"),
+        ({"target": "/Volumes/TOMDJ", "format": "aiff", "stick": 7}, "stick must be the id of a stick from the list"),
     ],
 )
 def test_reads_what_to_write_from_the_page(payload: Json, parsed: sticks.Request | str) -> None:

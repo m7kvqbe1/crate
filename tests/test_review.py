@@ -1183,6 +1183,19 @@ def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
     assert fake.ran == [(path, export.Options(format="aiff", prune=True))]
 
 
+def test_writes_only_the_stick_the_page_picked(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport()
+    fake.carry_on.set()
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), usb=usb) as port:
+        status, job = post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "stick": "6E5F-1A2B"})
+        assert fake_sticks.settle(usb).state == "done"
+    assert (status, isinstance(job, dict) and job["stick"]) == (202, "6E5F-1A2B")
+    assert fake.ran == [(path, export.Options(format="aiff", stick="6E5F-1A2B"))]
+
+
 def test_writes_one_stick_at_a_time_from_the_page(tmp_path: Path) -> None:
     config = fake_sticks.library(tmp_path, {})
     (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")

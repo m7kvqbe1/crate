@@ -187,7 +187,13 @@ const COMMANDS: Record<Command, () => void> = {
   write: () => {
     const volume = usb.volume;
     if (usb.ready && volume) {
-      store.dialog = { kind: "write-usb", target: volume.path, name: volume.name, dropping: usb.dropping };
+      store.dialog = {
+        kind: "write-usb",
+        target: volume.path,
+        stick: volume.id,
+        name: volume.name,
+        dropping: usb.dropping,
+      };
     }
   },
   check: () => void usb.start(true),

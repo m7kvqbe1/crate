@@ -103,8 +103,8 @@ export const api = {
   pickFolder: () => post<PickedFolder>("/api/pick-folder", {}),
   reveal: (path: string) => post<{ revealed: string }>("/api/reveal", { path }),
   usb: () => get<UsbStatus>("/api/usb"),
-  startUsb: (target: string, format: UsbFormat, check: boolean, prune: boolean) =>
-    post<UsbJob>("/api/usb", { target, format, check, prune }),
+  startUsb: (target: string, format: UsbFormat, check: boolean, prune: boolean, stick: string | null) =>
+    post<UsbJob>("/api/usb", { target, format, check, prune, stick }),
   stopUsb: () => post<UsbJob>("/api/usb/stop", {}),
   eject: (target: string) => post<{ ejected: string }>("/api/usb/eject", { target }),
 };

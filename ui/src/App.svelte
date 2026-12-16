@@ -101,16 +101,16 @@
     return dropping ? " Remove and write " : " Write ";
   }
 
-  async function write({ target, dropping }: Writing): Promise<void> {
+  async function write({ target, stick, dropping }: Writing): Promise<void> {
     close();
     if (store.unsaved) {
       await store.saveChanges();
       if (!store.unsaved) {
-        void usb.start(false, false, target);
+        void usb.start(false, false, target, stick);
       }
       return;
     }
-    void usb.start(false, dropping > 0, target);
+    void usb.start(false, dropping > 0, target, stick);
   }
 
   function close(): void {
@@ -172,9 +172,12 @@
 
   $effect(() => {
     const open = store.dialog;
-    if (open?.kind === "write-usb" && !usb.volumes.some((volume) => volume.path === open.target)) {
+    if (open?.kind !== "write-usb") {
+      return;
+    }
+    if (!usb.volumes.some((volume) => volume.path === open.target && volume.id === open.stick)) {
       store.dialog = null;
-      store.flash(`${open.name} isn't plugged in any more, so nothing was written.`, "error");
+      store.flash(`The ${open.name} you picked isn't plugged in any more, so nothing was written.`, "error");
     }
   });
 

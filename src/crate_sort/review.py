@@ -499,7 +499,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         with STARTING:
             updating = self.pipeline.status().state == "running"
-            started = None if updating else self.usb.start(self.config, target, asked.format, asked.check, asked.prune)
+            started = None if updating else self.usb.start(self.config, target, asked.format, asked.check, asked.prune, asked.stick)
         if updating:
             self.send_json({"error": UPDATING}, HTTPStatus.CONFLICT)
             return

@@ -63,6 +63,7 @@ class Job:
     check: bool = False
     target: str | None = None
     format: media.Target | None = None
+    stick: str | None = None
     step: str | None = None
     done: int = 0
     total: int = 0
@@ -91,6 +92,7 @@ class Request:
     format: media.Target
     check: bool
     prune: bool = False
+    stick: str | None = None
 
 
 def mounted(folder: Path = VOLUMES, is_mount: Callable[[Path], bool] = os.path.ismount) -> list[Path]:
@@ -261,6 +263,7 @@ def request_from(payload: Json) -> Request | str:
     if not isinstance(payload, dict):
         return "send the stick, the format and whether to check first"
     target, chosen, check, prune = payload.get("target"), payload.get("format"), payload.get("check", False), payload.get("prune", False)
+    picked = payload.get("stick")
     found = FORMATS.get(chosen) if isinstance(chosen, str) else None
     if not isinstance(target, str) or not target:
         return "target must be the folder of a stick that's plugged in"
@@ -270,7 +273,9 @@ def request_from(payload: Json) -> Request | str:
         return "check must be true or false"
     if not isinstance(prune, bool):
         return "prune must be true or false"
-    return Request(target, found, check, prune)
+    if picked is not None and (not isinstance(picked, str) or not picked):
+        return "stick must be the id of a stick from the list"
+    return Request(target, found, check, prune, picked)
 
 
 def eject(run: setup.Run, path: Path) -> None:
@@ -321,14 +326,16 @@ class Sticks:
         crates = config.playlists_path.exists()
         return {"volumes": listed, "playlists": crates, "estimates": guessed, "last": last_write(config), "job": encode(job)}
 
-    def start(self, config: Config, target: Path, chosen: media.Target, check: bool, prune: bool = False) -> Job | None:
+    def start(
+        self, config: Config, target: Path, chosen: media.Target, check: bool, prune: bool = False, stick: str | None = None
+    ) -> Job | None:
         with self.lock:
             if self.job.state == "running":
                 return None
             self.stopping.clear()
-            self.job = Job("running", check, str(target), chosen, started=now())
+            self.job = Job("running", check, str(target), chosen, stick, started=now())
             started = self.job
-            options = export.Options(format=chosen, prune=prune)
+            options = export.Options(format=chosen, prune=prune, stick=stick)
             self.worker = threading.Thread(target=self.work, args=(config, target, options, check), name="usb-job", daemon=True)
         self.worker.start()
         return started

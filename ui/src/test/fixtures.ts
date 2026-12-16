@@ -312,6 +312,7 @@ export function usbJob(overrides: Partial<UsbJob> = {}): UsbJob {
     check: false,
     target: null,
     format: null,
+    stick: null,
     step: null,
     done: 0,
     total: 0,

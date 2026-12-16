@@ -644,6 +644,17 @@ def test_refuses_a_path_that_is_not_a_mounted_volume(config: Config, tmp_path: P
     assert not (tmp_path / "nowhere").exists()
 
 
+def test_refuses_a_stick_other_than_the_one_picked(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    swapped = "the TOMDJ plugged in now isn't the stick you picked: look again and pick it"
+    with pytest.raises(ExportError, match=swapped):
+        export.export(config, root, Options(workers=2, stick="0B5E-0000"))
+    assert list(root.iterdir()) == []
+    assert export.preview(config, root, Options(stick="0B5E-0000")).refusals == (swapped,)
+    export.export(config, root, Options(workers=2, stick=str(fakes.STICK["VolumeUUID"])))
+    assert (root / "PIONEER/rekordbox/export.pdb").exists()
+
+
 def test_writes_to_a_stick_with_warnings_about_its_partition_and_missing_tracks(
     config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

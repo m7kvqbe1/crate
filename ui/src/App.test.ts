@@ -2194,7 +2194,7 @@ group("quitting", () => {
 });
 
 group("usb sticks", () => {
-  type Started = { target: string; format: UsbFormat; check: boolean; prune: boolean };
+  type Started = { target: string; format: UsbFormat; check: boolean; prune: boolean; stick: string };
 
   const WRITING = usbJob({
     state: "running",
@@ -2329,7 +2329,9 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     await user.keyboard("k");
     await waitFor(() =>
-      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: false }]),
+      expect(started).toEqual([
+        { target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: false, stick: "6E5F-1A2B" },
+      ]),
     );
     const plan = await screen.findByLabelText("What a write does");
     expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
@@ -2440,7 +2442,9 @@ group("usb sticks", () => {
     );
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
-      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true }]),
+      expect(started).toEqual([
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true, stick: "6E5F-1A2B" },
+      ]),
     );
   });
 
@@ -2463,7 +2467,34 @@ group("usb sticks", () => {
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
-      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true }]),
+      expect(started).toEqual([
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: true, stick: "6E5F-1A2B" },
+      ]),
+    );
+  });
+
+  it("keeps a refused write's offer to take tracks off with the stick it was refused for", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      stick: "0B5E-0000",
+      format: "aiff",
+      error: GUARD,
+      dropping: 480,
+      log: [GUARD],
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    expect(screen.queryByText(GUARD)).not.toBeInTheDocument();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    await user.click(within(dialog).getByRole("button", { name: "Write" }));
+    await waitFor(() =>
+      expect(started).toEqual([
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false, stick: "6E5F-1A2B" },
+      ]),
     );
   });
 
@@ -2551,7 +2582,9 @@ group("usb sticks", () => {
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
     await waitFor(() =>
-      expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false }]),
+      expect(started).toEqual([
+        { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: false, stick: "6E5F-1A2B" },
+      ]),
     );
     expect(await screen.findByText("Copying and converting music · 12 of 4,264")).toBeInTheDocument();
     expect(screen.getByText("Shades of Jae.aiff")).toBeInTheDocument();
@@ -2616,7 +2649,27 @@ group("usb sticks", () => {
     await vi.advanceTimersByTimeAsync(5000);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "SPARE isn't plugged in any more, so nothing was written.",
+      "The SPARE you picked isn't plugged in any more, so nothing was written.",
+    );
+    await user.keyboard("{Enter}");
+    expect(started).toEqual([]);
+  });
+
+  it("closes the write dialog when another stick with the same name takes its place", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    await user.keyboard("w");
+    expect(screen.getByRole("dialog", { name: "Write to TOMDJ" })).toBeInTheDocument();
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(usbStatus({ volumes: [stickVolume({ id: "0B5E-0000" })] })),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(menu()).getByRole("status")).toHaveTextContent(
+      "The TOMDJ you picked isn't plugged in any more, so nothing was written.",
     );
     await user.keyboard("{Enter}");
     expect(started).toEqual([]);

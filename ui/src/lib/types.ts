@@ -245,6 +245,7 @@ export type UsbJob = {
   check: boolean;
   target: string | null;
   format: UsbFormat | null;
+  stick: string | null;
   step: string | null;
   done: number;
   total: number;

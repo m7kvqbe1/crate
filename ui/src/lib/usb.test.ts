@@ -22,6 +22,7 @@ function job(overrides: Partial<UsbJob> = {}): UsbJob {
     check: false,
     target: "/Volumes/TOMDJ",
     format: "aiff",
+    stick: null,
     step: null,
     done: 0,
     total: 0,

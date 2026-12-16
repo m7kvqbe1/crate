@@ -131,11 +131,11 @@ export class Usb {
   }
 
   get dropping(): number {
-    const job = this.job;
-    if (job?.plan) {
+    if (this.job?.plan) {
       return this.plan?.dropping ?? 0;
     }
-    return job && job.target === this.target && job.format === this.format ? job.dropping : 0;
+    const shown = this.shown;
+    return shown?.format === this.format ? shown.dropping : 0;
   }
 
   get volumes(): Volume[] {
@@ -148,7 +148,10 @@ export class Usb {
 
   get shown(): UsbJob | null {
     const job = this.job;
-    return job?.target && job.target === this.target ? job : null;
+    if (!job?.target || job.target !== this.target) {
+      return null;
+    }
+    return !job.stick || job.stick === this.volume?.id ? job : null;
   }
 
   get ready(): boolean {
@@ -204,6 +207,10 @@ export class Usb {
     return Boolean(volume?.usable && this.status?.playlists) && !this.running && !updater.running;
   }
 
+  #idOf(path: string | null): string | null {
+    return this.volumes.find((volume) => volume.path === path)?.id ?? null;
+  }
+
   #name(path: string | null): string {
     return this.volumes.find((volume) => volume.path === path)?.name ?? "The stick";
   }
@@ -236,13 +243,18 @@ export class Usb {
     }
   }
 
-  async start(check: boolean, prune = false, target = this.target): Promise<boolean> {
+  async start(
+    check: boolean,
+    prune = false,
+    target = this.target,
+    stick = this.#idOf(target),
+  ): Promise<boolean> {
     if (!target || !this.#readyFor(target)) {
       return false;
     }
     this.problem = null;
     try {
-      const job = await api.startUsb(target, this.format, check, prune);
+      const job = await api.startUsb(target, this.format, check, prune, stick);
       this.status = this.status ? { ...this.status, job } : this.status;
       void this.load();
       return true;
