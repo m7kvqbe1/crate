@@ -1,8 +1,8 @@
 <script lang="ts">
-  type Props = { target: HTMLElement | null; rows: number };
+  type Props = { target: HTMLElement | null; rows?: number; content?: HTMLElement | null };
 
   const ROW = 16;
-  const { target, rows }: Props = $props();
+  const { target, rows = 0, content = null }: Props = $props();
   const view = $state({ top: 0, height: 0, thumb: 0, room: 0, visible: false });
   const drag = $state({ active: false, offset: 0 });
 
@@ -28,6 +28,9 @@
     const update = () => measure(scroller);
     const observer = new ResizeObserver(update);
     observer.observe(scroller);
+    if (content) {
+      observer.observe(content);
+    }
     scroller.addEventListener("scroll", update, { passive: true });
     update();
     return () => {
@@ -69,6 +72,10 @@
   function release(): void {
     drag.active = false;
   }
+
+  function keepFocus(event: MouseEvent): void {
+    event.preventDefault();
+  }
 </script>
 
 <div
@@ -78,7 +85,9 @@
   style:height="{view.height}px"
   style:visibility={view.visible ? "visible" : "hidden"}
 >
-  <button type="button" class="arrow" tabindex="-1" onclick={() => scrollBy(-1)}>▲</button>
+  <button type="button" class="arrow" tabindex="-1" onmousedown={keepFocus} onclick={() => scrollBy(-1)}>
+    ▲
+  </button>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <span class="track" onclick={page}>
     <span
@@ -92,7 +101,9 @@
       █
     </span>
   </span>
-  <button type="button" class="arrow" tabindex="-1" onclick={() => scrollBy(1)}>▼</button>
+  <button type="button" class="arrow" tabindex="-1" onmousedown={keepFocus} onclick={() => scrollBy(1)}>
+    ▼
+  </button>
 </div>
 
 <style>

@@ -3361,3 +3361,76 @@ group("usb sticks", () => {
     expect(started).toEqual([]);
   });
 });
+
+group("dialogs", () => {
+  function scrollArea(dialog: HTMLElement): HTMLElement {
+    const area = dialog.querySelector(".body");
+    if (!(area instanceof HTMLElement)) {
+      throw new Error("The dialog has nowhere to scroll");
+    }
+    return area;
+  }
+
+  function tooTall(area: HTMLElement): HTMLElement {
+    Object.defineProperties(area, {
+      scrollHeight: { configurable: true, value: 800 },
+      clientHeight: { configurable: true, value: 400 },
+    });
+    return area;
+  }
+
+  it.each([
+    ["{ArrowDown}", 16],
+    ["{PageDown}", 384],
+    ["{End}", 400],
+    ["{End}{ArrowUp}", 384],
+    ["{End}{Home}", 0],
+  ])("scrolls Help that's taller than the window with %s", async (pressed, top) => {
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    const area = tooTall(scrollArea(screen.getByRole("dialog", { name: "Help" })));
+    await user.keyboard(pressed);
+    expect(area.scrollTop).toBe(top);
+  });
+
+  it("keeps OK focused when Help opens", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    expect(
+      within(screen.getByRole("dialog", { name: "Help" })).getByRole("button", { name: "OK" }),
+    ).toHaveFocus();
+  });
+
+  it("keeps OK focused when the scroll arrow is clicked", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    const dialog = screen.getByRole("dialog", { name: "Help" });
+    const scrollBy = vi.fn();
+    Object.defineProperty(tooTall(scrollArea(dialog)), "scrollBy", { configurable: true, value: scrollBy });
+    await user.click(within(dialog).getByText("▼"));
+    expect(scrollBy).toHaveBeenCalledWith({ top: 48 });
+    expect(within(dialog).getByRole("button", { name: "OK" })).toHaveFocus();
+  });
+
+  it.each(["{ArrowDown}", "{PageDown}"])(
+    "leaves %s to the crate list when the dialog is taller than the window",
+    async (pressed) => {
+      const user = await renderApp();
+      await user.keyboard("{F6}");
+      const dialog = screen.getByRole("dialog", { name: "Move track to" });
+      const area = tooTall(scrollArea(dialog));
+      await user.keyboard(pressed);
+      expect(within(dialog).getByRole("option", { selected: true })).not.toHaveTextContent("New crate");
+      expect(area.scrollTop).toBe(0);
+    },
+  );
+
+  it("leaves the arrow keys to the field being typed in", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{F4}");
+    const dialog = screen.getByRole("dialog", { name: "Rename run" });
+    const area = tooTall(scrollArea(dialog));
+    await user.keyboard("{ArrowDown}");
+    expect(area.scrollTop).toBe(0);
+  });
+});
