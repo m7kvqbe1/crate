@@ -134,11 +134,17 @@ export class Usb {
   }
 
   choose(path: string): void {
+    if (this.running) {
+      return;
+    }
     this.target = path;
     this.problem = null;
   }
 
   step(offset: number): void {
+    if (this.running) {
+      return;
+    }
     const paths = this.volumes.map((volume) => volume.path);
     const index = paths.indexOf(this.target ?? "");
     const next = paths[Math.max(0, Math.min(paths.length - 1, index + offset))];

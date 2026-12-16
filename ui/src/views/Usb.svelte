@@ -100,6 +100,7 @@
               class:unusable={!each.usable}
               role="option"
               aria-selected={index === chosen}
+              aria-disabled={usb.running}
               tabindex="-1"
               onclick={() => usb.choose(each.path)}
             >

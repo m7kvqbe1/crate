@@ -2643,6 +2643,22 @@ group("usb sticks", () => {
     ).toEqual([-1, -1]);
   });
 
+  it("keeps the stick being written chosen until it's done", async () => {
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare], job: WRITING })),
+      ),
+    );
+    const user = await openUsb();
+    await screen.findByText("Copying and converting music · 12 of 4,264");
+    await user.click(screen.getByRole("option", { name: /SPARE/ }));
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("TOMDJ");
+    expect(screen.getByText("Write to TOMDJ")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /SPARE/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("leaves the arrow keys to the Sound choice when it has focus", async () => {
     const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
