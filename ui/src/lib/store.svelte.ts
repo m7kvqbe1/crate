@@ -112,11 +112,15 @@ export class Store {
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
-  #prefsLoaded = false;
+  #prefsLoaded = $state(false);
   #savingPrefs = false;
   #unsavedPrefs: Partial<Prefs> = {};
   #failedPrefs: Partial<Prefs> = {};
   #prefsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  get prefsLoaded(): boolean {
+    return this.#prefsLoaded;
+  }
 
   get tracks(): Record<string, Track> {
     return this.library?.tracks ?? {};

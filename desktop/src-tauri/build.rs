@@ -1,4 +1,4 @@
-const COMMANDS: &[&str] = &["retry", "open_log", "quit", "guard"];
+const COMMANDS: &[&str] = &["retry", "open_log", "quit", "guard", "zoom"];
 
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(COMMANDS);

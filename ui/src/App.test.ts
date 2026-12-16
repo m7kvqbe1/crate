@@ -1,7 +1,7 @@
-import { act, screen, waitFor, within } from "@testing-library/svelte";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, describe as group, expect, it, vi } from "vitest";
+import { afterEach, describe as group, expect, it, vi, type Mock } from "vitest";
 import type {
   MixOptions,
   MixSummary,
@@ -11,7 +11,9 @@ import type {
   StepName,
   UsbFormat,
   UsbStatus,
+  Zoom,
 } from "./lib/types";
+import type { ZoomStep } from "./lib/zoom";
 import {
   idleJob,
   library,
@@ -2196,7 +2198,7 @@ group("setup", () => {
     const saved = savedSettings();
     await renderApp();
     await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
-    expect(saved).toEqual({ clip: 30, auto: false, textMouse: true, volume: 0.4, muted: true });
+    expect(saved).toEqual({ clip: 30, auto: false, textMouse: true, volume: 0.4, muted: true, zoom: 1 });
     expect(within(deck()).getByRole("button", { name: "auto-advance off" })).toBeInTheDocument();
     expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuetext", "Muted");
   });
@@ -2221,7 +2223,9 @@ group("setup", () => {
     const user = await renderApp();
     expect(await screen.findByRole("status")).toHaveTextContent("Couldn't save your settings: disk full");
     await user.keyboard("0");
-    await waitFor(() => expect(posted).toEqual([{ auto: false, textMouse: true, volume: 0.4, muted: true }]));
+    await waitFor(() =>
+      expect(posted).toEqual([{ auto: false, textMouse: true, volume: 0.4, muted: true, zoom: 1 }]),
+    );
     await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
   });
 
@@ -2566,6 +2570,10 @@ group("trouble", () => {
 });
 
 group("quitting", () => {
+  function lastGuard(invoke: { mock: { calls: unknown[][] } }): unknown {
+    return invoke.mock.calls.filter(([command]) => command === "guard").at(-1)?.[1];
+  }
+
   it("asks before quitting the desktop app with unsaved changes", async () => {
     const invoke = vi.fn(() => Promise.resolve());
     Object.assign(window, { __TAURI__: { core: { invoke } } });
@@ -2655,7 +2663,7 @@ group("quitting", () => {
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
     );
     const user = await renderApp();
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a mix being made" }));
     await user.keyboard("{F10}");
     const dialog = screen.getByRole("dialog", { name: "Quit" });
     expect(dialog).toHaveTextContent(
@@ -2677,7 +2685,7 @@ group("quitting", () => {
     );
     const user = await renderApp();
     await user.keyboard("{Alt>}l{/Alt}");
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a library update" }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a library update" }));
     await user.keyboard("{F10}");
     expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
       "Your library is still being updated. If you quit now, the next update picks up where this one stopped.",
@@ -2688,12 +2696,12 @@ group("quitting", () => {
     const invoke = vi.fn(() => Promise.resolve());
     Object.assign(window, { __TAURI__: { core: { invoke } } });
     const user = await renderApp();
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: null }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: null }));
     await user.keyboard("{F7}");
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "unsaved changes" }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "unsaved changes" }));
     await user.keyboard("{F9}");
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: null }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: null }));
   });
 
   it("asks about unsaved changes when the desktop app is told to quit", async () => {
@@ -2719,7 +2727,7 @@ group("quitting", () => {
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
     );
     const user = await renderApp();
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a mix being made" }));
     await act(() => window.crate?.quit({ unprompted: true }));
     const dialog = await screen.findByRole("dialog", { name: "Quit" });
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
@@ -2735,7 +2743,7 @@ group("quitting", () => {
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
     );
     const user = await renderApp();
-    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a mix being made" }));
     await user.keyboard("{F10}");
     expect(
       within(screen.getByRole("dialog", { name: "Quit" })).getByRole("button", { name: "Quit anyway" }),
@@ -3655,5 +3663,194 @@ group("dialogs", () => {
     const area = tooTall(scrollArea(dialog));
     await user.keyboard("{ArrowDown}");
     expect(area.scrollTop).toBe(0);
+  });
+});
+
+group("zoom", () => {
+  type Invoke = (command: string, args?: { level: Zoom }) => Promise<unknown>;
+
+  function macApp(zoomTo: (level: Zoom) => Promise<unknown> = roomFor(1.75)): Mock<Invoke> {
+    const invoke = vi.fn<Invoke>((command, args) =>
+      command === "zoom" && args ? zoomTo(args.level) : Promise.resolve(),
+    );
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    return invoke;
+  }
+
+  function roomFor(largest: Zoom): (level: Zoom) => Promise<Zoom> {
+    return (level) => Promise.resolve(level > largest ? largest : level);
+  }
+
+  function zooms(invoke: Mock<Invoke>): unknown[] {
+    return invoke.mock.calls.filter(([command]) => command === "zoom").map(([, args]) => args);
+  }
+
+  function posts(initial: Partial<Settings> = {}): Partial<Settings>[] {
+    server.use(http.get("/api/settings", () => HttpResponse.json(settings(initial))));
+    return capture<Partial<Settings>>("post", "/api/settings", (body) => settings({ ...initial, ...body }));
+  }
+
+  function badge(): HTMLElement | null {
+    return within(screen.getByRole("navigation", { name: "Sections" })).queryByTitle(/^Zoom/);
+  }
+
+  function keyFor(meaning: string): string | null {
+    return screen.getByText(meaning).previousElementSibling?.textContent ?? null;
+  }
+
+  it("zooms the Mac app in from the View menu, says so and remembers it", async () => {
+    const invoke = macApp();
+    const posted = posts();
+    await renderApp();
+    await act(() => window.crate?.zoom("in"));
+    await waitFor(() => expect(posted).toEqual([{ zoom: 1.25 }]));
+    expect(screen.getByRole("status")).toHaveTextContent("Zoom 125% · ⌘0 goes back to 100%");
+    expect(badge()).toHaveTextContent("125%");
+    expect(zooms(invoke)).toEqual([{ level: 1 }, { level: 1.25 }]);
+  });
+
+  it("zooms in with ⌘+, which the menu's ⌘= doesn't catch", async () => {
+    const invoke = macApp();
+    const posted = posts();
+    await renderApp();
+    expect(
+      await fireEvent.keyDown(document.body, { key: "+", code: "Equal", metaKey: true, shiftKey: true }),
+    ).toBe(false);
+    await waitFor(() => expect(posted).toEqual([{ zoom: 1.25 }]));
+    expect(zooms(invoke)).toEqual([{ level: 1 }, { level: 1.25 }]);
+  });
+
+  it("stays at 175% and saves nothing when the screen has no room for 200%", async () => {
+    const invoke = macApp(roomFor(1.75));
+    const posted = posts({ zoom: 1.75 });
+    await renderApp();
+    await waitFor(() => expect(badge()).toHaveTextContent("175%"));
+    await act(() => window.crate?.zoom("in"));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(/^This screen has room for up to 175%$/),
+    );
+    expect(badge()).toHaveTextContent("175%");
+    await act(() => window.crate?.zoom("out"));
+    await waitFor(() => expect(posted).toEqual([{ zoom: 1.5 }]));
+    expect(zooms(invoke)).toEqual([{ level: 1.75 }, { level: 2 }, { level: 1.5 }]);
+  });
+
+  it("opens a saved 200% as far as the screen allows and keeps 200% for a bigger screen", async () => {
+    const invoke = macApp(roomFor(1.75));
+    const posted = posts({ zoom: 2 });
+    const user = await renderApp();
+    await waitFor(() => expect(badge()).toHaveTextContent("175%"));
+    await user.keyboard("c");
+    await waitFor(() => expect(posted).toEqual([{ auto: false }]));
+    expect(zooms(invoke)).toEqual([{ level: 2 }]);
+  });
+
+  it("sets the Mac app back to 100% when a page opens without a saved zoom", async () => {
+    const invoke = macApp();
+    posts();
+    await renderApp();
+    await waitFor(() => expect(zooms(invoke)).toEqual([{ level: 1 }]));
+    expect(badge()).not.toBeInTheDocument();
+  });
+
+  it("leaves the Mac app's zoom alone until the saved zoom arrives", async () => {
+    const invoke = macApp();
+    const asked = signal();
+    const answer = signal();
+    server.use(
+      http.get("/api/settings", async () => {
+        asked.fire();
+        await answer.promise;
+        return HttpResponse.json(settings({ zoom: 1.5 }));
+      }),
+    );
+    await mountApp();
+    await asked.promise;
+    expect(zooms(invoke)).toEqual([]);
+    answer.fire();
+    await waitFor(() => expect(badge()).toHaveTextContent("150%"));
+    expect(zooms(invoke)).toEqual([{ level: 1.5 }]);
+  });
+
+  it("goes back to 100% with Actual Size", async () => {
+    const invoke = macApp();
+    const posted = posts({ zoom: 1.5 });
+    await renderApp();
+    await waitFor(() => expect(badge()).toHaveTextContent("150%"));
+    await act(() => window.crate?.zoom("reset"));
+    await waitFor(() => expect(posted).toEqual([{ zoom: 1 }]));
+    expect(screen.getByRole("status")).toHaveTextContent(/^Zoom 100%$/);
+    expect(badge()).not.toBeInTheDocument();
+    expect(zooms(invoke)).toEqual([{ level: 1.5 }, { level: 1 }]);
+  });
+
+  it("says when the Mac app couldn't zoom", async () => {
+    macApp(() => Promise.reject("the window has gone"));
+    const posted = posts({ zoom: 1.5 });
+    const user = await renderApp();
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Couldn't zoom: the window has gone"));
+    await user.keyboard("c");
+    expect(screen.getByRole("status")).toHaveTextContent("Auto-advance off");
+    await act(() => window.crate?.zoom("in"));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't zoom: the window has gone"),
+    );
+    await waitFor(() => expect(posted).toEqual([{ auto: false }]));
+    expect(badge()).not.toBeInTheDocument();
+  });
+
+  it.each<[string, Zoom, ZoomStep[], Zoom[], string]>([
+    ["⌘= ⌘=", 1, ["in", "in"], [1, 1.25, 1.5], "Zoom 150% · ⌘0 goes back to 100%"],
+    ["⌘= ⌘−", 1, ["in", "out"], [1, 1.25, 1], "Zoom 100%"],
+    ["⌘= on a saved 150%", 1.5, ["in"], [1.5, 1.75], "Zoom 175% · ⌘0 goes back to 100%"],
+  ])(
+    "%s while the window is still zooming steps on from the level it reaches",
+    async (_keys, saved, steps, levels, said) => {
+      const answer = signal();
+      const invoke = macApp(async (level) => {
+        await answer.promise;
+        return level;
+      });
+      const posted = posts({ zoom: saved });
+      await renderApp();
+      await waitFor(() => expect(zooms(invoke)).toEqual([{ level: saved }]));
+      await act(() => steps.forEach((step) => window.crate?.zoom(step)));
+      answer.fire();
+      await waitFor(() => expect(posted).toEqual(levels.slice(1).map((zoom) => ({ zoom }))));
+      expect(zooms(invoke)).toEqual(levels.map((level) => ({ level })));
+      expect(screen.getByRole("status")).toHaveTextContent(said);
+    },
+  );
+
+  it.each([
+    ["⌘−", { key: "-", code: "Minus" }],
+    ["⌘=", { key: "=", code: "Equal" }],
+    ["⌘0", { key: "0", code: "Digit0" }],
+  ])("leaves %s to the Mac app's menu rather than the volume", async (_name, key) => {
+    const invoke = macApp();
+    await renderApp();
+    expect(await fireEvent.keyDown(document.body, { ...key, metaKey: true })).toBe(true);
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuetext", "100%");
+    expect(zooms(invoke)).toEqual([{ level: 1 }]);
+  });
+
+  it("lists the Mac app's zoom keys in Help", async () => {
+    macApp();
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    expect(keyFor("Zoom in or out, from 100% to 200%")).toBe("⌘=  ⌘−");
+    expect(keyFor("Back to 100%")).toBe("⌘0");
+  });
+
+  it("leaves zooming to the browser outside the Mac app", async () => {
+    posts({ zoom: 1.5 });
+    const user = await renderApp();
+    expect(
+      await fireEvent.keyDown(document.body, { key: "+", code: "Equal", metaKey: true, shiftKey: true }),
+    ).toBe(true);
+    expect(badge()).not.toBeInTheDocument();
+    await user.keyboard("{F1}");
+    expect(keyFor("Zoom in or out with your browser")).toBe("⌘+  ⌘−");
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import FKeyBar from "./components/FKeyBar.svelte";
   import MenuBar from "./components/MenuBar.svelte";
   import TextMouse from "./components/TextMouse.svelte";
@@ -9,17 +10,27 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { deleteMix, losing, playOrPause, quit, run, skip, startUpdate } from "./lib/actions";
+  import {
+    applyZoom,
+    deleteMix,
+    losing,
+    playOrPause,
+    quit,
+    run,
+    skip,
+    startUpdate,
+    zoom,
+  } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
-  import { keys, PRIORITY, type KeyMap } from "./lib/keys";
+  import { combo, keys, PRIORITY, type KeyMap } from "./lib/keys";
   import { mixes } from "./lib/mixes.svelte";
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
   import { quitMessage, quitReason } from "./lib/quitting";
-  import { desktop, guardQuit, player, quitApp } from "./lib/session.svelte";
+  import { desktop, guardQuit, player, quitApp, shown } from "./lib/session.svelte";
   import { shortcut, store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
@@ -148,12 +159,22 @@
     };
   }
 
+  function zoomIn(event: KeyboardEvent): void {
+    if (inDesktop && combo(event) === "Meta++") {
+      event.preventDefault();
+      void zoom("in");
+    }
+  }
+
   $effect(() => {
     void store.load();
     void sources.load();
     void mixes.poll();
     const remove = keys.push(appKeys, PRIORITY.app);
-    const listen = (event: KeyboardEvent) => keys.handle(event);
+    const listen = (event: KeyboardEvent) => {
+      zoomIn(event);
+      keys.handle(event);
+    };
     const guard = (event: BeforeUnloadEvent) => {
       if (store.unsaved) {
         event.preventDefault();
@@ -161,7 +182,7 @@
     };
     window.addEventListener("keydown", listen);
     window.addEventListener("beforeunload", guard);
-    window.crate = { quit };
+    window.crate = { quit, zoom: (step) => void zoom(step) };
     return () => {
       remove();
       window.removeEventListener("keydown", listen);
@@ -186,10 +207,17 @@
   $effect(() => {
     document.body.classList.toggle("text-mouse", prefs.textMouse);
   });
+
+  $effect(() => {
+    const saved = prefs.zoom;
+    if (inDesktop && store.prefsLoaded && saved !== untrack(() => shown.zoom)) {
+      void applyZoom(saved);
+    }
+  });
 </script>
 
 <div class="screen">
-  <MenuBar tab={sources.welcome ? null : store.tab} onselect={selectTab} {status} />
+  <MenuBar tab={sources.welcome ? null : store.tab} onselect={selectTab} {status} zoom={shown.zoom ?? 1} />
   <main class="desk" inert={dialog !== null}>
     {#if sources.welcome}
       <Welcome />

@@ -12,6 +12,7 @@ mod signals;
 #[cfg(target_os = "macos")]
 mod terminate;
 mod window;
+mod zoom;
 
 use std::env;
 use std::error::Error;
@@ -20,9 +21,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind, Submenu};
+use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
-use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, Window, WindowEvent, Wry};
+use tauri::{App, AppHandle, LogicalSize, Manager, RunEvent, State, WebviewWindowBuilder, Window, WindowEvent, Wry};
 
 use crate::applog::AppLog;
 use crate::downloads::Downloads;
@@ -38,6 +39,7 @@ const QUIT_ITEM_MISSING: &str = if cfg!(target_os = "macos") {
 } else {
     "Couldn't find the Quit menu item, so ⌘Q quits without asking the review page first"
 };
+const VIEW_MENU_MISSING: &str = "Couldn't find the View menu, so zooming has no menu items or keys";
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -65,12 +67,23 @@ fn guard(reason: Option<String>, main: State<'_, Arc<MainWindow>>) {
     main.guard(reason);
 }
 
+#[tauri::command]
+fn zoom(level: f64, main: State<'_, Arc<MainWindow>>) -> Result<f64, String> {
+    main.zoom(level)
+}
+
 fn ask_page_first(app: &AppHandle, asked: Asked) -> Reply {
     app.try_state::<Arc<MainWindow>>().map_or(Reply::Now, |main| main.ask_before_quitting(asked))
 }
 
 fn on_menu(app: &AppHandle, event: MenuEvent) {
-    if event.id().as_ref() == QUIT_ITEM && ask_page_first(app, Asked::InCrate) == Reply::Now {
+    let id = event.id().as_ref();
+    if let Some(step) = zoom::step(id)
+        && let Some(main) = app.try_state::<Arc<MainWindow>>()
+    {
+        main.ask_to_zoom(step);
+    }
+    if id == QUIT_ITEM && ask_page_first(app, Asked::InCrate) == Reply::Now {
         app.exit(0);
     }
 }
@@ -110,7 +123,28 @@ fn app_menu(app: &AppHandle, log: &AppLog) -> tauri::Result<Menu<Wry>> {
     if !swapped {
         log.write("shell", QUIT_ITEM_MISSING);
     }
+    if !add_zoom(app, &menu)? {
+        log.write("shell", VIEW_MENU_MISSING);
+    }
     Ok(menu)
+}
+
+fn add_zoom(app: &AppHandle, menu: &Menu<Wry>) -> tauri::Result<bool> {
+    let found = menu.items()?.into_iter().find_map(|item| match item {
+        MenuItemKind::Submenu(submenu) if submenu.text().is_ok_and(|text| text == "View") => Some(submenu),
+        _ => None,
+    });
+    let Some(view) = found else {
+        return Ok(false);
+    };
+    let items = zoom::ITEMS
+        .iter()
+        .map(|item| MenuItem::with_id(app, item.id, item.text, true, Some(item.accelerator)))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let entries: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item as &dyn IsMenuItem<Wry>).chain([&separator as _]).collect();
+    view.prepend_items(&entries)?;
+    Ok(true)
 }
 
 fn swap_quit(app: &AppHandle, submenu: &Submenu<Wry>) -> tauri::Result<bool> {
@@ -136,7 +170,7 @@ pub fn run() {
     let menu_log = Arc::clone(&log);
     let built = tauri::Builder::default()
         .manage(Arc::clone(&log))
-        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard])
+        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard, zoom])
         .menu(move |app| app_menu(app, &menu_log))
         .on_menu_event(on_menu)
         .on_window_event(on_window)
@@ -184,7 +218,8 @@ fn start(app: &App, log: &Arc<AppLog>) -> Result<(), Box<dyn Error>> {
         })
         .build()?;
     let boot = window.url()?;
-    let main = Arc::new(MainWindow::new(window, boot, Arc::clone(log)));
+    let smallest = LogicalSize::new(config.min_width.unwrap_or_default(), config.min_height.unwrap_or_default());
+    let main = Arc::new(MainWindow::new(window, smallest, boot, Arc::clone(log)));
     app.manage(Arc::clone(&main));
     let plan = Plan::from_environment(app.path().resource_dir().ok());
     let shell = Arc::new(Shell::new(Box::new(move || plan.review_command()), TIMING, Arc::clone(log), main));

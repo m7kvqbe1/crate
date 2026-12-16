@@ -45,7 +45,9 @@ export type Suggestion = {
 
 export type ClipLength = 15 | 30 | 60 | 120 | "full";
 
-export type Prefs = { auto: boolean; textMouse: boolean; volume: number; muted: boolean };
+export type Zoom = 1 | 1.25 | 1.5 | 1.75 | 2;
+
+export type Prefs = { auto: boolean; textMouse: boolean; volume: number; muted: boolean; zoom: Zoom };
 
 export type Settings = Partial<Prefs> & {
   clip: ClipLength;
