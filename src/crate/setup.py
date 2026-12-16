@@ -27,6 +27,9 @@ CHOOSE_FOLDER = ["osascript", "-e", 'POSIX path of (choose folder with prompt "C
 CHOOSER_SECONDS = 300
 CANCELLED = "(-128)"
 REVEAL_SECONDS = 10
+TRASH = "/usr/bin/trash"
+TRASH_SECONDS = 30
+TRASH_REASON = re.compile(r'Code=-?\d+ "([^"]+)"')
 
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
@@ -174,6 +177,13 @@ def reveal(run: Run, path: str) -> None:
     finished = run(["open", "-R", path], REVEAL_SECONDS)
     if finished.returncode != 0:
         raise failure(finished)
+
+
+def move_to_bin(run: Run, path: Path) -> None:
+    finished = run([TRASH, "--stopOnError", str(path)], TRASH_SECONDS)
+    if finished.returncode != 0:
+        said = TRASH_REASON.search(finished.stderr)
+        raise CommandFailed(said[1]) if said else failure(finished)
 
 
 def token_in(payload: object) -> str | None:

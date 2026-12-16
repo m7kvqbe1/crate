@@ -713,6 +713,101 @@ def test_runs_nothing_for_requests_addressed_to_another_host(revealing: Config, 
     assert (found[0], commands.ran) == (403, [])
 
 
+BINNED = subprocess.CompletedProcess(["/usr/bin/trash"], 0, "", "")
+GONE = "that mix isn't there any more"
+REFUSED = (
+    "2026-12-16 18:57:57.832 trash[79358:3756245] # Error attempting to move /Users/dj/.crate/mixes/20261213-2100-house-journey to the"
+    ' trash folder, Error Domain=NSCocoaErrorDomain Code=513 "“20261213-2100-house-journey” couldn’t be moved to the trash because you'
+    ' don’t have permission to access it." UserInfo={NSURL=file:///Users/dj/.crate/mixes/20261213-2100-house-journey,'
+    ' NSUserStringVariant=Trash, NSUnderlyingError=0x8d906c990 {Error Domain=NSOSStatusErrorDomain Code=-5000 "afpAccessDenied:'
+    ' Insufficient access privileges for operation"}}\nTerminating due to errors.\n'
+)
+
+
+class Binning(Commands):
+    def __init__(self, bin_dir: Path) -> None:
+        super().__init__(BINNED)
+        self.bin_dir = bin_dir
+
+    def __call__(self, command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        self.bin_dir.mkdir(exist_ok=True)
+        Path(command[-1]).rename(self.bin_dir / Path(command[-1]).name)
+        return super().__call__(command, timeout)
+
+
+def test_moves_a_mix_to_the_bin(mixes: Config, tmp_path: Path) -> None:
+    binning = Binning(tmp_path / "Bin")
+    with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=binning)) as port:
+        deleted = post_json(port, "/api/mixes/delete", {"id": HOUSE})
+    techno = {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "verdict": None, "file": None}
+    assert deleted == (200, {"deleted": HOUSE, "mixes": [techno]})
+    assert binning.ran == [(["/usr/bin/trash", "--stopOnError", str(mixes.mixes_dir / HOUSE)], 30)]
+    assert (tmp_path / "Bin" / HOUSE / "mix.mp3").read_bytes() == MP3
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "error"),
+    [
+        ({"id": "20261201-0000-missing"}, 404, GONE),
+        ({"id": "20261214-2340-rendering"}, 404, GONE),
+        ({"id": HOUSE.upper()}, 404, GONE),
+        ({"id": "20261215-0000-linked"}, 404, GONE),
+        ({"id": "20261215-0001-file"}, 404, GONE),
+        ({"id": ".."}, 400, "bad mix id"),
+        ({"id": "bad.id"}, 400, "bad mix id"),
+        ({"id": f"{HOUSE}/mix.mp3"}, 400, "bad mix id"),
+        ({"id": "not a mix"}, 400, "bad mix id"),
+        ({"id": 42}, 400, "bad mix id"),
+        ({}, 400, "bad mix id"),
+        ([HOUSE], 400, "bad mix id"),
+    ],
+)
+def test_moves_only_finished_mixes_to_the_bin(mixes: Config, payload: Json, status: int, error: str) -> None:
+    (mixes.mixes_dir / "20261215-0000-linked").symlink_to(mixes.mixes_dir / HOUSE)
+    (mixes.mixes_dir / "20261215-0001-file").write_text("{}")
+    commands = Commands(BINNED)
+    with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
+        assert post_json(port, "/api/mixes/delete", payload) == (status, {"error": error})
+    assert commands.ran == []
+
+
+@pytest.mark.parametrize("mix_id", ["20261214-2340-rendering", HOUSE])
+def test_leaves_a_mix_alone_while_it_is_being_made(mixes: Config, mix_id: str) -> None:
+    (mixes.mixes_dir / mix_id / ".owner").write_text(str(os.getpid()))
+    commands = Commands(BINNED)
+    with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
+        assert post_json(port, "/api/mixes/delete", {"id": mix_id}) == (409, {"error": "that mix is still being made"})
+    assert commands.ran == []
+
+
+@pytest.mark.parametrize(
+    ("outcome", "error"),
+    [
+        (
+            subprocess.CompletedProcess(["/usr/bin/trash"], 5, "", REFUSED),
+            "“20261213-2100-house-journey” couldn’t be moved to the trash because you don’t have permission to access it.",
+        ),
+        (subprocess.CompletedProcess(["/usr/bin/trash"], 5, "", ""), "/usr/bin/trash stopped with exit code 5"),
+        (FileNotFoundError(2, "No such file or directory"), "[Errno 2] No such file or directory"),
+        (subprocess.TimeoutExpired(["/usr/bin/trash"], 30), "Command '['/usr/bin/trash']' timed out after 30 seconds"),
+    ],
+)
+def test_explains_when_a_mix_cannot_go_in_the_bin(mixes: Config, outcome: subprocess.CompletedProcess[str] | Exception, error: str) -> None:
+    with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=Commands(outcome))) as port:
+        refused = post_json(port, "/api/mixes/delete", {"id": HOUSE})
+    assert refused == (500, {"error": f"couldn't move it to the Bin: {error}"})
+    assert (mixes.mixes_dir / HOUSE / "mix.json").is_file()
+
+
+@pytest.mark.parametrize(("host", "content_type", "status"), [("rebind.example:{port}", "application/json", 403), ("127.0.0.1:{port}", "text/plain", 415)])
+def test_bins_nothing_for_requests_another_site_could_send(mixes: Config, host: str, content_type: str, status: int) -> None:
+    commands = Commands(BINNED)
+    with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=commands)) as port:
+        headers = {"Host": host.format(port=port), "Content-Type": content_type}
+        found = request(port, "/api/mixes/delete", "POST", json.dumps({"id": HOUSE}).encode(), headers)
+    assert (found[0], commands.ran) == (status, [])
+
+
 def built_ui(tmp_path: Path) -> Config:
     web = tmp_path / "web"
     (web / "assets").mkdir(parents=True)

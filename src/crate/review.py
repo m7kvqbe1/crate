@@ -27,6 +27,7 @@ from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
 from crate.files import staged
+from crate.mix import outputs
 from crate.mix.model import Json, MixOptions, decode, encode
 from crate.pipeline import InvalidSteps, Pipeline, stamp
 from crate.settings import DEFAULT_LENGTH, LENGTHS, Length
@@ -37,6 +38,11 @@ BROWSER_TYPES = {".mp3": "audio/mpeg", ".flac": "audio/flac", ".wav": "audio/wav
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
 FAILURES = {HTTPStatus.BAD_REQUEST: "bad mix id", HTTPStatus.NOT_FOUND: "not found", HTTPStatus.FORBIDDEN: "wrong host"}
+UNDELETABLE = {
+    HTTPStatus.BAD_REQUEST: "bad mix id",
+    HTTPStatus.NOT_FOUND: "that mix isn't there any more",
+    HTTPStatus.CONFLICT: "that mix is still being made",
+}
 LOCAL_NAMES = ("127.0.0.1", "localhost")
 WEB_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -233,6 +239,17 @@ def locate(mixes_dir: Path, mix_id: str, name: str) -> Path | HTTPStatus:
         return HTTPStatus.BAD_REQUEST
     path = mixes_dir / mix_id / name
     return path if path.is_file() else HTTPStatus.NOT_FOUND
+
+
+def deletable(mixes_dir: Path, mix_id: object) -> Path | HTTPStatus:
+    if not isinstance(mix_id, str) or not MIX_ID.fullmatch(mix_id):
+        return HTTPStatus.BAD_REQUEST
+    folder = outputs.folder_named(mixes_dir, mix_id)
+    if folder is not None and outputs.being_made(folder):
+        return HTTPStatus.CONFLICT
+    if folder is None or not (folder / outputs.DOCUMENT).is_file():
+        return HTTPStatus.NOT_FOUND
+    return folder
 
 
 def fits(kind: object, value: object) -> bool:
@@ -488,6 +505,18 @@ class Handler(BaseHTTPRequestHandler):
         started = self.jobs.start(self.config, decode(MixOptions, payload))
         self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
+    def delete_mix(self, payload: Json) -> None:
+        found = deletable(self.config.mixes_dir, payload.get("id") if isinstance(payload, dict) else None)
+        if isinstance(found, HTTPStatus):
+            self.send_json({"error": UNDELETABLE[found]}, found)
+            return
+        try:
+            setup.move_to_bin(self.helpers.run, found)
+        except (setup.CommandFailed, subprocess.SubprocessError, OSError) as error:
+            self.send_json({"error": f"couldn't move it to the Bin: {error}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        self.send_json({"deleted": found.name, "mixes": mix_list(self.config.mixes_dir)})
+
     def start_usb(self, payload: Json) -> None:
         asked = sticks.request_from(payload)
         if isinstance(asked, str):
@@ -602,6 +631,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
             "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
+            "/api/mixes/delete": self.delete_mix,
             "/api/settings": self.save_settings,
             "/api/setup/roots": self.save_roots,
             "/api/setup/discogs": self.save_token,

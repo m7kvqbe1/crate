@@ -115,6 +115,21 @@ def abandoned(folder: Path) -> bool:
     return text.isdigit() and not alive(int(text))
 
 
+def being_made(folder: Path) -> bool:
+    owner = folder / OWNER
+    text = owner.read_text().strip() if owner.is_file() else ""
+    return text.isdigit() and alive(int(text))
+
+
+def folder_named(mixes_dir: Path, mix_id: str) -> Path | None:
+    try:
+        with os.scandir(mixes_dir) as entries:
+            found = [Path(entry.path) for entry in entries if entry.name == mix_id and entry.is_dir(follow_symlinks=False)]
+    except OSError:
+        return None
+    return found[0] if found else None
+
+
 def sweep(mixes_dir: Path) -> None:
     for folder in mixes_dir.iterdir():
         if folder.is_dir() and abandoned(folder):
