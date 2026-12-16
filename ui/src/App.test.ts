@@ -2871,7 +2871,7 @@ group("usb sticks", () => {
   });
 
   it("says why a stick can't be written to", async () => {
-    const reason = "tomdrive is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player";
+    const reason = "tomdrive is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player";
     const tomdrive = stickVolume({
       path: "/Volumes/tomdrive",
       name: "tomdrive",

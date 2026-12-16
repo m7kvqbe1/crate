@@ -712,12 +712,13 @@ def plugged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool = Fal
     ("setting", "message"),
     [
         ({"running": True}, "rekordbox is running: quit it first"),
-        ({"FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16"),
+        ({"FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16 or FAT32"),
+        ({"FilesystemName": "Journaled HFS+", "FilesystemUserVisibleName": "Mac OS Extended (Journaled)"}, r"TOMDJ is HFS\+, where"),
         ({"WritableVolume": False}, "TOMDJ is read-only"),
         ({"MountPoint": "/Volumes/OTHER"}, "is not the root of a volume: export to /Volumes/OTHER instead"),
         ({"free": 1_024_000}, r"TOMDJ needs \d\.\d MB but has 1\.0 MB free"),
     ],
-    ids=["rekordbox running", "exFAT", "read-only", "not the root", "too full"],
+    ids=["rekordbox running", "exFAT", "HFS+", "read-only", "not the root", "too full"],
 )
 def test_refuses_to_write_to_an_unsafe_stick(
     config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: dict[str, object], message: str

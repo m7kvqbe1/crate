@@ -44,10 +44,14 @@ def test_describes_a_fat32_stick_with_its_space(tmp_path: Path) -> None:
     assert found["last"] is None
 
 
+REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
+
+
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"),
+        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player"),
+        ({"file_system": "HFS+", "content": "Apple_HFS"}, REFORMAT),
         ({"writable": False}, "TOMDJ is read-only"),
     ],
 )
@@ -114,7 +118,7 @@ BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
         ({"content": "DOS_FAT_32"}, [f"TOMDJ is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"]),
         ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which some players may not read. {ERASE}"]),
         ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which some players may not read. {ERASE}"]),
-        ({"content": "Apple_HFS", "file_system": "HFS+"}, [f"TOMDJ is set up in a way not yet tried on a real player. {TRY_IT}"]),
+        ({"content": "Windows_FAT_16", "file_system": "FAT16"}, [f"TOMDJ is set up in a way not yet tried on a real player. {TRY_IT}"]),
         ({"device": "disk4s2"}, [f"TOMDJ isn't the first partition on its stick, and players may read only the first. {ERASE}"]),
         ({"file_system": "ExFAT", "content": "Windows_NTFS"}, []),
     ],
