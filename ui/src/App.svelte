@@ -182,7 +182,6 @@
   });
 
   $effect(() => {
-    document.body.classList.toggle("crt", prefs.crt);
     document.body.classList.toggle("text-mouse", prefs.textMouse);
   });
 </script>

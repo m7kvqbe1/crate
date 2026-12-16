@@ -1827,11 +1827,20 @@ group("setup", () => {
     await user.keyboard("{F2}");
     const dialog = screen.getByRole("dialog", { name: "Setup" });
     await user.click(within(dialog).getByRole("radio", { name: /Full track/ }));
-    await user.click(within(dialog).getByRole("checkbox", { name: /CRT scanlines/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /Text-mode mouse cursor/ }));
     await user.click(within(dialog).getByRole("button", { name: "OK" }));
     await waitFor(() => expect(posted).toEqual([{ clip: "full" }]));
-    expect(document.body).toHaveClass("crt");
+    expect(document.body).toHaveClass("text-mouse");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("has no CRT scanlines, even for a page that saved them on", async () => {
+    localStorage.setItem("crate-sort:prefs", JSON.stringify({ crt: true }));
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(dialog).queryByRole("checkbox", { name: /CRT/ })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveClass("crt");
   });
 
   it("explains clip lengths and keeps the loaded clip until the next track", async () => {

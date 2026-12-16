@@ -76,28 +76,6 @@ textarea {
   color: var(--black);
 }
 
-body.crt::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 60;
-  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.22) 2px 3px);
-}
-
-body.crt::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 61;
-  background: radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(0, 0, 0, 0.5) 100%);
-}
-
-body.crt {
-  text-shadow: 0 0 3px rgba(170, 170, 255, 0.35);
-}
-
 body.text-mouse,
 body.text-mouse * {
   cursor: none !important;

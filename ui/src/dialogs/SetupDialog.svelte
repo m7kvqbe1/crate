@@ -7,7 +7,7 @@
   import type { ClipLength } from "../lib/types";
 
   type Props = { onclose: () => void };
-  type Flag = "auto" | "crt" | "textMouse";
+  type Flag = "auto" | "textMouse";
 
   const CLIPS: [ClipLength, string][] = [
     [15, "15 seconds"],
@@ -18,7 +18,6 @@
   ];
   const FLAGS: [Flag, string][] = [
     ["auto", "Auto-advance to the next track"],
-    ["crt", "CRT scanlines"],
     ["textMouse", "Text-mode mouse cursor"],
   ];
 
@@ -26,7 +25,7 @@
   const draft = $state({ clip: store.settings.clip, ...prefs });
 
   function apply(): void {
-    savePrefs({ auto: draft.auto, crt: draft.crt, textMouse: draft.textMouse });
+    savePrefs({ auto: draft.auto, textMouse: draft.textMouse });
     void store.saveClip(draft.clip);
     onclose();
   }

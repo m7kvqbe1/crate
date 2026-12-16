@@ -1,7 +1,7 @@
-export type Prefs = { auto: boolean; crt: boolean; textMouse: boolean; volume: number; muted: boolean };
+export type Prefs = { auto: boolean; textMouse: boolean; volume: number; muted: boolean };
 
 const KEY = "crate-sort:prefs";
-const DEFAULTS: Prefs = { auto: true, crt: false, textMouse: false, volume: 1, muted: false };
+const DEFAULTS: Prefs = { auto: true, textMouse: false, volume: 1, muted: false };
 
 function stored(): Partial<Prefs> {
   try {
@@ -25,7 +25,6 @@ function level(value: unknown): number {
 function valid(source: Partial<Prefs>): Prefs {
   return {
     auto: flag(source.auto, DEFAULTS.auto),
-    crt: flag(source.crt, DEFAULTS.crt),
     textMouse: flag(source.textMouse, DEFAULTS.textMouse),
     volume: level(source.volume),
     muted: flag(source.muted, DEFAULTS.muted),
