@@ -19,6 +19,7 @@
   const status = $derived(usb.status);
   const volume = $derived(usb.volume);
   const job = $derived(usb.shown);
+  const chosen = $derived(usb.volumes.findIndex((each) => each.path === usb.target));
   const plan = $derived(usb.plan);
   const guesses = $derived(volume?.needed ?? status?.estimates);
   const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);
@@ -82,15 +83,23 @@
       {:else if !usb.volumes.length}
         <p class="hint">No sticks plugged in.</p>
       {:else}
-        <div class="volumes" role="listbox" aria-label="Sticks">
-          {#each usb.volumes as each (each.path)}
-            <button
-              type="button"
+        <div
+          class="volumes"
+          role="listbox"
+          tabindex="0"
+          aria-label="Sticks"
+          aria-activedescendant={chosen >= 0 ? `stick-${chosen}` : undefined}
+        >
+          {#each usb.volumes as each, index (each.path)}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div
+              id="stick-{index}"
               class="volume"
-              class:on={each.path === usb.target}
+              class:on={index === chosen}
               class:unusable={!each.usable}
               role="option"
-              aria-selected={each.path === usb.target}
+              aria-selected={index === chosen}
+              tabindex="-1"
               onclick={() => usb.choose(each.path)}
             >
               <span class="name">{each.name}</span>
@@ -98,7 +107,7 @@
               {#if each.reason}
                 <span class="reason">{each.reason}</span>
               {/if}
-            </button>
+            </div>
           {/each}
         </div>
       {/if}
@@ -239,8 +248,8 @@
 
   .volume {
     display: grid;
-    text-align: left;
     padding: 0 1ch 4px;
+    cursor: pointer;
   }
 
   .volume.on {

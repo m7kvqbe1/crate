@@ -2594,6 +2594,25 @@ group("usb sticks", () => {
     expect(within(help).getByText("F6 K")).toBeInTheDocument();
   });
 
+  it("moves through the sticks as the other lists do", async () => {
+    const spare = stickVolume({ path: "/Volumes/NO NAME", name: "NO NAME" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
+    const user = await openUsb();
+    const list = screen.getByRole("listbox", { name: "Sticks" });
+    list.focus();
+    await user.keyboard("{ArrowDown}");
+    const chosen = within(list).getByRole("option", { selected: true });
+    expect(chosen).toHaveTextContent("NO NAME");
+    expect(list).toHaveAttribute("aria-activedescendant", chosen.id);
+    await user.keyboard("{Enter}");
+    expect(within(list).getByRole("option", { selected: true })).toBe(chosen);
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((option) => option.tabIndex),
+    ).toEqual([-1, -1]);
+  });
+
   it("leaves the arrow keys to the Sound choice when it has focus", async () => {
     const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
