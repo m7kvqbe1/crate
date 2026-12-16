@@ -36,6 +36,10 @@ export const handlers = [
   http.get("/api/mixes", () => HttpResponse.json(mixSummaries())),
   http.get("/api/mixes/job", () => HttpResponse.json(idleJob())),
   http.get("/api/mixes/:id", () => HttpResponse.json(mixDocument())),
+  http.post("/api/mixes/delete", async ({ request }) => {
+    const { id } = (await request.json()) as { id: string };
+    return HttpResponse.json({ deleted: id, mixes: mixSummaries().filter((mix) => mix.id !== id) });
+  }),
   http.post("/api/mixes", () =>
     HttpResponse.json(idleJob({ state: "running", stage: "planning" }), { status: 202 }),
   ),

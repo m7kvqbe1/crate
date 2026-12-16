@@ -16,7 +16,7 @@ Crate listens to your music and sorts it into crates you can browse, audition an
 - **Crates**: playlists of tracks that sound alike, which you can rename, merge and move tracks between.
 - **Tempo and roles**: playlists by tempo band in key order, and warm-up, peak time and closing playlists for House, Techno, and Electro & Breaks.
 - **What goes next**: the tracks that mix well after any track, so you can build a run and save it.
-- **Mixes**: real DJ mixes from your library, beatmatched, key-matched and mastered, with a tracklist and chapter markers.
+- **Mixes**: real DJ mixes from your library, beatmatched, key-matched and mastered, with a tracklist and chapter markers. Move one to the Bin when you're done with it.
 - **rekordbox**: every playlist in a library rekordbox can import, with energy, vocal and crate notes on each track.
 - **USB sticks**: your playlists written straight onto a stick the XDJ-700 can read, no rekordbox needed.
 - **Updates**: only new or changed tracks are analysed, and new tracks join the closest crate without undoing your edits.

@@ -57,6 +57,7 @@ export type Dialog =
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
   | { kind: "make-mix" }
+  | { kind: "delete-mix"; id: string }
   | { kind: "update-unsaved" }
   | { kind: "write-usb"; target: string; stick: string; name: string; dropping: number }
   | { kind: "quit"; unprompted: boolean };

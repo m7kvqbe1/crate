@@ -73,6 +73,8 @@ export type MixSummary = {
   file: string | null;
 };
 
+export type DeletedMix = { deleted: string; mixes: MixSummary[] };
+
 export type Arc = "journey" | "rise" | "peak" | "warm-up" | "closing" | "flat";
 
 export type MixOptions = {

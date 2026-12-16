@@ -163,6 +163,7 @@
           title="Download the tracklist (T)"
         />
         <Button label="Show in &Finder" onclick={() => run("reveal")} />
+        <Button label="&Delete" title="Move this mix to the Bin (D)" onclick={() => run("delete")} />
       </div>
     </div>
     <Timeline {mix} time={player.position(mix.id)} onseek={mix.file ? playFrom : undefined} />

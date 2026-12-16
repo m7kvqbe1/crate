@@ -9,12 +9,7 @@
   import MixPane from "./MixPane.svelte";
 
   const ROW = 16;
-  const visible = $derived(
-    mixes.list.filter((mix) => {
-      const words = store.filter.toLowerCase().split(/\s+/).filter(Boolean);
-      return words.every((word) => mix.name.toLowerCase().includes(word));
-    }),
-  );
+  const visible = $derived(mixes.visible);
   const ids = $derived([NEW_MIX, ...visible.map((mix) => mix.id)]);
 
   function make(): void {
@@ -114,6 +109,7 @@
         m: make,
         f: () => run("reveal"),
         w: () => (mixes.why = !mixes.why),
+        d: () => run("delete"),
         "3": () => download("mix.mp3"),
         s: () => download("mix.cue"),
         t: () => download("tracklist.txt"),

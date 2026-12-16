@@ -143,6 +143,17 @@ function runId(): string | null {
   return store.tab === "runs" ? (store.playlist?.id ?? null) : null;
 }
 
+function mixId(): string | null {
+  return store.tab === "mixes" ? (mixes.opened?.id ?? null) : null;
+}
+
+export async function deleteMix(id: string): Promise<void> {
+  await mixes.remove(id);
+  if (player.mix?.id === id && !mixes.list.some((mix) => mix.id === id)) {
+    player.stop();
+  }
+}
+
 function openFor(id: string | null, open: (id: string) => void): void {
   if (id) {
     open(id);
@@ -184,7 +195,10 @@ const COMMANDS: Record<Command, () => void> = {
   },
   dissolve: () =>
     openFor(crateId() === UNSORTED ? null : crateId(), (id) => (store.dialog = { kind: "dissolve", id })),
-  delete: () => openFor(runId(), (id) => (store.dialog = { kind: "delete-run", id })),
+  delete: () => {
+    openFor(runId(), (id) => (store.dialog = { kind: "delete-run", id }));
+    openFor(mixId(), (id) => (store.dialog = { kind: "delete-mix", id }));
+  },
   remove: () => {
     const id = runId();
     if (id && store.targets.length) {

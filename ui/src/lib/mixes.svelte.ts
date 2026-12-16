@@ -1,5 +1,7 @@
 import { untrack } from "svelte";
 import { api, ApiError } from "./api";
+import { neighbour } from "./crates";
+import { problemText } from "./sources.svelte";
 import { store } from "./store.svelte";
 import type { Arc, Check, MixDocument, MixJob, MixOptions, MixSummary, MixTrack, Transition } from "./types";
 
@@ -137,6 +139,41 @@ export class Mixes {
 
   get document(): MixDocument | null {
     return this.documents[this.current] ?? null;
+  }
+
+  get visible(): MixSummary[] {
+    const words = store.filter.toLowerCase().split(/\s+/).filter(Boolean);
+    return this.list.filter((mix) => words.every((word) => mix.name.toLowerCase().includes(word)));
+  }
+
+  get opened(): MixSummary | null {
+    return this.list.find((mix) => mix.id === this.current) ?? null;
+  }
+
+  async remove(id: string): Promise<void> {
+    const name = this.list.find((mix) => mix.id === id)?.name ?? id;
+    const shown = this.visible;
+    try {
+      this.list = (await api.deleteMix(id)).mixes;
+      store.flash(`Moved ${name} to the Bin`);
+    } catch (error) {
+      store.flash(problemText(error), "error");
+      await this.refresh();
+    }
+    this.#drop(id, shown);
+  }
+
+  #drop(id: string, shown: MixSummary[]): void {
+    if (this.list.some((mix) => mix.id === id)) {
+      return;
+    }
+    this.documents = Object.fromEntries(Object.entries(this.documents).filter(([key]) => key !== id));
+    this.missing = this.missing.filter((each) => each !== id);
+    this.fresh = this.fresh === id ? null : this.fresh;
+    if (this.current === id) {
+      store.pane = "lists";
+      void this.open(neighbour(shown, this.list, id) ?? NEW_MIX);
+    }
   }
 
   async boot(): Promise<void> {

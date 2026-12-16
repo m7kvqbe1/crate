@@ -50,6 +50,7 @@
         ["F", "Show the highlighted track or the open mix in Finder"],
         ["W", "Show why each track in a mix was picked, or its phase"],
         ["3  S  T", "Download the open mix's MP3, cue sheet or tracklist"],
+        ["F8  D", "Move the open mix to the Bin"],
         ["D", "Download the analysis models"],
       ],
     ],

@@ -48,6 +48,18 @@ group("stepping through a mix", () => {
   });
 });
 
+group("stopping", () => {
+  it("keeps the clock at zero when the audio reports where it was after stopping", () => {
+    const audio = new Audio();
+    const player = new Player(() => 30, vi.fn(), audio);
+    player.playMix(mixDocument(), 27);
+    audio.dispatchEvent(new Event("timeupdate"));
+    player.stop();
+    audio.dispatchEvent(new Event("timeupdate"));
+    expect([player.playing, player.time]).toEqual([null, 0]);
+  });
+});
+
 group("playback trouble", () => {
   it.each([
     ["NotSupportedError", true, "Couldn't play that. Is the file still there?"],
