@@ -165,7 +165,6 @@
       </button>
       <span
         class="v level"
-        class:off={prefs.muted}
         role="slider"
         tabindex="0"
         aria-label="Volume"
@@ -177,9 +176,13 @@
         {@attach scrub((at) => player.setVolume(Math.ceil(at * VOLUME_STEPS) / VOLUME_STEPS))}
         onkeydown={arrows((direction) => player.nudgeVolume(direction))}
       >
-        <span class="lit">{"■".repeat(loud)}</span><span class="unlit">
-          {"■".repeat(VOLUME_STEPS - loud)}
-        </span>
+        {#if prefs.muted}
+          <span class="muted">{"muted".padEnd(VOLUME_STEPS)}</span>
+        {:else}
+          <span class="lit">{"■".repeat(loud)}</span><span class="unlit">
+            {"■".repeat(VOLUME_STEPS - loud)}
+          </span>
+        {/if}
       </span>
     </div>
   </div>
@@ -315,8 +318,8 @@
     touch-action: none;
   }
 
-  .level.off .lit {
-    color: var(--dgrey);
+  .muted {
+    color: var(--yellow);
   }
 
   .level:focus-visible .lit {

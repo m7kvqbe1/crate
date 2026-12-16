@@ -1863,6 +1863,16 @@ group("deck", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when it's muted", async () => {
+    const user = await renderApp();
+    const meter = within(deck()).getByRole("slider", { name: "Volume" });
+    expect(meter).not.toHaveTextContent("muted");
+    await user.keyboard("0");
+    expect(meter).toHaveTextContent("muted");
+    await user.keyboard("+");
+    expect(meter).not.toHaveTextContent("muted");
+  });
+
   it("turns the volume down and up with - and +, mutes with 0 and remembers it", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
