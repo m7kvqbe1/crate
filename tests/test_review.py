@@ -1171,6 +1171,22 @@ def test_forgets_a_check_once_the_library_starts_updating(tmp_path: Path) -> Non
     assert (job["state"], job["check"], job["plan"]) == ("done", True, None)
 
 
+def test_forgets_how_many_tracks_a_refused_write_would_take_off_once_the_library_starts_updating(tmp_path: Path) -> None:
+    config = fake_sticks.library(tmp_path, {})
+    (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
+    fake = fake_sticks.FakeExport(failure=export.ExportError(["this would remove 480 of the 4264 tracks on TOMDJ"], dropping=480))
+    fake.carry_on.set()
+    pipeline = fake_steps.pipeline({"scan": printing("Found 2 tracks")})
+    usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
+    with serving(config, review.Jobs(unused), pipeline, usb=usb) as port:
+        assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff"})[0] == 202
+        assert fake_sticks.settle(usb).dropping == 480
+        assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
+        job = get_json(port, "/api/usb")["job"]
+    fake_steps.settled(pipeline)
+    assert (job["state"], job["dropping"]) == ("failed", 0)
+
+
 def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
     config = fake_sticks.library(tmp_path, {})
     (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")

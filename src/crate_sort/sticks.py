@@ -340,8 +340,8 @@ class Sticks:
         self.worker.start()
         return started
 
-    def drop_plan(self) -> None:
-        self.update(lambda job: job if job.state == "running" else replace(job, plan=None))
+    def outdate(self) -> None:
+        self.update(lambda job: job if job.state == "running" else replace(job, plan=None, dropping=0))
 
     def reporter(self, halting: bool) -> export.Report:
         def report(progress: export.Progress) -> None:

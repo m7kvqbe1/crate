@@ -590,7 +590,7 @@ class Handler(BaseHTTPRequestHandler):
         if started is None:
             self.send_json(encode(self.pipeline.status()), HTTPStatus.CONFLICT)
             return
-        self.usb.drop_plan()
+        self.usb.outdate()
         self.send_json(encode(started), HTTPStatus.ACCEPTED)
 
     def stop_pipeline(self, _: Json) -> None:
