@@ -322,7 +322,8 @@
     color: var(--yellow);
   }
 
-  .level:focus-visible .lit {
+  .level:focus-visible .lit,
+  .level:focus-visible .muted {
     color: var(--white);
   }
 </style>
