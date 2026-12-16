@@ -2,7 +2,16 @@ import { act, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi } from "vitest";
-import type { MixOptions, MixSummary, Playlist, Run, StepName, UsbFormat, UsbStatus } from "./lib/types";
+import type {
+  MixOptions,
+  MixSummary,
+  Playlist,
+  Run,
+  Settings,
+  StepName,
+  UsbFormat,
+  UsbStatus,
+} from "./lib/types";
 import {
   idleJob,
   library,
@@ -11,6 +20,7 @@ import {
   mixSummaries,
   pipelineStatus,
   pipelineStep,
+  settings,
   setupStatus,
   stickVolume,
   suggestions,
@@ -33,6 +43,17 @@ function capture<T>(method: "post", path: string, reply: (body: T) => object): T
     }),
   );
   return bodies;
+}
+
+function savedSettings(initial: Partial<Settings> = {}): Settings {
+  const saved = settings(initial);
+  server.use(
+    http.get("/api/settings", () => HttpResponse.json(saved)),
+    http.post("/api/settings", async ({ request }) =>
+      HttpResponse.json(Object.assign(saved, (await request.json()) as Partial<Settings>)),
+    ),
+  );
+  return saved;
 }
 
 function signal(): { promise: Promise<void>; fire: () => void } {
@@ -1829,21 +1850,169 @@ group("music sources", () => {
 });
 
 group("setup", () => {
-  it("saves the clip length and the local options", async () => {
-    const posted = capture<{ clip: string }>("post", "/api/settings", (body) => body);
+  it("saves the clip length and the options", async () => {
+    const saved = savedSettings();
     const user = await renderApp();
     await user.keyboard("{F2}");
     const dialog = screen.getByRole("dialog", { name: "Setup" });
     await user.click(within(dialog).getByRole("radio", { name: /Full track/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /Text-mode mouse cursor/ }));
     await user.click(within(dialog).getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(posted).toEqual([{ clip: "full" }]));
+    await waitFor(() => expect(saved).toEqual({ clip: "full", textMouse: true }));
     expect(document.body).toHaveClass("text-mouse");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("has no CRT scanlines, even for a page that saved them on", async () => {
-    localStorage.setItem("crate-sort:prefs", JSON.stringify({ crt: true }));
+  it("remembers auto-advance, the text mouse and the volume when the app opens again", async () => {
+    const saved = savedSettings();
+    const first = await renderApp();
+    await first.keyboard("c---0{F2}");
+    await first.click(screen.getByRole("checkbox", { name: /Text-mode mouse cursor/ }));
+    await first.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(saved).toEqual({ clip: 30, auto: false, textMouse: true, volume: 0.7, muted: true }),
+    );
+    cleanups.splice(0).forEach((cleanup) => cleanup());
+    localStorage.clear();
+    const user = await renderApp();
+    expect(within(deck()).getByRole("button", { name: "auto-advance off" })).toBeInTheDocument();
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "70");
+    expect(within(deck()).getByRole("button", { name: "Mute volume" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.keyboard("{F2}");
+    expect(screen.getByRole("checkbox", { name: /Text-mode mouse cursor/ })).toBeChecked();
+  });
+
+  it("keeps your clip length and options when Setup opens while the library is still loading", async () => {
+    const loaded = signal();
+    const saved = savedSettings({ clip: "full", auto: false, textMouse: true });
+    server.use(
+      http.get("/api/library", async () => {
+        await loaded.promise;
+        return HttpResponse.json(library());
+      }),
+    );
+    const user = await mountApp();
+    await waitFor(() => expect(document.body).toHaveClass("text-mouse"));
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(dialog).getByRole("radio", { name: /Full track/ })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /Auto-advance/ })).not.toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /Text-mode mouse cursor/ })).toBeChecked();
+    loaded.fire();
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    expect(within(deck()).getByRole("button", { name: "auto-advance off" })).toBeInTheDocument();
+    expect(document.body).toHaveClass("text-mouse");
+    expect(deck()).toHaveTextContent("full tracks");
+    expect(saved).toEqual({ clip: "full", auto: false, textMouse: true });
+  });
+
+  it("keeps a clip length picked while the library is still loading", async () => {
+    const loaded = signal();
+    const saved = savedSettings({ textMouse: true });
+    server.use(
+      http.get("/api/library", async () => {
+        await loaded.promise;
+        return HttpResponse.json(library());
+      }),
+    );
+    const user = await mountApp();
+    await waitFor(() => expect(document.body).toHaveClass("text-mouse"));
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("radio", { name: /Full track/ }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(deck()).toHaveTextContent("full tracks"));
+    loaded.fire();
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    expect(deck()).toHaveTextContent("full tracks");
+    expect(saved).toEqual({ clip: "full", textMouse: true });
+  });
+
+  it("keeps a clip length picked while a library update reads the library again", async () => {
+    const saved = savedSettings();
+    const user = await renderApp();
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    const reading = signal();
+    const loaded = signal();
+    server.use(
+      http.get("/api/library", async () => {
+        reading.fire();
+        await loaded.promise;
+        return HttpResponse.json(library());
+      }),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await reading.promise;
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("radio", { name: /Full track/ }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(deck()).toHaveTextContent("full tracks"));
+    loaded.fire();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Library updated"));
+    expect(deck()).toHaveTextContent("full tracks");
+    expect(saved).toEqual({ clip: "full" });
+  });
+
+  it("moves options the page kept in the browser into the settings", async () => {
+    localStorage.setItem(
+      "crate-sort:prefs",
+      JSON.stringify({ auto: false, textMouse: true, volume: 0.4, muted: true, crt: true }),
+    );
+    const saved = savedSettings();
+    await renderApp();
+    await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
+    expect(saved).toEqual({ clip: 30, auto: false, textMouse: true, volume: 0.4, muted: true });
+    expect(within(deck()).getByRole("button", { name: "auto-advance off" })).toBeInTheDocument();
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuetext", "Muted");
+  });
+
+  it("keeps options the page kept in the browser until the settings take them", async () => {
+    localStorage.setItem("crate-sort:prefs", JSON.stringify({ volume: 0.4 }));
+    server.use(http.post("/api/settings", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
+    await renderApp();
+    expect(await screen.findByRole("status")).toHaveTextContent("Couldn't save your settings: disk full");
+    expect(localStorage.getItem("crate-sort:prefs")).toBe(JSON.stringify({ volume: 0.4 }));
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "40");
+  });
+
+  it("moves options the page kept in the browser with the next change when moving them fails", async () => {
+    localStorage.setItem("crate-sort:prefs", JSON.stringify({ auto: false, textMouse: true, volume: 0.4 }));
+    const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
+    server.use(
+      http.post("/api/settings", () => HttpResponse.json({ error: "disk full" }, { status: 500 }), {
+        once: true,
+      }),
+    );
+    const user = await renderApp();
+    expect(await screen.findByRole("status")).toHaveTextContent("Couldn't save your settings: disk full");
+    await user.keyboard("0");
+    await waitFor(() => expect(posted).toEqual([{ auto: false, textMouse: true, volume: 0.4, muted: true }]));
+    await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
+  });
+
+  it("ignores options the page kept in the browser once the settings have some", async () => {
+    localStorage.setItem("crate-sort:prefs", JSON.stringify({ auto: false, volume: 0.4 }));
+    const saved = savedSettings({ volume: 0.6 });
+    await renderApp();
+    expect(within(deck()).getByRole("button", { name: "auto-advance on" })).toBeInTheDocument();
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "60");
+    expect(saved).toEqual({ clip: 30, volume: 0.6 });
+  });
+
+  it("has no CRT scanlines, even for settings that turn them on", async () => {
+    server.use(http.get("/api/settings", () => HttpResponse.json({ ...settings(), crt: true })));
     const user = await renderApp();
     await user.keyboard("{F2}");
     const dialog = screen.getByRole("dialog", { name: "Setup" });
@@ -1871,6 +2040,7 @@ group("setup", () => {
   });
 
   it("turns auto-advance off and on from the Deck or with C", async () => {
+    const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
     await user.keyboard("{Enter}");
@@ -1883,7 +2053,7 @@ group("setup", () => {
     expect(within(deck()).getByRole("button", { name: "auto-advance on" })).toBeInTheDocument();
     audio.dispatchEvent(new Event("ended"));
     expect(audio.src).toMatch(/path=%2Fmusic%2Fb\.mp3/);
-    expect(JSON.parse(localStorage.getItem("crate-sort:prefs") ?? "{}")).toMatchObject({ auto: true });
+    await waitFor(() => expect(posted).toEqual([{ auto: false }, { auto: true }]));
   });
 
   it("changes nothing when cancelled", async () => {
@@ -1927,6 +2097,7 @@ group("deck", () => {
   });
 
   it("turns the volume down and up with - and +, mutes with 0 and remembers it", async () => {
+    const saved = savedSettings();
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
     await user.keyboard("{Enter}");
@@ -1945,10 +2116,51 @@ group("deck", () => {
     expect(audio.muted).toBe(false);
     expect(mute).toHaveAttribute("aria-pressed", "false");
     expect(mute).toHaveTextContent(/^Volume$/);
-    expect(JSON.parse(localStorage.getItem("crate-sort:prefs") ?? "{}")).toMatchObject({
-      volume: 0.8,
-      muted: false,
-    });
+    await waitFor(() => expect(saved).toEqual({ clip: 30, volume: 0.8, muted: false }));
+  });
+
+  it.each([
+    [
+      "dragging along the meter",
+      async (user: User) => {
+        const meter = sized(within(deck()).getByRole("slider", { name: "Volume" }), 80);
+        await user.pointer([
+          { keys: "[MouseLeft>]", target: meter, coords: { clientX: 20 } },
+          { target: meter, coords: { clientX: 28 } },
+          { target: meter, coords: { clientX: 36 } },
+          { target: meter, coords: { clientX: 44 } },
+          { keys: "[/MouseLeft]", target: meter },
+        ]);
+      },
+    ],
+    ["pressing - over and over", (user: User) => user.keyboard("----")],
+  ])("saves the volume once, after %s", async (_how, change) => {
+    const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
+    const user = await renderApp();
+    await change(user);
+    await waitFor(() => expect(posted).toEqual([{ volume: 0.6 }]));
+  });
+
+  it("saves changes in the order they were made while the one before is still saving", async () => {
+    const held = signal();
+    const waits = [held.promise];
+    const received: Partial<Settings>[] = [];
+    const applied: Partial<Settings>[] = [];
+    server.use(
+      http.post("/api/settings", async ({ request }) => {
+        const body = (await request.json()) as Partial<Settings>;
+        received.push(body);
+        await waits.shift();
+        applied.push(body);
+        return HttpResponse.json(settings(body));
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("0");
+    await waitFor(() => expect(received).toEqual([{ muted: true }]));
+    await user.keyboard("0");
+    held.fire();
+    await waitFor(() => expect(applied).toEqual([{ muted: true }, { muted: false }]));
   });
 
   it("sets the volume by clicking or dragging along the meter", async () => {
@@ -1984,13 +2196,77 @@ group("deck", () => {
   });
 
   it("starts at the volume you left it at", async () => {
-    localStorage.setItem("crate-sort:prefs", JSON.stringify({ volume: 0.4, muted: true }));
+    server.use(http.get("/api/settings", () => HttpResponse.json(settings({ volume: 0.4, muted: true }))));
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
     await user.keyboard("{Enter}");
     const audio = play.mock.contexts[0] as HTMLAudioElement;
     expect(audio.volume).toBe(0.4);
     expect(audio.muted).toBe(true);
+  });
+
+  it("turns the volume down from where you left it while the library is still loading", async () => {
+    const loaded = signal();
+    const saved = savedSettings({ volume: 0.4 });
+    server.use(
+      http.get("/api/library", async () => {
+        await loaded.promise;
+        return HttpResponse.json(library());
+      }),
+    );
+    const user = await mountApp();
+    const meter = within(deck()).getByRole("slider", { name: "Volume" });
+    await waitFor(() => expect(meter).toHaveAttribute("aria-valuenow", "40"));
+    await user.keyboard("-");
+    await waitFor(() => expect(saved).toEqual({ clip: 30, volume: 0.3 }));
+    loaded.fire();
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    expect(meter).toHaveAttribute("aria-valuenow", "30");
+  });
+
+  it("keeps volume changes made before the settings arrive", async () => {
+    const answered = signal();
+    const saved = savedSettings({ volume: 0.4 });
+    server.use(
+      http.get("/api/settings", async () => {
+        await answered.promise;
+        return HttpResponse.json(saved);
+      }),
+    );
+    const user = await mountApp();
+    await user.keyboard("-0");
+    answered.fire();
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "90");
+    expect(within(deck()).getByRole("button", { name: "Mute volume" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await waitFor(() => expect(saved).toEqual({ clip: 30, volume: 0.9, muted: true }));
+  });
+
+  it("keeps a volume change when a library update reloads older settings", async () => {
+    server.use(http.get("/api/settings", () => HttpResponse.json(settings({ volume: 0.4 }))));
+    const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
+    const user = await renderApp();
+    await user.keyboard("-");
+    await waitFor(() => expect(posted).toEqual([{ volume: 0.3 }]));
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "done",
+            steps: [pipelineStep("cluster", { state: "done", summary: "Built 38 crates" })],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Library updated"));
+    expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuenow", "30");
+    expect(posted).toEqual([{ volume: 0.3 }]);
   });
 
   it("scrubs through a clip by dragging along the position bar", async () => {

@@ -1,6 +1,6 @@
 import { mixFileUrl, snippetUrl } from "./api";
-import { prefs, savePrefs } from "./prefs.svelte";
-import type { ClipLength, MixDocument } from "./types";
+import { prefs } from "./prefs.svelte";
+import type { ClipLength, MixDocument, Prefs } from "./types";
 
 export type Playing =
   { kind: "track"; path: string; queue: string[]; clip: ClipLength } | { kind: "mix"; mix: MixDocument };
@@ -21,9 +21,15 @@ export class Player {
   error = $state<string | null>(null);
   #positions = $state.raw<Readonly<Record<string, number>>>({});
   #setting: () => ClipLength;
+  #remember: (changes: Partial<Prefs>) => void;
 
-  constructor(clip: () => ClipLength, audio: HTMLAudioElement = new Audio()) {
+  constructor(
+    clip: () => ClipLength,
+    remember: (changes: Partial<Prefs>) => void,
+    audio: HTMLAudioElement = new Audio(),
+  ) {
     this.#setting = clip;
+    this.#remember = remember;
     this.audio = audio;
     this.audio.preload = "auto";
     this.audio.addEventListener("play", () => {
@@ -42,7 +48,12 @@ export class Player {
       this.paused = true;
       this.error = "Couldn't play that. Is the file still there?";
     });
-    this.#sound();
+    $effect.root(() => {
+      $effect(() => {
+        this.audio.volume = prefs.volume;
+        this.audio.muted = prefs.muted;
+      });
+    });
   }
 
   get path(): string | null {
@@ -165,8 +176,7 @@ export class Player {
   }
 
   setVolume(level: number): void {
-    savePrefs({ volume: Math.round(level * VOLUME_STEPS) / VOLUME_STEPS, muted: false });
-    this.#sound();
+    this.#remember({ volume: Math.round(level * VOLUME_STEPS) / VOLUME_STEPS, muted: false });
   }
 
   nudgeVolume(steps: number): void {
@@ -174,13 +184,7 @@ export class Player {
   }
 
   toggleMute(): void {
-    savePrefs({ muted: !prefs.muted });
-    this.#sound();
-  }
-
-  #sound(): void {
-    this.audio.volume = prefs.volume;
-    this.audio.muted = prefs.muted;
+    this.#remember({ muted: !prefs.muted });
   }
 
   step(offset: number): void {

@@ -6,7 +6,7 @@ const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
 
 function loaded(path: string): { player: Player; audio: HTMLAudioElement } {
   const audio = new Audio();
-  const player = new Player(() => 30, audio);
+  const player = new Player(() => 30, vi.fn(), audio);
   player.playTrack(path, QUEUE);
   return { player, audio };
 }
@@ -40,7 +40,7 @@ group("stepping through a mix", () => {
     [300, -1, 245],
   ])("from %is, stepping %i goes to %is", (from, offset, to) => {
     const audio = new Audio();
-    const player = new Player(() => 30, audio);
+    const player = new Player(() => 30, vi.fn(), audio);
     player.playMix(mixDocument(), from);
     player.step(offset);
     expect(audio.currentTime).toBe(to);
@@ -61,7 +61,7 @@ group("playback trouble", () => {
       }
       return Promise.reject(new DOMException("Refused", name));
     });
-    const player = new Player(() => 30, audio);
+    const player = new Player(() => 30, vi.fn(), audio);
     player.playTrack("/music/a.mp3", QUEUE);
     await new Promise((resolve) => setTimeout(resolve));
     expect(player.error).toBe(message);

@@ -2,7 +2,7 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
-  import { prefs, savePrefs } from "../lib/prefs.svelte";
+  import { prefs } from "../lib/prefs.svelte";
   import { store } from "../lib/store.svelte";
   import type { ClipLength } from "../lib/types";
 
@@ -25,7 +25,7 @@
   const draft = $state({ clip: store.settings.clip, ...prefs });
 
   function apply(): void {
-    savePrefs({ auto: draft.auto, textMouse: draft.textMouse });
+    store.savePrefs({ auto: draft.auto, textMouse: draft.textMouse });
     void store.saveClip(draft.clip);
     onclose();
   }
