@@ -1,4 +1,5 @@
 import { describe as group, expect, it } from "vitest";
+import { usbPlan } from "../test/fixtures";
 import type { UsbJob, Volume } from "./types";
 import { estimate, fits, needs, outcome, progressLine, size, volumeLine } from "./usb.svelte";
 
@@ -88,8 +89,16 @@ group("usb sticks", () => {
   it.each([
     [job({ state: "done" }), { text: "Written to TOMDJ. Eject it before you unplug it.", tone: "ok" }],
     [
-      job({ state: "done", check: true }),
-      { text: "Checked TOMDJ: see what a write would do below", tone: "ok" },
+      job({ state: "done", check: true, plan: usbPlan() }),
+      { text: "Checked TOMDJ: see USB for what a write would do", tone: "ok" },
+    ],
+    [
+      job({
+        state: "done",
+        check: true,
+        plan: usbPlan({ problems: ["TOMDJ needs 52 GB but has 41 GB free"] }),
+      }),
+      { text: "TOMDJ can't be written yet: see USB", tone: "error" },
     ],
     [job({ state: "failed", error: "The stick is full" }), { text: "The stick is full", tone: "error" }],
     [job({ state: "failed" }), { text: "Couldn't write to TOMDJ", tone: "error" }],

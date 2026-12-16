@@ -205,6 +205,13 @@ def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str
     }
 
 
+def check_lines(found: export.Preview) -> tuple[str, ...]:
+    label = found.destination.label
+    if found.refusals:
+        return (f"Checked {label}: it can't be written yet", *found.refusals)
+    return (f"Checked {label}: {len(found.layout.planned)} tracks, {export.size_text(found.layout.needed)} to write",)
+
+
 def noted(log: tuple[str, ...], *lines: str) -> tuple[str, ...]:
     return (*log, *lines)[-LOG_LINES:]
 
@@ -324,8 +331,7 @@ class Sticks:
     def checked(self, config: Config, target: Path, options: export.Options) -> Change:
         found = self.preview(config, target, options, self.reporter(halting=True))
         plan = plan_of(found, options.format, playlists(tree.load(config)))
-        line = f"Checked {found.destination.label}: {len(found.layout.planned)} tracks, {export.size_text(found.layout.needed)} to write"
-        return lambda job: replace(job, state="done", step=None, plan=plan, log=noted(job.log, line))
+        return lambda job: replace(job, state="done", step=None, plan=plan, log=noted(job.log, *check_lines(found)))
 
     def written(self, config: Config, target: Path, options: export.Options) -> Change:
         summary = self.write(config, target, options, self.reporter(halting=False), self.stopping)

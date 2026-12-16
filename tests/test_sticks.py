@@ -141,8 +141,25 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "problems": ["not enough room"],
         "dropping": 0,
     }
-    assert job.log == ("Reading your tracks", "Checked TOMDJ: 2 tracks, 5.0 MB to write")
+    assert job.log == ("Reading your tracks", "Checked TOMDJ: it can't be written yet", "not enough room")
     assert job.finished is not None
+
+
+REFUSED = ("not enough room", "rekordbox is running")
+
+
+@pytest.mark.parametrize(
+    ("refusals", "said"),
+    [((), ("Checked TOMDJ: 0 tracks, 5.0 MB to write",)), (REFUSED, ("Checked TOMDJ: it can't be written yet", *REFUSED))],
+)
+def test_says_whether_a_checked_stick_can_be_written(tmp_path: Path, refusals: tuple[str, ...], said: tuple[str, ...]) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    fake = FakeExport(export.Layout((), (), (), 5_000_000, 9_000_000, refusals))
+    fake.carry_on.set()
+    found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=True)
+    assert settle(found).log[1:] == said
 
 
 def test_writes_the_stick_and_remembers_it(tmp_path: Path) -> None:

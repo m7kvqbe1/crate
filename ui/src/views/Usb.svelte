@@ -190,7 +190,14 @@
       {@render overrule()}
     {/if}
     {#if plan}
-      <dl class="plan" aria-label="What a write does">
+      {#each plan.problems as problem (problem)}
+        <p class="problem">{problem}</p>
+      {/each}
+      {@render overrule()}
+      <div class="label" id="plan-label">
+        {plan.problems.length ? "What a write would do once that's fixed" : "What a write does"}
+      </div>
+      <dl class="plan" aria-labelledby="plan-label">
         <dt>Tracks</dt>
         <dd>{count.format(plan.tracks)} in {count.format(plan.playlists)} playlists</dd>
         <dt>Copy as they are</dt>
@@ -206,10 +213,6 @@
           <dd>{count.format(plan.renamed)}</dd>
         {/if}
       </dl>
-      {#each plan.problems as problem (problem)}
-        <p class="problem">{problem}</p>
-      {/each}
-      {@render overrule()}
       {#each plan.warnings as warning (warning)}
         <p class="warning">! {warning}</p>
       {/each}

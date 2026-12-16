@@ -2327,8 +2327,51 @@ group("usb sticks", () => {
     expect(plan).toHaveTextContent(/Renamed to fit the stick\s*2/);
     expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
     expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "Checked TOMDJ: see what a write would do below",
+      "Checked TOMDJ: see USB for what a write would do",
     );
+  });
+
+  it("keeps a check's outcome on show until the USB tab is opened", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const checking = usbJob({ state: "running", check: true, target: "/Volumes/TOMDJ", format: "aiff" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checking }))));
+    const user = await openUsb();
+    await user.keyboard("{Alt>}c{/Alt}");
+    const checked = usbJob({ ...checking, state: "done", plan: usbPlan() });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(within(menu()).getByRole("status")).toHaveTextContent(
+        "Checked TOMDJ: see USB for what a write would do",
+      );
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(within(menu()).getByRole("status")).toHaveTextContent(
+      "Checked TOMDJ: see USB for what a write would do",
+    );
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByLabelText("What a write does");
+    expect(within(menu()).getByRole("status")).toHaveTextContent(
+      "Checked TOMDJ: see USB for what a write would do",
+    );
+  });
+
+  it("puts what stops a write before what the write would do", async () => {
+    const problem = "TOMDJ needs 52 GB but has 41 GB free";
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan({ problems: [problem] }),
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    await openUsb();
+    const plan = screen.getByLabelText("What a write would do once that's fixed");
+    expect(screen.getByText("What a write would do once that's fixed")).toBeVisible();
+    expect(
+      screen.getByText(problem).compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("doesn't show a check made for the other sound", async () => {

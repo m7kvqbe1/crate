@@ -48,11 +48,18 @@ export function progressLine(job: UsbJob): string {
   return `${job.step}${counted}`;
 }
 
+function checkedNote(job: UsbJob, name: string): Note {
+  if (job.plan?.problems.length) {
+    return { text: `${name} can't be written yet: see USB`, tone: "error" };
+  }
+  return { text: `Checked ${name}: see USB for what a write would do`, tone: "ok" };
+}
+
 export function outcome(job: UsbJob, name: string): Note | null {
   const outcomes: Partial<Record<PipelineState, () => Note>> = {
     done: () =>
       job.check
-        ? { text: `Checked ${name}: see what a write would do below`, tone: "ok" }
+        ? checkedNote(job, name)
         : { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" },
     failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
     stopped: () => ({ text: `Stopped. ${name} still has its previous library.`, tone: "error" }),
@@ -210,7 +217,7 @@ export class Usb {
     const name = this.volumes.find((volume) => volume.path === job?.target)?.name ?? "the stick";
     const result = job ? outcome(job, name) : null;
     if (result) {
-      store.flash(result.text, result.tone);
+      store.flash(result.text, result.tone, "usb");
     }
   }
 
