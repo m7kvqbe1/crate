@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use crate::lock;
 
 pub const QUIT_ITEM: &str = "quit";
-pub const ASK_PAGE: &str = "if (window.crateSort) { window.crateSort.quit(); } else { window.__TAURI__.core.invoke('quit'); }";
+pub const ASK_PAGE: &str = "if (window.crate) { window.crate.quit(); } else { window.__TAURI__.core.invoke('quit'); }";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Quit {
