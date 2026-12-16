@@ -597,6 +597,24 @@ def test_refuses_to_write_to_an_unsafe_stick(
     assert not (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
 
 
+def test_counts_the_analysis_files_a_kept_track_gets_for_the_first_time(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    export.export(config, root, Options(workers=2, analysis=False))
+    library = (root / "PIONEER/rekordbox/export.pdb").read_bytes()
+    bare = export.preview(config, root, Options(analysis=False)).layout.needed
+    fakes.statvfs(monkeypatch, bare + 2 * 32768)
+    with pytest.raises(ExportError, match=r"TOMDJ needs [\d.]+ KB but has [\d.]+ KB free"):
+        export.export(config, root, Options(workers=2))
+    assert (root / "PIONEER/rekordbox/export.pdb").read_bytes() == library
+    assert list((root / "PIONEER").rglob("ANLZ*")) == []
+
+    fakes.statvfs(monkeypatch, 10**10)
+    export.export(config, root, Options(workers=2))
+    assert export.preview(config, root, Options()).layout.needed == bare
+
+
 def test_refuses_a_path_that_is_not_a_mounted_volume(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fakes.diskutil(tmp_path, monkeypatch, None)
     fakes.pgrep(tmp_path, monkeypatch, False)

@@ -415,10 +415,20 @@ def analysis_bytes(seconds: float, space: Space) -> int:
     return 2 * space.footprint(ANLZ_FILE_BYTES + round(seconds * ANLZ_BYTES_PER_SECOND))
 
 
-def needed_bytes(planned: Sequence[Planned], space: Space, options: Options) -> int:
+def anlz_missing(existing: sync.Existing, file_path: str) -> bool:
+    return any(path.lower() not in existing.files for path in anlz_paths(file_path))
+
+
+def first_analyses(planned: Sequence[Planned], existing: sync.Existing) -> list[float]:
+    kept = [item.delivery for item in planned if item.action == "keep" and item.delivery]
+    return [delivery.audio.duration for delivery in kept if anlz_missing(existing, delivery.audio.path)]
+
+
+def needed_bytes(planned: Sequence[Planned], space: Space, options: Options, unanalysed: Sequence[float] = ()) -> int:
     plans = [item.plan for item in planned if item.plan]
     audio = sum(space.footprint(media.delivered_size(plan)) for plan in plans)
-    analysis = sum(analysis_bytes(plan.source.duration, space) for plan in plans) if options.analysis else 0
+    seconds = [*(plan.source.duration for plan in plans), *unanalysed]
+    analysis = sum(analysis_bytes(duration, space) for duration in seconds) if options.analysis else 0
     fixed = space.footprint(PDB_BYTES + PDB_BYTES_PER_TRACK * len(planned)) + len(ARTWORK_PATHS) * space.footprint(ARTWORK_BYTES)
     return audio + analysis + fixed
 
@@ -471,7 +481,8 @@ def layout(
     reused = first_claims(reused_paths(stale, plans, known).items(), held.values())
     fixed = [*held.values(), *reused.values()]
     fresh = [(track, plans[track.source]) for track in stale if track.source in plans and track.source not in reused]
-    chosen = {**fresh_paths(fresh, sync.existing(destination.root), found.owned, fixed), **reused}
+    listing = sync.existing(destination.root)
+    chosen = {**fresh_paths(fresh, listing, found.owned, fixed), **reused}
     planned = tuple(
         Planned(track, held[track.source], "keep", delivery=known[track.source])
         if track.source in held
@@ -480,7 +491,7 @@ def layout(
         if track.source in held or track.source in plans
     )
     space = volume.space(destination.root, destination.cluster)
-    needed = needed_bytes(planned, space, options)
+    needed = needed_bytes(planned, space, options, first_analyses(planned, listing))
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
     refusals = (*foreign(destination, found), *short, *pruning(destination, found, planned, options))
     warnings = (*unknown, *explained(problems, stranded))
