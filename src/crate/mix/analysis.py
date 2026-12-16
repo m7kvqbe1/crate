@@ -111,7 +111,9 @@ def attempt(analyse: Analyser, path: str) -> Analysis | str:
 def store(connection: sqlite3.Connection, path: str, mtime: float, outcome: Analysis | str) -> None:
     data, error = (json.dumps(encode(outcome)), None) if isinstance(outcome, Analysis) else (None, outcome)
     connection.execute(
-        "INSERT OR REPLACE INTO mix_analysis (path, mtime, version, data, error) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO mix_analysis (path, mtime, version, data, error) VALUES (?, ?, ?, ?, ?) ON CONFLICT (path) DO UPDATE SET"
+        " mtime = excluded.mtime, version = excluded.version, data = excluded.data, error = excluded.error"
+        " WHERE excluded.data IS NOT NULL OR mix_analysis.data IS NULL",
         (path, mtime, ANALYSIS_VERSION, data, error),
     )
     connection.commit()

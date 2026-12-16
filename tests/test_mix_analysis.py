@@ -175,6 +175,17 @@ def test_stores_failures_and_does_not_retry_them(tmp_path: Path) -> None:
     ]
 
 
+def test_keeps_a_tracks_last_good_analysis_and_retries_when_reanalysing_it_fails(tmp_path: Path) -> None:
+    config = library(tmp_path)
+    analysis.ensure(config, ["/music/b.flac"], analyse=Fake())
+    execute(config, f"UPDATE mix_analysis SET version = {analysis.GRID_VERSION} WHERE path = ?", "/music/b.flac")
+    fake = Fake(failing=frozenset({"/music/b.flac"}))
+    assert analysis.ensure(config, ["/music/b.flac"], analyse=fake) == {"/music/b.flac": None}
+    assert analysis.ensure(config, ["/music/b.flac"], analyse=fake) == {"/music/b.flac": None}
+    assert fake.calls == ["/music/b.flac", "/music/b.flac"]
+    assert analysis.grids(config, ["/music/b.flac"]) == {"/music/b.flac": hand_built("/music/b.flac").grid}
+
+
 def test_reports_progress_for_the_tracks_it_analyses(tmp_path: Path) -> None:
     config = library(tmp_path)
     analysis.ensure(config, ["/music/b.flac"], analyse=Fake())
