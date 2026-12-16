@@ -110,6 +110,7 @@
   class="next-window"
 >
   <div class="trail" aria-label="Your run so far">
+    <span class="trail-label">Your run:</span>
     {#each next.trail as path, index (`${index}:${path}`)}
       <span class="hop">
         <button
@@ -131,7 +132,7 @@
   </div>
   <div class="hint">
     Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound. → adds the
-    highlighted track to your run, ← takes the last one off.
+    highlighted track to your run, ← takes the last one off and S saves the run to the Runs tab.
   </div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
@@ -242,6 +243,11 @@
     display: flex;
     flex-wrap: wrap;
     padding-top: 8px;
+  }
+
+  .trail-label {
+    color: var(--yellow);
+    padding-right: 1ch;
   }
 
   .hop {

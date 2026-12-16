@@ -579,12 +579,13 @@ group("what goes next", () => {
     expect(highlighted()).toBe("Theo Parrish — Falling Up");
   });
 
-  it("explains how suggestions are picked and names each step on hover", async () => {
+  it("explains how suggestions are picked, labels your run and names each step on hover", async () => {
     const user = await renderApp();
     await user.keyboard("{F3}");
     expect(screen.getByRole("region", { name: "What goes next" })).toHaveTextContent(
-      "Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound.",
+      "Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound. → adds the highlighted track to your run, ← takes the last one off and S saves the run to the Runs tab.",
     );
+    expect(screen.getByLabelText("Your run so far")).toHaveTextContent(/^Your run: ?1 Shades of Jae$/);
     await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
       name: "Kerri Chandler — Rain",
     });
@@ -708,6 +709,27 @@ group("runs", () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.runs).toEqual([expect.objectContaining({ tracks: ["/music/a.mp3", "/music/c.mp3"] })]);
     expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("lists the keys for building a run in Help", async () => {
+    const user = await renderApp();
+    await user.keyboard("?");
+    const help = within(screen.getByRole("dialog", { name: "Help" }));
+    const rows = (heading: string) =>
+      [...(help.getByText(heading).nextElementSibling?.children ?? [])].map((cell) => cell.textContent);
+    expect(rows("Building runs")).toEqual([
+      "F3  →",
+      "What goes next after this track",
+      "→  F",
+      "Add the highlighted track to your run",
+      "←  B",
+      "Take the last track off your run",
+      "S",
+      "Save the run to the Runs tab",
+      "Esc",
+      "Close without saving the run",
+    ]);
+    expect(rows("Listening")).not.toContain("What goes next after this track");
   });
 
   it("marks tracks in runs but not in tempo playlists", async () => {

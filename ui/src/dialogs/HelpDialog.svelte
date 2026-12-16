@@ -24,7 +24,16 @@
         ["A", "Audition the whole list from the top"],
         ["C", "Turn auto-advance on or off"],
         ["-  +  0", "Volume down, up, or mute"],
+      ],
+    ],
+    [
+      "Building runs",
+      [
         ["F3  →", "What goes next after this track"],
+        ["→  F", "Add the highlighted track to your run"],
+        ["←  B", "Take the last track off your run"],
+        ["S", "Save the run to the Runs tab"],
+        ["Esc", "Close without saving the run"],
       ],
     ],
     [
