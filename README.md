@@ -1,4 +1,6 @@
-# crate
+<p align="center"><img src="docs/logo.svg" alt="Crate" width="600"></p>
+
+# Crate
 
 Groups the music in your music folders (`~/Music/Tunes` and `~/Music/Soulseek` unless you choose others) into playlists and exports them to rekordbox, or straight onto a USB stick for the XDJ-700.
 
