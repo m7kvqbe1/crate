@@ -2234,6 +2234,9 @@ group("usb sticks", () => {
     expect(screen.getByText("about 38 GB")).toBeInTheDocument();
     expect(screen.getByText("about 14 GB")).toBeInTheDocument();
     expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
+    expect(screen.getByText(/rekordbox library the XDJ-700 can read/)).toHaveTextContent(
+      "with waveforms for every track, and beat grids for the tracks that have been analysed for a mix.",
+    );
   });
 
   it("says when a stick already has everything in the sound you pick", async () => {

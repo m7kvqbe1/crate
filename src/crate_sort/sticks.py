@@ -32,7 +32,7 @@ STOPPING = "Stopping after the files in progress"
 STEPS = {
     "planning": "Reading your tracks",
     "audio": "Copying and converting music",
-    "analysis": "Drawing waveforms and beat grids",
+    "analysis": "Drawing waveforms",
     "writing": "Writing to the stick",
     "library": "Building the library",
     "checking": "Checking the library",

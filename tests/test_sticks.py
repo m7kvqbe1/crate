@@ -162,6 +162,29 @@ def test_says_whether_a_checked_stick_can_be_written(tmp_path: Path, refusals: t
     assert settle(found).log[1:] == said
 
 
+def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    steps = ("planning", "audio", "analysis", "writing", "library", "checking", "tidying")
+
+    def write(config: Config, target: Path, options: export.Options, report: export.Report, *_: object) -> export.Summary:
+        for step in steps:
+            report(export.Progress(step, "/Contents/a.aiff", 1, 1))
+        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ())
+
+    found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False)
+    assert settle(found).log[: len(steps)] == (
+        "Reading your tracks",
+        "Copying and converting music",
+        "Drawing waveforms",
+        "Writing to the stick",
+        "Building the library",
+        "Checking the library",
+        "Tidying up",
+    )
+
+
 def test_writes_the_stick_and_remembers_it(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")
