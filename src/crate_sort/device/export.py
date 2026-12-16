@@ -27,6 +27,7 @@ PDB_PATH = "/PIONEER/rekordbox/export.pdb"
 ARTWORK_PATHS = tuple(str(PurePosixPath(pdb.ARTWORK_PATH).parent / name) for name in pdb.ARTWORK_SIZES)
 FIXED = (*ARTWORK_PATHS, PDB_PATH)
 FILE_TYPE_NAMES = {number: name for name, number in pdb.FILE_TYPES.items()}
+NAMED_AS = {FILE_TYPE_NAMES[media.FILE_TYPES[kind]]: suffixes for kind, suffixes in media.SUFFIXES.items()}
 ANLZ_VERSION = 1
 BACKUPS_KEPT = 10
 SAVE_EVERY = 20
@@ -335,12 +336,17 @@ def on_stick(delivery: Delivery | None, present: Callable[[DeviceAudio], bool]) 
     return delivery is not None and present(delivery.audio)
 
 
+def named_as_held(audio: DeviceAudio) -> bool:
+    return PurePosixPath(audio.path).suffix.lower() in NAMED_AS.get(audio.file_type, frozenset())
+
+
 def current(delivery: Delivery | None, track: Track, options: Options, present: Callable[[DeviceAudio], bool]) -> bool:
     return (
         delivery is not None
         and not track.missing
         and (delivery.size, delivery.mtime) == (track.size, track.mtime)
         and delivery.format in ("", options.format)
+        and named_as_held(delivery.audio)
         and present(delivery.audio)
     )
 

@@ -557,6 +557,22 @@ def test_never_plans_two_tracks_at_one_path_after_an_interrupted_swap(config: Co
     assert counts(stage(config, root, analysis=False)) == (0, 0, 3, 0, 0)
 
 
+def test_recopies_a_copy_left_on_the_stick_under_the_wrong_extension(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "stick"
+    misnamed = add_track(config, "odd/really-wav.mp3", audio_files.RECIPES["wav16_44.wav"](tmp_path / "made.wav"), "Odd", "Files")
+    crate(config, misnamed)
+    with monkeypatch.context() as patched:
+        patched.setattr(media.Plan, "extension", property(lambda plan: plan.source.path.suffix.lower()))
+        stage(config, root, analysis=False)
+    assert [row.file_path for row in verify.tracks(database(root))] == ["/Contents/Odd/Files/really-wav.mp3"]
+
+    assert counts(stage(config, root, analysis=False)) == (1, 0, 0, 1, 0)
+    assert [row.file_path for row in verify.tracks(database(root))] == ["/Contents/Odd/Files/really-wav.wav"]
+    assert sorted(path.name for path in (root / "Contents/Odd/Files").iterdir()) == ["really-wav.wav"]
+
+
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)
