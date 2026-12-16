@@ -70,6 +70,43 @@ def test_keeps_file_names_within_48_characters(stem: str, extension: str, number
     assert len(name) <= paths.MAX_NAME
 
 
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("CON", "CON_"),
+        ("aux", "aux_"),
+        ("Nul.", "Nul_"),
+        ("PRN.Live", "PRN_.Live"),
+        ("Com1", "Com1_"),
+        ("LPT9.5.2", "LPT9_.5.2"),
+        ("COM¹", "COM1_"),
+        ("CON .Live", "CON_ .Live"),
+        ("LPT1." + "z" * 50, "LPT1_." + "z" * 42),
+        ("CON" + " " * 50 + "x", "CON_"),
+        ("Console", "Console"),
+        ("COM10", "COM10"),
+        ("The Con", "The Con"),
+        ("Aux 88", "Aux 88"),
+    ],
+)
+def test_steers_folder_names_clear_of_windows_device_names(text: str, name: str) -> None:
+    assert paths.component(text, paths.UNKNOWN_ARTIST) == name
+    assert len(name) <= paths.MAX_NAME
+
+
+@pytest.mark.parametrize(
+    ("stem", "extension", "number", "name"),
+    [
+        ("CON", ".mp3", 1, "CON_.mp3"),
+        ("nul", ".aiff", 1, "nul_.aiff"),
+        ("Aux.Dub", ".wav", 1, "Aux_.Dub.wav"),
+        ("PRN", ".mp3", 2, "PRN_ (2).mp3"),
+    ],
+)
+def test_steers_file_names_clear_of_windows_device_names(stem: str, extension: str, number: int, name: str) -> None:
+    assert paths.file_name(stem, extension, number) == name
+
+
 def test_lays_out_contents_by_artist_and_album() -> None:
     planned = paths.plan(
         [

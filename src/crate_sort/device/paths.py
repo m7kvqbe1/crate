@@ -15,6 +15,7 @@ UNKNOWN_ARTIST = "UnknownArtist"
 UNKNOWN_ALBUM = "UnknownAlbum"
 UNTITLED = "Track"
 RESERVED = frozenset('/\\:*?"<>|')
+DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"{port}{number}" for port in ("COM", "LPT") for number in range(10))})
 HASH_SLOTS = 200003
 PREFIX_BITS = (0, 2, 6, 7, 9, 13, 16)
 SPELLINGS = str.maketrans(
@@ -84,8 +85,17 @@ def fat_safe(text: str) -> str:
     return "".join("_" if char in RESERVED or char < " " or char == "\x7f" else char for char in ascii_text(text))
 
 
+def fitted(text: str, limit: int) -> str:
+    return text.strip(" .")[:limit].strip(" .")
+
+
+def unreserved(name: str) -> str:
+    base = name.split(".", 1)[0].rstrip(" ")
+    return f"{base}_{name.removeprefix(base)}" if base.upper() in DEVICE_NAMES else name
+
+
 def component(text: str | None, fallback: str, limit: int = MAX_NAME) -> str:
-    return fat_safe(text or "").strip(" .")[:limit].strip(" .") or fallback
+    return fitted(unreserved(fitted(fat_safe(text or ""), limit)), limit) or fallback
 
 
 def file_name(stem: str, extension: str, number: int = 1) -> str:
