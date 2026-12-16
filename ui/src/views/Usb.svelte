@@ -125,10 +125,12 @@
         </div>
       {/if}
       <p class="hint">
-        Plug in a stick formatted as MS-DOS (FAT32): the XDJ-700 can't read exFAT or Mac (APFS) sticks. To
-        format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as
-        MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.
+        Plug in a stick formatted as MS-DOS (FAT32), which every Pioneer player reads. Older players like the
+        XDJ-700 can't read exFAT, and none read Mac (APFS) sticks. To format one, open Disk Utility, choose
+        View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot
+        Record scheme. Press R to look again.
       </p>
+      <p class="hint">Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older.</p>
       {#if status?.last}
         <p class="hint">
           Last written to {status.last.name} on {dated(status.last.finished)}: {count.format(
@@ -140,121 +142,123 @@
   </Window>
 
   <Window title={volume ? `Write to ${volume.name}` : "Write"} focused>
-    <p class="intro">
-      Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library the XDJ-700 can
-      read, with waveforms for every track, and beat grids for the tracks that have been analysed for a mix.
-      Music the deck can't play, like FLAC, is converted on the way.
-    </p>
-    <div class="label" id="format-label">Sound</div>
-    <div class="formats" role="radiogroup" aria-labelledby="format-label">
-      {#each FORMATS as format (format.id)}
-        <div class="format">
-          <Choice
-            kind="radio"
-            name="usb-format"
-            label={format.label}
-            checked={usb.format === format.id}
-            disabled={usb.running}
-            onchange={() => (usb.format = format.id)}
-          />
-          <span class="about">{format.about}</span>
-          <span class="estimate">{guesses ? estimate(guesses[format.id]) : ""}</span>
-        </div>
-      {/each}
-    </div>
-    {#if status && !crates && !updater.running}
-      <p class="hint">No crates yet. Open Library (Alt+L) and update it first.</p>
-    {/if}
-    {#if volume}
-      {#if crates}
-        <p class="space" class:short={!fits(needed, volume)}>
-          {needs(needed, Boolean(plan))} · {volume.name} has {size(volume.free)} free
-          {#if !fits(needed, volume)}· not enough room{/if}
-        </p>
-      {/if}
-      {#each volume.warnings as warning (warning)}
-        <p class="warning">! {warning}</p>
-      {/each}
-    {/if}
-    <div class="buttons">
-      <Button label="&Write to stick" primary disabled={!usb.ready} onclick={onwrite} />
-      <Button label="Chec&k first" disabled={!usb.ready} onclick={() => void usb.start(true)} />
-      <Button label=" Stop " disabled={!usb.running} onclick={() => void usb.stop()} />
-      <Button label="&Eject" disabled={!volume || usb.running} onclick={() => void usb.eject()} />
-    </div>
-    {#if updater.running}
-      <p class="hint">Your library is being updated. You can write to a stick once that's done.</p>
-    {/if}
-    {#if usb.problem}
-      <p class="problem" role="alert">{usb.problem}</p>
-    {/if}
-    {#if job && job.state === "running"}
-      <div class="progress" role="status">
-        <span class="line">{progressLine(job)}</span>
-        {#if job.total}
-          <span class="bar" aria-hidden="true">
-            <span class="lit">{"■".repeat(litCells(share, BAR))}</span><span class="unlit">
-              {"■".repeat(BAR - litCells(share, BAR))}
-            </span>
-          </span>
-        {/if}
-        {#if job.current}
-          <span class="current">{job.current}</span>
-        {/if}
-      </div>
-    {/if}
-    {#if job?.error && job.state === "failed"}
-      <p class="problem">{sentence(job.error)}</p>
-      {@render overrule()}
-    {/if}
-    {#if job?.state === "done" && !job.check && job.warnings.length}
-      {#if job.left_off && volume}
-        <p class="problem">{leftOff(job.left_off)} {volume.name}.</p>
-      {/if}
-      {#each job.warnings as warning, index (index)}
-        <p class="warning">! {warning}</p>
-      {/each}
-    {/if}
-    {#if plan}
-      {#each plan.problems as problem (problem)}
-        <p class="problem">{sentence(problem)}</p>
-      {/each}
-      {@render overrule()}
-      <div class="label" id="plan-label">
-        {plan.problems.length ? "What a write would do once that's fixed" : "What a write does"}
-      </div>
-      <dl class="plan" aria-labelledby="plan-label">
-        <dt>Tracks</dt>
-        <dd>
-          {count.format(plan.tracks)} in {count.format(plan.playlists)}
-          {plan.playlists === 1 ? "playlist" : "playlists"}
-        </dd>
-        <dt>Copy as they are</dt>
-        <dd>{count.format(plan.copy)}</dd>
-        <dt>Convert</dt>
-        <dd>{count.format(plan.transcode)}</dd>
-        <dt>Already on the stick</dt>
-        <dd>{count.format(plan.keep)}</dd>
-        <dt>Remove from the stick</dt>
-        <dd>{count.format(plan.remove)}</dd>
-        {#if plan.renamed}
-          <dt>Renamed to fit the stick</dt>
-          <dd>{count.format(plan.renamed)}</dd>
-        {/if}
-      </dl>
-      {#each plan.warnings as warning (warning)}
-        <p class="warning">! {warning}</p>
-      {/each}
-    {/if}
-    {#if job?.log.length}
-      <div class="label">Output</div>
-      <div class="log scroll" role="log" aria-label="Output" tabindex="-1" bind:this={log.element}>
-        {#each job.log as line, index (index)}
-          <div>{line}</div>
+    <div class="scroll body">
+      <p class="intro">
+        Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer
+        CDJ and XDJ players can read, with waveforms for every track, and beat grids for the tracks that have
+        been analysed for a mix. Music some players can't play, like FLAC, is converted on the way.
+      </p>
+      <div class="label" id="format-label">Sound</div>
+      <div class="formats" role="radiogroup" aria-labelledby="format-label">
+        {#each FORMATS as format (format.id)}
+          <div class="format">
+            <Choice
+              kind="radio"
+              name="usb-format"
+              label={format.label}
+              checked={usb.format === format.id}
+              disabled={usb.running}
+              onchange={() => (usb.format = format.id)}
+            />
+            <span class="about">{format.about}</span>
+            <span class="estimate">{guesses ? estimate(guesses[format.id]) : ""}</span>
+          </div>
         {/each}
       </div>
-    {/if}
-    <p class="hint foot">First time? Try a spare stick in the deck before your main one.</p>
+      {#if status && !crates && !updater.running}
+        <p class="hint">No crates yet. Open Library (Alt+L) and update it first.</p>
+      {/if}
+      {#if volume}
+        {#if crates}
+          <p class="space" class:short={!fits(needed, volume)}>
+            {needs(needed, Boolean(plan))} · {volume.name} has {size(volume.free)} free
+            {#if !fits(needed, volume)}· not enough room{/if}
+          </p>
+        {/if}
+        {#each volume.warnings as warning (warning)}
+          <p class="warning">! {warning}</p>
+        {/each}
+      {/if}
+      <div class="buttons">
+        <Button label="&Write to stick" primary disabled={!usb.ready} onclick={onwrite} />
+        <Button label="Chec&k first" disabled={!usb.ready} onclick={() => void usb.start(true)} />
+        <Button label=" Stop " disabled={!usb.running} onclick={() => void usb.stop()} />
+        <Button label="&Eject" disabled={!volume || usb.running} onclick={() => void usb.eject()} />
+      </div>
+      {#if updater.running}
+        <p class="hint">Your library is being updated. You can write to a stick once that's done.</p>
+      {/if}
+      {#if usb.problem}
+        <p class="problem" role="alert">{usb.problem}</p>
+      {/if}
+      {#if job && job.state === "running"}
+        <div class="progress" role="status">
+          <span class="line">{progressLine(job)}</span>
+          {#if job.total}
+            <span class="bar" aria-hidden="true">
+              <span class="lit">{"■".repeat(litCells(share, BAR))}</span><span class="unlit">
+                {"■".repeat(BAR - litCells(share, BAR))}
+              </span>
+            </span>
+          {/if}
+          {#if job.current}
+            <span class="current">{job.current}</span>
+          {/if}
+        </div>
+      {/if}
+      {#if job?.error && job.state === "failed"}
+        <p class="problem">{sentence(job.error)}</p>
+        {@render overrule()}
+      {/if}
+      {#if job?.state === "done" && !job.check && job.warnings.length}
+        {#if job.left_off && volume}
+          <p class="problem">{leftOff(job.left_off)} {volume.name}.</p>
+        {/if}
+        {#each job.warnings as warning, index (index)}
+          <p class="warning">! {warning}</p>
+        {/each}
+      {/if}
+      {#if plan}
+        {#each plan.problems as problem (problem)}
+          <p class="problem">{sentence(problem)}</p>
+        {/each}
+        {@render overrule()}
+        <div class="label" id="plan-label">
+          {plan.problems.length ? "What a write would do once that's fixed" : "What a write does"}
+        </div>
+        <dl class="plan" aria-labelledby="plan-label">
+          <dt>Tracks</dt>
+          <dd>
+            {count.format(plan.tracks)} in {count.format(plan.playlists)}
+            {plan.playlists === 1 ? "playlist" : "playlists"}
+          </dd>
+          <dt>Copy as they are</dt>
+          <dd>{count.format(plan.copy)}</dd>
+          <dt>Convert</dt>
+          <dd>{count.format(plan.transcode)}</dd>
+          <dt>Already on the stick</dt>
+          <dd>{count.format(plan.keep)}</dd>
+          <dt>Remove from the stick</dt>
+          <dd>{count.format(plan.remove)}</dd>
+          {#if plan.renamed}
+            <dt>Renamed to fit the stick</dt>
+            <dd>{count.format(plan.renamed)}</dd>
+          {/if}
+        </dl>
+        {#each plan.warnings as warning (warning)}
+          <p class="warning">! {warning}</p>
+        {/each}
+      {/if}
+      {#if job?.log.length}
+        <div class="label">Output</div>
+        <div class="log scroll" role="log" aria-label="Output" tabindex="-1" bind:this={log.element}>
+          {#each job.log as line, index (index)}
+            <div>{line}</div>
+          {/each}
+        </div>
+      {/if}
+      <p class="hint foot">First time? Try a spare stick in the deck before your main one.</p>
+    </div>
   </Window>
 </div>
 
@@ -316,6 +320,11 @@
   .hint {
     color: var(--cyan);
     margin: 0 0 8px;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
   }
 
   .foot {

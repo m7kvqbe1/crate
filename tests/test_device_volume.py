@@ -8,7 +8,7 @@ from crate.device.volume import Space, Volume
 
 TARGET = Path("/Volumes/TOMDJ")
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
-SECOND = "TOMDJ is partition 2; the XDJ-700 reads the first partition unless another holds the library"
+SECOND = "TOMDJ is partition 2; players read the first partition unless another holds the library"
 EXFAT = {"FilesystemType": "exfat", "FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}
 
 
@@ -61,7 +61,7 @@ def test_names_the_file_system(changes: dict[str, object], file_system: str) -> 
     [
         (TARGET, {}, []),
         (TARGET / "Contents", {}, ["/Volumes/TOMDJ/Contents is not the root of a volume: export to /Volumes/TOMDJ instead"]),
-        (TARGET, EXFAT, ["TOMDJ is ExFAT, and the XDJ-700 reads only FAT16, FAT32 or HFS+"]),
+        (TARGET, EXFAT, ["TOMDJ is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"]),
         (TARGET, {"WritableVolume": False}, ["TOMDJ is read-only"]),
     ],
 )

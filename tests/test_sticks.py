@@ -46,7 +46,7 @@ def test_describes_a_fat32_stick_with_its_space(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and the XDJ-700 reads only FAT16, FAT32 or HFS+"),
+        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"),
         ({"writable": False}, "TOMDJ is read-only"),
     ],
 )
@@ -101,10 +101,10 @@ BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
     [
         ({}, []),
         ({"content": "DOS_FAT_32"}, [f"TOMDJ is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"]),
-        ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which the XDJ-700 may not read. {ERASE}"]),
-        ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which the XDJ-700 may not read. {ERASE}"]),
-        ({"content": "Apple_HFS", "file_system": "HFS+"}, [f"TOMDJ is set up in a way not yet tried on a real XDJ-700. {TRY_IT}"]),
-        ({"device": "disk4s2"}, [f"TOMDJ isn't the first partition on its stick, and the XDJ-700 may read only the first. {ERASE}"]),
+        ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which some players may not read. {ERASE}"]),
+        ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which some players may not read. {ERASE}"]),
+        ({"content": "Apple_HFS", "file_system": "HFS+"}, [f"TOMDJ is set up in a way not yet tried on a real player. {TRY_IT}"]),
+        ({"device": "disk4s2"}, [f"TOMDJ isn't the first partition on its stick, and players may read only the first. {ERASE}"]),
         ({"file_system": "ExFAT", "content": "Windows_NTFS"}, []),
     ],
     ids=["fat32-lba", "fat32-mac", "guid", "whole-disk", "other-type", "later-partition", "refused"],

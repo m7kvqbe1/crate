@@ -154,16 +154,16 @@ def delivered(place: export.Destination) -> Manifest:
 def partition_advice(found: volume.Volume) -> str:
     label = found.label
     checks = (
-        (found.whole_disk, f"{label} has no partition table, which the XDJ-700 may not read. {ERASE}"),
-        (bool(volume.GUID.fullmatch(found.content)), f"{label} uses a GUID partition map, which the XDJ-700 may not read. {ERASE}"),
+        (found.whole_disk, f"{label} has no partition table, which some players may not read. {ERASE}"),
+        (bool(volume.GUID.fullmatch(found.content)), f"{label} uses a GUID partition map, which some players may not read. {ERASE}"),
         (found.content == "DOS_FAT_32", f"{label} is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"),
-        (found.partition_type != volume.FAT32_LBA, f"{label} is set up in a way not yet tried on a real XDJ-700. {TRY_IT}"),
+        (found.partition_type != volume.FAT32_LBA, f"{label} is set up in a way not yet tried on a real player. {TRY_IT}"),
     )
     return next((text for failed, text in checks if failed), "")
 
 
 def advice(found: volume.Volume) -> list[str]:
-    later = f"{found.label} isn't the first partition on its stick, and the XDJ-700 may read only the first. {ERASE}"
+    later = f"{found.label} isn't the first partition on its stick, and players may read only the first. {ERASE}"
     return [text for text in (partition_advice(found), "" if found.partition in (None, 1) else later) if text]
 
 

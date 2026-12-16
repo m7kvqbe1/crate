@@ -11,14 +11,14 @@
   <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
-Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for a Pioneer XDJ-700. It's a Mac app with a blue, MS-DOS-style interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
+Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, MS-DOS-style interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
 
 - **Crates**: playlists of tracks that sound alike, which you can rename, merge and move tracks between.
 - **Tempo and roles**: playlists by tempo band in key order, and warm-up, peak time and closing playlists for House, Techno, and Electro & Breaks.
 - **What goes next**: the tracks that mix well after any track, so you can build a run and save it.
 - **Mixes**: real DJ mixes from your library, beatmatched, key-matched and mastered, with a tracklist and chapter markers. Move one to the Bin when you're done with it.
 - **rekordbox**: every playlist in a library rekordbox can import, with energy, vocal and crate notes on each track.
-- **USB sticks**: your playlists written straight onto a stick the XDJ-700 can read, no rekordbox needed.
+- **USB sticks**: your playlists written straight onto a stick Pioneer CDJ and XDJ players can read, no rekordbox needed.
 - **Updates**: only new or changed tracks are analysed, and new tracks join the closest crate without undoing your edits.
 
 ## Install
@@ -32,6 +32,19 @@ The first launch downloads Crate's engine (Python and the audio analysis librari
 Your library (the database, playlists, settings, mixes, models and the app's log) lives in `~/.crate`.
 
 To use the crates in rekordbox, choose `~/.crate/rekordbox.xml` under Preferences › Advanced › Database › rekordbox xml (the folder is hidden, so press ⌘⇧G and paste the path), tick rekordbox xml under Preferences › View › Layout, then right-click a folder under rekordbox xml › Playlists › Crate in the sidebar and choose Import Playlist. After editing crates or runs, update the library (its Export step rewrites the file), then import again.
+
+## USB stick (Pioneer CDJ and XDJ players)
+
+The USB tab, or `crate usb`, writes your playlists onto a stick as a rekordbox Device Library with blue waveforms, and beat grids for the tracks analysed for a mix. Format the stick as MS-DOS (FAT32), which every player reads, with the Master Boot Record scheme.
+
+| Players | Library they read | Waveforms they can show |
+| --- | --- | --- |
+| CDJ-3000, XDJ-RX3 | Device Library | Blue, RGB and 3-band |
+| CDJ-2000NXS2, CDJ-TOUR1, XDJ-1000MK2, XDJ-XZ, XDJ-RX2, XDJ-RR | Device Library | Blue and RGB |
+| CDJ-2000NXS, CDJ-900NXS, XDJ-1000, XDJ-700, XDJ-RX and older | Device Library | Blue |
+| CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD, OMNIS-DUO | OneLibrary only | Blue, RGB and 3-band |
+
+Every Device Library player should read a Crate stick, though only the XDJ-700 has been tried so far. OneLibrary players can't, since Crate doesn't write OneLibrary.
 
 ## Command line
 
