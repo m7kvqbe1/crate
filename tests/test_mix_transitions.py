@@ -588,6 +588,12 @@ def test_every_overlapping_kind_pays_the_full_clash_its_notes_predict(kind: Kind
     assert transitions.costs(candidate, found)["key"] == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("seed", range(4))
+def test_does_not_reach_for_a_filter_when_only_the_key_tags_clash(seed: int) -> None:
+    a, b = deck(voiced(structure(192), 0), key="8A"), deck(voiced(structure(), 0), key="3A")
+    assert planned(a, b, seed=seed).kind != "filter"
+
+
 def test_reads_a_shifted_deck_in_its_new_key() -> None:
     a = deck(voiced(structure(192), 0))
     b = replace(deck(voiced(structure(), 1)), shift=-1)
