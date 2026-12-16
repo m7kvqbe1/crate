@@ -47,7 +47,8 @@ TONAL_DB = -6.0
 KEY_TARGET = 0.85
 KEY_WEIGHT = 3.0
 CLASH_WEIGHT = 20.0
-CLASH_FLOOR = 0.05
+CLASH_FLOOR = 0.025
+CLASH_LIMIT = 0.1
 MIN_HEARD = 2
 TRIM_LIMIT = 3.0
 HANDOVER_BARS = 4
@@ -471,11 +472,17 @@ GATES: dict[str, Callable[[Candidate, Pair], bool]] = {
 }
 
 
+def discordant(candidate: Candidate, pair: Pair) -> bool:
+    predicted = predicted_clash(candidate, pair)
+    return predicted is not None and predicted[0] > CLASH_LIMIT
+
+
 def allowed(candidate: Candidate, pair: Pair) -> bool:
     return (
         fits(candidate, pair)
         and (candidate.overlap == 0 or beatmatched(pair.a, pair.b))
         and GATES.get(candidate.kind, ungated)(candidate, pair)
+        and not discordant(candidate, pair)
     )
 
 
