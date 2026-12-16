@@ -63,8 +63,12 @@ pub fn rotated(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-pub fn move_old_home(crate_home: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
-    if crate_home.is_some_and(|value| !value.is_empty()) {
+fn given(value: Option<&OsStr>) -> bool {
+    value.is_some_and(|value| !value.is_empty())
+}
+
+pub fn move_old_home(crate_home: Option<&OsStr>, crate_sort_home: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
+    if given(crate_home) || given(crate_sort_home) {
         return None;
     }
     let home = PathBuf::from(home.filter(|value| !value.is_empty())?);
@@ -73,7 +77,8 @@ pub fn move_old_home(crate_home: Option<&OsStr>, home: Option<&OsStr>) -> Option
     (unmoved && fs::rename(&old, &new).is_ok()).then_some(new)
 }
 
-pub fn location(crate_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
+pub fn location(crate_home: Option<OsString>, crate_sort_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
+    let home = home.filter(|_| !given(crate_sort_home.as_deref()));
     let folder = crate_home
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
@@ -134,20 +139,24 @@ mod tests {
         assert_eq!(rotated(Path::new("/home/.crate/app.log")), PathBuf::from("/home/.crate/app.log.1"));
     }
 
-    type Move = (&'static [&'static str], Option<&'static str>, &'static [&'static str], bool);
+    type Move = (&'static [&'static str], Option<&'static str>, Option<&'static str>, &'static [&'static str], bool);
 
     #[test]
     fn moves_the_library_from_crate_sort_to_crate_once() {
-        let cases: [Move; 4] = [
-            (&[".crate-sort"], None, &[".crate"], true),
-            (&[".crate-sort", ".crate"], None, &[".crate", ".crate-sort"], false),
-            (&[".crate-sort"], Some("/music/state"), &[".crate-sort"], false),
-            (&[], None, &[], false),
+        let cases: [Move; 8] = [
+            (&[".crate-sort"], None, None, &[".crate"], true),
+            (&[".crate-sort", ".crate"], None, None, &[".crate", ".crate-sort"], false),
+            (&[".crate-sort"], Some("/music/state"), None, &[".crate-sort"], false),
+            (&[], None, None, &[], false),
+            (&[".crate-sort"], None, Some("/music/scratch"), &[".crate-sort"], false),
+            (&[".crate-sort"], Some(""), Some("/music/scratch"), &[".crate-sort"], false),
+            (&[".crate-sort"], Some("/music/state"), Some("/music/scratch"), &[".crate-sort"], false),
+            (&[".crate-sort"], None, Some(""), &[".crate"], true),
         ];
-        for (before, chosen, after, moved) in cases {
+        for (before, chosen, old, after, moved) in cases {
             let home = tempfile::tempdir().expect("temporary folder");
             before.iter().for_each(|name| fs::create_dir(home.path().join(name)).expect("folder"));
-            let result = move_old_home(chosen.map(OsStr::new), Some(home.path().as_os_str()));
+            let result = move_old_home(chosen.map(OsStr::new), old.map(OsStr::new), Some(home.path().as_os_str()));
             let mut names: Vec<String> =
                 fs::read_dir(home.path()).expect("home").flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
             names.sort();
@@ -158,11 +167,24 @@ mod tests {
 
     #[test]
     fn keeps_the_log_in_crate_home() {
-        let chosen = location(Some("/music/state".into()), Some("/Users/dj".into()));
-        let default = location(None, Some("/Users/dj".into()));
-        let blank = location(Some("".into()), Some("/Users/dj".into()));
+        let chosen = location(Some("/music/state".into()), None, Some("/Users/dj".into()));
+        let default = location(None, None, Some("/Users/dj".into()));
+        let blank = location(Some("".into()), None, Some("/Users/dj".into()));
         assert_eq!(chosen, PathBuf::from("/music/state/app.log"));
         assert_eq!(default, PathBuf::from("/Users/dj/.crate/app.log"));
         assert_eq!(blank, default);
+    }
+
+    #[test]
+    fn keeps_the_log_out_of_the_home_folder_while_only_crate_sort_home_is_set() {
+        let cases = [
+            (None, Some("/Users/dj/.crate-sort"), env::temp_dir().join(FILE_NAME)),
+            (Some(""), Some("/music/scratch"), env::temp_dir().join(FILE_NAME)),
+            (Some("/music/state"), Some("/music/scratch"), PathBuf::from("/music/state/app.log")),
+            (None, Some(""), PathBuf::from("/Users/dj/.crate/app.log")),
+        ];
+        for (chosen, old, expected) in cases {
+            assert_eq!(location(chosen.map(OsString::from), old.map(OsString::from), Some("/Users/dj".into())), expected);
+        }
     }
 }

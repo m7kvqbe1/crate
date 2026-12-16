@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from crate import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, sticks, suggest
-from crate.config import Config, move_old_home
+from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import export
 from crate.mix import generate, outputs, plan
 from crate.mix.model import MixOptions
@@ -333,8 +333,16 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
+UNSET_OLD_HOME = "the old default, but Crate now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
+SET_CRATE_HOME = "but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(sys.argv[1:] if argv is None else argv)
+    leftover = leftover_home()
+    if leftover is not None:
+        advice = UNSET_OLD_HOME if unsetting_is_enough(leftover) else SET_CRATE_HOME
+        sys.exit(f"CRATE_SORT_HOME is set to {leftover}, {advice}")
     moved = move_old_home()
     if moved is not None:
         print(f"Moved your library from ~/.crate-sort to {moved}", flush=True)

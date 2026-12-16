@@ -18,6 +18,9 @@ from crate.device import export
 from crate.mix import outputs
 from crate.mix.model import MixOptions, encode
 
+UNSET_IT = "the old default, but Crate now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
+SET_CRATE_HOME = "but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
+
 
 def options(argv: list[str]) -> MixOptions:
     return cli.mix_options(cli.parser().parse_args(["mix", *argv]))
@@ -206,6 +209,73 @@ def test_runs_as_a_python_module(tmp_path: Path) -> None:
         timeout=60,
     )
     assert (finished.returncode, finished.stdout) == (0, "No mixes yet: make one with crate mix\n")
+
+
+@pytest.mark.parametrize("chosen", [{}, {"CRATE_HOME": ""}], ids=["no CRATE_HOME", "empty CRATE_HOME"])
+def test_refuses_to_run_while_only_the_old_crate_sort_home_is_set(tmp_path: Path, chosen: dict[str, str]) -> None:
+    (tmp_path / ".crate-sort").mkdir()
+    inherited = {name: value for name, value in os.environ.items() if name != "CRATE_HOME"}
+    finished = subprocess.run(
+        [sys.executable, "-m", "crate", "status"],
+        env={**inherited, **chosen, "HOME": str(tmp_path), "CRATE_SORT_HOME": "/music/scratch"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    refusal = "CRATE_SORT_HOME is set to /music/scratch, but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead\n"
+    assert (finished.returncode, finished.stdout, finished.stderr) == (1, "", refusal)
+    assert [path.name for path in tmp_path.iterdir()] == [".crate-sort"]
+
+
+@pytest.mark.parametrize(
+    ("old", "folders", "links", "advice"),
+    [
+        pytest.param("{home}/.crate-sort", (), {}, UNSET_IT, id="old default"),
+        pytest.param("{home}/.crate-sort/", (), {}, UNSET_IT, id="old default with a slash"),
+        pytest.param("~/.crate-sort", (), {}, UNSET_IT, id="old default with a tilde"),
+        pytest.param("{home}/.crate-sort", (".crate-sort",), {}, UNSET_IT, id="old default yet to move"),
+        pytest.param("{home}/.crate-sort", (".crate",), {}, UNSET_IT, id="old default already moved"),
+        pytest.param("/music/scratch", (), {}, SET_CRATE_HOME, id="scratch"),
+        pytest.param("{home}/backup/.crate-sort", (), {}, SET_CRATE_HOME, id="copy of the old default"),
+        pytest.param("~nosuchuser/.crate-sort", (), {}, SET_CRATE_HOME, id="old default of an unknown user"),
+        pytest.param("~/.crate-sort", ("elsewhere",), {".crate-sort": "elsewhere"}, SET_CRATE_HOME, id="old default linked elsewhere"),
+        pytest.param("{home}/elsewhere", ("elsewhere",), {".crate-sort": "elsewhere"}, SET_CRATE_HOME, id="where the old default links to"),
+        pytest.param("~/.crate-sort", (".crate-sort", ".crate"), {}, SET_CRATE_HOME, id="old default beside .crate"),
+        pytest.param("~/.crate-sort", (".crate-sort",), {".crate": "nowhere"}, SET_CRATE_HOME, id="old default beside a dangling .crate"),
+        pytest.param("{home}/loop", (), {"loop": "loop"}, SET_CRATE_HOME, id="symlink loop"),
+        pytest.param("{home}/loop/.crate-sort", (), {"loop": "loop"}, SET_CRATE_HOME, id="through a symlink loop"),
+    ],
+)
+def test_says_to_unset_crate_sort_home_only_when_that_is_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, old: str, folders: tuple[str, ...], links: dict[str, str], advice: str
+) -> None:
+    for name in folders:
+        (tmp_path / name).mkdir()
+    for name, target in links.items():
+        (tmp_path / name).symlink_to(tmp_path / target)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CRATE_HOME")
+    monkeypatch.setenv("CRATE_SORT_HOME", old.format(home=tmp_path))
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["status"])
+    assert str(raised.value) == f"CRATE_SORT_HOME is set to {old.format(home=tmp_path)}, {advice}"
+
+
+@pytest.mark.parametrize(
+    ("chosen", "old", "home"),
+    [("/music/state", "/music/scratch", "/music/state"), ("", "", "~/.crate")],
+    ids=["both set", "both empty"],
+)
+def test_runs_with_crate_home_and_never_crate_sort_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: str, old: str, home: str
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", chosen)
+    monkeypatch.setenv("CRATE_SORT_HOME", old)
+    given: list[Config] = []
+    monkeypatch.setitem(cli.COMMANDS, "status", cli.Command("Show status", lambda config, _: given.append(config)))
+    cli.main(["status"])
+    assert [config.home for config in given] == [Path(home).expanduser()]
 
 
 def test_stops_when_the_pipeline_running_it_closes_its_input(tmp_path: Path) -> None:
