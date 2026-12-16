@@ -57,6 +57,26 @@ def test_says_why_a_stick_cannot_be_written(tmp_path: Path, changes: dict[str, o
     assert (shown["usable"], shown["reason"]) == (False, reason)
 
 
+REKORDBOX = (
+    "TOMDJ already has a rekordbox library, which Crate Sort won't replace. "
+    "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
+)
+
+
+@pytest.mark.parametrize(("ours", "reason"), [(False, REKORDBOX), (True, None)], ids=["rekordbox", "crate-sort"])
+def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, ours: bool, reason: str | None) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    pdb = path / "PIONEER" / "rekordbox" / "export.pdb"
+    pdb.parent.mkdir(parents=True)
+    pdb.write_bytes(b"rekordbox")
+    if ours:
+        place = export.Destination(path, export.workspace(config, path, stick(path)), "TOMDJ")
+        manifest.save(place.manifest_path, Manifest(files={export.PDB_PATH: ""}))
+    (shown,) = sticks.Sticks(inspect=stick, mounts=lambda: [path]).status(config)["volumes"]
+    assert (shown["usable"], shown["reason"]) == (ours, reason)
+
+
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
 TRY_IT = "Try it in the deck before you rely on it."
 BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"

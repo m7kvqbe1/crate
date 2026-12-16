@@ -51,6 +51,10 @@ KINDS: dict[str, media.Kind] = {
 NOT_PLUGGED_IN = "that stick isn't plugged in"
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
 TRY_IT = "Try it in the deck before you rely on it."
+REKORDBOX = (
+    "{label} already has a rekordbox library, which Crate Sort won't replace. "
+    "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
+)
 
 
 @dataclass(frozen=True)
@@ -166,7 +170,9 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
     except OSError:
         return None
     place = destination_of(config, path, found)
-    refused = volume.refusals(path, found)
+    before = delivered(place)
+    rekordbox = [REKORDBOX.format(label=found.label)] if export.foreign(place, before) else []
+    refused = [*volume.refusals(path, found), *rekordbox]
     return {
         "id": place.workspace.name,
         "path": str(path),
@@ -177,7 +183,7 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         "usable": not refused,
         "reason": "; ".join(refused) or None,
         "warnings": [] if refused else advice(found),
-        "needed": estimates(files, delivered(place), found.cluster or TYPICAL_CLUSTER),
+        "needed": estimates(files, before, found.cluster or TYPICAL_CLUSTER),
     }
 
 
