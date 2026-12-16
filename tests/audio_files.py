@@ -1,4 +1,5 @@
 import json
+import struct
 import subprocess
 import wave
 from collections.abc import Callable
@@ -28,16 +29,35 @@ def ffmpeg(*args: str, rate: int = 44100, channels: int = 2) -> Recipe:
     return make
 
 
+def tone_signal(rate: int, channels: int) -> np.ndarray:
+    t = np.arange(int(rate * SECONDS)) / rate
+    return np.stack([0.2 * np.sin(2 * np.pi * tone * t) for tone in TONES[:channels]], axis=1)
+
+
 def plain_wav(rate: int, depth: int, channels: int = 2) -> Recipe:
     def make(path: Path) -> Path:
-        t = np.arange(int(rate * SECONDS)) / rate
-        signal = np.stack([0.2 * np.sin(2 * np.pi * tone * t) for tone in TONES[:channels]], axis=1)
-        samples = np.round(signal * (2 ** (depth - 1) - 1)).astype("<i4")
+        samples = np.round(tone_signal(rate, channels) * (2 ** (depth - 1) - 1)).astype("<i4")
         with wave.open(str(path), "wb") as out:
             out.setnchannels(channels)
             out.setsampwidth(depth // 8)
             out.setframerate(rate)
             out.writeframes(samples.view(np.uint8).reshape(-1, 4)[:, : depth // 8].tobytes())
+        return path
+
+    return make
+
+
+def chunk(name: bytes, payload: bytes) -> bytes:
+    return name + struct.pack("<I", len(payload)) + payload
+
+
+def float_wav(rate: int, channels: int = 2) -> Recipe:
+    def make(path: Path) -> Path:
+        data = tone_signal(rate, channels).astype("<f4").tobytes()
+        frame = channels * 4
+        fmt = struct.pack("<HHIIHHH", 3, channels, rate, rate * frame, frame, 32, 0)
+        body = chunk(b"fmt ", fmt) + chunk(b"fact", struct.pack("<I", len(data) // frame)) + chunk(b"data", data)
+        path.write_bytes(chunk(b"RIFF", b"WAVE" + body))
         return path
 
     return make
@@ -102,7 +122,7 @@ RECIPES: dict[str, Recipe] = {
     "wav_mono.wav": plain_wav(44100, 16, channels=1),
     "wav96.wav": plain_wav(96000, 24),
     "wav24_ext.wav": ffmpeg("-c:a", "pcm_s24le", rate=48000),
-    "wav_float.wav": ffmpeg("-c:a", "pcm_f32le"),
+    "wav_float.wav": float_wav(44100),
     "wav8.wav": ffmpeg("-c:a", "pcm_u8"),
     "aiff16_44.aiff": ffmpeg("-c:a", "pcm_s16be", "-f", "aiff"),
     "aiff24_48.aiff": ffmpeg("-c:a", "pcm_s24be", "-f", "aiff", rate=48000),
