@@ -127,7 +127,12 @@ def planned(found: Sized, target: media.Target) -> export.Planned:
 
 
 def kept(delivery: Delivery | None, found: Sized, target: media.Target) -> bool:
-    return delivery is not None and (delivery.size, delivery.mtime) == (found.size, found.mtime) and delivery.format in ("", target)
+    return (
+        delivery is not None
+        and (delivery.size, delivery.mtime) == (found.size, found.mtime)
+        and delivery.format in ("", target)
+        and delivery.audio.sample_rate in media.COPY_RATES
+    )
 
 
 def needed(files: Sequence[Sized], previous: Manifest, target: media.Target, cluster: int) -> int:

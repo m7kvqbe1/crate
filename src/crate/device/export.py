@@ -365,6 +365,7 @@ def current(delivery: Delivery | None, track: Track, options: Options, present: 
         and (delivery.size, delivery.mtime) == (track.size, track.mtime)
         and delivery.format in ("", options.format)
         and named_as_held(delivery.audio)
+        and delivery.audio.sample_rate in media.COPY_RATES
         and present(delivery.audio)
     )
 

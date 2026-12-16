@@ -105,6 +105,7 @@ CBR = ("-c:a", "libmp3lame", "-b:a", "320k")
 RECIPES: dict[str, Recipe] = {
     "cbr_lavc.mp3": ffmpeg(*CBR),
     "cbr_lavc_48k.mp3": ffmpeg(*CBR, rate=48000),
+    "cbr_lavc_32k.mp3": ffmpeg(*CBR, rate=32000),
     "cbr_lame.mp3": lame_style(ffmpeg(*CBR)),
     "vbr.mp3": ffmpeg("-c:a", "libmp3lame", "-q:a", "4"),
     "abr.mp3": ffmpeg("-c:a", "libmp3lame", "-abr", "1", "-b:a", "192k"),

@@ -25,6 +25,7 @@ def row(probe: media.Probe) -> tuple[int, int, int, int, int]:
     [
         ("cbr_lavc.mp3", ""),
         ("cbr_lavc_48k.mp3", ""),
+        ("cbr_lavc_32k.mp3", "32 kHz"),
         ("cbr_lame.mp3", ""),
         ("noxing.mp3", ""),
         ("mono.mp3", ""),
@@ -123,6 +124,7 @@ def test_names_copies_after_the_format_they_hold(files: dict[str, Path], tmp_pat
         ("vbr.mp3", "aiff", 12, 44100, 1411, 2),
         ("vbr.mp3", "mp3", 1, 44100, 320, 2),
         ("mpeg2.mp3", "mp3", 1, 44100, 320, 2),
+        ("cbr_lavc_32k.mp3", "mp3", 1, 44100, 320, 2),
         ("wav24_ext.wav", "aiff", 12, 48000, 1536, 2),
         ("wav_float.wav", "aiff", 12, 44100, 1411, 2),
         ("wav8.wav", "aiff", 12, 44100, 1411, 2),
