@@ -259,6 +259,21 @@ def test_keeps_what_a_write_left_off_on_the_job(tmp_path: Path) -> None:
     assert found.status(config)["job"]["warnings"] == list(warnings)
 
 
+def test_keeps_partition_jargon_out_of_a_writes_output(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    jargon = "TOMDJ has partition type 0x0B (DOS_FAT_32); only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
+
+    def write(config: Config, target: Path, *_: object) -> export.Summary:
+        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ("/music/a.flac is missing",), stick_warnings=(jargon,))
+
+    found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False)
+    log = settle(found).log
+    assert jargon not in "\n".join(log)
+    assert log[-3:] == ("Warnings:", "  /music/a.flac is missing", "Eject TOMDJ before unplugging it.")
+
+
 def test_writes_the_stick_and_remembers_it(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")

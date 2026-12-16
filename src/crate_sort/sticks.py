@@ -377,7 +377,7 @@ class Sticks:
     def written(self, config: Config, target: Path, options: export.Options) -> Change:
         summary = self.write(config, target, options, self.reporter(halting=False), self.stopping)
         remember(config, summary, options.format)
-        lines = export.summarise(summary).splitlines()
+        lines = export.summarise(replace(summary, stick_warnings=())).splitlines()
         return lambda job: replace(
             job, state="done", step=None, warnings=summary.warnings, left_off=summary.left_off, log=noted(job.log, *lines)
         )
