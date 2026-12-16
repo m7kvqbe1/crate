@@ -169,7 +169,7 @@ fn start(app: &App, log: &Arc<AppLog>) -> Result<(), Box<dyn Error>> {
     let boot = window.url()?;
     let main = Arc::new(MainWindow::new(window, boot, Arc::clone(log)));
     app.manage(Arc::clone(&main));
-    let plan = Plan::from_environment();
+    let plan = Plan::from_environment(app.path().resource_dir().ok());
     let shell = Arc::new(Shell::new(Box::new(move || plan.review_command()), TIMING, Arc::clone(log), main));
     app.manage(Arc::clone(&shell));
     shell.start();

@@ -18,11 +18,14 @@ const PREFERRED_PATH: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
 const SYSTEM_PATH: [&str; 4] = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 const FALLBACK_PATH: &str = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 const LOGIN_SHELL: &str = "/bin/zsh";
+const SHELL: &str = "/bin/sh";
+const ENGINE: [&str; 2] = ["engine", "start.sh"];
 const SHELL_TIMEOUT: Duration = Duration::from_secs(10);
 const SHELL_POLL: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Debug)]
 pub struct Plan {
+    pub engine: Option<PathBuf>,
     pub project: PathBuf,
     pub chosen_uv: Option<PathBuf>,
     pub home: Option<PathBuf>,
@@ -30,8 +33,9 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub fn from_environment() -> Self {
+    pub fn from_environment(resources: Option<PathBuf>) -> Self {
         Self {
+            engine: resources.map(|folder| ENGINE.iter().fold(folder, |path, part| path.join(part))),
             project: set("CRATE_PROJECT").map_or_else(built_in_project, PathBuf::from),
             chosen_uv: set("CRATE_UV").map(PathBuf::from),
             home: set("HOME").map(PathBuf::from),
@@ -48,14 +52,24 @@ impl Plan {
         self.chosen_uv.iter().cloned().chain(FIXED_UV.iter().map(PathBuf::from)).chain(personal).collect()
     }
 
+    pub fn bundled_engine(&self) -> Option<&Path> {
+        self.engine.as_deref().filter(|script| script.is_file())
+    }
+
     pub fn command(&self, uv: &Path) -> Command {
         let mut command = Command::new(uv);
+        command.arg("run").arg("--project").arg(&self.project).args(REVIEW).current_dir(&self.project);
+        self.attach(command)
+    }
+
+    pub fn engine_command(&self, script: &Path) -> Command {
+        let mut command = Command::new(SHELL);
+        command.arg(script).current_dir(script.parent().unwrap_or(script));
+        self.attach(command)
+    }
+
+    fn attach(&self, mut command: Command) -> Command {
         command
-            .arg("run")
-            .arg("--project")
-            .arg(&self.project)
-            .args(REVIEW)
-            .current_dir(&self.project)
             .env("PATH", child_path(self.path.as_deref()))
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
@@ -67,6 +81,9 @@ impl Plan {
     }
 
     pub fn review_command(&self) -> Result<Command, Failure> {
+        if let Some(script) = self.bundled_engine() {
+            return Ok(self.engine_command(script));
+        }
         if !self.has_project() {
             return Err(Failure::NoProject(self.project.clone()));
         }
@@ -144,6 +161,7 @@ mod tests {
 
     fn plan(chosen_uv: Option<&str>) -> Plan {
         Plan {
+            engine: None,
             project: PathBuf::from("/Users/dj/Projects/crate"),
             chosen_uv: chosen_uv.map(PathBuf::from),
             home: Some(PathBuf::from("/Users/dj")),
@@ -252,6 +270,30 @@ mod tests {
             describe(&command),
             "/opt/homebrew/bin/uv run --project /Users/dj/Projects/crate crate review --port 0 --stop-with-stdin"
         );
+    }
+
+    #[test]
+    fn looks_for_the_engine_among_the_app_resources() {
+        let plan = Plan::from_environment(Some(PathBuf::from("/Applications/Crate.app/Contents/Resources")));
+        assert_eq!(plan.engine, Some(PathBuf::from("/Applications/Crate.app/Contents/Resources/engine/start.sh")));
+    }
+
+    #[test]
+    fn runs_the_engine_the_app_carries() {
+        let resources = tempfile::tempdir().expect("temporary folder");
+        let script = resources.path().join("engine").join("start.sh");
+        fs::create_dir(resources.path().join("engine")).expect("engine folder");
+        fs::write(&script, "exit 0").expect("script");
+        let command = Plan { engine: Some(script.clone()), ..plan(None) }.review_command().expect("a command");
+        assert_eq!(command.get_program(), "/bin/sh");
+        assert_eq!(command.get_args().collect::<Vec<_>>(), [script.as_os_str()]);
+        assert_eq!(command.get_current_dir(), Some(resources.path().join("engine").as_path()));
+    }
+
+    #[test]
+    fn runs_the_checkout_when_the_app_carries_no_engine() {
+        let missing = Plan { engine: Some(PathBuf::from("/nowhere/engine/start.sh")), ..plan(None) };
+        assert!(matches!(missing.review_command(), Err(Failure::NoProject(project)) if project == Path::new("/Users/dj/Projects/crate")));
     }
 
     #[test]

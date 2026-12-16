@@ -129,13 +129,19 @@ impl Shell {
     }
 
     fn watch(&self, attempt: u64, output: &Receiver<Output>) {
-        let deadline = Instant::now() + self.timing.start;
+        let mut deadline = Instant::now() + self.timing.start;
         let mut phase = Phase::Starting;
         let mut open = STREAMS;
         while open > 0 {
             match next(output, phase, deadline) {
-                Ok(Output::Stdout(line)) => phase = self.heard(attempt, phase, &line, true),
-                Ok(Output::Stderr(line)) => phase = self.heard(attempt, phase, &line, false),
+                Ok(Output::Stdout(line)) => {
+                    deadline = Instant::now() + self.timing.start;
+                    phase = self.heard(attempt, phase, &line, true);
+                }
+                Ok(Output::Stderr(line)) => {
+                    deadline = Instant::now() + self.timing.start;
+                    phase = self.heard(attempt, phase, &line, false);
+                }
                 Ok(Output::Closed) => open -= 1,
                 Err(RecvTimeoutError::Timeout) => phase = self.give_up(attempt),
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -356,8 +362,22 @@ mod tests {
     fn gives_up_and_stops_a_server_that_never_gets_ready() {
         let rig = Rig::start(script("echo 'still resolving'; sleep 30"), Duration::from_millis(300));
         let (problem, _) = failure(&rig.screen.wait_until(|shown| failure(shown).is_some())).expect("a failure");
-        assert!(problem.starts_with("The review server didn't start within"));
+        assert!(problem.starts_with("The review server went quiet for"));
         assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false]);
+    }
+
+    #[test]
+    fn keeps_waiting_while_a_first_launch_setup_keeps_reporting() {
+        let rig = Rig::start(
+            script(
+                "for step in 1 2 3 4 5 6; do echo \"Setting up Crate: $step\"; sleep 0.15; done; echo 'Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)'; sleep 30",
+            ),
+            Duration::from_millis(500),
+        );
+        let shown = rig.screen.wait_until(|shown| ready(shown) == 1 || failure(shown).is_some());
+        assert_eq!(failure(&shown), None);
+        assert!(shown.contains(&Status::starting("Setting up Crate: 6")));
+        rig.shell.shut_down();
     }
 
     #[test]

@@ -2,25 +2,20 @@
 set -eu
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-built="$repo/desktop/src-tauri/target/release/bundle/macos/Crate.app"
+built="${CARGO_TARGET_DIR:-$repo/desktop/src-tauri/target}/release/bundle/macos/Crate.app"
 installed="/Applications/Crate.app"
-identifier="uk.co.crate.desktop"
-running_copy="Crate\.app/Contents/MacOS/crate-desktop"
+retired="/Applications/Crate Sort.app"
+version=$(git -C "$repo" describe --tags --abbrev=0 2> /dev/null | sed 's/^v//' || true)
 
-export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-
-running() {
-  pgrep -f "$running_copy" > /dev/null
-}
-
-quit_running_copies() {
-  running || return 0
-  echo "Quitting Crate"
-  osascript -e "tell application id \"$identifier\" to quit" > /dev/null 2>&1 || pkill -TERM -f "$running_copy" || true
+quit() {
+  pattern="$1\.app/Contents/MacOS/$2"
+  pgrep -f "$pattern" > /dev/null || return 0
+  echo "Quitting $1"
+  osascript -e "tell application id \"$3\" to quit" > /dev/null 2>&1 || pkill -TERM -f "$pattern" || true
   waited=0
-  while running; do
+  while pgrep -f "$pattern" > /dev/null; do
     if [ "$waited" -ge 40 ]; then
-      echo "Crate is still running. Quit it, then run this script again." >&2
+      echo "$1 is still running. Quit it, then run this script again." >&2
       exit 1
     fi
     sleep 0.5
@@ -28,15 +23,10 @@ quit_running_copies() {
   done
 }
 
-if [ -f "$repo/ui/package.json" ]; then
-  npm --prefix "$repo/ui" ci
-  npm --prefix "$repo/ui" run build
-fi
+sh "$repo/desktop/scripts/bundle.sh" "${version:-0.0.0}"
 
-npm --prefix "$repo/desktop" ci
-npm --prefix "$repo/desktop" run build
-
-quit_running_copies
-rm -rf "$installed"
+quit "Crate" "crate-desktop" "uk.co.crate.desktop"
+quit "Crate Sort" "crate-sort-desktop" "uk.co.cratesort.desktop"
+rm -rf "$installed" "$retired"
 ditto "$built" "$installed"
 echo "Installed $installed"

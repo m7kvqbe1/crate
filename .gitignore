@@ -5,3 +5,4 @@ __pycache__/
 src/crate/web/
 target/
 node_modules/
+desktop/build/
