@@ -6,6 +6,7 @@ from functools import partial, reduce
 import numpy as np
 
 from crate.mix import harmony, keys, lanes
+from crate.mix.dsp import CROSSOVERS
 from crate.mix.model import (
     BEATS_PER_BAR,
     KICK_DB,
@@ -73,6 +74,10 @@ GROOVE_KINDS = frozenset({"blend", "long_blend", "filter"})
 LONG_FAMILIES = frozenset({"House", "Techno"})
 BUSY_COST = 0.1
 KEY_WEIGHTS: dict[str, float] = {"blend": 1.0, "long_blend": 1.0, "drop_swap": 1.0, "filter": 0.5}
+REGISTERS: dict[Control, tuple[float, float]] = {
+    "low": (harmony.CHROMA_BAND[0], CROSSOVERS[0]),
+    "mid": (CROSSOVERS[0], harmony.CHROMA_BAND[1]),
+}
 GROUPS: dict[str, str] = {
     "blend": "rolling",
     "long_blend": "rolling",
@@ -512,21 +517,45 @@ def vocal_overlap(candidate: Candidate, pair: Pair) -> bool:
     return outgoing and any(vocal(pair.incoming, candidate.entry + bar) for bar in bars)
 
 
-def chroma_rows(deck: Deck, start: int, count: int) -> np.ndarray:
-    rows = np.asarray(deck.analysis.structure.chroma, dtype=np.float64)
+def chroma_rows(deck: Deck, chroma: tuple[tuple[float, ...], ...], start: int, count: int) -> np.ndarray:
+    rows = np.asarray(chroma, dtype=np.float64).reshape(-1, 12)
+    if len(rows) == 0:
+        return np.zeros((count, 12))
     bars = np.arange(start, start + count)
     inside = (bars >= 0) & (bars < len(rows))
     picked = np.where(inside[:, None], rows[np.clip(bars, 0, len(rows) - 1)], 0.0)
     return np.roll(picked, deck.shift, axis=1) * 10 ** (deck.gain_db / 20)
 
 
-def harmonic_weights(found: tuple[Lane, ...], overlap: int) -> np.ndarray:
+def passed(cutoff: np.ndarray, register: tuple[float, float]) -> np.ndarray:
+    low, high = register
+    return np.clip(np.log(high / np.maximum(cutoff, low)) / np.log(high / low), 0.0, 1.0)
+
+
+def register_weights(found: tuple[Lane, ...], overlap: int) -> dict[Control, np.ndarray]:
     centres = (np.arange(overlap) + 0.5) * BEATS_PER_BAR
     fader = lanes.evaluate(lanes.find(found, "fader"), "fader", centres)
-    mid = lanes.gain(lanes.evaluate(lanes.find(found, "mid"), "mid", centres))
     cutoff = lanes.evaluate(lanes.find(found, "highpass"), "highpass", centres)
-    low, high = harmony.CHROMA_BAND
-    return fader * mid * np.clip(np.log(high / np.maximum(cutoff, low)) / np.log(high / low), 0.0, 1.0)
+    return {
+        control: fader * lanes.gain(lanes.evaluate(lanes.find(found, control), control, centres)) * passed(cutoff, register)
+        for control, register in REGISTERS.items()
+    }
+
+
+def heard_chroma(deck: Deck, found: tuple[Lane, ...], start: int, overlap: int) -> np.ndarray:
+    shape, weights = deck.analysis.structure, register_weights(found, overlap)
+    full, bass = (chroma_rows(deck, rows, start, overlap) for rows in (shape.chroma, shape.bass_chroma))
+    return bass * weights["low"][:, None] + (full - bass) * weights["mid"][:, None]
+
+
+def heard(candidate: Candidate, pair: Pair) -> tuple[np.ndarray, np.ndarray]:
+    outgoing, incoming = recipe(
+        candidate.kind, candidate.overlap, candidate.swap, breakdown_bars=candidate.breakdown, bass_bar=bass_bar(candidate, pair)
+    )
+    return (
+        heard_chroma(pair.a, outgoing, candidate.origin, candidate.overlap),
+        heard_chroma(pair.b, incoming, candidate.entry, candidate.overlap),
+    )
 
 
 def notes_known(pair: Pair) -> bool:
@@ -536,9 +565,7 @@ def notes_known(pair: Pair) -> bool:
 def predicted_clash(candidate: Candidate, pair: Pair) -> tuple[float, int] | None:
     if candidate.overlap <= 0 or not notes_known(pair):
         return None
-    outgoing, incoming = recipe(candidate.kind, candidate.overlap, candidate.swap, breakdown_bars=candidate.breakdown)
-    first = chroma_rows(pair.a, candidate.origin, candidate.overlap) * harmonic_weights(outgoing, candidate.overlap)[:, None]
-    second = chroma_rows(pair.b, candidate.entry, candidate.overlap) * harmonic_weights(incoming, candidate.overlap)[:, None]
+    first, second = heard(candidate, pair)
     both = harmony.played_together(first, second)
     if int(both.sum()) < MIN_HEARD:
         return 0.0, 0
