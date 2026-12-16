@@ -542,10 +542,10 @@ def predicted_clash(candidate: Candidate, pair: Pair) -> tuple[float, int] | Non
 
 
 def key_cost(candidate: Candidate, pair: Pair) -> float:
-    weight = KEY_WEIGHTS.get(candidate.kind, 0.0)
     predicted = predicted_clash(candidate, pair)
     if predicted is not None:
-        return weight * CLASH_WEIGHT * max(0.0, predicted[0] - CLASH_FLOOR) * predicted[1] / DRUM_OVERLAP
+        return CLASH_WEIGHT * max(0.0, predicted[0] - CLASH_FLOOR) * predicted[1] / DRUM_OVERLAP
+    weight = KEY_WEIGHTS.get(candidate.kind, 0.0)
     harmonic = [
         tonal(pair.outgoing, candidate.origin + bar) and tonal(pair.incoming, candidate.entry + bar)
         for bar in range(candidate.overlap)

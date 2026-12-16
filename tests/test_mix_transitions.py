@@ -577,6 +577,17 @@ def test_key_cost_follows_the_notes_of_the_bars_both_decks_play(b_tonic: int, dr
     assert (transitions.costs(Candidate("blend", 56, 0, 16, 8), pair(a, b))["key"] > 0.0) == clashes
 
 
+@pytest.mark.parametrize("kind", OVERLAP_KINDS)
+def test_every_overlapping_kind_pays_the_full_clash_its_notes_predict(kind: Kind) -> None:
+    a, b = deck(voiced(structure(192), 0)), deck(voiced(structure(), 1))
+    overlap, swap = SHAPES[kind]
+    candidate, found = Candidate(kind, 56, 0, overlap, swap), pair(a, b)
+    clash, heard = transitions.predicted_clash(candidate, found)
+    expected = transitions.CLASH_WEIGHT * max(0.0, clash - transitions.CLASH_FLOOR) * heard / transitions.DRUM_OVERLAP
+    assert expected > 0.0
+    assert transitions.costs(candidate, found)["key"] == pytest.approx(expected)
+
+
 def test_reads_a_shifted_deck_in_its_new_key() -> None:
     a = deck(voiced(structure(192), 0))
     b = replace(deck(voiced(structure(), 1)), shift=-1)
