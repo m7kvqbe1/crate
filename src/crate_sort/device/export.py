@@ -198,6 +198,11 @@ def halted(stop: threading.Event | None) -> bool:
     return stop is not None and stop.is_set()
 
 
+def stop_before(step: str, stop: threading.Event | None) -> None:
+    if halted(stop):
+        raise Stopped(f"stopped before {step}")
+
+
 def folder_key(target: Path) -> str:
     return "folder-" + hashlib.sha256(str(target).encode()).hexdigest()[:12]
 
@@ -279,7 +284,7 @@ def run_all[T, R](
                 finished += 1
                 report(Progress(step, name(item), finished, len(items)))
                 yield item, future.result()
-    if finished < len(items):
+    if finished < len(items) or halted(stop):
         raise Stopped(f"stopped after {finished} of {len(items)} files ({step})")
 
 
@@ -712,6 +717,7 @@ def publish_all(
     ledger.files.update({path: ledger.files.get(path, "") for path in (*files, PDB_PATH)})
     ledger.save()
     publish(place, ledger, sorted(files), report, stop)
+    stop_before("writing export.pdb", stop)
     publish_library(place, ledger, data, report)
     report(Progress("tidying", str(place.root), 0, 1))
     if options.analysis:

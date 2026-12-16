@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import threading
 from contextlib import closing
 from pathlib import Path, PurePosixPath
@@ -11,7 +12,7 @@ import pytest
 
 from crate_sort import db
 from crate_sort.config import Config
-from crate_sort.device import anlzverify, export, manifest, sync, verify
+from crate_sort.device import anlz, anlzverify, export, manifest, media, sync, verify
 from crate_sort.device.export import ExportError, Options, Progress, Stopped
 from crate_sort.mix import analysis as mix_analysis
 from crate_sort.mix.model import Analysis, Grid, Structure
@@ -52,11 +53,23 @@ def sounds(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     return {name: audio_files.RECIPES[name](folder / name) for name in {recipe for recipe, *_ in SOURCES.values()}}
 
 
-def grid_analysis(path: str) -> Analysis:
+def grid_analysis(path: str, bar_zero: float = 0.25) -> Analysis:
     bars = 2
     shape = Structure(bars, 0, 0, 2, 2, 0, (), (0.0,) * bars, (0.0,) * bars, (0.0,) * bars, (-9.0,) * bars, (0.0,) * bars)
-    found = Grid(bpm=124.0, bar_zero=0.25, steady=True, residual_ms=4.0, downbeat_confidence=0.9)
+    found = Grid(bpm=124.0, bar_zero=bar_zero, steady=True, residual_ms=4.0, downbeat_confidence=0.9)
     return Analysis(path, 3.0, found, shape, -9.0, -0.5)
+
+
+def regrid(config: Config, name: str) -> None:
+    path = music(config) / name
+    with closing(db.connect(config.database_path)) as connection:
+        mix_analysis.store(connection, str(path), path.stat().st_mtime, grid_analysis(str(path), bar_zero=0.5))
+
+
+def touch(config: Config, *names: str) -> None:
+    for name in names:
+        source = music(config) / name
+        os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
 
 
 def playlists(config: Config, music: Path, without: frozenset[str] = frozenset()) -> None:
@@ -351,6 +364,61 @@ def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config,
 )
 def test_refuses_to_remove_every_track_or_more_than_a_tenth(gone: int, total: int, refused: bool) -> None:
     assert export.too_many(gone, total) == refused
+
+
+def test_stops_before_export_pdb_when_stopped_while_the_last_transcodes_run(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    touch(config, *TRANSCODED)
+    stop, both = threading.Event(), threading.Barrier(len(TRANSCODED), timeout=10)
+
+    def killed(plan: media.Plan, destination: Path) -> None:
+        both.wait()
+        stop.set()
+        raise media.MediaError(f"couldn't transcode {plan.source.path.name}: Exiting normally, received signal 2.")
+
+    monkeypatch.setattr(media, "transcode", killed)
+    with pytest.raises(Stopped):
+        export.export(config, root, Options(workers=2, stage=True), stop=stop)
+    assert files(root) == before
+
+
+def test_stops_before_export_pdb_when_stopped_during_the_last_analysis(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    regrid(config, GRIDDED)
+    stop = threading.Event()
+
+    def killed(*_: object) -> None:
+        stop.set()
+        raise subprocess.CalledProcessError(-2, ["ffmpeg"])
+
+    monkeypatch.setattr(anlz, "analyse", killed)
+    with pytest.raises(Stopped):
+        export.export(config, root, Options(workers=2, stage=True), stop=stop)
+    assert files(root) == before
+
+
+def test_stops_before_export_pdb_when_stopped_during_the_checks(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    before = files(root)
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    stop = threading.Event()
+
+    def report(progress: Progress) -> None:
+        if progress.step == "checking":
+            stop.set()
+
+    with pytest.raises(Stopped, match="before writing export.pdb"):
+        export.export(config, root, Options(workers=2, stage=True), report, stop)
+    assert files(root) == before
 
 
 def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path: Path) -> None:

@@ -124,7 +124,7 @@ The app's USB tab does the same for the sticks plugged in.
 - `export.pdb` is written last, only after the new library passes its checks; the previous one is kept in `~/.crate-sort/device/<stick>/backups`.
 - Run it again after changes: only new or changed tracks are copied, and audio crate-sort put there that's no longer in a playlist is removed. A track whose source is missing or can't be read keeps the copy already on the stick. An export that would take every track off the stick, or more than a tenth of them (and more than five), is refused unless you pass `--prune`. Nothing crate-sort didn't write is touched (`PIONEER/CDJ`, `RBFLTR.DAT`, your own files), and macOS `._` files in its folders are cleaned up.
 - It refuses while rekordbox is running, on anything but the root of a FAT32, FAT16 or HFS+ stick, when there isn't room, and on a stick that already holds a rekordbox library (move its `PIONEER` folder aside first). It warns when the partition isn't the first one or isn't MBR type 0x0C, but never formats or repairs anything.
-- Ctrl-C stops after the files in progress; run the same command again to carry on.
+- Ctrl-C stops after the files in progress, before export.pdb is touched; run the same command again to carry on.
 
 Before trusting it with TOMDJ, test on a **spare stick** first:
 
