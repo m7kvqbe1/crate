@@ -13,6 +13,7 @@ from crate.mix import audio, structure, vocals
 from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 
 ANALYSIS_VERSION = 4
+GRID_VERSION = 3
 MIN_BARS = 32
 CHUNK = 500
 Analyser = Callable[[str], Analysis]
@@ -75,18 +76,29 @@ def loaded(data: str | None) -> Analysis | None:
     return decode(Analysis, json.loads(data)) if data is not None else None
 
 
-def cached(connection: sqlite3.Connection, paths: Iterable[str]) -> dict[str, Analysis | None]:
-    wanted = list(dict.fromkeys(paths))
-    current = mtimes(connection, wanted)
-    stored = {
+def rows(connection: sqlite3.Connection, paths: list[str], oldest: int) -> dict[str, str | None]:
+    current = mtimes(connection, paths)
+    return {
         str(path): data
-        for chunk in chunks(wanted)
+        for chunk in chunks(paths)
         for path, mtime, version, data in connection.execute(
             f"SELECT path, mtime, version, data FROM mix_analysis WHERE path IN ({placeholders(chunk)})", chunk
         )
-        if version == ANALYSIS_VERSION and mtime == current[path]
+        if oldest <= version <= ANALYSIS_VERSION and mtime == current[path]
     }
+
+
+def cached(connection: sqlite3.Connection, paths: Iterable[str]) -> dict[str, Analysis | None]:
+    wanted = list(dict.fromkeys(paths))
+    stored = rows(connection, wanted, ANALYSIS_VERSION)
     return {path: loaded(stored[path]) for path in wanted if path in stored}
+
+
+def grids(config: Config, paths: Iterable[str]) -> dict[str, Grid]:
+    wanted = list(dict.fromkeys(paths))
+    with closing(db.connect(config.database_path)) as connection:
+        stored = rows(connection, wanted, GRID_VERSION)
+    return {path: decode(Grid, json.loads(stored[path])["grid"]) for path in wanted if stored.get(path) is not None}
 
 
 def attempt(analyse: Analyser, path: str) -> Analysis | str:

@@ -174,4 +174,4 @@ def analyse(path: Path, file_path: str, probe: media.Probe, grid: Grid | None) -
 
 
 def stored_grids(config: Config, tracks: Iterable[str]) -> dict[str, Grid]:
-    return {track: found.grid for track, found in mix_analysis.known(config, tracks).items() if found is not None}
+    return mix_analysis.grids(config, tracks)
