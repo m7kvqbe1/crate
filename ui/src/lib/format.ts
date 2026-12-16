@@ -33,6 +33,10 @@ function hms(seconds: number, round: (value: number) => number): string {
   return hours ? `${hours}:${rest}` : rest;
 }
 
+export function sentence(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 export function clock(seconds: number): string {
   return hms(seconds, Math.floor);
 }

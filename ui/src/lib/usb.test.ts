@@ -114,6 +114,10 @@ group("usb sticks", () => {
     [job({ state: "failed", error: "The stick is full" }), { text: "The stick is full", tone: "error" }],
     [job({ state: "failed" }), { text: "Couldn't write to TOMDJ", tone: "error" }],
     [
+      job({ state: "failed", error: "rekordbox is running: quit it first" }),
+      { text: "Rekordbox is running: quit it first", tone: "error" },
+    ],
+    [
       job({ state: "stopped" }),
       {
         text: "Stopped writing TOMDJ. It still has the crates from its last write, if it had one. Write again to carry on.",

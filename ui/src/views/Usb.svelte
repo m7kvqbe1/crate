@@ -3,7 +3,7 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Window from "../components/Window.svelte";
-  import { dated, litCells } from "../lib/format";
+  import { dated, litCells, sentence } from "../lib/format";
   import { keys, PRIORITY } from "../lib/keys";
   import { updater } from "../lib/pipeline.svelte";
   import { store } from "../lib/store.svelte";
@@ -204,7 +204,7 @@
       </div>
     {/if}
     {#if job?.error && job.state === "failed"}
-      <p class="problem">{job.error}</p>
+      <p class="problem">{sentence(job.error)}</p>
       {@render overrule()}
     {/if}
     {#if job?.state === "done" && !job.check && job.warnings.length}
@@ -217,7 +217,7 @@
     {/if}
     {#if plan}
       {#each plan.problems as problem (problem)}
-        <p class="problem">{problem}</p>
+        <p class="problem">{sentence(problem)}</p>
       {/each}
       {@render overrule()}
       <div class="label" id="plan-label">
@@ -225,7 +225,10 @@
       </div>
       <dl class="plan" aria-labelledby="plan-label">
         <dt>Tracks</dt>
-        <dd>{count.format(plan.tracks)} in {count.format(plan.playlists)} playlists</dd>
+        <dd>
+          {count.format(plan.tracks)} in {count.format(plan.playlists)}
+          {plan.playlists === 1 ? "playlist" : "playlists"}
+        </dd>
         <dt>Copy as they are</dt>
         <dd>{count.format(plan.copy)}</dd>
         <dt>Convert</dt>

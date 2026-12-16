@@ -2421,6 +2421,42 @@ group("usb sticks", () => {
 
   const GUARD =
     "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
+  const SHOWN =
+    "This would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
+
+  it.each([
+    [
+      "a refused write",
+      usbJob({ state: "failed", target: "/Volumes/TOMDJ", format: "aiff", error: GUARD, dropping: 480 }),
+    ],
+    [
+      "a check",
+      usbJob({
+        state: "done",
+        check: true,
+        target: "/Volumes/TOMDJ",
+        format: "aiff",
+        plan: usbPlan({ dropping: 480, problems: [GUARD] }),
+      }),
+    ],
+  ])("starts what %s found with a capital letter", async (_job, job) => {
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job }))));
+    await openUsb();
+    expect(screen.getByText(SHOWN)).toBeInTheDocument();
+  });
+
+  it("counts a single playlist as one playlist", async () => {
+    const checked = usbJob({
+      state: "done",
+      check: true,
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      plan: usbPlan({ tracks: 7, playlists: 1 }),
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
+    await openUsb();
+    expect(screen.getByText("7 in 1 playlist")).toBeInTheDocument();
+  });
 
   it("asks before a write takes a lot of tracks off the stick", async () => {
     const checked = usbJob({
@@ -2433,7 +2469,7 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
-    expect(screen.getByText(GUARD)).toBeInTheDocument();
+    expect(screen.getByText(SHOWN)).toBeInTheDocument();
     expect(screen.getByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
@@ -2487,7 +2523,7 @@ group("usb sticks", () => {
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
     expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
-    expect(screen.queryByText(GUARD)).not.toBeInTheDocument();
+    expect(screen.queryByText(SHOWN)).not.toBeInTheDocument();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
