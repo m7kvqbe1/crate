@@ -2427,6 +2427,26 @@ group("usb sticks", () => {
     );
   });
 
+  it("keeps following a write when one look at the stick fails", async () => {
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByText("Copying and converting music · 12 of 4,264");
+    const written = usbJob({ state: "done", target: "/Volumes/TOMDJ", format: "aiff" });
+    server.use(
+      http.get("/api/usb", () => HttpResponse.error(), { once: true }),
+      http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: written }))),
+    );
+    await waitFor(
+      () =>
+        expect(within(menu()).getByRole("status")).toHaveTextContent(
+          "Written to TOMDJ. Eject it before you unplug it.",
+        ),
+      { timeout: 4000 },
+    );
+    expect(screen.getByRole("button", { name: "8Stop" })).toBeDisabled();
+  });
+
   it("saves crate changes before writing them to a stick", async () => {
     const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));

@@ -141,12 +141,17 @@ export class Usb {
       this.unreadable = false;
     } catch {
       this.unreadable = this.status === null;
+      this.#pollAgain();
       return;
     }
     this.#keepTarget();
     if (before === "running" && !this.running) {
       this.#finish();
     }
+    this.#pollAgain();
+  }
+
+  #pollAgain(): void {
     if (this.running) {
       this.#poller = setTimeout(() => void this.load(), POLL_MS);
     }
