@@ -13,6 +13,7 @@ Groups the music in your music folders (`~/Music/Tunes` and `~/Music/Soulseek` u
 
 ```sh
 uv sync
+npm --prefix ui ci && npm --prefix ui run build   # build the review page (needs Node)
 uv run crate scan       # find tracks, link Soulseek downloads to their wantlist release
 uv run crate discogs    # look up Discogs genres and styles per release
 uv run crate analyse    # BPM, key, energy, style predictions and embeddings

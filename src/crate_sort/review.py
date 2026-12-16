@@ -56,7 +56,7 @@ UNBUILT_LIBRARY: dict[str, list[object]] = {"vibes": [], "mixes": [], "roles": [
 UNBUILT = (
     "<!doctype html><html lang=\"en-GB\"><meta charset=\"utf-8\"><title>Crate Sort</title>"
     "<body style=\"margin:0;padding:32px;background:#0000aa;color:#aaaaaa;font:16px/1.5 monospace\">"
-    "<h1 style=\"color:#ffffff;font-size:16px\">Crate's interface hasn't been built yet</h1>"
+    "<h1 style=\"color:#ffffff;font-size:16px\">Crate Sort's review page hasn't been built yet</h1>"
     "<p>From the crate-sort folder, run:</p>"
     "<pre style=\"color:#ffff55\">npm --prefix ui ci &amp;&amp; npm --prefix ui run build</pre>"
     "<p>then reload this page.</p>"

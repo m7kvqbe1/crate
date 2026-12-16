@@ -756,6 +756,7 @@ def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None
     with serving(config, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
     assert (status, headers["content-type"]) == (503, "text/html; charset=utf-8")
+    assert b"Crate Sort's review page hasn't been built yet" in body
     assert b"npm --prefix ui run build" in body
     assert b"classic" not in body
 
