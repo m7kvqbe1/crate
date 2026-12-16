@@ -625,7 +625,7 @@ def plugged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool = Fal
     ("setting", "message"),
     [
         ({"running": True}, "rekordbox is running: quit it first"),
-        ({"FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}, "TOMDJ is ExFAT, and the XDJ-700 reads only FAT16"),
+        ({"FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16"),
         ({"WritableVolume": False}, "TOMDJ is read-only"),
         ({"MountPoint": "/Volumes/OTHER"}, "is not the root of a volume: export to /Volumes/OTHER instead"),
         ({"free": 1_024_000}, r"TOMDJ needs \d\.\d MB but has 1\.0 MB free"),

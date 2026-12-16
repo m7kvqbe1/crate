@@ -24,6 +24,7 @@ GUID = re.compile(r"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}", re.IGNORECASE)
 PARTITION = re.compile(r"disk\d+s(\d+)")
 TIMEOUT_SECONDS = 30
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
+EVERY_PLAYER = "only FAT16, FAT32 or HFS+ sticks work in every Pioneer player"
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ def refusals(target: Path, found: Volume | None) -> list[str]:
         return [f"{target} is not the root of a mounted volume"]
     checks = (
         (Path(found.mount_point) != target, f"{target} is not the root of a volume: export to {found.mount_point} instead"),
-        (found.file_system not in SUPPORTED, f"{found.label} is {found.file_system}, and the XDJ-700 reads only FAT16, FAT32 or HFS+"),
+        (found.file_system not in SUPPORTED, f"{found.label} is {found.file_system}, and {EVERY_PLAYER}"),
         (not found.writable, f"{found.label} is read-only"),
     )
     return [text for failed, text in checks if failed]
@@ -128,5 +129,5 @@ def partition_problem(found: Volume) -> str:
 
 def warnings(found: Volume) -> list[str]:
     problem = partition_problem(found)
-    later = f"{found.label} is partition {found.partition}; the XDJ-700 reads the first partition unless another holds the library"
+    later = f"{found.label} is partition {found.partition}; players read the first partition unless another holds the library"
     return [*([f"{found.label} {problem}; {CONFIRMED}"] if problem else []), *([] if found.partition in (None, 1) else [later])]

@@ -2793,7 +2793,7 @@ group("usb sticks", () => {
     await openUsb();
     expect(within(menu()).getByRole("button", { name: "USB", current: "page" })).toHaveAttribute(
       "title",
-      "Write your crates to a USB stick for the XDJ-700 (Alt+S)",
+      "Write your crates to a USB stick for Pioneer CDJ and XDJ players (Alt+S)",
     );
     expect(within(sticks()).getByRole("option", { name: /TOMDJ/, selected: true })).toHaveTextContent(
       /TOMDJ\s*FAT32 · 64 GB · 41 GB free/,
@@ -2803,10 +2803,13 @@ group("usb sticks", () => {
     expect(screen.getByText("about 14 GB")).toBeInTheDocument();
     expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
     expect(screen.getByText(/^Plug in a stick/)).toHaveTextContent(
-      "Plug in a stick formatted as MS-DOS (FAT32): the XDJ-700 can't read exFAT or Mac (APFS) sticks. To format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.",
+      "Plug in a stick formatted as MS-DOS (FAT32), which every Pioneer player reads. Older players like the XDJ-700 can't read exFAT, and none read Mac (APFS) sticks. To format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.",
     );
-    expect(screen.getByText(/rekordbox library the XDJ-700 can read/)).toHaveTextContent(
-      "with waveforms for every track, and beat grids for the tracks that have been analysed for a mix.",
+    expect(screen.getByText(/^Writes your crates/)).toHaveTextContent(
+      "Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer CDJ and XDJ players can read, with waveforms for every track, and beat grids for the tracks that have been analysed for a mix. Music some players can't play, like FLAC, is converted on the way.",
+    );
+    expect(within(screen.getByRole("region", { name: "Sticks" })).getByText(/^Works with/)).toHaveTextContent(
+      "Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older.",
     );
   });
 
@@ -2868,7 +2871,7 @@ group("usb sticks", () => {
   });
 
   it("says why a stick can't be written to", async () => {
-    const reason = "tomdrive is ExFAT, and the XDJ-700 reads only FAT16, FAT32 or HFS+";
+    const reason = "tomdrive is ExFAT, and only FAT16, FAT32 or HFS+ sticks work in every Pioneer player";
     const tomdrive = stickVolume({
       path: "/Volumes/tomdrive",
       name: "tomdrive",

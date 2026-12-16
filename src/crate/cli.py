@@ -316,7 +316,7 @@ COMMANDS: dict[str, Command] = {
     "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
-    "usb": Command("Export the playlists and their audio to a USB stick for a Pioneer XDJ-700", run_usb, usb_arguments),
+    "usb": Command("Export the playlists and their audio to a USB stick for Pioneer CDJ and XDJ players", run_usb, usb_arguments),
     "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),
     "mix": Command("Make a DJ mix from one dance family or a saved run", run_mix, mix_arguments),
     "mixes": Command("List the mixes made so far", run_mixes),

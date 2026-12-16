@@ -28,7 +28,12 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
   { id: "runs", label: "Runs", hotkey: 1, about: "Chains of tracks you build with What goes next" },
   { id: "mixes", label: "Mixes", hotkey: 0, about: "DJ mixes made here or with crate mix" },
   { id: "library", label: "Library", hotkey: 0 },
-  { id: "usb", label: "USB", hotkey: 1, about: "Write your crates to a USB stick for the XDJ-700" },
+  {
+    id: "usb",
+    label: "USB",
+    hotkey: 1,
+    about: "Write your crates to a USB stick for Pioneer CDJ and XDJ players",
+  },
 ];
 
 export function shortcut({ label, hotkey }: (typeof TABS)[number]): string {
