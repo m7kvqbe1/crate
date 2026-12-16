@@ -2569,6 +2569,21 @@ group("usb sticks", () => {
     );
   });
 
+  it("lists what a write left off the stick", async () => {
+    const missing = "/music/Shades of Jae.flac is missing";
+    const written = usbJob({
+      state: "done",
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      warnings: [missing],
+      left_off: 1,
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: written }))));
+    await openUsb();
+    expect(screen.getByText(`! ${missing}`)).toBeInTheDocument();
+    expect(screen.getByText("1 track was left off TOMDJ.")).toBeInTheDocument();
+  });
+
   it("keeps following a write when one look at the stick fails", async () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
     const user = await renderApp();

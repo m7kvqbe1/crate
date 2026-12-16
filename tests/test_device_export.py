@@ -353,7 +353,7 @@ def test_keeps_the_copies_on_the_stick_while_the_music_folder_is_missing(config:
     found = export.preview(config, root, Options(stage=True))
     assert export.describe(found).splitlines()[1] == "  copy 0, transcode 0, keep 7, remove 0"
     summary = stage(config, root)
-    assert (summary.tracks, summary.kept, summary.removed, summary.analysed) == (7, 7, 0, 0)
+    assert (summary.tracks, summary.kept, summary.removed, summary.analysed, summary.left_off) == (7, 7, 0, 0, 0)
     assert sorted(summary.warnings) == sorted(f"{music(config) / name} is missing, {export.STAYS}" for name in SOURCES)
     assert files(root) == before
     rows = verify.tracks(database(root))
@@ -650,10 +650,10 @@ def test_writes_to_a_stick_with_warnings_about_its_partition_and_missing_tracks(
     root = plugged(tmp_path, monkeypatch, Content="DOS_FAT_32")
     (music(config) / "uehinq.mp3").unlink()
     summary = export.export(config, root, Options(workers=2))
-    assert summary.warnings == (
-        "TOMDJ has partition type 0x0B (DOS_FAT_32); only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s",
-        f"{music(config) / 'uehinq.mp3'} is missing",
-    )
+    partition = "TOMDJ has partition type 0x0B (DOS_FAT_32); only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
+    missing = f"{music(config) / 'uehinq.mp3'} is missing"
+    assert (summary.stick_warnings, summary.warnings, summary.left_off) == ((partition,), (missing,), 1)
+    assert export.summarise(summary).splitlines()[1:4] == ["Warnings:", f"  {partition}", f"  {missing}"]
     assert summary.tracks == 6
     assert verify.problems(database(root)) == []
     assert (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()

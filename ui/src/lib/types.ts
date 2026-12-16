@@ -254,6 +254,8 @@ export type UsbJob = {
   error: string | null;
   dropping: number;
   plan: UsbPlan | null;
+  warnings: string[];
+  left_off: number;
   log: string[];
 };
 

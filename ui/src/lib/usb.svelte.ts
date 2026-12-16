@@ -48,6 +48,17 @@ export function progressLine(job: UsbJob): string {
   return `${job.step}${counted}`;
 }
 
+export function leftOff(count: number): string {
+  return count === 1 ? "1 track was left off" : `${count.toLocaleString("en-GB")} tracks were left off`;
+}
+
+function writtenNote(job: UsbJob, name: string): Note {
+  if (job.left_off) {
+    return { text: `Written to ${name}, but ${leftOff(job.left_off)}: see USB`, tone: "error" };
+  }
+  return { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" };
+}
+
 function checkedNote(job: UsbJob, name: string): Note {
   if (job.plan?.problems.length) {
     return { text: `${name} can't be written yet: see USB`, tone: "error" };
@@ -57,10 +68,7 @@ function checkedNote(job: UsbJob, name: string): Note {
 
 export function outcome(job: UsbJob, name: string): Note | null {
   const outcomes: Partial<Record<PipelineState, () => Note>> = {
-    done: () =>
-      job.check
-        ? checkedNote(job, name)
-        : { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" },
+    done: () => (job.check ? checkedNote(job, name) : writtenNote(job, name)),
     failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
     stopped: () => ({ text: `Stopped. ${name} still has its previous library.`, tone: "error" }),
   };

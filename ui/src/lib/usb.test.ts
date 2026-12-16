@@ -31,6 +31,8 @@ function job(overrides: Partial<UsbJob> = {}): UsbJob {
     error: null,
     dropping: 0,
     plan: null,
+    warnings: [],
+    left_off: 0,
     log: [],
     ...overrides,
   };
@@ -88,6 +90,14 @@ group("usb sticks", () => {
 
   it.each([
     [job({ state: "done" }), { text: "Written to TOMDJ. Eject it before you unplug it.", tone: "ok" }],
+    [
+      job({ state: "done", warnings: ["/music/a.flac is missing"], left_off: 1 }),
+      { text: "Written to TOMDJ, but 1 track was left off: see USB", tone: "error" },
+    ],
+    [
+      job({ state: "done", warnings: ["/music/a.flac is missing", "/music/b.flac is missing"], left_off: 2 }),
+      { text: "Written to TOMDJ, but 2 tracks were left off: see USB", tone: "error" },
+    ],
     [
       job({ state: "done", check: true, plan: usbPlan() }),
       { text: "Checked TOMDJ: see USB for what a write would do", tone: "ok" },

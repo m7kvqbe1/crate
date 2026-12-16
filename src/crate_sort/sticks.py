@@ -68,6 +68,8 @@ class Job:
     error: str | None = None
     dropping: int = 0
     plan: dict[str, Json] | None = None
+    warnings: tuple[str, ...] = ()
+    left_off: int = 0
     log: tuple[str, ...] = ()
 
 
@@ -355,7 +357,10 @@ class Sticks:
     def written(self, config: Config, target: Path, options: export.Options) -> Change:
         summary = self.write(config, target, options, self.reporter(halting=False), self.stopping)
         remember(config, summary, options.format)
-        return lambda job: replace(job, state="done", step=None, log=noted(job.log, *export.summarise(summary).splitlines()))
+        lines = export.summarise(summary).splitlines()
+        return lambda job: replace(
+            job, state="done", step=None, warnings=summary.warnings, left_off=summary.left_off, log=noted(job.log, *lines)
+        )
 
     def outcome(self, config: Config, target: Path, options: export.Options, check: bool) -> Change:
         try:

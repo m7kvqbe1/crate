@@ -210,6 +210,21 @@ def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
     )
 
 
+def test_keeps_what_a_write_left_off_on_the_job(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    warnings = ("/music/a.flac is missing", "/music/b.flac isn't in the library")
+
+    def write(config: Config, target: Path, *_: object) -> export.Summary:
+        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, warnings, stick_warnings=("TOMDJ is partition 2",), left_off=2)
+
+    found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False)
+    job = settle(found)
+    assert (job.state, job.warnings, job.left_off) == ("done", warnings, 2)
+    assert found.status(config)["job"]["warnings"] == list(warnings)
+
+
 def test_writes_the_stick_and_remembers_it(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")

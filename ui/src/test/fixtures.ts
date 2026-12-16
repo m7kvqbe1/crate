@@ -321,6 +321,8 @@ export function usbJob(overrides: Partial<UsbJob> = {}): UsbJob {
     error: null,
     dropping: 0,
     plan: null,
+    warnings: [],
+    left_off: 0,
     log: [],
     ...overrides,
   };

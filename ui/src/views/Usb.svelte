@@ -7,7 +7,17 @@
   import { keys, PRIORITY } from "../lib/keys";
   import { updater } from "../lib/pipeline.svelte";
   import { store } from "../lib/store.svelte";
-  import { estimate, FORMATS, fits, needs, progressLine, size, usb, volumeLine } from "../lib/usb.svelte";
+  import {
+    estimate,
+    FORMATS,
+    fits,
+    leftOff,
+    needs,
+    progressLine,
+    size,
+    usb,
+    volumeLine,
+  } from "../lib/usb.svelte";
 
   type Props = { onwrite: () => void };
 
@@ -196,6 +206,14 @@
     {#if job?.error && job.state === "failed"}
       <p class="problem">{job.error}</p>
       {@render overrule()}
+    {/if}
+    {#if job?.state === "done" && !job.check && job.warnings.length}
+      {#if job.left_off && volume}
+        <p class="problem">{leftOff(job.left_off)} {volume.name}.</p>
+      {/if}
+      {#each job.warnings as warning, index (index)}
+        <p class="warning">! {warning}</p>
+      {/each}
     {/if}
     {#if plan}
       {#each plan.problems as problem (problem)}

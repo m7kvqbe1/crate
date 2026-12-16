@@ -168,6 +168,8 @@ class Summary:
     removed: int
     analysed: int
     warnings: tuple[str, ...]
+    stick_warnings: tuple[str, ...] = ()
+    left_off: int = 0
 
 
 class Ledger:
@@ -795,7 +797,7 @@ def publish_all(
     return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH))
 
 
-def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str]) -> Summary:
+def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int) -> Summary:
     def delivered_by(action: Action) -> int:
         return sum(item.track.source in outcome.fresh for item in plan.of(action))
 
@@ -809,7 +811,9 @@ def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequenc
         kept=len(outcome.deliveries) - len(outcome.fresh),
         removed=len(removed),
         analysed=outcome.reanalysed,
-        warnings=(*place.warnings, *plan.skipped, *outcome.warnings),
+        warnings=(*plan.skipped, *outcome.warnings),
+        stick_warnings=place.warnings,
+        left_off=left_off,
     )
 
 
@@ -834,7 +838,7 @@ def run(
         removed = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
     finally:
         ledger.save()
-    return summary(place, plan, outcome, removed)
+    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()))
 
 
 def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
@@ -884,6 +888,7 @@ def summarise(summary: Summary) -> str:
             ("analysed", summary.analysed),
         )
     )
-    warnings = ["Warnings:", *listed(summary.warnings)] if summary.warnings else []
+    noted = (*summary.stick_warnings, *summary.warnings)
+    warnings = ["Warnings:", *listed(noted)] if noted else []
     eject = [f"Eject {summary.label} before unplugging it."] if summary.stick else []
     return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *warnings, *eject])
