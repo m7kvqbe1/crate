@@ -14,7 +14,7 @@ type Tauri = { core: { invoke: (command: string, args?: Record<string, unknown>)
 
 declare global {
   interface Window {
-    crateSort?: { quit: () => void };
+    crate?: { quit: () => void };
   }
 }
 

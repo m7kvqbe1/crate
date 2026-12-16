@@ -2479,7 +2479,7 @@ group("quitting", () => {
     const user = await renderApp();
     await user.keyboard("{F7}");
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
-    await act(() => window.crateSort?.quit());
+    await act(() => window.crate?.quit());
     expect(await screen.findByRole("dialog", { name: "Quit" })).toHaveTextContent(
       "You have unsaved changes.",
     );

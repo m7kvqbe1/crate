@@ -159,12 +159,12 @@
     };
     window.addEventListener("keydown", listen);
     window.addEventListener("beforeunload", guard);
-    window.crateSort = { quit: () => run("quit") };
+    window.crate = { quit: () => run("quit") };
     return () => {
       remove();
       window.removeEventListener("keydown", listen);
       window.removeEventListener("beforeunload", guard);
-      Reflect.deleteProperty(window, "crateSort");
+      Reflect.deleteProperty(window, "crate");
     };
   });
 
