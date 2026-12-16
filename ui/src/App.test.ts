@@ -2447,6 +2447,40 @@ group("usb sticks", () => {
     expect(screen.getByRole("button", { name: "8Stop" })).toBeDisabled();
   });
 
+  it("closes the write dialog when its stick goes, rather than writing to another", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const spare = stickVolume({ path: "/Volumes/SPARE", name: "SPARE" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume(), spare] }))));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    await user.keyboard("{ArrowDown}w");
+    expect(screen.getByRole("dialog", { name: "Write to SPARE" })).toBeInTheDocument();
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [stickVolume()] }))));
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(menu()).getByRole("status")).toHaveTextContent(
+      "SPARE isn't plugged in any more, so nothing was written.",
+    );
+    await user.keyboard("{Enter}");
+    expect(started).toEqual([]);
+  });
+
+  it("gives the desk back when the stick goes while the write dialog is open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = await openUsb();
+    await user.keyboard("w");
+    expect(screen.getByRole("dialog", { name: "Write to TOMDJ" })).toBeInTheDocument();
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ volumes: [] }))));
+    await vi.advanceTimersByTimeAsync(5000);
+    await screen.findByText("No sticks plugged in.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveProperty("inert", false);
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus())));
+    await vi.advanceTimersByTimeAsync(5000);
+    await screen.findByRole("option", { name: /TOMDJ/ });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("saves crate changes before writing them to a stick", async () => {
     const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));

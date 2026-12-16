@@ -20,7 +20,7 @@
   import { prefs } from "./lib/prefs.svelte";
   import { quitMessage, quitReason } from "./lib/quitting";
   import { desktop, guardQuit, player, quitApp } from "./lib/session.svelte";
-  import { store, TABS, type Tab } from "./lib/store.svelte";
+  import { store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
@@ -82,21 +82,35 @@
 
   const count = new Intl.NumberFormat("en-GB");
 
-  function writeMessage(name: string): string {
+  type Writing = Extract<Dialog, { kind: "write-usb" }>;
+
+  function writeMessage({ name, dropping }: Writing): string {
     if (store.unsaved) {
       return `You have unsaved changes. Save them first so ${name} gets them?`;
     }
-    if (usb.dropping) {
-      return `This write takes ${count.format(usb.dropping)} tracks off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. Write anyway?`;
+    if (dropping) {
+      return `This write takes ${count.format(dropping)} tracks off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. Write anyway?`;
     }
     return `Write your crates, tempo playlists, roles and runs to ${name}? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.`;
   }
 
-  function writeLabel(): string {
+  function writeLabel({ dropping }: Writing): string {
     if (store.unsaved) {
       return " Save and write ";
     }
-    return usb.dropping ? " Remove and write " : " Write ";
+    return dropping ? " Remove and write " : " Write ";
+  }
+
+  async function write({ target, dropping }: Writing): Promise<void> {
+    close();
+    if (store.unsaved) {
+      await store.saveChanges();
+      if (!store.unsaved) {
+        void usb.start(false, false, target);
+      }
+      return;
+    }
+    void usb.start(false, dropping > 0, target);
   }
 
   function close(): void {
@@ -155,6 +169,14 @@
   });
 
   $effect(() => guardQuit(quitReason(losing())));
+
+  $effect(() => {
+    const open = store.dialog;
+    if (open?.kind === "write-usb" && !usb.volumes.some((volume) => volume.path === open.target)) {
+      store.dialog = null;
+      store.flash(`${open.name} isn't plugged in any more, so nothing was written.`, "error");
+    }
+  });
 
   $effect(() => {
     document.body.classList.toggle("crt", prefs.crt);
@@ -304,22 +326,12 @@
     }}
     onclose={close}
   />
-{:else if dialog?.kind === "write-usb" && usb.volume}
+{:else if dialog?.kind === "write-usb"}
   <ConfirmDialog
-    title="Write to {usb.volume.name}"
-    message={writeMessage(usb.volume.name)}
-    confirm={writeLabel()}
-    onconfirm={async () => {
-      close();
-      if (store.unsaved) {
-        await store.saveChanges();
-        if (!store.unsaved) {
-          void usb.start(false);
-        }
-        return;
-      }
-      void usb.start(false, usb.dropping > 0);
-    }}
+    title="Write to {dialog.name}"
+    message={writeMessage(dialog)}
+    confirm={writeLabel(dialog)}
+    onconfirm={() => void write(dialog)}
     onclose={close}
   />
 {:else if dialog?.kind === "quit"}

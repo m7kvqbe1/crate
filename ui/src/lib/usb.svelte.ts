@@ -116,7 +116,7 @@ export class Usb {
   }
 
   get ready(): boolean {
-    return Boolean(this.volume?.usable) && !this.running && !updater.running;
+    return this.#readyFor(this.target);
   }
 
   choose(path: string): void {
@@ -157,6 +157,11 @@ export class Usb {
     }
   }
 
+  #readyFor(path: string | null): boolean {
+    const volume = this.volumes.find((each) => each.path === path);
+    return Boolean(volume?.usable) && !this.running && !updater.running;
+  }
+
   #name(path: string | null): string {
     return this.volumes.find((volume) => volume.path === path)?.name ?? "The stick";
   }
@@ -182,9 +187,8 @@ export class Usb {
     }
   }
 
-  async start(check: boolean, prune = false): Promise<boolean> {
-    const target = this.target;
-    if (!target || !this.ready) {
+  async start(check: boolean, prune = false, target = this.target): Promise<boolean> {
+    if (!target || !this.#readyFor(target)) {
       return false;
     }
     this.problem = null;
