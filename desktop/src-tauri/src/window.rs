@@ -8,6 +8,7 @@ use tauri::{Url, WebviewWindow};
 
 use crate::applog::AppLog;
 use crate::boot::Status;
+use crate::quitting::{ASK_PAGE, Guard, Quit};
 use crate::shell::Screen;
 use crate::{lock, opener};
 
@@ -23,22 +24,54 @@ pub struct MainWindow {
     log: Arc<AppLog>,
     latest: Mutex<Status>,
     on_boot_page: AtomicBool,
+    quitting: Guard,
 }
 
 impl MainWindow {
     pub fn new(window: WebviewWindow, boot: Url, log: Arc<AppLog>) -> Self {
-        Self { window, boot, log, latest: Mutex::new(Status::starting("Starting the review server")), on_boot_page: AtomicBool::new(true) }
+        Self {
+            window,
+            boot,
+            log,
+            latest: Mutex::new(Status::starting("Starting the review server")),
+            on_boot_page: AtomicBool::new(true),
+            quitting: Guard::default(),
+        }
     }
 
     pub fn page_loaded(&self, payload: &PageLoadPayload<'_>) {
         let on_boot_page = same_site(payload.url(), &self.boot);
         self.on_boot_page.store(on_boot_page, Ordering::SeqCst);
-        if let PageLoadEvent::Finished = payload.event() {
-            self.log.write("shell", &format!("The window loaded {}", payload.url()));
+        match payload.event() {
+            PageLoadEvent::Started => self.guard(None),
+            PageLoadEvent::Finished => self.log.write("shell", &format!("The window loaded {}", payload.url())),
         }
         let latest = lock(&self.latest).clone();
         if let Some(step) = after_page_load(payload.event(), on_boot_page, &latest, &self.boot) {
             self.take(&step);
+        }
+    }
+
+    pub fn guard(&self, reason: Option<String>) {
+        if let Some(line) = self.quitting.set(reason) {
+            self.log.write("shell", &line);
+        }
+    }
+
+    pub fn quit_step(&self) -> Quit {
+        self.quitting.step(self.on_boot_page.load(Ordering::SeqCst))
+    }
+
+    pub fn ask_to_quit(&self) -> bool {
+        match self.window.eval(ASK_PAGE) {
+            Ok(()) => {
+                self.log.write("shell", "Asked the review page before quitting");
+                true
+            }
+            Err(error) => {
+                self.log.write("shell", &format!("Couldn't ask the review page before quitting: {error}"));
+                false
+            }
         }
     }
 

@@ -3,6 +3,7 @@ mod boot;
 mod downloads;
 mod launch;
 mod opener;
+mod quitting;
 mod server;
 mod shell;
 mod signals;
@@ -15,12 +16,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind, Submenu};
 use tauri::webview::NewWindowResponse;
-use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, Window, WindowEvent, Wry};
 
 use crate::applog::AppLog;
 use crate::downloads::Downloads;
 use crate::launch::Plan;
+use crate::quitting::{QUIT_ITEM, Quit};
 use crate::shell::{Shell, Timing};
 use crate::window::MainWindow;
 
@@ -48,11 +51,75 @@ fn quit(app: AppHandle, log: State<'_, Arc<AppLog>>) {
     app.exit(0);
 }
 
+#[tauri::command]
+fn guard(reason: Option<String>, main: State<'_, Arc<MainWindow>>) {
+    main.guard(reason);
+}
+
+fn asks_first(app: &AppHandle) -> bool {
+    app.try_state::<Arc<MainWindow>>().is_some_and(|main| main.quit_step() == Quit::AskPage)
+}
+
+fn ask_page(app: &AppHandle) {
+    if !app.try_state::<Arc<MainWindow>>().is_some_and(|main| main.ask_to_quit()) {
+        app.exit(0);
+    }
+}
+
+fn on_menu(app: &AppHandle, event: MenuEvent) {
+    if event.id().as_ref() != QUIT_ITEM {
+        return;
+    }
+    if asks_first(app) {
+        ask_page(app);
+        return;
+    }
+    app.exit(0);
+}
+
+fn on_window(window: &Window, event: &WindowEvent) {
+    if let WindowEvent::CloseRequested { api, .. } = event
+        && asks_first(window.app_handle())
+    {
+        api.prevent_close();
+        ask_page(window.app_handle());
+    }
+}
+
+fn app_menu(app: &AppHandle, log: &AppLog) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    let swapped = match menu.items()?.first() {
+        Some(MenuItemKind::Submenu(first)) => swap_quit(app, first)?,
+        _ => false,
+    };
+    if !swapped {
+        log.write("shell", "Couldn't find the Quit menu item, so ⌘Q quits without asking the review page first");
+    }
+    Ok(menu)
+}
+
+fn swap_quit(app: &AppHandle, submenu: &Submenu<Wry>) -> tauri::Result<bool> {
+    let found = submenu.items()?.into_iter().find_map(|item| match item {
+        MenuItemKind::Predefined(predefined) if predefined.text().is_ok_and(|text| quitting::is_quit(&text)) => Some(predefined),
+        _ => None,
+    });
+    let Some(predefined) = found else {
+        return Ok(false);
+    };
+    submenu.remove(&predefined)?;
+    submenu.append(&MenuItem::with_id(app, QUIT_ITEM, format!("Quit {}", app.package_info().name), true, Some("CmdOrCtrl+Q"))?)?;
+    Ok(true)
+}
+
 pub fn run() {
     let log = Arc::new(AppLog::new(applog::location(env::var_os("CRATE_SORT_HOME"), env::var_os("HOME")), applog::ROTATE_AFTER));
+    let menu_log = Arc::clone(&log);
     let built = tauri::Builder::default()
         .manage(Arc::clone(&log))
-        .invoke_handler(tauri::generate_handler![retry, open_log, quit])
+        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard])
+        .menu(move |app| app_menu(app, &menu_log))
+        .on_menu_event(on_menu)
+        .on_window_event(on_window)
         .setup(move |app| {
             open(app, &log);
             Ok(())
