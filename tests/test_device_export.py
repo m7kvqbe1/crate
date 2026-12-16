@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import shutil
@@ -131,6 +132,31 @@ def workspace(config: Config) -> Path:
 
 def stage(config: Config, root: Path, **changes: object) -> export.Summary:
     return export.export(config, root, Options(**{"workers": 2, "stage": True, **changes}))
+
+
+REKORDBOX_COPY = [
+    f"/PIONEER/rekordbox/{name}{suffix}"
+    for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db")
+    for suffix in ("", "-wal", "-shm")
+]
+NEAR_MISSES = [
+    "/PIONEER/rekordbox/exportLibrary.db-journal",
+    "/PIONEER/rekordbox/exportLibrary.db.bak",
+    "/PIONEER/rekordbox/extracted/gcred.dat",
+    "/PIONEER/rekordbox/old/exportLibrary.db",
+    "/PIONEER/exportLibrary.db",
+    "/exportSyncCore.db",
+]
+
+
+def put(root: Path, paths: list[str]) -> None:
+    for path in paths:
+        sync.location(root, path).parent.mkdir(parents=True, exist_ok=True)
+        sync.location(root, path).write_bytes(b"rekordbox")
+
+
+def left(root: Path, paths: list[str]) -> list[str]:
+    return [path for path in paths if sync.location(root, path).is_file()]
 
 
 @pytest.mark.parametrize("target", ["aiff", "mp3"])
@@ -481,6 +507,7 @@ def test_stops_before_export_pdb_when_stopped_during_the_last_analysis(
 def test_stops_before_export_pdb_when_stopped_during_the_checks(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     stage(config, root)
+    put(root, REKORDBOX_COPY)
     before = files(root)
     playlists(config, music(config), without=frozenset({"untagged.wav"}))
     stop = threading.Event()
@@ -610,6 +637,52 @@ def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path:
         stage(config, root)
     assert (root / "PIONEER/rekordbox/export.pdb").read_bytes() == b"someone else's library"
     assert not (root / "Contents").exists()
+
+
+def test_clears_rekordbox_copy_of_the_library_only_when_it_writes_a_new_export_pdb(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    put(root, [*REKORDBOX_COPY, *NEAR_MISSES])
+    assert stage(config, root).cleared == 0
+    assert left(root, [*REKORDBOX_COPY, *NEAR_MISSES]) == [*REKORDBOX_COPY, *NEAR_MISSES]
+
+    data = database(root)
+    (root / "PIONEER/rekordbox/export.pdb").write_bytes(data[:0x10] + bytes([data[0x10] ^ 1]) + data[0x11:])
+    found = export.preview(config, root, Options(stage=True))
+    assert stage(config, root).cleared == len(REKORDBOX_COPY)
+    assert database(root) == data
+    assert left(root, [*REKORDBOX_COPY, *NEAR_MISSES]) == NEAR_MISSES
+    assert found.layout.cleared == tuple(REKORDBOX_COPY)
+    described = export.describe(found).splitlines()
+    following = described[described.index("Clear rekordbox's copy of the library:") + 1 :]
+    assert list(itertools.takewhile(lambda line: line.startswith("  "), following)) == [f"  {path}" for path in REKORDBOX_COPY]
+
+
+@pytest.mark.parametrize(
+    ("cleared", "said"),
+    [(0, []), (1, ["Cleared rekordbox's copy of the library: 1 file"]), (9, ["Cleared rekordbox's copy of the library: 9 files"])],
+)
+def test_says_how_many_of_rekordboxs_files_a_write_cleared(cleared: int, said: list[str]) -> None:
+    summary = export.Summary(Path("/Volumes/TOMDJ"), "TOMDJ", True, 6, 6, 0, 0, 0, 6, (), cleared=cleared)
+    assert export.summarise(summary).splitlines()[1:] == [*said, "Eject TOMDJ before unplugging it."]
+
+
+def test_refuses_to_clear_a_onelibrary_beside_no_export_pdb_of_its_own(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    onelibrary = "/PIONEER/rekordbox/exportLibrary.db"
+    refusal = f"already has {onelibrary}, which Crate didn't write"
+    put(root, [onelibrary])
+    with pytest.raises(ExportError, match=refusal):
+        stage(config, root)
+    assert not (root / "Contents").exists()
+
+    sync.location(root, onelibrary).unlink()
+    stage(config, root)
+    (root / "PIONEER/rekordbox/export.pdb").unlink()
+    put(root, [onelibrary])
+    with pytest.raises(ExportError, match=refusal):
+        stage(config, root)
+    assert left(root, REKORDBOX_COPY) == [onelibrary]
 
 
 def plugged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool = False, free: int = 10**10, **changes: object) -> Path:

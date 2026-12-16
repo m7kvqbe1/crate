@@ -44,7 +44,7 @@ The USB tab, or `crate usb`, writes your playlists onto a stick as a rekordbox D
 | CDJ-2000NXS, CDJ-900NXS, XDJ-1000, XDJ-700, XDJ-RX and older | Device Library | Blue |
 | CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD, OMNIS-DUO | OneLibrary only | Blue, RGB and 3-band |
 
-Every Device Library player should read a Crate stick, though only the XDJ-700 has been tried so far. OneLibrary players can't, since Crate doesn't write OneLibrary.
+Every Device Library player should read a Crate stick, though only the XDJ-700 has been tried so far. OneLibrary players need one more step: connect the stick to rekordbox 7.3 or later once after writing, and rekordbox should add OneLibrary from Crate's library, though that hasn't been tried yet. Crate clears that copy whenever it writes a new library, so a OneLibrary player never sees an old one.
 
 ## Command line
 
