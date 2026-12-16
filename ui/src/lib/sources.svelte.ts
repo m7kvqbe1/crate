@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { sentence } from "./format";
 import type { Tone } from "./store.svelte";
 import type { MusicFolder, SetupStatus } from "./types";
 
@@ -8,7 +9,7 @@ export type Note = { text: string; tone: Tone };
 
 export function problemText(error: unknown): string {
   if (error instanceof ApiError && error.status) {
-    return `${error.message.charAt(0).toUpperCase()}${error.message.slice(1)}`;
+    return sentence(error.message);
   }
   return "Crate isn't answering. Is it still running?";
 }
@@ -113,7 +114,7 @@ export class Sources {
       const saved = await api.saveToken(token.trim());
       this.status = saved;
       this.tokenNote = saved.warning
-        ? { text: `${saved.warning.charAt(0).toUpperCase()}${saved.warning.slice(1)}.`, tone: "error" }
+        ? { text: `${sentence(saved.warning)}.`, tone: "error" }
         : { text: "Discogs accepted the token.", tone: "ok" };
       return true;
     } catch (error) {
