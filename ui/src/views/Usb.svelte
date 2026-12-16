@@ -53,7 +53,7 @@
         ArrowDown: () => usb.step(1),
         ArrowUp: () => usb.step(-1),
         r: () => void usb.load(),
-        c: () => void usb.start(true),
+        k: () => void usb.start(true),
         w: () => {
           if (usb.ready) {
             onwrite();
@@ -149,7 +149,7 @@
     {/if}
     <div class="buttons">
       <Button label="&Write to stick" primary disabled={!usb.ready} onclick={onwrite} />
-      <Button label="&Check first" disabled={!usb.ready} onclick={() => void usb.start(true)} />
+      <Button label="Chec&k first" disabled={!usb.ready} onclick={() => void usb.start(true)} />
       <Button label=" Stop " disabled={!usb.running} onclick={() => void usb.stop()} />
       <Button label="&Eject" disabled={!volume || usb.running} onclick={() => void usb.eject()} />
     </div>

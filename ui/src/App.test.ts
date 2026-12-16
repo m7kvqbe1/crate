@@ -2317,7 +2317,7 @@ group("usb sticks", () => {
       plan: usbPlan(),
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
-    await user.keyboard("c");
+    await user.keyboard("k");
     await waitFor(() =>
       expect(started).toEqual([{ target: "/Volumes/TOMDJ", format: "aiff", check: true, prune: false }]),
     );
@@ -2591,6 +2591,15 @@ group("usb sticks", () => {
     expect(help).toHaveTextContent("USB sticks");
     expect(help).toHaveTextContent("Write your crates to the stick");
     expect(help).toHaveTextContent("Stop writing, after the files in progress");
+    expect(within(help).getByText("F6 K")).toBeInTheDocument();
+  });
+
+  it("leaves C to auto-advance on the USB tab", async () => {
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await openUsb();
+    await user.keyboard("c");
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Auto-advance off");
+    expect(started).toEqual([]);
   });
 
   it("holds off writing while the library is being updated", async () => {
