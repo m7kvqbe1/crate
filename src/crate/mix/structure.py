@@ -216,15 +216,25 @@ def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndar
     )
 
 
-def bar_chroma(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> tuple[tuple[float, ...], ...]:
+def as_rows(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
+    return tuple(tuple(row) for row in values.tolist())
+
+
+def bar_chroma(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> tuple[tuple[tuple[float, ...], ...], tuple[tuple[float, ...], ...]]:
     if bars == 0:
-        return ()
+        return (), ()
     mono = resample_poly(audio.mono(np.atleast_2d(stereo)), QA_RATE, rate)
     edges = bar_edges(grid, bars, QA_RATE, len(mono)) / QA_RATE
-    return tuple(tuple(row) for row in harmony.harmonic_chroma(mono, QA_RATE, edges).tolist())
+    found = harmony.registers(mono, QA_RATE, edges)
+    return as_rows(found.sum(axis=1)), as_rows(found[:, 0])
+
+
+def with_chroma(shape: Structure, stereo: np.ndarray, rate: int, grid: Grid) -> Structure:
+    chroma, bass = bar_chroma(stereo, rate, grid, shape.bars)
+    return replace(shape, chroma=chroma, bass_chroma=bass)
 
 
 def measure(stereo: np.ndarray, rate: int, grid: Grid, vocal: np.ndarray) -> Structure:
     bars = bar_count(np.atleast_2d(stereo).shape[-1] / rate, grid)
     shape = describe(band_levels(stereo, rate, grid, bars), loudness_per_bar(stereo, rate, grid, bars), vocal)
-    return replace(shape, chroma=bar_chroma(stereo, rate, grid, bars))
+    return with_chroma(shape, stereo, rate, grid)

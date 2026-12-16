@@ -594,6 +594,30 @@ def test_does_not_reach_for_a_filter_when_only_the_key_tags_clash(seed: int) -> 
     assert planned(a, b, seed=seed).kind != "filter"
 
 
+def bass_only(shape: Structure) -> Structure:
+    rows = (tuple(PROGRESSION.tolist()),) * shape.bars
+    return replace(shape, chroma=rows, bass_chroma=rows)
+
+
+@pytest.mark.parametrize(
+    ("outgoing", "incoming", "candidate", "side", "killed"),
+    [
+        (structure(192), structure(), Candidate("blend", 56, 0, 16, 8), 0, range(8, 16)),
+        (structure(192), structure(), Candidate("blend", 56, 0, 16, 8), 1, range(0, 8)),
+        (structure(192), structure(), Candidate("long_blend", 48, 0, 32, 16), 1, range(0, 16)),
+        (structure(outro=13), structure(intro=0), Candidate("drum_blend", 112, 0, 16, 16), 1, range(0, 4)),
+    ],
+    ids=["A after the swap", "B before the swap", "B before a long blend's swap", "B under A's bass in a drum blend"],
+)
+def test_predicts_each_deck_without_the_bass_notes_its_low_kill_removes(
+    outgoing: Structure, incoming: Structure, candidate: Candidate, side: int, killed: range
+) -> None:
+    found = transitions.heard(candidate, pair(deck(bass_only(outgoing)), deck(bass_only(incoming))))[side]
+    kept = [bar for bar in range(candidate.overlap) if bar not in killed]
+    assert not found[list(killed)].any()
+    assert found[kept].sum(axis=1).min() > 0.0
+
+
 def test_reads_a_shifted_deck_in_its_new_key() -> None:
     a = deck(voiced(structure(192), 0))
     b = replace(deck(voiced(structure(), 1)), shift=-1)

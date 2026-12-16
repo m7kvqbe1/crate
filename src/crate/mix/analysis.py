@@ -3,7 +3,6 @@ import os
 import sqlite3
 from collections.abc import Callable, Iterable
 from contextlib import closing
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +12,7 @@ from crate.config import Config
 from crate.mix import audio, structure, vocals
 from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 
-ANALYSIS_VERSION = 6
+ANALYSIS_VERSION = 7
 GRID_VERSION = 3
 MIN_BARS = 32
 CHUNK = 500
@@ -35,10 +34,8 @@ def examine(path: str, stereo: np.ndarray, beats: Beats, voices: Voicing, rate: 
     levels = structure.band_levels(stereo, rate, grid, bars)
     centres, probabilities = voices(mono, rate)
     vocal = vocals.per_bar(centres, probabilities, grid, bars, structure.audible(levels["full"]))
-    shape = replace(
-        structure.describe(levels, structure.loudness_per_bar(stereo, rate, grid, bars), vocal),
-        chroma=structure.bar_chroma(stereo, rate, grid, bars),
-    )
+    described = structure.describe(levels, structure.loudness_per_bar(stereo, rate, grid, bars), vocal)
+    shape = structure.with_chroma(described, stereo, rate, grid)
     return Analysis(path, duration, grid, shape, audio.integrated_lufs(stereo, rate), audio.true_peak_db(stereo))
 
 
