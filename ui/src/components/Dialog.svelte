@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { keys, PRIORITY, type KeyMap } from "../lib/keys";
+  import { keys, PRIORITY, typingIn, type KeyMap } from "../lib/keys";
+  import ScrollBar from "./ScrollBar.svelte";
 
   type Props = {
     title: string;
@@ -12,8 +13,34 @@
     buttons: Snippet;
   };
 
+  const ROW = 16;
   const { title, width = 50, onconfirm, oncancel, extraKeys, children, buttons }: Props = $props();
   const element = $state<{ value: HTMLElement | null }>({ value: null });
+  const body = $state<{ value: HTMLElement | null }>({ value: null });
+  const content = $state<{ value: HTMLElement | null }>({ value: null });
+
+  function scrollTo(scroller: HTMLElement, top: number): void {
+    scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, top));
+  }
+
+  function scrollKeys(): KeyMap {
+    const scroller = body.value;
+    if (!scroller || scroller.scrollHeight <= scroller.clientHeight) {
+      return {};
+    }
+    const top = scroller.scrollTop;
+    const page = Math.max(ROW, scroller.clientHeight - ROW);
+    const arrows: KeyMap = typingIn(document.activeElement)
+      ? {}
+      : { ArrowDown: () => scrollTo(scroller, top + ROW), ArrowUp: () => scrollTo(scroller, top - ROW) };
+    return {
+      ...arrows,
+      PageDown: () => scrollTo(scroller, top + page),
+      PageUp: () => scrollTo(scroller, top - page),
+      Home: () => scrollTo(scroller, 0),
+      End: () => scrollTo(scroller, scroller.scrollHeight),
+    };
+  }
 
   function hotkeyTarget(root: HTMLElement, underline: Element): HTMLElement | null {
     const label = underline.closest<HTMLElement>("label, .label");
@@ -58,6 +85,7 @@
           }
           event.target.click();
         },
+        ...scrollKeys(),
         ...hotkeys(),
         ...extraKeys?.(),
       }),
@@ -82,8 +110,11 @@
     bind:this={element.value}
   >
     <div class="title" aria-hidden="true"><span>{title}</span></div>
-    {@render children()}
+    <div class="body scroll" bind:this={body.value}>
+      <div class="content" bind:this={content.value}>{@render children()}</div>
+    </div>
     <div class="buttons">{@render buttons()}</div>
+    <ScrollBar target={body.value} content={content.value} />
   </div>
 </div>
 
@@ -99,7 +130,7 @@
   .dialog {
     position: relative;
     max-width: calc(100vw - 48px);
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - 54px);
     display: flex;
     flex-direction: column;
     background: var(--grey);
@@ -109,6 +140,13 @@
     margin: 8px;
     padding: 16px 3ch;
     box-shadow: 21px 21px 0 rgba(0, 0, 0, 0.8);
+  }
+
+  .content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: break-word;
   }
 
   .title {
