@@ -29,7 +29,7 @@ def roots_from(saved: list[str] | None) -> tuple[Path, ...]:
 
 @dataclass(frozen=True)
 class Config:
-    home: Path = field(default_factory=lambda: Path(os.environ.get("CRATE_HOME", Path.home() / ".crate")))
+    home: Path = field(default_factory=lambda: Path(os.environ.get("CRATE_HOME") or Path.home() / ".crate"))
     roots: tuple[Path, ...] = field(default_factory=default_roots)
     slsk_db: Path = Path.home() / ".slsk-search" / "state.db"
     discogs_token: Path = Path.home() / ".config" / "discogs" / "token"

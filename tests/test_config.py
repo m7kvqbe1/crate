@@ -28,14 +28,29 @@ def test_uses_the_saved_music_folders(crate_home: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("chosen", "expected"),
+    [(None, "/Users/dj/.crate"), ("", "/Users/dj/.crate"), ("/music/state", "/music/state")],
+    ids=["unset", "empty", "chosen"],
+)
+def test_keeps_the_library_in_crate_home_or_else_in_dot_crate(monkeypatch: pytest.MonkeyPatch, chosen: str | None, expected: str) -> None:
+    monkeypatch.setenv("HOME", "/Users/dj")
+    if chosen is None:
+        monkeypatch.delenv("CRATE_HOME")
+    else:
+        monkeypatch.setenv("CRATE_HOME", chosen)
+    assert Config().home == Path(expected)
+
+
+@pytest.mark.parametrize(
     ("before", "chosen", "after", "moved"),
     [
         ({".crate-sort"}, None, {".crate"}, True),
         ({".crate-sort", ".crate"}, None, {".crate-sort", ".crate"}, False),
         ({".crate-sort"}, "/music/state", {".crate-sort"}, False),
+        ({".crate-sort"}, "", {".crate"}, True),
         (set(), None, set(), False),
     ],
-    ids=["old", "both", "chosen", "neither"],
+    ids=["old", "both", "chosen", "empty", "neither"],
 )
 def test_moves_the_library_from_crate_sort_to_crate_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: set[str], chosen: str | None, after: set[str], moved: bool
