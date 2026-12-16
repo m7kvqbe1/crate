@@ -112,7 +112,14 @@ group("usb sticks", () => {
     ],
     [job({ state: "failed", error: "The stick is full" }), { text: "The stick is full", tone: "error" }],
     [job({ state: "failed" }), { text: "Couldn't write to TOMDJ", tone: "error" }],
-    [job({ state: "stopped" }), { text: "Stopped. TOMDJ still has its previous library.", tone: "error" }],
+    [
+      job({ state: "stopped" }),
+      {
+        text: "Stopped writing TOMDJ. It still has the crates from its last write, if it had one. Write again to carry on.",
+        tone: "error",
+      },
+    ],
+    [job({ state: "stopped", check: true }), { text: "Stopped checking TOMDJ.", tone: "error" }],
     [job({ state: "running" }), null],
   ])("reports the end of a write as %#", (finished, expected) => {
     expect(outcome(finished, "TOMDJ")).toEqual(expected);

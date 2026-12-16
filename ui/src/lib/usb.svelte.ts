@@ -59,6 +59,13 @@ function writtenNote(job: UsbJob, name: string): Note {
   return { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" };
 }
 
+function stoppedText(job: UsbJob, name: string): string {
+  if (job.check) {
+    return `Stopped checking ${name}.`;
+  }
+  return `Stopped writing ${name}. It still has the crates from its last write, if it had one. Write again to carry on.`;
+}
+
 function checkedNote(job: UsbJob, name: string): Note {
   if (job.plan?.problems.length) {
     return { text: `${name} can't be written yet: see USB`, tone: "error" };
@@ -70,7 +77,7 @@ export function outcome(job: UsbJob, name: string): Note | null {
   const outcomes: Partial<Record<PipelineState, () => Note>> = {
     done: () => (job.check ? checkedNote(job, name) : writtenNote(job, name)),
     failed: () => ({ text: job.error ?? `Couldn't write to ${name}`, tone: "error" }),
-    stopped: () => ({ text: `Stopped. ${name} still has its previous library.`, tone: "error" }),
+    stopped: () => ({ text: stoppedText(job, name), tone: "error" }),
   };
   return outcomes[job.state]?.() ?? null;
 }
