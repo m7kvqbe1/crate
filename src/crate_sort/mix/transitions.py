@@ -529,8 +529,12 @@ def harmonic_weights(found: tuple[Lane, ...], overlap: int) -> np.ndarray:
     return fader * mid * np.clip(np.log(high / np.maximum(cutoff, low)) / np.log(high / low), 0.0, 1.0)
 
 
+def notes_known(pair: Pair) -> bool:
+    return bool(pair.outgoing.chroma and pair.incoming.chroma)
+
+
 def predicted_clash(candidate: Candidate, pair: Pair) -> tuple[float, int] | None:
-    if candidate.overlap <= 0 or not (pair.outgoing.chroma and pair.incoming.chroma):
+    if candidate.overlap <= 0 or not notes_known(pair):
         return None
     outgoing, incoming = recipe(candidate.kind, candidate.overlap, candidate.swap, breakdown_bars=candidate.breakdown)
     first = chroma_rows(pair.a, candidate.origin, candidate.overlap) * harmonic_weights(outgoing, candidate.overlap)[:, None]
@@ -558,11 +562,15 @@ def family(pair: Pair) -> str | None:
     return pair.b.choice.family
 
 
+def needs_smoothing(pair: Pair) -> bool:
+    return pair.a.choice.family != pair.b.choice.family or (pair.key < KEY_TARGET and not notes_known(pair))
+
+
 BASELINES: dict[str, Callable[[Pair], float]] = {
     "blend": lambda pair: 0.0,
     "long_blend": lambda pair: -0.5 if family(pair) in LONG_FAMILIES else 0.5,
     "drop_swap": lambda pair: {"peak": -1.0, "build": -0.3}.get(pair.b.choice.phase, 0.0),
-    "filter": lambda pair: -1.0 if pair.a.choice.family != pair.b.choice.family or pair.key < KEY_TARGET else 0.5,
+    "filter": lambda pair: -1.0 if needs_smoothing(pair) else 0.5,
     "drum_blend": lambda pair: -0.5 if pair.b.choice.phase == "warm-up" else 0.0,
     "echo_out": lambda pair: -0.5 if family(pair) == "Electro & Breaks" else 2.0,
     "cut": lambda pair: -0.5 if family(pair) == "Electro & Breaks" else 3.0,
