@@ -55,6 +55,7 @@ REKORDBOX = (
     "{label} already has a rekordbox library, which Crate Sort won't replace. "
     "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
 )
+UNREADABLE = "Crate Sort can't look inside {label} ({problem})"
 
 
 @dataclass(frozen=True)
@@ -166,6 +167,13 @@ def advice(found: volume.Volume) -> list[str]:
     return [text for text in (partition_advice(found), "" if found.partition in (None, 1) else later) if text]
 
 
+def looked_inside(place: export.Destination, before: Manifest) -> list[str]:
+    try:
+        return [REKORDBOX.format(label=place.label)] if export.foreign(place, before) else []
+    except OSError as error:
+        return [UNREADABLE.format(label=place.label, problem=(error.strerror or str(error)).lower())]
+
+
 def described(config: Config, path: Path, found: volume.Volume, files: Sequence[Sized]) -> dict[str, Json] | None:
     try:
         usage = shutil.disk_usage(path)
@@ -173,8 +181,7 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         return None
     place = destination_of(config, path, found)
     before = delivered(place)
-    rekordbox = [REKORDBOX.format(label=found.label)] if export.foreign(place, before) else []
-    refused = [*volume.refusals(path, found), *rekordbox]
+    refused = [*volume.refusals(path, found), *looked_inside(place, before)]
     return {
         "id": place.workspace.name,
         "path": str(path),

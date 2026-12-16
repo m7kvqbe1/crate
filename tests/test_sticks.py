@@ -77,6 +77,20 @@ def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, ou
     assert (shown["usable"], shown["reason"]) == (ours, reason)
 
 
+def test_lists_a_stick_it_cannot_look_inside_as_one_it_cannot_write(tmp_path: Path) -> None:
+    config = library(tmp_path, {})
+    paths = plugged(tmp_path, "LOCKED", "TOMDJ")
+    paths[0].chmod(0)
+    try:
+        listed = sticks.Sticks(inspect=stick, mounts=lambda: paths).status(config)["volumes"]
+    finally:
+        paths[0].chmod(0o755)
+    assert [(shown["name"], shown["usable"], shown["reason"]) for shown in listed] == [
+        ("LOCKED", False, "Crate Sort can't look inside LOCKED (permission denied)"),
+        ("TOMDJ", True, None),
+    ]
+
+
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
 TRY_IT = "Try it in the deck before you rely on it."
 BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
