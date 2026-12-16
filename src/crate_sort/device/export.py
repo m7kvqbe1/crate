@@ -450,23 +450,25 @@ def needed_bytes(planned: Sequence[Planned], space: Space, options: Options, una
     return audio + analysis + fixed
 
 
+def on_the_stick(root: Path, found: Manifest) -> list[Delivery]:
+    return [delivery for delivery in found.deliveries if sync.location(root, delivery.audio.path).is_file()]
+
+
 def removable(root: Path, found: Manifest, planned: Sequence[Planned]) -> tuple[str, ...]:
-    keep = {item.path.lower() for item in planned}
-    return tuple(sorted(path for path in found.audio if path.lower() not in keep and sync.location(root, path).is_file()))
+    wanted = {item.track.source for item in planned}
+    return tuple(sorted(delivery.audio.path for delivery in on_the_stick(root, found) if delivery.source not in wanted))
 
 
 def too_many(gone: int, total: int) -> bool:
     return gone > 0 and (gone == total or gone > max(DROP_FLOOR, total * DROP_SHARE))
 
 
-def pruning(destination: Destination, found: Manifest, planned: Sequence[Planned], options: Options) -> tuple[int, list[str]]:
-    stuck = [delivery.source for delivery in found.deliveries if sync.location(destination.root, delivery.audio.path).is_file()]
-    wanted = {item.track.source for item in planned}
-    gone = sum(source not in wanted for source in stuck)
-    if options.prune or gone <= options.prune_up_to or not too_many(gone, len(stuck)):
+def pruning(destination: Destination, found: Manifest, removed: Sequence[str], options: Options) -> tuple[int, list[str]]:
+    gone, total = len(removed), len(on_the_stick(destination.root, found))
+    if options.prune or gone <= options.prune_up_to or not too_many(gone, total):
         return 0, []
     check = "check the music is reachable and the playlists are the ones you meant"
-    return gone, [f"this would remove {gone} of the {len(stuck)} tracks on {destination.label}, with any cues set on the deck: {check}"]
+    return gone, [f"this would remove {gone} of the {total} tracks on {destination.label}, with any cues set on the deck: {check}"]
 
 
 def foreign(destination: Destination, found: Manifest) -> list[str]:
@@ -510,10 +512,11 @@ def layout(
     space = volume.space(destination.root, destination.cluster)
     needed = needed_bytes(planned, space, options, first_analyses(planned, listing))
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
-    dropping, guarded = pruning(destination, found, planned, options)
+    removed = removable(destination.root, found, planned)
+    dropping, guarded = pruning(destination, found, removed, options)
     refusals = (*foreign(destination, found), *short, *guarded)
     warnings = (*unknown, *explained(problems, stranded))
-    return Layout(planned, removable(destination.root, found, planned), warnings, needed, space.free, refusals, dropping)
+    return Layout(planned, removed, warnings, needed, space.free, refusals, dropping)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
@@ -719,14 +722,15 @@ def tidy(destination: Destination, ledger: Ledger, deliveries: Mapping[str, Deli
     owned = ledger.claims | {delivery.audio.path for delivery in ledger.deliveries.values()}
     unwanted = sorted(path for path in owned if path.lower() not in audio)
     stale = sorted(path for path in ledger.files if path.lower() not in keep)
-    removed = sync.remove(root, unwanted)
+    removed = {path.lower() for path in sync.remove(root, unwanted)}
+    taken_off = [source for source, delivery in ledger.deliveries.items() if source not in deliveries and delivery.audio.path.lower() in removed]
     sync.remove(root, stale)
     sync.prune(root, [*unwanted, *stale])
     sync.clean(root)
     ledger.deliveries = dict(deliveries)
     ledger.claims = set()
     ledger.files = {path: ledger.files[path] for path in files}
-    return removed
+    return taken_off
 
 
 def tidy_staging(staging: Path, files: Collection[str]) -> None:

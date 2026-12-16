@@ -302,7 +302,7 @@ def test_follows_a_changed_source_and_a_new_format(config: Config, tmp_path: Pat
     os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
     assert counts(stage(config, root)) == (1, 0, 6, 0, 1)
 
-    assert counts(stage(config, root, format="mp3")) == (0, 2, 5, 2, 2)
+    assert counts(stage(config, root, format="mp3")) == (0, 2, 5, 0, 2)
     data = database(root)
     assert sorted(row.file_path for row in verify.tracks(data)) == sorted(stick_paths(".mp3").values())
     assert verify.problems(data) == []
@@ -399,6 +399,26 @@ def test_takes_every_track_off_the_stick_only_when_told_to_prune(config: Config,
     assert (summary.tracks, summary.removed) == (0, 7)
     assert not [path for path in files(root) if path.startswith(("/Contents/", "/PIONEER/USBANLZ/"))]
     assert verify.tracks(database(root)) == []
+
+
+@pytest.mark.parametrize(
+    ("without", "taken_off"),
+    [(frozenset(), 0), (frozenset(SOURCES) - {"Röyksopp - Eple.flac"}, 6)],
+    ids=["keeping-every-track", "dropping-six"],
+)
+def test_counts_the_tracks_a_format_switch_takes_off_not_the_old_copies_it_replaces(
+    config: Config, tmp_path: Path, without: frozenset[str], taken_off: int
+) -> None:
+    root = tmp_path / "stick"
+    stage(config, root, format="aiff")
+    playlists(config, music(config), without=without)
+
+    found = export.preview(config, root, Options(stage=True, format="mp3"))
+    assert len(found.layout.removed) == taken_off
+    assert export.describe(found).splitlines()[1].endswith(f"remove {taken_off}")
+    summary = stage(config, root, format="mp3", prune_up_to=taken_off)
+    assert summary.removed == taken_off
+    assert f"{taken_off} removed" in export.summarise(summary)
 
 
 @pytest.mark.parametrize(
@@ -577,7 +597,7 @@ def test_recopies_a_copy_left_on_the_stick_under_the_wrong_extension(
         stage(config, root, analysis=False)
     assert [row.file_path for row in verify.tracks(database(root))] == ["/Contents/Odd/Files/really-wav.mp3"]
 
-    assert counts(stage(config, root, analysis=False)) == (1, 0, 0, 1, 0)
+    assert counts(stage(config, root, analysis=False)) == (1, 0, 0, 0, 0)
     assert [row.file_path for row in verify.tracks(database(root))] == ["/Contents/Odd/Files/really-wav.wav"]
     assert sorted(path.name for path in (root / "Contents/Odd/Files").iterdir()) == ["really-wav.wav"]
 
