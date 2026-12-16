@@ -11,6 +11,7 @@ CLIP_LENGTHS = (15, 30, 60, 120)
 LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGTHS}, "full": "full"}
 DEFAULT_LENGTH = 30
 MAX_ROOTS = 20
+ZOOMS = (1, 1.25, 1.5, 1.75, 2)
 SAVING = threading.Lock()
 
 
@@ -21,6 +22,7 @@ class Settings(TypedDict, total=False):
     textMouse: bool
     volume: float
     muted: bool
+    zoom: float
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -47,6 +49,10 @@ def volume_level(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1
 
 
+def zoom_level(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and value in ZOOMS
+
+
 RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "clip": (clip_length, f"clip must be one of {', '.join(LENGTHS)}"),
     "roots": (folder_paths, f"roots must be a list of 1 to {MAX_ROOTS} different absolute folder paths"),
@@ -54,6 +60,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "textMouse": (true_or_false, "textMouse must be true or false"),
     "volume": (volume_level, "volume must be a number from 0 to 1"),
     "muted": (true_or_false, "muted must be true or false"),
+    "zoom": (zoom_level, f"zoom must be one of {', '.join(map(str, ZOOMS))}"),
 }
 
 

@@ -25,6 +25,8 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"muted": 1}',
         '{"roots": []}',
         '{"roots": "/Music"}',
+        '{"zoom": 1.1}',
+        '{"zoom": true}',
     ],
 )
 def test_falls_back_to_defaults_for_settings_it_cannot_use(tmp_path: Path, stored: str) -> None:
@@ -64,7 +66,12 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"volume": 0},
         {"volume": 0.4},
         {"volume": 1},
-        {"auto": True, "textMouse": False, "volume": 0.7, "muted": False},
+        {"zoom": 1},
+        {"zoom": 1.25},
+        {"zoom": 1.5},
+        {"zoom": 1.75},
+        {"zoom": 2},
+        {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5},
     ],
 )
 def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings.Settings) -> None:
@@ -75,6 +82,7 @@ def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings
 
 
 VOLUME_RULE = "volume must be a number from 0 to 1"
+ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
 
 
 @pytest.mark.parametrize(
@@ -89,6 +97,13 @@ VOLUME_RULE = "volume must be a number from 0 to 1"
         ({"volume": "0.5"}, VOLUME_RULE),
         ({"volume": math.nan}, VOLUME_RULE),
         ({"volume": math.inf}, VOLUME_RULE),
+        ({"zoom": 1.1}, ZOOM_RULE),
+        ({"zoom": 0}, ZOOM_RULE),
+        ({"zoom": 3}, ZOOM_RULE),
+        ({"zoom": True}, ZOOM_RULE),
+        ({"zoom": "1.5"}, ZOOM_RULE),
+        ({"zoom": None}, ZOOM_RULE),
+        ({"zoom": math.nan}, ZOOM_RULE),
     ],
 )
 def test_refuses_options_it_cannot_use(changes: dict[str, object], error: str) -> None:
