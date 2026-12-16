@@ -4,7 +4,7 @@ from pathlib import Path
 import audio_files
 import pytest
 
-from crate_sort.device import timeline
+from crate.device import timeline
 
 LAME_DELAY = 576
 

@@ -7,9 +7,9 @@ import pytest
 import synth
 from scipy.signal import butter, resample_poly, sosfiltfilt
 
-from crate_sort.mix import onsets, qa
-from crate_sort.mix.audio import true_peak_db
-from crate_sort.mix.model import QA_RATE, SAMPLE_RATE, Rendered, TransitionCheck, Window
+from crate.mix import onsets, qa
+from crate.mix.audio import true_peak_db
+from crate.mix.model import QA_RATE, SAMPLE_RATE, Rendered, TransitionCheck, Window
 
 BPM = 124.0
 PERIOD = 60.0 / BPM

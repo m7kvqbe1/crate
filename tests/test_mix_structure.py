@@ -5,8 +5,8 @@ import pyloudnorm
 import pytest
 import synth
 
-from crate_sort.mix import structure
-from crate_sort.mix.model import SAMPLE_RATE, Grid, Section, Structure
+from crate.mix import structure
+from crate.mix.model import SAMPLE_RATE, Grid, Section, Structure
 
 BARS = 48
 

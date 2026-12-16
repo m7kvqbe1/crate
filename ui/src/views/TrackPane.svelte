@@ -162,7 +162,7 @@
         <div class="hint">{REBUILT[tab]}</div>
       {:else if isRun}
         <div class="hint">
-          Exported to rekordbox under Crate Sort › Runs, in this order. Changes save straight away.
+          Exported to rekordbox under Crate › Runs, in this order. Changes save straight away.
         </div>
       {/if}
     </div>

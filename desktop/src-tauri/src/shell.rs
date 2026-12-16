@@ -88,7 +88,7 @@ impl Shell {
 
     pub fn shut_down(&self) {
         if !self.quitting.swap(true, Ordering::SeqCst) {
-            self.note("Crate Sort is quitting");
+            self.note("Crate is quitting");
         }
         self.stop_running("Stopping the review server");
     }
@@ -338,18 +338,17 @@ mod tests {
         let log = rig.log();
         assert!(log.contains(&format!("server {REVIEW_LINE}")));
         assert!(log.contains("shell  The review page is ready at http://127.0.0.1:4321/"));
-        assert!(log.contains("shell  Crate Sort is quitting"));
+        assert!(log.contains("shell  Crate is quitting"));
         assert!(log.contains("shell  The review server stopped (signal 15)"));
     }
 
     #[test]
     fn shows_the_last_lines_when_the_server_exits_before_it_is_ready() {
-        let rig = Rig::script(
-            "echo 'Traceback (most recent call last):' >&2; echo 'ModuleNotFoundError: No module named crate_sort' >&2; exit 3",
-        );
+        let rig =
+            Rig::script("echo 'Traceback (most recent call last):' >&2; echo 'ModuleNotFoundError: No module named crate' >&2; exit 3");
         let (problem, log) = failure(&rig.screen.wait_until(|shown| failure(shown).is_some())).expect("a failure");
         assert_eq!(problem, "The review server stopped before it was ready (exit code 3).");
-        assert!(log.contains(&"ModuleNotFoundError: No module named crate_sort".to_owned()));
+        assert!(log.contains(&"ModuleNotFoundError: No module named crate".to_owned()));
         assert!(rig.log().contains("shell  The review server stopped before it was ready (exit code 3)."));
     }
 

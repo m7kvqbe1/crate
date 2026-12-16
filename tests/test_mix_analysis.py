@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 import synth
 
-from crate_sort import db
-from crate_sort.config import Config
-from crate_sort.mix import analysis, audio, vocals
-from crate_sort.mix.model import SAMPLE_RATE, Analysis, Grid, Section, Structure
+from crate import db
+from crate.config import Config
+from crate.mix import analysis, audio, vocals
+from crate.mix.model import SAMPLE_RATE, Analysis, Grid, Section, Structure
 
 MODELS = Config().models_dir
 LIBRARY = {"/music/a.flac": 1.0, "/music/b.flac": 2.0, "/music/c.flac": 3.0}

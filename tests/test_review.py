@@ -24,15 +24,15 @@ import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate_sort import cli, db, discogs, models, review, runs, settings, setup, sticks
-from crate_sort.cluster import Playlist, Track
-from crate_sort.config import Config
-from crate_sort.device import export
-from crate_sort.mix.model import Json, MixOptions, encode
-from crate_sort.pipeline import GRACE_SECONDS, Pipeline, Status
+from crate import cli, db, discogs, models, review, runs, settings, setup, sticks
+from crate.cluster import Playlist, Track
+from crate.config import Config
+from crate.device import export
+from crate.mix.model import Json, MixOptions, encode
+from crate.pipeline import GRACE_SECONDS, Pipeline, Status
 
 MP3 = bytes(range(256)) * 8192
-CUE = 'PERFORMER "crate-sort"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
+CUE = 'PERFORMER "Crate"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
 TRACKLIST = "00:00  Artist A – Opener  (8A, 124.0 → 124.0 BPM)\n"
 HOUSE = "20261213-2100-house-journey"
 TECHNO = "20261214-2315-techno-rise"
@@ -756,7 +756,7 @@ def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None
     with serving(config, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
     assert (status, headers["content-type"]) == (503, "text/html; charset=utf-8")
-    assert b"Crate Sort's review page hasn't been built yet" in body
+    assert b"Crate's review page hasn't been built yet" in body
     assert b"npm --prefix ui run build" in body
     assert b"classic" not in body
 
@@ -954,8 +954,8 @@ import signal, sys
 from pathlib import Path
 
 import fake_steps
-from crate_sort import review
-from crate_sort.config import Config
+from crate import review
+from crate.config import Config
 
 signal.signal(signal.SIGINT, signal.default_int_handler)
 pipeline = fake_steps.pipeline({"scan": getattr(fake_steps, sys.argv[2])}, grace=float(sys.argv[3]))
@@ -983,8 +983,8 @@ def review_server(home: Path, step: str = "SLEEPER", grace: float = GRACE_SECOND
 
 @contextmanager
 def review_process(home: Path, *flags: str) -> Iterator[subprocess.Popen[str]]:
-    command = [sys.executable, "-c", "from crate_sort import cli; cli.main()", "review", "--port", "0", *flags]
-    environment = {**os.environ, "CRATE_SORT_HOME": str(home)}
+    command = [sys.executable, "-c", "from crate import cli; cli.main()", "review", "--port", "0", *flags]
+    environment = {**os.environ, "CRATE_HOME": str(home)}
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment) as process:
         try:
             yield process
@@ -1043,7 +1043,7 @@ def test_leaves_the_run_so_far_out_of_what_goes_next(tmp_path: Path) -> None:
 
 
 def test_counts_the_library_like_crate_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     seeded.database(tmp_path / "state.db")
     cli.main(["status"])
     printed = {
@@ -1075,7 +1075,7 @@ def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("path", "shown"),
     [
-        (Path.home() / ".crate-sort" / "rekordbox.xml", "~/.crate-sort/rekordbox.xml"),
+        (Path.home() / ".crate" / "rekordbox.xml", "~/.crate/rekordbox.xml"),
         (Path("/Volumes/Music/rekordbox.xml"), "/Volumes/Music/rekordbox.xml"),
     ],
 )

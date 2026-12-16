@@ -1,3 +1,3 @@
 fn main() {
-    crate_sort_desktop::run();
+    crate_desktop::run();
 }

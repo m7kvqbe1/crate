@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
-from crate_sort import propose
-from crate_sort.cluster import Playlist
-from crate_sort.config import Config
+from crate import propose
+from crate.cluster import Playlist
+from crate.config import Config
 
 NOTHING = {"tracks": 0, "crates": 0, "unsorted": 0, "mix playlists": 0, "role playlists": 0}
 

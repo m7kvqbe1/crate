@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from crate_sort import db, models
-from crate_sort.config import Config
+from crate import db, models
+from crate.config import Config
 
 STYLES = ["Electronic---House", "Electronic---Techno"]
 COUNTS = {"tracks": 4, "releases": 3, "releases_with_styles": 1, "analysed": 2, "analysis_errors": 1}

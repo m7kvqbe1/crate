@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort.device import manifest
-from crate_sort.device.manifest import Delivery, Manifest, ManifestError
-from crate_sort.device.model import DeviceAudio
+from crate.device import manifest
+from crate.device.manifest import Delivery, Manifest, ManifestError
+from crate.device.model import DeviceAudio
 
 EPLE = Delivery(
     "/Music/Röyksopp - Eple.flac",
@@ -38,7 +38,7 @@ def test_starts_empty_for_a_new_stick(tmp_path: Path) -> None:
     assert manifest.load(tmp_path / "manifest.json") == Manifest()
 
 
-def test_knows_which_paths_crate_sort_owns() -> None:
+def test_knows_which_paths_crate_owns() -> None:
     assert FOUND.tracks == {EPLE.source: EPLE, TRACK.source: TRACK}
     assert FOUND.audio == {EPLE.audio.path, TRACK.audio.path, "/Contents/Daft Punk/Homework/TRACK (2).mp3"}
     assert FOUND.owned == {
@@ -56,7 +56,7 @@ def test_knows_which_paths_crate_sort_owns() -> None:
         ("{not json", "can't read"),
         ('{"version": 1, "deliveries": [{"source": "/a.mp3"}]}', "can't read"),
         ("[]", "can't read"),
-        ('{"version": 99}', "written by another version of crate-sort"),
+        ('{"version": 99}', "written by another version of Crate"),
     ],
 )
 def test_refuses_a_manifest_it_cannot_trust(tmp_path: Path, text: str, message: str) -> None:

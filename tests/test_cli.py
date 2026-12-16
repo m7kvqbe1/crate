@@ -12,11 +12,11 @@ import fakes
 import pytest
 import seeded
 
-from crate_sort import cli, pipeline, settings, sticks
-from crate_sort.config import Config
-from crate_sort.device import export
-from crate_sort.mix import outputs
-from crate_sort.mix.model import MixOptions, encode
+from crate import cli, pipeline, settings, sticks
+from crate.config import Config
+from crate.device import export
+from crate.mix import outputs
+from crate.mix.model import MixOptions, encode
 
 
 def options(argv: list[str]) -> MixOptions:
@@ -100,7 +100,7 @@ def document(mix_id: str, name: str, created: str, verdict: str | None) -> outpu
 
 
 def test_lists_the_mixes_newest_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     made = {
         "20261213-2100-house-journey": ("House journey", "2026-12-13T21:00:00", "fair"),
         "20261215-0900-techno-rise": ("Techno rise", "2026-12-15T09:00:00", None),
@@ -116,13 +116,13 @@ def test_lists_the_mixes_newest_first(tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_says_when_there_are_no_mixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     cli.main(["mixes"])
     assert capsys.readouterr().out == "No mixes yet: make one with crate mix\n"
 
 
 def test_runs_commands_with_the_saved_music_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     settings.update(tmp_path / "settings.json", {"roots": ["/Volumes/DJ USB/Music"]})
     given: list[Config] = []
     monkeypatch.setitem(cli.COMMANDS, "status", cli.Command("Show status", lambda config, _: given.append(config)))
@@ -132,7 +132,7 @@ def test_runs_commands_with_the_saved_music_folders(tmp_path: Path, monkeypatch:
 def test_shows_what_has_been_scanned_looked_up_and_analysed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     seeded.database(tmp_path / "state.db")
     cli.main(["status"])
     assert capsys.readouterr().out.splitlines() == [
@@ -199,8 +199,8 @@ def test_sums_up_each_step_in_a_sentence(line: Callable[[dict[str, int]], str], 
 
 def test_runs_as_a_python_module(tmp_path: Path) -> None:
     finished = subprocess.run(
-        [sys.executable, "-m", "crate_sort", "mixes"],
-        env={**os.environ, "CRATE_SORT_HOME": str(tmp_path)},
+        [sys.executable, "-m", "crate", "mixes"],
+        env={**os.environ, "CRATE_HOME": str(tmp_path)},
         capture_output=True,
         text=True,
         timeout=60,
@@ -209,8 +209,8 @@ def test_runs_as_a_python_module(tmp_path: Path) -> None:
 
 
 def test_stops_when_the_pipeline_running_it_closes_its_input(tmp_path: Path) -> None:
-    command = [sys.executable, "-m", "crate_sort", "review", "--port", "0"]
-    environment = {**os.environ, "CRATE_SORT_HOME": str(tmp_path), **pipeline.ENVIRONMENT}
+    command = [sys.executable, "-m", "crate", "review", "--port", "0"]
+    environment = {**os.environ, "CRATE_HOME": str(tmp_path), **pipeline.ENVIRONMENT}
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment, start_new_session=True) as step:
         try:
             assert step.stdin and step.stdout
@@ -287,7 +287,7 @@ def test_rejects_bad_usb_arguments(argv: list[str]) -> None:
 def test_previews_a_staged_export_without_writing_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
     (tmp_path / "home" / "playlists.json").write_text(json.dumps({"vibes": [], "mixes": [], "roles": []}))
     cli.main(["usb", "--stage", str(tmp_path / "stick"), "--dry-run"])
@@ -297,7 +297,7 @@ def test_previews_a_staged_export_without_writing_it(
 
 
 def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     fakes.diskutil(tmp_path, monkeypatch, None)
     fakes.pgrep(tmp_path, monkeypatch, True)
     with pytest.raises(SystemExit) as raised:
@@ -307,7 +307,7 @@ def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     guard = "this would remove 7 of the 7 tracks on TOMDJ, with any cues set on the deck: check the music is reachable"
 
     def refuse(*_: object) -> export.Summary:
@@ -321,7 +321,7 @@ def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pyt
 
 @pytest.mark.parametrize(("argv", "stick"), [([], True), (["--stage"], False)], ids=["stick", "staged"])
 def test_remembers_a_stick_it_wrote_for_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str], stick: bool) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     target = tmp_path / "TOMDJ"
 
     def write(config: Config, root: Path, options: export.Options, *_: object) -> export.Summary:

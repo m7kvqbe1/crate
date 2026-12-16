@@ -2,10 +2,10 @@
 set -eu
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-built="$repo/desktop/src-tauri/target/release/bundle/macos/Crate Sort.app"
-installed="/Applications/Crate Sort.app"
-identifier="uk.co.cratesort.desktop"
-running_copy="Crate Sort\.app/Contents/MacOS/crate-sort-desktop"
+built="$repo/desktop/src-tauri/target/release/bundle/macos/Crate.app"
+installed="/Applications/Crate.app"
+identifier="uk.co.crate.desktop"
+running_copy="Crate\.app/Contents/MacOS/crate-desktop"
 
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
@@ -15,12 +15,12 @@ running() {
 
 quit_running_copies() {
   running || return 0
-  echo "Quitting Crate Sort"
+  echo "Quitting Crate"
   osascript -e "tell application id \"$identifier\" to quit" > /dev/null 2>&1 || pkill -TERM -f "$running_copy" || true
   waited=0
   while running; do
     if [ "$waited" -ge 40 ]; then
-      echo "Crate Sort is still running. Quit it, then run this script again." >&2
+      echo "Crate is still running. Quit it, then run this script again." >&2
       exit 1
     fi
     sleep 0.5

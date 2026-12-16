@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from crate_sort.mix import lanes, timeline
-from crate_sort.mix.model import Analysis, Choice, Deck, Grid, Kind, Lane, Point, Structure, Transition
+from crate.mix import lanes, timeline
+from crate.mix.model import Analysis, Choice, Deck, Grid, Kind, Lane, Point, Structure, Transition
 
 KINDS: list[tuple[Kind, int, int]] = [
     ("blend", 16, 0),

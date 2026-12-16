@@ -5,9 +5,9 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
-from crate_sort import db, sticks
-from crate_sort.config import Config
-from crate_sort.device import export, volume
+from crate import db, sticks
+from crate.config import Config
+from crate.device import export, volume
 
 MINUTES = 60.0
 FLAC_BYTES = 30_000_000

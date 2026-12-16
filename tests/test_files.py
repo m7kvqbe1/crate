@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import files
+from crate import files
 
 
 def test_moves_the_finished_file_into_place(tmp_path: Path) -> None:

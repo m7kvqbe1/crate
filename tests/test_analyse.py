@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from pebble import ProcessExpired
 
-from crate_sort import analyse, db, models
-from crate_sort.config import Config
+from crate import analyse, db, models
+from crate.config import Config
 
 MODELS = Config().models_dir
 JOBS = [(f"/music/{name}.flac", 0.0) for name in ("a", "b", "c", "d")]

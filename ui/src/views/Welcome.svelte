@@ -56,10 +56,10 @@
 </script>
 
 <div class="welcome">
-  <Window title="Welcome to Crate Sort" focused>
+  <Window title="Welcome to Crate" focused>
     <div class="scroll body">
       <p class="intro">
-        Crate Sort listens to your music and sorts it into crates you can browse, audition, mix and take to
+        Crate listens to your music and sorts it into crates you can browse, audition, mix and take to
         rekordbox. Three things to set up, then it builds your crates.
       </p>
       <SourcesPanel numbered width={48} />

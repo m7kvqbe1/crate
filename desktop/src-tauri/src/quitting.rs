@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn finds_the_quit_item_by_its_text() {
-        let cases = [("Quit Crate Sort", true), ("Quit", true), ("Hide Crate Sort", false), ("Close Window", false)];
+        let cases = [("Quit Crate", true), ("Quit", true), ("Hide Crate", false), ("Close Window", false)];
         for (text, expected) in cases {
             assert_eq!(is_quit(text), expected, "{text}");
         }

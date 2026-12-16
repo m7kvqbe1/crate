@@ -3,8 +3,8 @@ from pathlib import Path
 import fakes
 import pytest
 
-from crate_sort.device import volume
-from crate_sort.device.volume import Space, Volume
+from crate.device import volume
+from crate.device.volume import Space, Volume
 
 TARGET = Path("/Volumes/TOMDJ")
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"

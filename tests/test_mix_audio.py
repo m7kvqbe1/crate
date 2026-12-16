@@ -5,8 +5,8 @@ import pyloudnorm
 import pytest
 import synth
 
-from crate_sort.mix import audio
-from crate_sort.mix.model import SAMPLE_RATE
+from crate.mix import audio
+from crate.mix.model import SAMPLE_RATE
 
 
 def sine(seconds: float, amplitude: float = 0.1, frequency: float = 1000.0) -> np.ndarray:

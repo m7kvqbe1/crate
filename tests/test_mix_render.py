@@ -13,9 +13,9 @@ import pytest
 import synth
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from crate_sort.config import Config
-from crate_sort.mix import audio, qa, render, timeline, transitions
-from crate_sort.mix.model import (
+from crate.config import Config
+from crate.mix import audio, qa, render, timeline, transitions
+from crate.mix.model import (
     BEATS_PER_BAR,
     QA_RATE,
     SAMPLE_RATE,

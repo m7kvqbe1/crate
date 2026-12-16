@@ -5,8 +5,8 @@ import pytest
 import synth
 from scipy.signal import butter, sosfilt
 
-from crate_sort.mix import audio, dsp, lanes
-from crate_sort.mix.model import SAMPLE_RATE, Lane, Point
+from crate.mix import audio, dsp, lanes
+from crate.mix.model import SAMPLE_RATE, Lane, Point
 
 EPS = 1 / 16
 BEAT = 0.5

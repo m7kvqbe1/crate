@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 import synth
 
-from crate_sort.config import Config
-from crate_sort.mix import audio, grid
-from crate_sort.mix.keys import fold_bpm
-from crate_sort.mix.model import BEATS_PER_BAR, Grid
+from crate.config import Config
+from crate.mix import audio, grid
+from crate.mix.keys import fold_bpm
+from crate.mix.model import BEATS_PER_BAR, Grid
 
 BPM = 124.0
 PERIOD = 60.0 / BPM

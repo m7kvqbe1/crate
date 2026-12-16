@@ -9,12 +9,12 @@ import audio_files
 import numpy as np
 import pytest
 
-from crate_sort import db
-from crate_sort.config import Config
-from crate_sort.device import anlz, anlzverify, media, paths, timeline
-from crate_sort.device.model import Beat, DeviceAnalysis, Waveforms
-from crate_sort.mix import analysis as mix_analysis
-from crate_sort.mix.model import Analysis, Grid, Structure
+from crate import db
+from crate.config import Config
+from crate.device import anlz, anlzverify, media, paths, timeline
+from crate.device.model import Beat, DeviceAnalysis, Waveforms
+from crate.mix import analysis as mix_analysis
+from crate.mix.model import Analysis, Grid, Structure
 
 FILE_PATH = "/Contents/Daft Punk/Homework/Da Funk.mp3"
 WAVEFORMS = Waveforms(preview=bytes([0xA2]) * 400, tiny=bytes([7]) * 100, detail=bytes(range(32)) * 10)

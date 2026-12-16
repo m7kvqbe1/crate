@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from crate_sort import roles
-from crate_sort.cluster import Track
+from crate import roles
+from crate.cluster import Track
 
 CLASSES = ["Electronic---House", "Electronic---Techno", "Electronic---Ambient", "Funk / Soul---Disco"]
 

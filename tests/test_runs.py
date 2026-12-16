@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import runs
-from crate_sort.runs import Run
+from crate import runs
+from crate.runs import Run
 
 
 @pytest.mark.parametrize(

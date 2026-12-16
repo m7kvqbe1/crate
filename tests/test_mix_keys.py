@@ -1,6 +1,6 @@
 import pytest
 
-from crate_sort.mix import keys
+from crate.mix import keys
 
 
 @pytest.mark.parametrize(("bpm", "folded"), [(124.0, 124.0), (62.0, 124.0), (31.0, 124.0), (250.0, 125.0), (180.0, 90.0), (70.0, 70.0), (0.0, 0.0)])

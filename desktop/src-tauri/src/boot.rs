@@ -51,10 +51,10 @@ pub enum Failure {
 impl Failure {
     pub fn problem(&self) -> String {
         match self {
-            Self::NoProject(project) => format!("Can't find the crate-sort folder at {}.", project.display()),
+            Self::NoProject(project) => format!("Can't find the crate folder at {}.", project.display()),
             Self::NoUv => "uv isn't installed, so the review server can't start.".to_owned(),
             Self::CantRun { program, error } => format!("Couldn't run {}: {error}.", program.display()),
-            Self::Internal(error) => format!("Crate Sort couldn't start a background task: {error}."),
+            Self::Internal(error) => format!("Crate couldn't start a background task: {error}."),
             Self::TimedOut(limit) => format!("The review server didn't start within {}.", spoken(*limit)),
             Self::Exited { ready: false, outcome } => format!("The review server stopped before it was ready ({outcome})."),
             Self::Exited { ready: true, outcome } => format!("The review server stopped unexpectedly ({outcome})."),
@@ -66,7 +66,7 @@ impl Failure {
             Self::NoProject(_) => MOVED_CHECKOUT,
             Self::NoUv => INSTALL_UV,
             Self::CantRun { .. } => "Check that uv runs in a terminal, then press Try again.",
-            Self::Internal(_) => "Press Try again. If it keeps happening, quit and reopen Crate Sort.",
+            Self::Internal(_) => "Press Try again. If it keeps happening, quit and reopen Crate.",
             Self::TimedOut(_) => SLOW_START,
             Self::Exited { .. } => STOPPED,
         };

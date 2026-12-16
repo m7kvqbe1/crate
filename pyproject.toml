@@ -1,5 +1,5 @@
 [project]
-name = "crate-sort"
+name = "crate"
 version = "0.1.0"
 description = "Group a music collection into vibe and mix playlists and export them to rekordbox"
 requires-python = ">=3.12,<3.13"
@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
-crate = "crate_sort.cli:main"
+crate = "crate.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/crate_sort"]
+packages = ["src/crate"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

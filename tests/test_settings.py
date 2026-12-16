@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import settings
+from crate import settings
 
 
 def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:

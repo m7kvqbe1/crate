@@ -10,8 +10,8 @@ import pytest
 from mutagen.id3 import ID3
 from mutagen.mp3 import MP3
 
-from crate_sort.mix import audio, outputs, timeline
-from crate_sort.mix.model import (
+from crate.mix import audio, outputs, timeline
+from crate.mix.model import (
     Analysis,
     Choice,
     Deck,
@@ -227,7 +227,7 @@ def test_counts_cue_indexes_in_75ths_of_a_second(seconds: float, expected: str) 
 
 def test_writes_a_cue_sheet_with_one_index_per_track() -> None:
     assert outputs.cue_sheet(rendered_document(REPORT)) == (
-        'PERFORMER "crate-sort"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
+        'PERFORMER "Crate"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
         '  TRACK 01 AUDIO\n    TITLE "Opener"\n    PERFORMER "Artist A"\n    INDEX 01 00:00:00\n'
         '  TRACK 02 AUDIO\n    TITLE "D.I.S.C.O"\n    PERFORMER "Roman Flügel"\n    INDEX 01 01:52:00\n'
         '  TRACK 03 AUDIO\n    TITLE "c"\n    PERFORMER ""\n    INDEX 01 03:46:00\n'
@@ -251,7 +251,7 @@ def test_tags_the_mp3_with_readable_chapters(tmp_path: Path) -> None:
     outputs.tag(mp3, found)
     tags = ID3(mp3)
     assert tags.version == (2, 3, 0)
-    assert (str(tags["TIT2"]), str(tags["TPE1"]), str(tags["TALB"])) == (NAME, "crate-sort", "crate-sort mixes")
+    assert (str(tags["TIT2"]), str(tags["TPE1"]), str(tags["TALB"])) == (NAME, "Crate", "Crate mixes")
     assert tags.getall("COMM")[0].text[0] == outputs.tracklist(found)
     assert tags.getall("CTOC")[0].child_element_ids == ["chp1", "chp2", "chp3"]
     chapters = sorted(tags.getall("CHAP"), key=lambda chapter: chapter.start_time)

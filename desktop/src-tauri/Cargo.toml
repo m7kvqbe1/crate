@@ -1,13 +1,13 @@
 [package]
-name = "crate-sort-desktop"
+name = "crate-desktop"
 version = "0.1.0"
-description = "Crate Sort as a macOS app: a Tauri shell around crate review"
+description = "Crate as a macOS app: a Tauri shell around crate review"
 edition = "2024"
 rust-version = "1.92"
 publish = false
 
 [lib]
-name = "crate_sort_desktop"
+name = "crate_desktop"
 
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }

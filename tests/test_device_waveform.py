@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from crate_sort.device import waveform
+from crate.device import waveform
 
 RATE = 44100
 SECONDS = 2.0

@@ -5,8 +5,8 @@ import pytest
 import synth
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from crate_sort.mix import stretch
-from crate_sort.mix.model import SAMPLE_RATE
+from crate.mix import stretch
+from crate.mix.model import SAMPLE_RATE
 
 BARS = 16
 ONSET_SHARE = 0.5

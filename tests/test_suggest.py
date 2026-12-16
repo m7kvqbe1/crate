@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 import seeded
 
-from crate_sort import suggest
-from crate_sort.cluster import Track
-from crate_sort.config import Config
-from crate_sort.suggest import Library
+from crate import suggest
+from crate.cluster import Track
+from crate.config import Config
+from crate.suggest import Library
 
 
 @pytest.mark.parametrize(

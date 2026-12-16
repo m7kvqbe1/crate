@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from crate_sort import progress
+from crate import progress
 
 
 @pytest.mark.parametrize(

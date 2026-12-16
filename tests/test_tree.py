@@ -1,10 +1,10 @@
 import json
 from pathlib import Path
 
-from crate_sort import runs, tree
-from crate_sort.cluster import Playlist
-from crate_sort.config import Config
-from crate_sort.tree import Node
+from crate import runs, tree
+from crate.cluster import Playlist
+from crate.config import Config
+from crate.tree import Node
 
 VIBES: list[Playlist] = [
     {"name": "Deep · 118–122", "folder": "Deep House", "tracks": ["/eple.flac"]},
@@ -23,9 +23,9 @@ def shape(node: Node) -> object:
     return (node.name, [shape(child) for child in node.children]) if node.is_folder else (node.name, list(node.tracks or ()))
 
 
-def test_builds_the_crate_sort_folder_tree() -> None:
-    assert shape(tree.crate_sort(VIBES, MIXES, SETS, SAVED)) == (
-        "Crate Sort",
+def test_builds_the_crate_folder_tree() -> None:
+    assert shape(tree.crate(VIBES, MIXES, SETS, SAVED)) == (
+        "Crate",
         [
             ("Crates", [("Acid", [("Acid’s", ["/c.mp3"])]), ("Deep House", [("Deep · 118–122", ["/eple.flac"])])]),
             ("Mix", [("120–123 BPM", ["/c.mp3", "/eple.flac"])]),
@@ -36,11 +36,11 @@ def test_builds_the_crate_sort_folder_tree() -> None:
 
 
 def test_leaves_out_empty_roles_and_runs() -> None:
-    assert [child.name for child in tree.crate_sort(VIBES, MIXES, [], []).children] == ["Crates", "Mix"]
+    assert [child.name for child in tree.crate(VIBES, MIXES, [], []).children] == ["Crates", "Mix"]
 
 
 def test_lists_tracks_in_tree_order() -> None:
-    assert list(tree.paths(tree.crate_sort(VIBES, MIXES, [], SAVED))) == [
+    assert list(tree.paths(tree.crate(VIBES, MIXES, [], SAVED))) == [
         "/c.mp3",
         "/eple.flac",
         "/c.mp3",
@@ -54,4 +54,4 @@ def test_loads_playlists_and_saved_runs(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     config.playlists_path.write_text(json.dumps({"vibes": VIBES, "mixes": MIXES}))
     runs.save(config.runs_path, [{"id": "run-1", "name": "Friday", "tracks": ["/eple.flac", "/loose.wav"]}])
-    assert tree.load(config) == tree.crate_sort(VIBES, MIXES, [], SAVED)
+    assert tree.load(config) == tree.crate(VIBES, MIXES, [], SAVED)

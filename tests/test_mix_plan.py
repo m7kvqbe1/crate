@@ -4,11 +4,11 @@ from itertools import groupby
 import numpy as np
 import pytest
 
-from crate_sort import cluster, roles, suggest, tunes
-from crate_sort.cluster import Track
-from crate_sort.mix import plan
-from crate_sort.mix.keys import shift_key
-from crate_sort.mix.model import Choice, MixOptions
+from crate import cluster, roles, suggest, tunes
+from crate.cluster import Track
+from crate.mix import plan
+from crate.mix.keys import shift_key
+from crate.mix.model import Choice, MixOptions
 
 CLASSES = ["Electronic---House", "Electronic---Techno", "Electronic---Ambient"]
 

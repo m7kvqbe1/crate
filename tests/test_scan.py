@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import db, scan
-from crate_sort.config import Config
+from crate import db, scan
+from crate.config import Config
 
 
 def make_slsk(path: Path, files: list[tuple[str, str]]) -> None:

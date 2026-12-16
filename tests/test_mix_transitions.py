@@ -3,9 +3,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from crate_sort.mix import lanes, timeline, transitions
-from crate_sort.mix.lanes import NEUTRAL
-from crate_sort.mix.model import (
+from crate.mix import lanes, timeline, transitions
+from crate.mix.lanes import NEUTRAL
+from crate.mix.model import (
     OPEN_HIGHPASS,
     Analysis,
     Choice,
@@ -19,7 +19,7 @@ from crate_sort.mix.model import (
     Structure,
     Transition,
 )
-from crate_sort.mix.transitions import EPS, Candidate, Pair
+from crate.mix.transitions import EPS, Candidate, Pair
 
 GROOVE_DB = 0.0
 KICK_ONLY_DB = -5.0

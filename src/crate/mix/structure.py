@@ -1,0 +1,165 @@
+import numpy as np
+from pyloudnorm.iirfilter import IIRfilter
+from scipy.signal import butter, find_peaks, sosfilt
+
+from crate.mix import audio
+from crate.mix.model import BREAKDOWN_DB, FULL_DB, PHRASE_BARS, Grid, Section, Structure
+
+BANDS: dict[str, tuple[str, float | tuple[float, float]]] = {
+    "low": ("lowpass", 150.0),
+    "mid": ("bandpass", (150.0, 2500.0)),
+    "high": ("highpass", 2500.0),
+}
+ORDER = 4
+ATTACK_GUARD = 0.025
+POWER_FLOOR = 1e-12
+LOUDNESS_OFFSET = -0.691
+MAIN_PERCENTILE = 75
+QUIET_DB = -12.0
+STRIP_DB = -6.0
+NOVELTY_FLOOR_DB = -30.0
+NOVELTY_DB = 4.0
+NOVELTY_PEAKS = 12
+WINDOW_BARS = 8
+HELD_BARS = 6
+BREAKDOWN_BARS = 4
+BREAK_BARS = 2
+
+
+def bar_count(duration: float, grid: Grid) -> int:
+    return max(int(np.floor((duration - grid.bar_zero) / grid.bar_seconds + 1e-9)), 0)
+
+
+def bar_edges(grid: Grid, bars: int, rate: int, samples: int) -> np.ndarray:
+    times = grid.bar_zero + np.arange(bars + 1) * grid.bar_seconds
+    return np.clip(np.round(times * rate).astype(np.int64), 0, samples)
+
+
+def bar_power(signal: np.ndarray, edges: np.ndarray, guard: int = 0) -> np.ndarray:
+    stops = np.maximum(edges[1:] - guard, edges[:-1] + 1)
+    segments = (np.asarray(signal[start:stop], dtype=np.float64) for start, stop in zip(edges[:-1], stops))
+    return np.array([np.dot(segment, segment) / max(len(segment), 1) for segment in segments], dtype=np.float64)
+
+
+def decibels(power: np.ndarray) -> np.ndarray:
+    return 10 * np.log10(np.maximum(power, POWER_FLOOR))
+
+
+def band_levels(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> dict[str, np.ndarray]:
+    mono = audio.mono(np.atleast_2d(stereo))
+    edges = bar_edges(grid, bars, rate, len(mono))
+    guard = int(round(ATTACK_GUARD * rate))
+    filters = {name: butter(ORDER, cutoff, btype=kind, fs=rate, output="sos") for name, (kind, cutoff) in BANDS.items()}
+    return {name: decibels(bar_power(sosfilt(sos, mono), edges, guard)) for name, sos in filters.items()} | {
+        "full": decibels(bar_power(mono, edges, guard))
+    }
+
+
+def k_weighting(rate: int) -> np.ndarray:
+    stages = (IIRfilter(4.0, 1 / np.sqrt(2), 1500.0, rate, "high_shelf"), IIRfilter(0.0, 0.5, 38.0, rate, "high_pass"))
+    return np.array([np.concatenate([stage.b, stage.a]) for stage in stages])
+
+
+def loudness_per_bar(stereo: np.ndarray, rate: int, grid: Grid, bars: int) -> np.ndarray:
+    channels = np.atleast_2d(stereo)
+    edges = bar_edges(grid, bars, rate, channels.shape[-1])
+    weighting = k_weighting(rate)
+    power = np.sum([bar_power(sosfilt(weighting, channel), edges) for channel in channels], axis=0)
+    return LOUDNESS_OFFSET + decibels(power)
+
+
+def audible(full: np.ndarray) -> np.ndarray:
+    levels = np.asarray(full, dtype=np.float64)
+    return levels > np.percentile(levels, MAIN_PERCENTILE) + QUIET_DB if len(levels) else np.zeros(0, dtype=bool)
+
+
+def main_levels(levels: dict[str, np.ndarray], heard: np.ndarray) -> dict[str, float]:
+    return {name: float(np.percentile(levels[name][heard], MAIN_PERCENTILE)) for name in BANDS}
+
+
+def filled(levels: np.ndarray) -> np.ndarray:
+    padded = np.concatenate([levels[:1], levels, levels[-1:]])
+    return np.maximum(levels, np.minimum(padded[:-2], padded[2:]))
+
+
+def held(mask: np.ndarray) -> np.ndarray:
+    counts = np.convolve(mask.astype(int), np.ones(WINDOW_BARS, dtype=int))[WINDOW_BARS - 1 :]
+    return mask & (counts >= HELD_BARS)
+
+
+def held_span(mask: np.ndarray) -> tuple[int, int]:
+    starts = np.flatnonzero(held(mask))
+    ends = np.flatnonzero(held(mask[::-1]))
+    return (int(starts[0]) if len(starts) else 0), (len(mask) - int(ends[0]) if len(ends) else len(mask))
+
+
+def runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
+    return list(zip(edges[::2].tolist(), edges[1::2].tolist()))
+
+
+def closed(mask: np.ndarray) -> np.ndarray:
+    gaps = [start for start, end in runs(~mask) if end - start == 1 and 0 < start and end < len(mask)]
+    return mask | np.isin(np.arange(len(mask)), gaps)
+
+
+def sections(low: np.ndarray, intro_end: int, outro_start: int) -> tuple[Section, ...]:
+    index = np.arange(len(low))
+    inside = (index >= intro_end) & (index < outro_start)
+    deep = closed(inside & (low < BREAKDOWN_DB)) & inside
+    shallow = closed(inside & (low < FULL_DB) & ~deep) & inside & ~deep
+    breakdowns = [
+        Section(start, end, "breakdown" if end - start >= BREAKDOWN_BARS else "break")
+        for start, end in runs(deep)
+        if end - start >= BREAK_BARS
+    ]
+    drops = [Section(start, end, "bass_drop") for start, end in runs(shallow) if end - start >= BREAKDOWN_BARS]
+    return tuple(sorted(breakdowns + drops, key=lambda section: section.start))
+
+
+def novelty(levels: np.ndarray) -> np.ndarray:
+    pairs = (levels[:-1] + levels[1:]) / 2
+    change = np.abs(pairs[2:] - pairs[:-2]).sum(axis=1)
+    return np.concatenate([np.zeros(2), change, np.zeros(1)]) if len(levels) >= 3 else np.zeros(len(levels))
+
+
+def phrase_offset(levels: dict[str, np.ndarray], main: dict[str, float], heard: np.ndarray) -> int:
+    floored = np.stack([np.maximum(levels[name], main[name] + NOVELTY_FLOOR_DB) for name in BANDS], axis=1)
+    strength = np.where(heard, novelty(floored), 0.0)
+    peaks, _ = find_peaks(strength, height=NOVELTY_DB, distance=2)
+    tallest = peaks[np.argsort(-strength[peaks], kind="stable")[:NOVELTY_PEAKS]]
+    return int(np.argmax(np.bincount(tallest % PHRASE_BARS, weights=strength[tallest], minlength=PHRASE_BARS)))
+
+
+def describe(levels: dict[str, np.ndarray], loudness: np.ndarray, vocal: np.ndarray) -> Structure:
+    arrays = {name: np.asarray(values, dtype=np.float64) for name, values in levels.items()}
+    bars = len(arrays["low"])
+    if len(loudness) != bars or len(vocal) != bars:
+        raise ValueError(f"expected {bars} bars of loudness and vocal, got {len(loudness)} and {len(vocal)}")
+    if bars == 0:
+        return Structure(0, 0, 0, 0, 0, 0, (), (), (), (), (), ())
+    heard = audible(arrays["full"])
+    main = main_levels(arrays, heard)
+    relative = {name: filled(arrays[name]) - main[name] for name in BANDS}
+    full = relative["low"] >= FULL_DB
+    intro_end, outro_start = held_span(full)
+    arrangement_start, arrangement_end = held_span(full & (relative["mid"] >= STRIP_DB) & (relative["high"] >= STRIP_DB))
+    return Structure(
+        bars=bars,
+        intro_end=intro_end,
+        arrangement_start=arrangement_start,
+        arrangement_end=arrangement_end,
+        outro_start=outro_start,
+        phrase_offset=phrase_offset(arrays, main, heard),
+        sections=sections(relative["low"], intro_end, outro_start),
+        low=tuple(relative["low"].tolist()),
+        mid=tuple(relative["mid"].tolist()),
+        high=tuple(relative["high"].tolist()),
+        loudness=tuple(np.asarray(loudness, dtype=np.float64).tolist()),
+        vocal=tuple(np.asarray(vocal, dtype=np.float64).tolist()),
+    )
+
+
+def measure(stereo: np.ndarray, rate: int, grid: Grid, vocal: np.ndarray) -> Structure:
+    bars = bar_count(np.atleast_2d(stereo).shape[-1] / rate, grid)
+    return describe(band_levels(stereo, rate, grid, bars), loudness_per_bar(stereo, rate, grid, bars), vocal)

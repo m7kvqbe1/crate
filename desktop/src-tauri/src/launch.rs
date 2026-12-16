@@ -32,7 +32,7 @@ pub struct Plan {
 impl Plan {
     pub fn from_environment() -> Self {
         Self {
-            project: set("CRATE_SORT_PROJECT").map_or_else(built_in_project, PathBuf::from),
+            project: set("CRATE_PROJECT").map_or_else(built_in_project, PathBuf::from),
             chosen_uv: set("CRATE_UV").map(PathBuf::from),
             home: set("HOME").map(PathBuf::from),
             path: env::var_os("PATH"),
@@ -144,7 +144,7 @@ mod tests {
 
     fn plan(chosen_uv: Option<&str>) -> Plan {
         Plan {
-            project: PathBuf::from("/Users/dj/Projects/crate-sort"),
+            project: PathBuf::from("/Users/dj/Projects/crate"),
             chosen_uv: chosen_uv.map(PathBuf::from),
             home: Some(PathBuf::from("/Users/dj")),
             path: Some(OsString::from("/usr/bin:/bin:/usr/sbin:/sbin")),
@@ -238,8 +238,8 @@ mod tests {
         let arguments: Vec<_> = command.get_args().collect();
         let environment: HashMap<_, _> = command.get_envs().collect();
         assert_eq!(command.get_program(), "/opt/homebrew/bin/uv");
-        assert_eq!(arguments, ["run", "--project", "/Users/dj/Projects/crate-sort", "crate", "review", "--port", "0", "--stop-with-stdin"]);
-        assert_eq!(command.get_current_dir(), Some(Path::new("/Users/dj/Projects/crate-sort")));
+        assert_eq!(arguments, ["run", "--project", "/Users/dj/Projects/crate", "crate", "review", "--port", "0", "--stop-with-stdin"]);
+        assert_eq!(command.get_current_dir(), Some(Path::new("/Users/dj/Projects/crate")));
         assert_eq!(environment[OsStr::new("PATH")], Some(OsStr::new("/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")));
         assert_eq!(environment[OsStr::new("PYTHONUNBUFFERED")], Some(OsStr::new("1")));
         assert_eq!(environment[OsStr::new("PYTHONIOENCODING")], Some(OsStr::new("utf-8")));
@@ -250,14 +250,14 @@ mod tests {
         let command = plan(None).command(Path::new("/opt/homebrew/bin/uv"));
         assert_eq!(
             describe(&command),
-            "/opt/homebrew/bin/uv run --project /Users/dj/Projects/crate-sort crate review --port 0 --stop-with-stdin"
+            "/opt/homebrew/bin/uv run --project /Users/dj/Projects/crate crate review --port 0 --stop-with-stdin"
         );
     }
 
     #[test]
-    fn refuses_to_start_without_the_crate_sort_checkout() {
-        let missing = Plan { project: PathBuf::from("/nowhere/crate-sort"), ..plan(None) };
-        assert!(matches!(missing.review_command(), Err(Failure::NoProject(project)) if project == Path::new("/nowhere/crate-sort")));
+    fn refuses_to_start_without_the_crate_checkout() {
+        let missing = Plan { project: PathBuf::from("/nowhere/crate"), ..plan(None) };
+        assert!(matches!(missing.review_command(), Err(Failure::NoProject(project)) if project == Path::new("/nowhere/crate")));
     }
 
     #[test]

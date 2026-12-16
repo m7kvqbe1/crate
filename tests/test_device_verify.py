@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from crate_sort.device import devicesql, paths, pdb, verify
-from crate_sort.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
+from crate.device import devicesql, paths, pdb, verify
+from crate.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
 
 PAGE = devicesql.PAGE_SIZE
 DATE = "2026-12-15"
@@ -40,7 +40,7 @@ LIBRARY = Library(
     keys=tuple(Named(number, name) for number, name in enumerate(pdb.KEY_NAMES, 1)),
     artwork=(Named(pdb.ARTWORK_ID, pdb.ARTWORK_PATH),),
     playlists=(
-        DevicePlaylist(1, 0, "Crate Sort", True),
+        DevicePlaylist(1, 0, "Crate", True),
         DevicePlaylist(2, 1, "Mix", True),
         DevicePlaylist(3, 2, "120–123 BPM", False, (3, 1, 2)),
     ),
@@ -178,7 +178,7 @@ def test_reads_back_what_was_written(data: bytes) -> None:
     assert verify.names(data, verify.KEYS)[8] == "8A"
     assert verify.names(data, verify.ARTWORK) == {1: pdb.ARTWORK_PATH}
     assert [(row.id, row.parent_id, row.sort_order, row.is_folder, row.name) for row in verify.playlist_tree(data)] == [
-        (1, 0, 0, True, "Crate Sort"),
+        (1, 0, 0, True, "Crate"),
         (2, 1, 0, True, "Mix"),
         (3, 2, 0, False, "120–123 BPM"),
     ]

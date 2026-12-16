@@ -2,7 +2,7 @@ from pathlib import Path
 
 import seeded
 
-from crate_sort import db
+from crate import db
 
 
 def test_counts_what_has_been_scanned_looked_up_and_analysed(tmp_path: Path) -> None:

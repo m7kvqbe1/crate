@@ -1,6 +1,6 @@
 import pytest
 
-from crate_sort.camelot import camelot, sort_key
+from crate.camelot import camelot, sort_key
 
 
 @pytest.mark.parametrize(

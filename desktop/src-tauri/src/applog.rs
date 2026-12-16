@@ -1,5 +1,5 @@
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -63,11 +63,21 @@ pub fn rotated(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-pub fn location(crate_sort_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
-    let folder = crate_sort_home
+pub fn move_old_home(crate_home: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
+    if crate_home.is_some_and(|value| !value.is_empty()) {
+        return None;
+    }
+    let home = PathBuf::from(home.filter(|value| !value.is_empty())?);
+    let (old, new) = (home.join(".crate-sort"), home.join(".crate"));
+    let unmoved = fs::symlink_metadata(&old).is_ok_and(|metadata| metadata.is_dir()) && fs::symlink_metadata(&new).is_err();
+    (unmoved && fs::rename(&old, &new).is_ok()).then_some(new)
+}
+
+pub fn location(crate_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
+    let folder = crate_home
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .or_else(|| home.filter(|value| !value.is_empty()).map(|home| PathBuf::from(home).join(".crate-sort")))
+        .or_else(|| home.filter(|value| !value.is_empty()).map(|home| PathBuf::from(home).join(".crate")))
         .unwrap_or_else(env::temp_dir);
     folder.join(FILE_NAME)
 }
@@ -121,16 +131,38 @@ mod tests {
 
     #[test]
     fn names_the_rotated_file_after_the_log() {
-        assert_eq!(rotated(Path::new("/home/.crate-sort/app.log")), PathBuf::from("/home/.crate-sort/app.log.1"));
+        assert_eq!(rotated(Path::new("/home/.crate/app.log")), PathBuf::from("/home/.crate/app.log.1"));
+    }
+
+    type Move = (&'static [&'static str], Option<&'static str>, &'static [&'static str], bool);
+
+    #[test]
+    fn moves_the_library_from_crate_sort_to_crate_once() {
+        let cases: [Move; 4] = [
+            (&[".crate-sort"], None, &[".crate"], true),
+            (&[".crate-sort", ".crate"], None, &[".crate", ".crate-sort"], false),
+            (&[".crate-sort"], Some("/music/state"), &[".crate-sort"], false),
+            (&[], None, &[], false),
+        ];
+        for (before, chosen, after, moved) in cases {
+            let home = tempfile::tempdir().expect("temporary folder");
+            before.iter().for_each(|name| fs::create_dir(home.path().join(name)).expect("folder"));
+            let result = move_old_home(chosen.map(OsStr::new), Some(home.path().as_os_str()));
+            let mut names: Vec<String> =
+                fs::read_dir(home.path()).expect("home").flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+            names.sort();
+            assert_eq!(names, after);
+            assert_eq!(result, moved.then(|| home.path().join(".crate")));
+        }
     }
 
     #[test]
-    fn keeps_the_log_in_crate_sort_home() {
+    fn keeps_the_log_in_crate_home() {
         let chosen = location(Some("/music/state".into()), Some("/Users/dj".into()));
         let default = location(None, Some("/Users/dj".into()));
         let blank = location(Some("".into()), Some("/Users/dj".into()));
         assert_eq!(chosen, PathBuf::from("/music/state/app.log"));
-        assert_eq!(default, PathBuf::from("/Users/dj/.crate-sort/app.log"));
+        assert_eq!(default, PathBuf::from("/Users/dj/.crate/app.log"));
         assert_eq!(blank, default);
     }
 }

@@ -5,8 +5,8 @@ import audio_files
 import numpy as np
 import pytest
 
-from crate_sort.device import media, timeline
-from crate_sort.device.media import Source
+from crate.device import media, timeline
+from crate.device.media import Source
 
 SEARCH = 2000
 

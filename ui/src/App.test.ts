@@ -263,7 +263,7 @@ group("crates", () => {
     [
       "Tempo",
       "t",
-      "Tempo playlists (Crate Sort › Mix in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
+      "Tempo playlists (Crate › Mix in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
     ],
     [
       "Roles",
@@ -615,9 +615,9 @@ group("runs", () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}t{/Alt}");
     expect(screen.getByTitle("By tempo › 120–123 BPM")).toBeInTheDocument();
-    expect(screen.getByText(/\(Crate Sort › Mix in rekordbox\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(Crate › Mix in rekordbox\)/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
-    expect(screen.getByText(/Exported to rekordbox under Crate Sort › Runs/)).toBeInTheDocument();
+    expect(screen.getByText(/Exported to rekordbox under Crate › Runs/)).toBeInTheDocument();
   });
 
   it("marks tracks in runs but not in tempo playlists", async () => {
@@ -1262,7 +1262,7 @@ group("mixes", () => {
     const user = await openMixes();
     await user.click(screen.getByRole("button", { name: "Show in Finder" }));
     await waitFor(() =>
-      expect(revealed).toEqual([{ path: "/Users/dj/.crate-sort/mixes/20261215-0556-house-journey/mix.mp3" }]),
+      expect(revealed).toEqual([{ path: "/Users/dj/.crate/mixes/20261215-0556-house-journey/mix.mp3" }]),
     );
     await user.keyboard("f");
     await waitFor(() => expect(revealed).toHaveLength(2));
@@ -1522,7 +1522,7 @@ group("first run", () => {
   it("welcomes a first run, fetches the models and builds the crates", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
     const user = await mountApp();
-    await screen.findByRole("region", { name: "Welcome to Crate Sort" });
+    await screen.findByRole("region", { name: "Welcome to Crate" });
     expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
     expect(screen.getByText("not scanned yet")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Deck" })).not.toBeInTheDocument();
@@ -1632,7 +1632,7 @@ group("first run", () => {
     );
     await user.click(screen.getByRole("button", { name: "Build my crates" }));
     expect(await screen.findByText("3,104", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Welcome to Crate Sort" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Welcome to Crate" })).toBeInTheDocument();
     expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
   });
 
@@ -1763,7 +1763,7 @@ group("first run", () => {
 
   it("goes straight to the crates once the library is set up", async () => {
     await renderApp();
-    expect(screen.queryByRole("region", { name: "Welcome to Crate Sort" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Welcome to Crate" })).not.toBeInTheDocument();
   });
 });
 
@@ -2709,7 +2709,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate Sort replaces what it wrote there before and leaves everything else on the stick alone.",
+      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before and leaves everything else on the stick alone.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));

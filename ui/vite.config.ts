@@ -13,7 +13,7 @@ const NODE_INTERCEPTOR = fileURLToPath(
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   build: {
-    outDir: "../src/crate_sort/web",
+    outDir: "../src/crate/web",
     emptyOutDir: true,
     assetsInlineLimit: 0,
   },

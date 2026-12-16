@@ -47,7 +47,7 @@ fn open_log(log: State<'_, Arc<AppLog>>) -> Result<(), String> {
 
 #[tauri::command]
 fn quit(app: AppHandle, log: State<'_, Arc<AppLog>>) {
-    log.write("shell", "The review page asked Crate Sort to quit");
+    log.write("shell", "The review page asked Crate to quit");
     app.exit(0);
 }
 
@@ -112,7 +112,12 @@ fn swap_quit(app: &AppHandle, submenu: &Submenu<Wry>) -> tauri::Result<bool> {
 }
 
 pub fn run() {
-    let log = Arc::new(AppLog::new(applog::location(env::var_os("CRATE_SORT_HOME"), env::var_os("HOME")), applog::ROTATE_AFTER));
+    let (crate_home, home) = (env::var_os("CRATE_HOME"), env::var_os("HOME"));
+    let moved = applog::move_old_home(crate_home.as_deref(), home.as_deref());
+    let log = Arc::new(AppLog::new(applog::location(crate_home, home), applog::ROTATE_AFTER));
+    if let Some(folder) = moved {
+        log.write("shell", &format!("Moved the library from ~/.crate-sort to {}", folder.display()));
+    }
     let menu_log = Arc::clone(&log);
     let built = tauri::Builder::default()
         .manage(Arc::clone(&log))
@@ -128,19 +133,19 @@ pub fn run() {
     match built {
         Ok(app) => app.run(stop_on_exit),
         Err(error) => {
-            eprintln!("Crate Sort couldn't start: {error}");
+            eprintln!("Crate couldn't start: {error}");
             process::exit(1);
         }
     }
 }
 
 fn open(app: &App, log: &Arc<AppLog>) {
-    log.write("shell", &format!("Crate Sort {} is starting", app.package_info().version));
+    log.write("shell", &format!("Crate {} is starting", app.package_info().version));
     if let Err(error) = signals::quit_on_signals(app.handle().clone(), Arc::clone(log)) {
         log.write("shell", &format!("Couldn't listen for SIGTERM and SIGINT: {error}"));
     }
     if let Err(error) = start(app, log) {
-        log.write("shell", &format!("Couldn't open the Crate Sort window: {error}"));
+        log.write("shell", &format!("Couldn't open the Crate window: {error}"));
         app.handle().exit(1);
     }
 }

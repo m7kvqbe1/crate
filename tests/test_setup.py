@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import analyse, db, models, setup
-from crate_sort.config import Config
+from crate import analyse, db, models, setup
+from crate.config import Config
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
 

@@ -3,12 +3,12 @@ from pathlib import Path
 import pytest
 from fake_sticks import FLAC_BYTES, MINUTES, MP3_BYTES, FakeExport, library, plugged, settle, stick
 
-from crate_sort import sticks
-from crate_sort.config import Config
-from crate_sort.device import export, manifest, volume
-from crate_sort.device.manifest import Delivery, Manifest
-from crate_sort.device.model import DeviceAudio
-from crate_sort.mix.model import Json
+from crate import sticks
+from crate.config import Config
+from crate.device import export, manifest, volume
+from crate.device.manifest import Delivery, Manifest
+from crate.device.model import DeviceAudio
+from crate.mix.model import Json
 
 
 def test_lists_the_mounted_volumes_people_can_see(tmp_path: Path) -> None:
@@ -58,12 +58,12 @@ def test_says_why_a_stick_cannot_be_written(tmp_path: Path, changes: dict[str, o
 
 
 REKORDBOX = (
-    "TOMDJ already has a rekordbox library, which Crate Sort won't replace. "
+    "TOMDJ already has a rekordbox library, which Crate won't replace. "
     "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
 )
 
 
-@pytest.mark.parametrize(("ours", "reason"), [(False, REKORDBOX), (True, None)], ids=["rekordbox", "crate-sort"])
+@pytest.mark.parametrize(("ours", "reason"), [(False, REKORDBOX), (True, None)], ids=["rekordbox", "crate"])
 def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, ours: bool, reason: str | None) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
@@ -86,7 +86,7 @@ def test_lists_a_stick_it_cannot_look_inside_as_one_it_cannot_write(tmp_path: Pa
     finally:
         paths[0].chmod(0o755)
     assert [(shown["name"], shown["usable"], shown["reason"]) for shown in listed] == [
-        ("LOCKED", False, "Crate Sort can't look inside LOCKED (permission denied)"),
+        ("LOCKED", False, "Crate can't look inside LOCKED (permission denied)"),
         ("TOMDJ", True, None),
     ]
 

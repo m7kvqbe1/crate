@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from crate_sort.mix import lanes
-from crate_sort.mix.model import Lane, Point
+from crate.mix import lanes
+from crate.mix.model import Lane, Point
 
 
 @pytest.mark.parametrize(

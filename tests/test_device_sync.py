@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort.device import sync
-from crate_sort.device.sync import Existing
+from crate.device import sync
+from crate.device.sync import Existing
 
 SIDECAR_BYTES = sync.APPLE_DOUBLE + bytes(4092)
 
@@ -84,7 +84,7 @@ def test_finds_only_exact_directory_entries(tmp_path: Path, asked: str, found: b
     assert sync.entries(tmp_path)(unicodedata.normalize("NFC", asked)) is found
 
 
-def test_finds_temporary_copies_and_apple_double_files_where_crate_sort_writes(tmp_path: Path) -> None:
+def test_finds_temporary_copies_and_apple_double_files_where_crate_writes(tmp_path: Path) -> None:
     make(
         tmp_path,
         {

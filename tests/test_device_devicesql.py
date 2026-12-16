@@ -2,8 +2,8 @@ import struct
 
 import pytest
 
-from crate_sort.device import devicesql
-from crate_sort.device.devicesql import PAGE_SIZE, Heap
+from crate.device import devicesql
+from crate.device.devicesql import PAGE_SIZE, Heap
 
 
 def u16(data: bytes, at: int) -> int:

@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 from mutagen.id3 import ID3
 
-from crate_sort import db, runs, suggest
-from crate_sort.cluster import Track
-from crate_sort.config import Config
-from crate_sort.mix import analysis, audio, generate, outputs, plan
-from crate_sort.mix.model import (
+from crate import db, runs, suggest
+from crate.cluster import Track
+from crate.config import Config
+from crate.mix import analysis, audio, generate, outputs, plan
+from crate.mix.model import (
     Analysis,
     Choice,
     Grid,

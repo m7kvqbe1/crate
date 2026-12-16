@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import analyse, models, notes, roles
-from crate_sort.mix import vocals
+from crate import analyse, models, notes, roles
+from crate.mix import vocals
 
 ESSENTIA = "https://essentia.upf.edu/models"
 

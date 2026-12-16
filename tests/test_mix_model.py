@@ -7,8 +7,8 @@ import pytest
 import synth
 from scipy.io import wavfile
 
-from crate_sort.mix import audio
-from crate_sort.mix.model import Analysis, Grid, Lane, MixOptions, Point, Section, Structure, Transition, decode, encode
+from crate.mix import audio
+from crate.mix.model import Analysis, Grid, Lane, MixOptions, Point, Section, Structure, Transition, decode, encode
 
 
 def analysis() -> Analysis:

@@ -40,7 +40,7 @@
   {#if status}
     <span class="status {status.tone}" role="status">{status.text}</span>
   {/if}
-  <span class="clock">Crate Sort │ {stamp}</span>
+  <span class="clock">Crate │ {stamp}</span>
 </nav>
 
 <style>

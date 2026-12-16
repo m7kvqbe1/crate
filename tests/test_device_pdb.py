@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import db, tree
-from crate_sort.device import devicesql, paths, pdb
-from crate_sort.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, FileType, Library, Named
-from crate_sort.device.pdb import Table
-from crate_sort.notes import Note
+from crate import db, tree
+from crate.device import devicesql, paths, pdb
+from crate.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, FileType, Library, Named
+from crate.device.pdb import Table
+from crate.notes import Note
 
 PAGE = devicesql.PAGE_SIZE
 REKORDBOX_EMPTY_EXPORT_PAGES = {
@@ -175,7 +175,7 @@ def test_names_keys_in_camelot_notation() -> None:
 
 
 PLAYLISTS = (
-    DevicePlaylist(1, 0, "Crate Sort", True),
+    DevicePlaylist(1, 0, "Crate", True),
     DevicePlaylist(2, 1, "Crates", True),
     DevicePlaylist(3, 2, "Acid", True),
     DevicePlaylist(4, 3, "Acid · 128", False, (7, 8)),
@@ -254,7 +254,7 @@ AUDIO_FILES = {
     CSHARP: stick("/Contents/A & B/Melody A.M/A & B - C#.mp3"),
     UNTAGGED: stick("/Contents/UnknownArtist/UnknownAlbum/Untagged.wav", "WAV"),
 }
-ROOT = tree.crate_sort(
+ROOT = tree.crate(
     [{"name": "Deep · 118–122", "folder": "Deep House", "tracks": [CSHARP, EPLE, MISSING]}],
     [{"name": "Mix", "folder": "Mix", "tracks": [UNTAGGED, EPLE]}],
     [],
@@ -301,17 +301,17 @@ def test_fills_track_rows_from_the_library_database(connection: sqlite3.Connecti
     assert all(track.artwork_id == pdb.ARTWORK_ID for track in library.tracks)
 
 
-def test_mirrors_the_crate_sort_playlist_tree(connection: sqlite3.Connection) -> None:
+def test_mirrors_the_crate_playlist_tree(connection: sqlite3.Connection) -> None:
     library = pdb.from_db(connection, ROOT, AUDIO_FILES, NOW)
     names = {playlist.id: playlist.name for playlist in library.playlists}
     assert [(names.get(playlist.parent_id, ""), playlist.name, playlist.is_folder, playlist.tracks) for playlist in library.playlists] == [
-        ("", "Crate Sort", True, ()),
-        ("Crate Sort", "Crates", True, ()),
+        ("", "Crate", True, ()),
+        ("Crate", "Crates", True, ()),
         ("Crates", "Deep House", True, ()),
         ("Deep House", "Deep · 118–122", False, (1, 2)),
-        ("Crate Sort", "Mix", True, ()),
+        ("Crate", "Mix", True, ()),
         ("Mix", "Mix", False, (3, 2)),
-        ("Crate Sort", "Runs", True, ()),
+        ("Crate", "Runs", True, ()),
         ("Runs", "Friday", False, (2,)),
     ]
 

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from crate_sort import tunes
-from crate_sort.cluster import Track
+from crate import tunes
+from crate.cluster import Track
 
 
 def track(artist: str | None, title: str | None) -> Track:

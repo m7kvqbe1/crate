@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from crate_sort import notes
-from crate_sort.cluster import Track
-from crate_sort.notes import Note
+from crate import notes
+from crate.cluster import Track
+from crate.notes import Note
 
 
 @pytest.mark.parametrize(("rank", "score"), [(0.0, 1), (0.05, 1), (0.1, 2), (0.55, 6), (0.95, 10), (1.0, 10)])

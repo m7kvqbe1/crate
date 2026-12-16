@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import db, discogs
-from crate_sort.config import Config
-from crate_sort.discogs import SearchResult
+from crate import db, discogs
+from crate.config import Config
+from crate.discogs import SearchResult
 
 DEEP = SearchResult(id=1, title="Anton Zap - Pepper Exchange EP", catno="ES-001", genre=["Electronic"], style=["Deep House"])
 WRONG = SearchResult(id=2, title="Somebody Else - Different Record", catno="XYZ 9", genre=["Rock"], style=["Punk"])
@@ -233,7 +233,7 @@ def test_checks_a_token_with_discogs(monkeypatch: pytest.MonkeyPatch, outcome: i
 
     monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
     assert discogs.check_token("s3cr3t") == verdict
-    assert asked == [("https://api.discogs.com/oauth/identity", {"Authorization": "Discogs token=s3cr3t", "User-agent": "crate-sort/0.1"}, 10)]
+    assert asked == [("https://api.discogs.com/oauth/identity", {"Authorization": "Discogs token=s3cr3t", "User-agent": "crate/0.1"}, 10)]
 
 
 def modes(path: Path) -> tuple[int, int]:

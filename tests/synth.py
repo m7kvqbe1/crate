@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.signal import fftconvolve
 
-from crate_sort.mix.model import BEATS_PER_BAR, SAMPLE_RATE
+from crate.mix.model import BEATS_PER_BAR, SAMPLE_RATE
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@ import sys
 import time
 from collections.abc import Callable
 
-from crate_sort.pipeline import GRACE_SECONDS, Command, Pipeline, Status
+from crate.pipeline import GRACE_SECONDS, Command, Pipeline, Status
 
 STAMP = "2026-12-15T21:00:00+00:00"
 SLEEPER = """
@@ -12,7 +12,7 @@ helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
 print(os.getpid(), helper.pid, flush=True)
 time.sleep(60)
 """
-TETHERED = "from crate_sort import pipeline\npipeline.stop_with_stdin()\n" + SLEEPER
+TETHERED = "from crate import pipeline\npipeline.stop_with_stdin()\n" + SLEEPER
 STUBBORN = """
 import os, signal, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)

@@ -9,14 +9,14 @@ import fake_steps
 import pytest
 from fake_steps import STAMP, failing, printing
 
-from crate_sort import pipeline
-from crate_sort.pipeline import Pipeline, Status, Step
+from crate import pipeline
+from crate.pipeline import Pipeline, Status, Step
 
 CHOOSE = "choose one or more steps: scan, discogs, analyse, cluster, export"
 
 
 def test_runs_each_step_as_a_crate_command() -> None:
-    assert pipeline.step_command("analyse") == [sys.executable, "-m", "crate_sort", "analyse"]
+    assert pipeline.step_command("analyse") == [sys.executable, "-m", "crate", "analyse"]
 
 
 def test_stamps_times_in_iso_8601_with_the_offset() -> None:
@@ -47,9 +47,9 @@ def test_runs_each_step_and_follows_its_progress() -> None:
 
 
 def test_runs_steps_with_progress_on_in_the_current_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     monkeypatch.delenv("CRATE_PROGRESS", raising=False)
-    runner = fake_steps.pipeline({"scan": "import os\nprint(os.environ['CRATE_PROGRESS'], os.environ['CRATE_SORT_HOME'])"})
+    runner = fake_steps.pipeline({"scan": "import os\nprint(os.environ['CRATE_PROGRESS'], os.environ['CRATE_HOME'])"})
     runner.start(["scan"])
     assert fake_steps.settled(runner).log == (f"1 {tmp_path}",)
 

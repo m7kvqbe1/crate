@@ -396,7 +396,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "crate-sort-desktop"
+name = "crate-desktop"
 version = "0.1.0"
 dependencies = [
  "chrono",

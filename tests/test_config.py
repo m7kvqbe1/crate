@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort.config import Config
+from crate.config import Config, move_old_home
 
 
 @pytest.fixture
 def crate_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path / "me"))
-    monkeypatch.setenv("CRATE_SORT_HOME", str(tmp_path / "crate"))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "crate"))
     (tmp_path / "crate").mkdir()
     return tmp_path / "crate"
 
@@ -25,3 +25,30 @@ def test_uses_the_built_in_music_folders_until_others_are_saved(crate_home: Path
 def test_uses_the_saved_music_folders(crate_home: Path) -> None:
     (crate_home / "settings.json").write_text('{"clip": 60, "roots": ["/Volumes/DJ USB/Music", "/Users/me/Downloads/Records"]}')
     assert Config.load().roots == (Path("/Volumes/DJ USB/Music"), Path("/Users/me/Downloads/Records"))
+
+
+@pytest.mark.parametrize(
+    ("before", "chosen", "after", "moved"),
+    [
+        ({".crate-sort"}, None, {".crate"}, True),
+        ({".crate-sort", ".crate"}, None, {".crate-sort", ".crate"}, False),
+        ({".crate-sort"}, "/music/state", {".crate-sort"}, False),
+        (set(), None, set(), False),
+    ],
+    ids=["old", "both", "chosen", "neither"],
+)
+def test_moves_the_library_from_crate_sort_to_crate_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: set[str], chosen: str | None, after: set[str], moved: bool
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    if chosen is None:
+        monkeypatch.delenv("CRATE_HOME", raising=False)
+    else:
+        monkeypatch.setenv("CRATE_HOME", chosen)
+    for name in before:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / f"{name}.txt").write_text(name)
+    result = move_old_home()
+    assert {path.name for path in tmp_path.iterdir()} == after
+    assert result == (tmp_path / ".crate" if moved else None)
+    assert not moved or (tmp_path / ".crate" / ".crate-sort.txt").read_text() == ".crate-sort"

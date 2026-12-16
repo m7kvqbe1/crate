@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from crate_sort.device import anlz, anlzverify
-from crate_sort.device.model import Beat, DeviceAnalysis, Waveforms
+from crate.device import anlz, anlzverify
+from crate.device.model import Beat, DeviceAnalysis, Waveforms
 
 FILE_PATH = "/Contents/Röyksopp/Melody AM/Eple.mp3"
 WAVEFORMS = Waveforms(

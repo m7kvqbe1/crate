@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import db, rekordbox
-from crate_sort.cluster import Playlist
-from crate_sort.notes import Note
+from crate import db, rekordbox
+from crate.cluster import Playlist
+from crate.notes import Note
 
 
 @pytest.fixture
@@ -53,8 +53,8 @@ def test_encodes_locations_as_rekordbox_expects(path: str, location: str) -> Non
     assert rekordbox.location(path) == location
 
 
-def test_nests_crates_by_folder_and_mixes_under_crate_sort(tree: ET.Element) -> None:
-    root = tree.find("PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate Sort']")
+def test_nests_crates_by_folder_and_mixes_under_crate(tree: ET.Element) -> None:
+    root = tree.find("PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate']")
     assert [node.get("Name") for node in root.iterfind("NODE")] == ["Crates", "Mix", "Roles", "Runs"]
     assert [node.get("Name") for node in root.iterfind("NODE[@Name='Crates']/NODE")] == ["Acid", "Deep House"]
     deep = root.find("NODE[@Name='Crates']/NODE[@Name='Deep House']/NODE")
@@ -83,12 +83,12 @@ def test_puts_deck_notes_on_tracks(tree: ET.Element) -> None:
 
 def test_exports_runs_in_the_order_they_were_built(tree: ET.Element) -> None:
     ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
-    run = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate Sort']/NODE[@Name='Runs']/NODE[@Name='Friday']")
+    run = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate']/NODE[@Name='Runs']/NODE[@Name='Friday']")
     assert [key.get("Key") for key in run.iterfind("TRACK")] == [ids["Eple"], ids["Not Playlisted"]]
 
 
 def test_files_role_playlists_by_family(tree: ET.Element) -> None:
-    roles = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate Sort']/NODE[@Name='Roles']")
+    roles = tree.find("PLAYLISTS/NODE/NODE[@Name='Crate']/NODE[@Name='Roles']")
     assert [(family.get("Name"), [node.get("Name") for node in family]) for family in roles] == [
         ("House", ["Warm-up", "Peak time"]),
         ("Techno", ["Peak time"]),

@@ -11,13 +11,13 @@ import audio_files
 import fakes
 import pytest
 
-from crate_sort import db
-from crate_sort.config import Config
-from crate_sort.device import anlz, anlzverify, export, manifest, media, paths, sync, verify
-from crate_sort.device.export import ExportError, Options, Progress, Stopped
-from crate_sort.device.model import DeviceAnalysis
-from crate_sort.mix import analysis as mix_analysis
-from crate_sort.mix.model import Analysis, Grid, Structure
+from crate import db
+from crate.config import Config
+from crate.device import anlz, anlzverify, export, manifest, media, paths, sync, verify
+from crate.device.export import ExportError, Options, Progress, Stopped
+from crate.device.model import DeviceAnalysis
+from crate.mix import analysis as mix_analysis
+from crate.mix.model import Analysis, Grid, Structure
 
 SOURCES = {
     "Röyksopp - Eple.flac": ("flac44_16.flac", "Röyksopp", "Melody A.M.", 118.0),
@@ -212,7 +212,7 @@ def test_redraws_a_copy_from_the_stick_when_its_source_is_missing(config: Config
     assert after and after != before
 
 
-def test_builds_the_crate_sort_playlist_tree(config: Config, tmp_path: Path) -> None:
+def test_builds_the_crate_playlist_tree(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     stage(config, root)
     data = database(root)
@@ -222,16 +222,16 @@ def test_builds_the_crate_sort_playlist_tree(config: Config, tmp_path: Path) -> 
     for _, _, playlist in verify.playlist_entries(data):
         counts[tree[playlist].name] += 1
     assert {name: tree[row.parent_id].name if row.parent_id else "" for name, row in named.items()} == {
-        "Crate Sort": "",
-        "Crates": "Crate Sort",
+        "Crate": "",
+        "Crates": "Crate",
         "House": "Crates",
         "Deep": "House",
         "Empty": "House",
         "Techno": "Crates",
         "Dark": "Techno",
-        "Mix": "Crate Sort",
+        "Mix": "Crate",
         "120 BPM": "Mix",
-        "Runs": "Crate Sort",
+        "Runs": "Crate",
         "Friday": "Runs",
     }
     assert counts == {"Deep": 3, "Empty": 0, "Dark": 4, "120 BPM": 2, "Friday": 2}
@@ -606,7 +606,7 @@ def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)
     (root / "PIONEER/rekordbox/export.pdb").write_bytes(b"someone else's library")
-    with pytest.raises(ExportError, match="already has /PIONEER/rekordbox/export.pdb, which crate-sort didn't write"):
+    with pytest.raises(ExportError, match="already has /PIONEER/rekordbox/export.pdb, which Crate didn't write"):
         stage(config, root)
     assert (root / "PIONEER/rekordbox/export.pdb").read_bytes() == b"someone else's library"
     assert not (root / "Contents").exists()

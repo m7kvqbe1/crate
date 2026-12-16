@@ -16,7 +16,7 @@ const views = {
 
 function invoke(command) {
   const tauri = window.__TAURI__;
-  return tauri ? tauri.core.invoke(command) : Promise.reject(new Error("Crate Sort isn't running in its app window"));
+  return tauri ? tauri.core.invoke(command) : Promise.reject(new Error("Crate isn't running in its app window"));
 }
 
 function spin() {

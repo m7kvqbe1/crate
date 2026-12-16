@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from crate_sort import db
-from crate_sort.device import paths
-from crate_sort.device.paths import DeviceId, Source
+from crate import db
+from crate.device import paths
+from crate.device.paths import DeviceId, Source
 
 
 @pytest.mark.parametrize(
@@ -142,12 +142,12 @@ def test_renames_a_track_whose_analysis_folder_is_taken() -> None:
     assert len({paths.anlz_folder(path) for path in planned.values()}) == 2
 
 
-def test_steps_around_files_crate_sort_did_not_write() -> None:
+def test_steps_around_files_crate_did_not_write() -> None:
     planned = paths.plan([Source("/Music/one.mp3", "A", "B", ".mp3")], taken=["/Contents/a/b/ONE.mp3"])
     assert planned == {"/Music/one.mp3": "/Contents/A/B/one (2).mp3"}
 
 
-def test_steps_around_analysis_folders_crate_sort_did_not_write() -> None:
+def test_steps_around_analysis_folders_crate_did_not_write() -> None:
     planned = paths.plan([Source("/Music/one.mp3", "A", "B", ".mp3")], folders=["P03B/0002F797"])
     assert planned == {"/Music/one.mp3": "/Contents/A/B/one (2).mp3"}
 
