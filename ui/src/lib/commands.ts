@@ -36,6 +36,7 @@ export type Context = {
   welcome: boolean;
   exploring: boolean;
   mixing: boolean;
+  hasMix: boolean;
   stick: boolean;
   stickReady: boolean;
   writing: boolean;
@@ -117,7 +118,7 @@ const MIXES: (Slot | null)[] = [
   { label: "Mix", action: "mix" },
   null,
   null,
-  null,
+  { label: "Delete", action: "delete", enabled: (context) => context.hasMix },
   SAVE,
   QUIT,
 ];

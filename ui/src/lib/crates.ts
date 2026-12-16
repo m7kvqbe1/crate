@@ -95,7 +95,11 @@ export function folderNames(crates: Playlist[]): string[] {
   return [...new Set(crates.map((crate) => crate.folder))].sort((a, b) => a.localeCompare(b));
 }
 
-export function neighbour(before: Playlist[], after: Playlist[], removedId: string): string | null {
+export function neighbour(
+  before: { id: string }[],
+  after: { id: string }[],
+  removedId: string,
+): string | null {
   const index = before.findIndex((crate) => crate.id === removedId);
   const survivors = before.filter((crate) => after.some((kept) => kept.id === crate.id));
   const following = before.slice(index + 1).find((crate) => survivors.includes(crate));

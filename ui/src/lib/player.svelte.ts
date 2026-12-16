@@ -81,6 +81,9 @@ export class Player {
   }
 
   #tick(): void {
+    if (!this.playing) {
+      return;
+    }
     this.time = this.audio.currentTime;
     if (this.mix) {
       this.#positions = { ...this.#positions, [this.mix.id]: this.time };

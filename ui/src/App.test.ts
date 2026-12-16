@@ -1297,6 +1297,153 @@ group("mixes", () => {
     await waitFor(() => expect(revealed).toHaveLength(2));
   });
 
+  it("moves the open mix to the Bin once you confirm, then opens the next one down", async () => {
+    const binned = capture<{ id: string }>("post", "/api/mixes/delete", (body) => ({
+      deleted: body.id,
+      mixes: mixSummaries().filter((mix) => mix.id !== body.id),
+    }));
+    const user = await openMixes();
+    await user.keyboard("{ArrowRight}d");
+    const dialog = screen.getByRole("dialog", { name: "Delete mix" });
+    expect(dialog).toHaveTextContent(
+      "Move House journey to the Bin? You can put it back from the Bin until you empty it.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Move to Bin" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(binned).toEqual([{ id: "20261215-0556-house-journey" }]));
+    expect(await screen.findByRole("status")).toHaveTextContent("Moved House journey to the Bin");
+    expect(within(mixList()).queryByRole("option", { name: /House journey/ })).not.toBeInTheDocument();
+    expect(within(mixList()).getByRole("option", { name: /Techno peak/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(mixList()).toHaveFocus();
+  });
+
+  it.each([
+    ["the mix above when the bottom one goes in the Bin", "{ArrowDown}d", /Techno peak/, /House journey/],
+    ["Make a mix when the filter hides every other mix", "/house{F8}", /House journey/, /Make a mix/],
+  ])("opens %s", async (_label, keys, binned, opened) => {
+    const user = await openMixes();
+    await user.keyboard(keys);
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(within(mixList()).queryByRole("option", { name: binned })).not.toBeInTheDocument(),
+    );
+    expect(within(mixList()).getByRole("option", { name: opened })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the mix when you cancel", async () => {
+    const binned = capture<{ id: string }>("post", "/api/mixes/delete", (body) => ({
+      deleted: body.id,
+      mixes: [],
+    }));
+    const user = await openMixes();
+    const button = screen.getByRole("button", { name: "Delete" });
+    expect(button).toHaveAttribute("title", "Move this mix to the Bin (D)");
+    await user.click(button);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Delete mix" })).not.toBeInTheDocument();
+    expect(binned).toEqual([]);
+    expect(within(mixList()).getByRole("option", { name: /House journey/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("stops the deck only when the mix playing goes in the Bin", async () => {
+    const binned: { id: string }[] = capture<{ id: string }>("post", "/api/mixes/delete", (body) => ({
+      deleted: body.id,
+      mixes: mixSummaries().filter((mix) => !binned.some((each) => each.id === mix.id)),
+    }));
+    server.use(
+      http.get("/api/mixes/20261102-2100-techno-peak", () =>
+        HttpResponse.json({ ...mixDocument(), id: "20261102-2100-techno-peak", name: "Techno peak" }),
+      ),
+    );
+    const user = await openMixes();
+    await user.keyboard("{ArrowRight}{Enter}{ArrowLeft}{ArrowDown}d{Enter}");
+    await waitFor(() =>
+      expect(within(mixList()).getByRole("option", { name: /House journey/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    expect(deck()).toHaveTextContent(/House journey ▸ Moodymann/);
+    await user.keyboard("{F8}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Delete mix" })).getByRole("button", { name: "Move to Bin" }),
+    );
+    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+    expect(binned).toEqual([{ id: "20261102-2100-techno-peak" }, { id: "20261215-0556-house-journey" }]);
+  });
+
+  it("offers to make a mix once the last one is in the Bin", async () => {
+    server.use(
+      http.get("/api/mixes", () => HttpResponse.json(mixSummaries().slice(0, 1))),
+      http.post("/api/mixes/delete", () =>
+        HttpResponse.json({ deleted: "20261215-0556-house-journey", mixes: [] }),
+      ),
+    );
+    const user = await openMixes();
+    expect(screen.getByRole("button", { name: "8Delete" })).toBeEnabled();
+    await user.keyboard("d{Enter}");
+    expect(await screen.findByRole("region", { name: "Make a mix" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "8Delete" })).toBeDisabled();
+    await user.keyboard("d");
+    expect(screen.queryByRole("dialog", { name: "Delete mix" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      500,
+      "couldn't move it to the Bin: you don't have permission",
+      "Couldn't move it to the Bin: you don't have permission",
+    ],
+    [409, "that mix is still being made", "That mix is still being made"],
+  ])("keeps the mix and the deck playing when the Bin answers %s", async (status, error, said) => {
+    server.use(http.post("/api/mixes/delete", () => HttpResponse.json({ error }, { status })));
+    const user = await openMixes();
+    await user.keyboard("{ArrowRight}{Enter}d{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(said);
+    expect(within(mixList()).getByRole("option", { name: /House journey/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(deck()).toHaveTextContent(/House journey ▸ Moodymann/);
+  });
+
+  it("drops a mix that had already gone from the mixes folder, and stops the deck playing it", async () => {
+    server.use(
+      http.post("/api/mixes/delete", () =>
+        HttpResponse.json({ error: "that mix isn't there any more" }, { status: 404 }),
+      ),
+    );
+    const user = await openMixes();
+    server.use(http.get("/api/mixes", () => HttpResponse.json(mixSummaries().slice(1))));
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(deck()).toHaveTextContent(/House journey ▸ Moodymann/);
+    await user.keyboard("d{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("That mix isn't there any more");
+    await waitFor(() =>
+      expect(within(mixList()).getByRole("option", { name: /Techno peak/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    expect(within(mixList()).queryByRole("option", { name: /House journey/ })).not.toBeInTheDocument();
+    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+  });
+
+  it("lists the delete keys in Help", async () => {
+    const user = await openMixes();
+    await user.keyboard("?");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    expect(within(help).getByText("F8 D").nextElementSibling).toHaveTextContent(
+      "Move the open mix to the Bin",
+    );
+  });
+
   it("makes a mix from a saved run", async () => {
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
       idleJob({ state: "running", stage: "planning" }),

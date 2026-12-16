@@ -1,5 +1,6 @@
 import type {
   ClipLength,
+  DeletedMix,
   Library,
   LibraryStatus,
   MixDocument,
@@ -92,6 +93,7 @@ export const api = {
   mix: (id: string) => get<MixDocument>(`/api/mixes/${encodeURIComponent(id)}`),
   mixJob: () => get<MixJob>("/api/mixes/job"),
   startMix: (options: Partial<MixOptions>) => post<MixJob>("/api/mixes", options),
+  deleteMix: (id: string) => post<DeletedMix>("/api/mixes/delete", { id }),
   status: () => get<LibraryStatus>("/api/status"),
   pipeline: () => get<PipelineStatus>("/api/pipeline"),
   startPipeline: (steps: StepName[]) => post<PipelineStatus>("/api/pipeline", { steps }),

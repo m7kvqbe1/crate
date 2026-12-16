@@ -15,6 +15,7 @@ function context(overrides: Partial<Context> = {}): Context {
     welcome: false,
     exploring: false,
     mixing: false,
+    hasMix: true,
     stick: true,
     stickReady: true,
     writing: false,
@@ -50,7 +51,11 @@ it.each([
   ],
   [
     context({ tab: "mixes", desktop: false }),
-    ["1Help", "2Setup", "", "", "5Mix", "", "", "", "9Save-", "10Quit-"],
+    ["1Help", "2Setup", "", "", "5Mix", "", "", "8Delete", "9Save-", "10Quit-"],
+  ],
+  [
+    context({ tab: "mixes", hasMix: false }),
+    ["1Help", "2Setup", "", "", "5Mix", "", "", "8Delete-", "9Save-", "10Quit"],
   ],
   [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "9Save-", "10Quit"]],
   [context({ welcome: true }), ["1Help", "2Setup", "", "", "", "", "", "", "", "10Quit"]],

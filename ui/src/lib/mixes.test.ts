@@ -179,3 +179,20 @@ group("following a mix while it's made", () => {
     await vi.waitFor(() => expect(mixes.problem).toBeNull());
   });
 });
+
+group("moving a mix to the Bin", () => {
+  it("forgets what it had of the mix", async () => {
+    const mixes = new Mixes();
+    await mixes.refresh();
+    await mixes.open(MADE);
+    mixes.fresh = MADE;
+    mixes.missing = [MADE, "20261102-2100-techno-peak"];
+    await mixes.remove(MADE);
+    expect([mixes.documents[MADE], mixes.missing, mixes.fresh]).toEqual([
+      undefined,
+      ["20261102-2100-techno-peak"],
+      null,
+    ]);
+    expect(store.message?.text).toBe("Moved House journey to the Bin");
+  });
+});

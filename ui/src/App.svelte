@@ -9,7 +9,7 @@
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
-  import { losing, playOrPause, quit, run, skip, startUpdate } from "./lib/actions";
+  import { deleteMix, losing, playOrPause, quit, run, skip, startUpdate } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
   import { crateName } from "./lib/format";
@@ -44,6 +44,7 @@
       welcome: sources.welcome,
       exploring: store.exploring !== null,
       mixing: mixes.busy,
+      hasMix: Boolean(mixes.opened),
       stick: usb.volume !== null,
       stickReady: usb.ready,
       writing: usb.running,
@@ -73,6 +74,9 @@
   );
   const deleting = $derived(
     dialog?.kind === "delete-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
+  );
+  const binning = $derived(
+    dialog?.kind === "delete-mix" ? mixes.list.find((mix) => mix.id === dialog.id) : undefined,
   );
 
   function selectTab(tab: Tab): void {
@@ -308,6 +312,17 @@
     confirm=" Delete "
     onconfirm={() => {
       void store.deleteRun(deleting.id);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "delete-mix" && binning}
+  <ConfirmDialog
+    title="Delete mix"
+    message="Move {binning.name} to the Bin? You can put it back from the Bin until you empty it."
+    confirm=" Move to Bin "
+    onconfirm={() => {
+      void deleteMix(binning.id);
       close();
     }}
     onclose={close}
