@@ -15,6 +15,8 @@ jobs:
   checks:
     name: Checks
     uses: ./.github/workflows/ci.yml
+    with:
+      coverage: true
 
   release:
     name: Release
@@ -45,3 +47,39 @@ jobs:
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  badges:
+    name: Coverage badges
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: totals
+      - name: Draw the badges
+        run: |
+          python3 .github/scripts/badge.py "engine coverage" totals/coverage-engine.txt badges/coverage-engine.svg
+          python3 .github/scripts/badge.py "UI coverage" totals/coverage-ui.txt badges/coverage-ui.svg
+      - name: Publish the badges
+        if: hashFiles('badges/*.svg') != ''
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          git init --quiet --initial-branch=badges published
+          cd published
+          if git fetch --quiet --depth=1 "$REMOTE" badges; then git checkout FETCH_HEAD -- .; fi
+          cp ../badges/*.svg .
+          git add .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "chore: coverage badges for $GITHUB_SHA"
+          git push --quiet --force "$REMOTE" badges

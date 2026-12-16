@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      coverage:
+        description: Measure test coverage and upload each total as an artefact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,7 +34,22 @@ jobs:
       - name: Install
         run: uv sync --frozen
       - name: Test
+        if: ${{ !inputs.coverage }}
         run: uv run --frozen pytest -q
+      - name: Test with coverage
+        if: inputs.coverage
+        run: |
+          uv run --frozen pytest -q --cov=crate
+          uv run --frozen coverage report --format=total > coverage-engine.txt
+      - name: Upload the coverage total
+        if: inputs.coverage
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-engine
+          path: coverage-engine.txt
+          retention-days: 1
+          overwrite: true
 
   ui:
     name: UI
@@ -48,7 +68,22 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Test
+        if: ${{ !inputs.coverage }}
         run: npm test
+      - name: Test with coverage
+        if: inputs.coverage
+        run: |
+          npm test -- --coverage
+          jq .total.lines.pct coverage/coverage-summary.json > coverage-ui.txt
+      - name: Upload the coverage total
+        if: inputs.coverage
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-ui
+          path: ui/coverage-ui.txt
+          retention-days: 1
+          overwrite: true
       - name: Build
         run: npm run build
 
