@@ -23,6 +23,7 @@
   --white: #ffffff;
   --cell: 8px;
   --row: 16px;
+  --measure: 72ch;
   color-scheme: dark;
 }
 

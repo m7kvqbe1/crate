@@ -295,6 +295,7 @@
 
   .hint {
     padding-top: 8px;
+    max-width: var(--measure);
   }
 
   .rule {
