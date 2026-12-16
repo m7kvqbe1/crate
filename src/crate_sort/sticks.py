@@ -310,7 +310,8 @@ class Sticks:
     def status(self, config: Config) -> dict[str, Json]:
         job = self.current()
         listed, guessed = self.surveyed if job.state == "running" and self.surveyed else self.survey(config)
-        return {"volumes": listed, "estimates": guessed, "last": last_write(config), "job": encode(job)}
+        crates = config.playlists_path.exists()
+        return {"volumes": listed, "playlists": crates, "estimates": guessed, "last": last_write(config), "job": encode(job)}
 
     def start(self, config: Config, target: Path, chosen: media.Target, check: bool, prune: bool = False) -> Job | None:
         with self.lock:

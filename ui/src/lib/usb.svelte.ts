@@ -186,7 +186,7 @@ export class Usb {
 
   #readyFor(path: string | null): boolean {
     const volume = this.volumes.find((each) => each.path === path);
-    return Boolean(volume?.usable) && !this.running && !updater.running;
+    return Boolean(volume?.usable && this.status?.playlists) && !this.running && !updater.running;
   }
 
   #name(path: string | null): string {

@@ -19,6 +19,14 @@ def test_lists_the_mounted_volumes_people_can_see(tmp_path: Path) -> None:
     assert sticks.mounted(folder, lambda path: path in mounts) == [folder / "TOMDJ", folder / "tomdrive"]
 
 
+@pytest.mark.parametrize("built", [True, False])
+def test_says_whether_there_are_crates_to_write(tmp_path: Path, built: bool) -> None:
+    config = library(tmp_path, {})
+    if not built:
+        config.playlists_path.unlink()
+    assert sticks.Sticks(inspect=stick, mounts=lambda: []).status(config)["playlists"] is built
+
+
 def test_lists_nothing_when_there_is_no_volumes_folder(tmp_path: Path) -> None:
     assert sticks.mounted(tmp_path / "missing") == []
 

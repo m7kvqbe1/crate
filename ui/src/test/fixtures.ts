@@ -349,6 +349,7 @@ export function usbPlan(overrides: Partial<UsbPlan> = {}): UsbPlan {
 export function usbStatus(overrides: Partial<UsbStatus> = {}): UsbStatus {
   return {
     volumes: [stickVolume()],
+    playlists: true,
     estimates: { aiff: 199_000_000_000, mp3: 69_600_000_000 },
     last: null,
     job: usbJob(),

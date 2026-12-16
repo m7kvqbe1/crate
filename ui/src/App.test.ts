@@ -2726,6 +2726,37 @@ group("usb sticks", () => {
     expect(started).toEqual([]);
   });
 
+  const UNBUILT = usbStatus({
+    playlists: false,
+    estimates: { aiff: 0, mp3: 0 },
+    volumes: [stickVolume({ needed: { aiff: 0, mp3: 0 } })],
+  });
+
+  it("points to Library before there are any crates to write", async () => {
+    server.use(http.get("/api/usb", () => HttpResponse.json(UNBUILT)));
+    await openUsb();
+    expect(screen.getByText("No crates yet. Open Library (Alt+L) and update it first.")).toBeInTheDocument();
+    expect(screen.queryByText(/nothing new/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
+  });
+
+  it("doesn't count what a write needs while the first crates are being made", async () => {
+    server.use(
+      http.get("/api/usb", () => HttpResponse.json(UNBUILT)),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "running", steps: [pipelineStep("scan", { state: "running" })] }),
+        ),
+      ),
+    );
+    await openUsb();
+    await screen.findByText("Your library is being updated. You can write to a stick once that's done.");
+    expect(screen.queryByText(/nothing new/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^No crates yet/)).not.toBeInTheDocument();
+  });
+
   it("holds off writing while the library is being updated", async () => {
     server.use(
       http.get("/api/pipeline", () =>

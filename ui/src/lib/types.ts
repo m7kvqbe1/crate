@@ -261,6 +261,7 @@ export type LastWrite = { target: string; name: string; finished: string; tracks
 
 export type UsbStatus = {
   volumes: Volume[];
+  playlists: boolean;
   estimates: Record<UsbFormat, number>;
   last: LastWrite | null;
   job: UsbJob;

@@ -22,7 +22,8 @@
   const chosen = $derived(usb.volumes.findIndex((each) => each.path === usb.target));
   const tail = $derived(job ? `${job.log.length} ${job.log.at(-1) ?? ""}` : "");
   const plan = $derived(usb.plan);
-  const guesses = $derived(volume?.needed ?? status?.estimates);
+  const crates = $derived(Boolean(status?.playlists));
+  const guesses = $derived(crates ? (volume?.needed ?? status?.estimates) : undefined);
   const needed = $derived(plan?.bytes_needed ?? guesses?.[usb.format] ?? 0);
   const share = $derived(job?.total ? job.done / job.total : 0);
   const count = new Intl.NumberFormat("en-GB");
@@ -151,11 +152,16 @@
         </div>
       {/each}
     </div>
+    {#if status && !crates && !updater.running}
+      <p class="hint">No crates yet. Open Library (Alt+L) and update it first.</p>
+    {/if}
     {#if volume}
-      <p class="space" class:short={!fits(needed, volume)}>
-        {needs(needed, Boolean(plan))} · {volume.name} has {size(volume.free)} free
-        {#if !fits(needed, volume)}· not enough room{/if}
-      </p>
+      {#if crates}
+        <p class="space" class:short={!fits(needed, volume)}>
+          {needs(needed, Boolean(plan))} · {volume.name} has {size(volume.free)} free
+          {#if !fits(needed, volume)}· not enough room{/if}
+        </p>
+      {/if}
       {#each volume.warnings as warning (warning)}
         <p class="warning">! {warning}</p>
       {/each}

@@ -1134,7 +1134,7 @@ def test_lists_the_sticks_plugged_in(tmp_path: Path) -> None:
     with serving(config, review.Jobs(unused), usb=usb) as port:
         found = get_json(port, "/api/usb")
     assert isinstance(found, dict)
-    assert sorted(found) == ["estimates", "job", "last", "volumes"]
+    assert sorted(found) == ["estimates", "job", "last", "playlists", "volumes"]
     assert [(shown["name"], shown["usable"]) for shown in found["volumes"]] == [("TOMDJ", True)]
     assert found["estimates"]["aiff"] == found["estimates"]["mp3"] > fake_sticks.MP3_BYTES
     assert found["job"]["state"] == "idle"
