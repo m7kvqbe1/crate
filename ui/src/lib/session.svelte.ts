@@ -9,9 +9,11 @@ export function desktop(): boolean {
 
 type Tauri = { core: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> } };
 
+export type QuitRequest = { unprompted?: boolean };
+
 declare global {
   interface Window {
-    crate?: { quit: () => void };
+    crate?: { quit: (request?: QuitRequest) => void };
   }
 }
 

@@ -2204,9 +2204,47 @@ group("quitting", () => {
     await user.keyboard("{F7}");
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
     await act(() => window.crate?.quit());
-    expect(await screen.findByRole("dialog", { name: "Quit" })).toHaveTextContent(
-      "You have unsaved changes.",
+    const dialog = await screen.findByRole("dialog", { name: "Quit" });
+    expect(dialog).toHaveTextContent("You have unsaved changes.");
+    expect(within(dialog).getByRole("button", { name: "Save and quit" })).toHaveFocus();
+    expect(invoke).not.toHaveBeenCalledWith("quit");
+  });
+
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("focuses Cancel when macOS asks to quit, so a stray %s doesn't quit", async (_key, press) => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
     );
+    const user = await renderApp();
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await act(() => window.crate?.quit({ unprompted: true }));
+    const dialog = await screen.findByRole("dialog", { name: "Quit" });
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard(press);
+    expect(invoke).not.toHaveBeenCalledWith("quit");
+    expect(dialog).not.toBeInTheDocument();
+  });
+
+  it("focuses Cancel when macOS asks to quit while Crate's own quit dialog is open", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "rendering" }))),
+    );
+    const user = await renderApp();
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("guard", { reason: "a mix being made" }));
+    await user.keyboard("{F10}");
+    expect(
+      within(screen.getByRole("dialog", { name: "Quit" })).getByRole("button", { name: "Quit anyway" }),
+    ).toHaveFocus();
+    await act(() => window.crate?.quit({ unprompted: true }));
+    const dialog = screen.getByRole("dialog", { name: "Quit" });
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(invoke).not.toHaveBeenCalledWith("quit");
   });
 

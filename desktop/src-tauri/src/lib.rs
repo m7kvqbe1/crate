@@ -4,9 +4,13 @@ mod downloads;
 mod launch;
 mod opener;
 mod quitting;
+#[cfg(target_os = "macos")]
+mod reveal;
 mod server;
 mod shell;
 mod signals;
+#[cfg(target_os = "macos")]
+mod terminate;
 mod window;
 
 use std::env;
@@ -23,12 +27,17 @@ use tauri::{App, AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, Wind
 use crate::applog::AppLog;
 use crate::downloads::Downloads;
 use crate::launch::Plan;
-use crate::quitting::{QUIT_ITEM, Quit};
+use crate::quitting::{Asked, QUIT_ITEM, Reply};
 use crate::shell::{Shell, Timing};
 use crate::window::MainWindow;
 
 const TIMING: Timing = Timing { start: Duration::from_secs(180), grace: Duration::from_secs(3) };
 const MAIN_WINDOW: &str = "main";
+const QUIT_ITEM_MISSING: &str = if cfg!(target_os = "macos") {
+    "Couldn't find the Quit menu item, so ⌘Q quits through macOS, like quitting from the Dock"
+} else {
+    "Couldn't find the Quit menu item, so ⌘Q quits without asking the review page first"
+};
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -56,33 +65,39 @@ fn guard(reason: Option<String>, main: State<'_, Arc<MainWindow>>) {
     main.guard(reason);
 }
 
-fn asks_first(app: &AppHandle) -> bool {
-    app.try_state::<Arc<MainWindow>>().is_some_and(|main| main.quit_step() == Quit::AskPage)
+fn ask_page_first(app: &AppHandle, asked: Asked) -> Reply {
+    app.try_state::<Arc<MainWindow>>().map_or(Reply::Now, |main| main.ask_before_quitting(asked))
 }
 
-fn ask_page(app: &AppHandle) {
-    if !app.try_state::<Arc<MainWindow>>().is_some_and(|main| main.ask_to_quit()) {
+fn on_menu(app: &AppHandle, event: MenuEvent) {
+    if event.id().as_ref() == QUIT_ITEM && ask_page_first(app, Asked::InCrate) == Reply::Now {
         app.exit(0);
     }
 }
 
-fn on_menu(app: &AppHandle, event: MenuEvent) {
-    if event.id().as_ref() != QUIT_ITEM {
-        return;
-    }
-    if asks_first(app) {
-        ask_page(app);
-        return;
-    }
-    app.exit(0);
-}
-
 fn on_window(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event
-        && asks_first(window.app_handle())
+        && ask_page_first(window.app_handle(), Asked::InCrate) == Reply::Cancel
     {
         api.prevent_close();
-        ask_page(window.app_handle());
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn ask_page_when_macos_quits(app: &AppHandle, log: &Arc<AppLog>) {
+    let (handle, quit_log) = (app.clone(), Arc::clone(log));
+    let hooked = terminate::ask_first(move || {
+        quit_log.write("shell", "macOS asked Crate to quit");
+        let reply = ask_page_first(&handle, Asked::ByMacos);
+        let decision = match reply {
+            Reply::Now => "Quitting, as macOS asked",
+            Reply::Cancel => "Cancelled the quit, so the review page can ask first",
+        };
+        quit_log.write("shell", decision);
+        reply
+    });
+    if let Err(problem) = hooked {
+        log.write("shell", &format!("Quitting from the Dock, AppleScript or a logout won't ask the review page first: {problem}"));
     }
 }
 
@@ -93,7 +108,7 @@ fn app_menu(app: &AppHandle, log: &AppLog) -> tauri::Result<Menu<Wry>> {
         _ => false,
     };
     if !swapped {
-        log.write("shell", "Couldn't find the Quit menu item, so ⌘Q quits without asking the review page first");
+        log.write("shell", QUIT_ITEM_MISSING);
     }
     Ok(menu)
 }
@@ -144,6 +159,8 @@ fn open(app: &App, log: &Arc<AppLog>) {
     if let Err(error) = signals::quit_on_signals(app.handle().clone(), Arc::clone(log)) {
         log.write("shell", &format!("Couldn't listen for SIGTERM and SIGINT: {error}"));
     }
+    #[cfg(target_os = "macos")]
+    ask_page_when_macos_quits(app.handle(), log);
     if let Err(error) = start(app, log) {
         log.write("shell", &format!("Couldn't open the Crate window: {error}"));
         app.handle().exit(1);

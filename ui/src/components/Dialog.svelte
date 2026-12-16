@@ -44,7 +44,9 @@
 
   $effect(() => {
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const first = element.value?.querySelector<HTMLElement>("input, [data-autofocus], button");
+    const first =
+      element.value?.querySelector<HTMLElement>("[data-autofocus]") ??
+      element.value?.querySelector<HTMLElement>("input, button");
     (first ?? element.value)?.focus();
     const remove = keys.push(
       () => ({

@@ -4,7 +4,7 @@ import { mixes, mixPath } from "./mixes.svelte";
 import { updater } from "./pipeline.svelte";
 import { prefs, savePrefs } from "./prefs.svelte";
 import { quitReason, type Losing } from "./quitting";
-import { player, quitApp } from "./session.svelte";
+import { player, quitApp, type QuitRequest } from "./session.svelte";
 import { sources } from "./sources.svelte";
 import { store, type Next } from "./store.svelte";
 import { usb } from "./usb.svelte";
@@ -112,6 +112,14 @@ function update(): void {
   void startUpdate();
 }
 
+export function quit({ unprompted = false }: QuitRequest = {}): void {
+  if (quitReason(losing())) {
+    store.dialog = { kind: "quit", unprompted };
+    return;
+  }
+  quitApp();
+}
+
 function revealTarget(): string | null {
   if (store.tab === "mixes") {
     return mixes.document ? mixPath(mixes.document) : null;
@@ -204,13 +212,7 @@ const COMMANDS: Record<Command, () => void> = {
   },
   check: () => void usb.start(true),
   eject: () => void usb.eject(),
-  quit: () => {
-    if (quitReason(losing())) {
-      store.dialog = { kind: "quit" };
-      return;
-    }
-    quitApp();
-  },
+  quit: () => quit(),
   audition,
   reveal: () => void reveal(),
   auto: () => {

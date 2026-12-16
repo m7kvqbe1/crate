@@ -8,9 +8,11 @@ use tauri::{Url, WebviewWindow};
 
 use crate::applog::AppLog;
 use crate::boot::Status;
-use crate::quitting::{ASK_PAGE, Guard, Quit};
+use crate::quitting::{Asked, Guard, Reply};
+#[cfg(target_os = "macos")]
+use crate::reveal;
 use crate::shell::Screen;
-use crate::{lock, opener};
+use crate::{lock, opener, quitting};
 
 #[derive(Debug, PartialEq)]
 pub enum Step {
@@ -58,12 +60,18 @@ impl MainWindow {
         }
     }
 
-    pub fn quit_step(&self) -> Quit {
-        self.quitting.step(self.on_boot_page.load(Ordering::SeqCst))
+    pub fn ask_before_quitting(&self, asked: Asked) -> Reply {
+        quitting::reply(self.quitting.step(self.on_boot_page.load(Ordering::SeqCst)), || self.ask_to_quit(asked))
     }
 
-    pub fn ask_to_quit(&self) -> bool {
-        match self.window.eval(ASK_PAGE) {
+    fn ask_to_quit(&self, asked: Asked) -> bool {
+        #[cfg(target_os = "macos")]
+        if asked == Asked::ByMacos
+            && let Err(error) = reveal::without_activating(&self.window)
+        {
+            self.log.write("shell", &format!("Couldn't show the window to ask the review page: {error}"));
+        }
+        match self.window.eval(quitting::ask_page(asked)) {
             Ok(()) => {
                 self.log.write("shell", "Asked the review page before quitting");
                 true

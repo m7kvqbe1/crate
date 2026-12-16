@@ -9,19 +9,20 @@
     onconfirm: () => void;
     onclose: () => void;
     alternative?: { label: string; run: () => void };
+    unprompted?: boolean;
   };
 
-  const { title, message, confirm, onconfirm, onclose, alternative }: Props = $props();
+  const { title, message, confirm, onconfirm, onclose, alternative, unprompted = false }: Props = $props();
 </script>
 
-<Dialog {title} width={52} {onconfirm} oncancel={onclose}>
+<Dialog {title} width={52} onconfirm={unprompted ? onclose : onconfirm} oncancel={onclose}>
   <p class="message">{message}</p>
   {#snippet buttons()}
-    <Button label={confirm} primary onclick={onconfirm} />
+    <Button label={confirm} primary={!unprompted} onclick={onconfirm} />
     {#if alternative}
       <Button label={alternative.label} onclick={alternative.run} />
     {/if}
-    <Button label=" Cancel " onclick={onclose} />
+    <Button label=" Cancel " primary={unprompted} autofocus={unprompted} onclick={onclose} />
   {/snippet}
 </Dialog>
 
