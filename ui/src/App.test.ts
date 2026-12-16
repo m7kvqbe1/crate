@@ -42,6 +42,7 @@ function signal(): { promise: Promise<void>; fire: () => void } {
 }
 
 const cleanups: (() => void)[] = [];
+const clearRealTimeout = globalThis.clearTimeout;
 
 async function mountApp() {
   vi.resetModules();
@@ -49,7 +50,14 @@ async function mountApp() {
     import("@testing-library/svelte"),
     import("./App.svelte"),
   ]);
-  cleanups.push(cleanup);
+  const timers = vi.spyOn(globalThis, "setTimeout");
+  cleanups.push(cleanup, () =>
+    timers.mock.results.forEach((result) => {
+      if (result.type === "return") {
+        clearRealTimeout(result.value);
+      }
+    }),
+  );
   const user = userEvent.setup();
   render(App);
   return user;
