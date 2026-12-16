@@ -38,9 +38,9 @@ function isListTab(tab: Tab): tab is ListTab {
 
 export const REBUILT: Partial<Record<ListTab, string>> = {
   tempo:
-    "Tempo playlists (Crate Sort › Mix in rekordbox) are rebuilt from BPM, energy and key every time the pipeline runs.",
+    "Tempo playlists (Crate Sort › Mix in rekordbox) are rebuilt from BPM, energy and key every time you update the library.",
   roles:
-    "Rebuilt every run within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
+    "Rebuilt every time you update the library, within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
 };
 
 export type Dialog =

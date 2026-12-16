@@ -253,6 +253,23 @@ group("crates", () => {
     expect(screen.getByRole("button", { name: "9Save" })).toBeDisabled();
   });
 
+  it.each([
+    [
+      "Tempo",
+      "t",
+      "Tempo playlists (Crate Sort › Mix in rekordbox) are rebuilt from BPM, energy and key every time you update the library.",
+    ],
+    [
+      "Roles",
+      "r",
+      "Rebuilt every time you update the library, within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
+    ],
+  ])("says the %s playlists are rebuilt every time you update the library", async (_tab, key, hint) => {
+    const user = await renderApp();
+    await user.keyboard(`{Alt>}${key}{/Alt}`);
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+  });
+
   it("marks and clears tracks with the mouse", async () => {
     const user = await renderApp();
     const row = (name: string) =>
