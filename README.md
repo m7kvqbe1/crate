@@ -1,4 +1,9 @@
-<p align="center"><img src="docs/logo.svg" alt="Crate" width="600"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="Crate" width="392">
+  </picture>
+</p>
 
 <p align="center">
   <a href="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml"><img src="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml/badge.svg?branch=main" alt="Release"></a>
