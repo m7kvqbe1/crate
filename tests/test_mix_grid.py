@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -6,6 +7,7 @@ import numpy as np
 import pytest
 import synth
 
+from crate import downloads
 from crate.config import Config
 from crate.mix import audio, grid
 from crate.mix.keys import fold_bpm
@@ -219,11 +221,21 @@ def test_ensure_checkpoint_downloads_a_missing_file(tmp_path: Path) -> None:
     source = tmp_path / "published.ckpt"
     source.write_bytes(b"weights")
 
-    downloaded = grid.ensure_checkpoint(tmp_path / "models", source.as_uri())
+    downloaded = grid.ensure_checkpoint(tmp_path / "models", source.as_uri(), hashlib.sha256(b"weights").hexdigest())
 
     assert downloaded == tmp_path / "models" / grid.CHECKPOINT
     assert downloaded.read_bytes() == b"weights"
     assert sorted(path.name for path in downloaded.parent.iterdir()) == [grid.CHECKPOINT]
+
+
+def test_ensure_checkpoint_throws_away_a_file_that_does_not_match_its_checksum(tmp_path: Path) -> None:
+    source = tmp_path / "published.ckpt"
+    source.write_bytes(b"tampered")
+
+    with pytest.raises(downloads.DownloadError, match=f"{grid.CHECKPOINT} didn't match its checksum"):
+        grid.ensure_checkpoint(tmp_path / "models", source.as_uri(), hashlib.sha256(b"weights").hexdigest())
+
+    assert list((tmp_path / "models").iterdir()) == []
 
 
 @pytest.fixture(scope="module")

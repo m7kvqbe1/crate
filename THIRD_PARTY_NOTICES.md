@@ -4,7 +4,7 @@ Crate is under the [GNU Affero General Public License v3.0 or later](LICENSE). I
 
 ## Models
 
-Crate downloads these the first time it needs them. They aren't part of Crate's code or its releases.
+Crate downloads these the first time it needs them. They aren't part of Crate's code or its releases. Crate checks every download against the checksum it expects and throws away any file that doesn't match.
 
 | Model | What Crate uses it for | From | Licence |
 | --- | --- | --- | --- |

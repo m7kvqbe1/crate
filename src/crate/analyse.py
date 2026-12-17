@@ -2,12 +2,9 @@ import json
 import math
 import multiprocessing
 import os
-import shutil
 import sqlite3
 import subprocess
 import time
-import urllib.error
-import urllib.request
 from concurrent.futures import Future, TimeoutError, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,11 +12,9 @@ from pathlib import Path
 import numpy as np
 from pebble import ProcessExpired, ProcessPool
 
-from crate import db, models, progress
+from crate import db, downloads, models, progress
 from crate.config import Config
-from crate.files import staged
 
-DOWNLOAD_SECONDS = 60
 ANALYSIS_RATE = 44100
 MODEL_RATE = 16000
 PATCH_FRAMES = 128
@@ -47,25 +42,12 @@ class Result:
     error: str | None = None
 
 
-def fetch(url: str, target: Path) -> None:
-    with (
-        staged(target, ".part") as temp,
-        urllib.request.urlopen(url, timeout=DOWNLOAD_SECONDS) as response,
-        temp.open("wb") as file,
-    ):
-        shutil.copyfileobj(response, file)
-        got, promised = file.tell(), int(response.headers.get("Content-Length", 0))
-        if got < promised:
-            raise urllib.error.ContentTooShortError(f"only got {got} of {promised} bytes from {url}", (str(target), response.headers))
-
-
 def download(models_dir: Path, name: str) -> Path:
     url = models.SOURCES[name]
-    models_dir.mkdir(parents=True, exist_ok=True)
     for suffix in models.SUFFIXES:
         target = models_dir / f"{name}{suffix}"
         if not target.exists():
-            fetch(f"{url}/{name}{suffix}", target)
+            downloads.fetch(f"{url}/{target.name}", target, models.CHECKSUMS[target.name])
     return models_dir / f"{name}.onnx"
 
 

@@ -1,11 +1,12 @@
+import hashlib
 import io
-import urllib.error
+import re
 from pathlib import Path
 
 import pytest
 
-from crate import analyse, models, notes, roles
-from crate.mix import vocals
+from crate import analyse, downloads, models, notes, roles
+from crate.mix import grid, render, vocals
 
 ESSENTIA = "https://essentia.upf.edu/models"
 
@@ -37,10 +38,27 @@ class Network:
         return Dropped(body, len(body)) if self.dropping else Published(body, len(body))
 
 
+def checksum(body: bytes) -> str:
+    return hashlib.sha256(body).hexdigest()
+
+
+def trust(monkeypatch: pytest.MonkeyPatch, name: str, body: bytes) -> None:
+    for suffix in models.SUFFIXES:
+        monkeypatch.setitem(models.CHECKSUMS, f"{name}{suffix}", checksum(body))
+
+
+@pytest.fixture(autouse=True)
+def impatient(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(downloads, "RETRY_SECONDS", 0.0)
+
+
 @pytest.fixture
 def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     fake = Network()
-    monkeypatch.setattr(analyse.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", fake)
+    for name, url in models.SOURCES.items():
+        for suffix in models.SUFFIXES:
+            monkeypatch.setitem(models.CHECKSUMS, f"{name}{suffix}", checksum(f"weights from {url}/{name}{suffix}".encode()))
     return fake
 
 
@@ -63,6 +81,11 @@ def test_lists_every_model_file_the_pipeline_needs() -> None:
         "danceability-discogs-effnet-1.onnx",
         "danceability-discogs-effnet-1.json",
     )
+
+
+def test_records_a_checksum_for_every_model_file_crate_downloads() -> None:
+    assert sorted(models.CHECKSUMS) == sorted([*models.FILES, grid.CHECKPOINT, render.VOCAL_MODEL])
+    assert all(re.fullmatch(r"[0-9a-f]{64}", value) for value in models.CHECKSUMS.values())
 
 
 def test_lists_exactly_the_heads_the_pipeline_predicts_with() -> None:
@@ -98,25 +121,38 @@ def test_refuses_to_download_a_model_that_is_not_listed(tmp_path: Path, network:
 
 
 def test_leaves_no_half_downloaded_model_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyse.urllib.request, "urlopen", Network(dropping=True))
-    with pytest.raises(ConnectionResetError):
+    network = Network(dropping=True)
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", network)
+    with pytest.raises(downloads.DownloadError, match="discogs-effnet-bsdynamic-1.onnx didn't arrive"):
         analyse.download(tmp_path, models.EXTRACTOR)
+    assert len(network.requested) == downloads.ATTEMPTS
     assert list(tmp_path.iterdir()) == []
 
 
-def test_throws_away_a_model_that_arrives_cut_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyse.urllib.request, "urlopen", lambda url, timeout: Published(b"weig", 7))
-    with pytest.raises(urllib.error.ContentTooShortError, match="only got 4 of 7 bytes"):
+@pytest.mark.parametrize(
+    ("body", "length", "problem"),
+    [
+        (b"weig", 7, r"discogs-effnet-bsdynamic-1.onnx didn't arrive \(only got 4 of 7 bytes\)"),
+        (b"tampered", 8, "discogs-effnet-bsdynamic-1.onnx didn't match its checksum"),
+    ],
+)
+def test_throws_away_a_model_that_arrives_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: bytes, length: int, problem: str
+) -> None:
+    trust(monkeypatch, models.EXTRACTOR, b"weights")
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda url, timeout: Published(body, length))
+    with pytest.raises(downloads.DownloadError, match=problem):
         analyse.download(tmp_path, models.EXTRACTOR)
     assert list(tmp_path.iterdir()) == []
 
 
 def test_keeps_a_model_sent_without_saying_how_big_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyse.urllib.request, "urlopen", lambda url, timeout: Published(b"weights", None))
+    trust(monkeypatch, models.EXTRACTOR, b"weights")
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda url, timeout: Published(b"weights", None))
     analyse.download(tmp_path, models.EXTRACTOR)
     assert [path.read_bytes() for path in sorted(tmp_path.iterdir())] == [b"weights", b"weights"]
 
 
 def test_gives_up_on_a_download_that_stalls(tmp_path: Path, network: Network) -> None:
     analyse.download(tmp_path, models.EXTRACTOR)
-    assert network.timeouts == [60, 60]
+    assert network.timeouts == [downloads.TIMEOUT_SECONDS, downloads.TIMEOUT_SECONDS]
