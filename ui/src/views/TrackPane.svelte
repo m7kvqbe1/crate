@@ -19,7 +19,7 @@
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
   import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
-  import type { Command } from "../lib/actions";
+  import { playListed, reorder, type Command } from "../lib/actions";
 
   type Props = { tab: ListTab; onaction: (command: Command) => void };
 
@@ -102,11 +102,12 @@
       store.moveCursor(index);
     }
     if (path && path in store.tracks) {
-      player.playTrack(path, store.playable);
+      playListed(path);
     }
   }
 
   $effect(() => {
+    void paths;
     const row = scroller.value?.querySelector(`[data-index="${store.cursor}"]`);
     row?.scrollIntoView({ block: "nearest" });
   });
@@ -204,7 +205,7 @@
             tabindex="-1"
             aria-label="Order by {HEADINGS[column]}"
             title={nextOrder(column)}
-            onclick={() => store.setOrder(clicked(store.order, column))}
+            onclick={() => reorder(clicked(store.order, column))}
           >
             {HEADINGS[column]}{arrow(store.order, column)}
           </button>

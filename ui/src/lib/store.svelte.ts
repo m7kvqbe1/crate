@@ -19,6 +19,7 @@ import type { ClipLength, Library, Playlist, Prefs, Run, Settings, Suggestion, T
 export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
 export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
 export type OrderTab = Exclude<ListTab, "runs">;
+export type ListRef = { tab: OrderTab; id: string };
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
 export type Note = { text: string; tone: Tone };
@@ -200,6 +201,19 @@ export class Store {
     return this.paths.filter((path) => path in this.tracks);
   }
 
+  get listRef(): ListRef | null {
+    const tab = this.orderTab;
+    const playlist = this.playlist;
+    return tab && playlist ? { tab, id: playlist.id } : null;
+  }
+
+  queue(from: ListRef): string[] | null {
+    const playlist = this.playlists(from.tab).find((each) => each.id === from.id);
+    return playlist
+      ? ordered(playlist.tracks, this.orders[from.tab], this.tracks).filter((path) => path in this.tracks)
+      : null;
+  }
+
   get cursorPath(): string | null {
     return this.paths[this.cursor] ?? null;
   }
@@ -279,7 +293,9 @@ export class Store {
     if (!tab) {
       return;
     }
+    const path = this.cursorPath;
     this.orders[tab] = order;
+    this.cursor = path ? Math.max(0, this.paths.indexOf(path)) : 0;
     this.flash(order ? `Ordered ${describeOrder(order)}` : "Back to the list's own order");
   }
 
