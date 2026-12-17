@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe as group, expect, it, vi } from "vitest";
-import { mixDocument } from "../test/fixtures";
+import { afterEach, describe as group, expect, it, vi } from "vitest";
+import { mixDocument, seeded } from "../test/fixtures";
 import { BROWSER_TYPES, Player, type Playing } from "./player.svelte";
+import { prefs } from "./prefs.svelte";
 
 const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
 
@@ -163,5 +164,118 @@ group("restoring", () => {
     }
     audio.dispatchEvent(new Event("error"));
     expect([player.path, player.error]).toEqual(expected);
+  });
+});
+
+group("shuffling a list", () => {
+  const LIST = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3", "/music/d.mp3", "/music/e.mp3"];
+
+  afterEach(() => {
+    prefs.shuffle = false;
+  });
+
+  function shuffling(seed: number, path = "/music/c.mp3", queue = LIST): Player {
+    prefs.shuffle = true;
+    const player = new Player(() => 30, vi.fn(), new Audio(), seeded(seed));
+    player.playTrack(path, queue);
+    return player;
+  }
+
+  function stepped(player: Player, offset: number, times: number): string[] {
+    return Array.from({ length: times }, () => {
+      player.step(offset);
+      return player.path ?? "";
+    });
+  }
+
+  it.each([1, 7, 42, 1234])("plays every other track once, then stays on the last, with seed %i", (seed) => {
+    const player = shuffling(seed);
+    const played = ["/music/c.mp3", ...stepped(player, 1, LIST.length - 1)];
+    expect([...played].sort()).toEqual(LIST);
+    expect(played).not.toEqual(LIST);
+    expect(stepped(player, 1, 1)).toEqual([played.at(-1)]);
+  });
+
+  it.each([1, 7, 42])("goes back through the tracks it played with seed %i", (seed) => {
+    const player = shuffling(seed);
+    const played = ["/music/c.mp3", ...stepped(player, 1, 3)];
+    expect(stepped(player, -1, 3)).toEqual(played.slice(0, 3).reverse());
+    expect(stepped(player, 1, 3)).toEqual(played.slice(1));
+  });
+
+  it("follows the shuffled order when a track ends", () => {
+    const player = shuffling(7);
+    const next = shuffling(7);
+    next.step(1);
+    player.audio.dispatchEvent(new Event("ended"));
+    expect(player.path).toBe(next.path);
+  });
+
+  it("builds the order around the track that's playing when shuffle is turned on", () => {
+    const audio = new Audio();
+    const player = new Player(() => 30, vi.fn(), audio, seeded(3));
+    player.playTrack("/music/c.mp3", LIST);
+    const source = audio.src;
+    prefs.shuffle = true;
+    expect([audio.src, audio.paused]).toEqual([source, false]);
+    const played = ["/music/c.mp3", ...stepped(player, 1, 4)];
+    expect([...played].sort()).toEqual(LIST);
+  });
+
+  it("carries on in list order from the current track when shuffle is turned off", () => {
+    const player = shuffling(42);
+    player.step(1);
+    const current = player.path ?? "";
+    prefs.shuffle = false;
+    player.step(1);
+    expect(player.path).toBe(LIST[LIST.indexOf(current) + 1] ?? current);
+  });
+
+  it("keeps the order it has when the list is re-sorted", () => {
+    const player = shuffling(9);
+    const order = ["/music/c.mp3", ...stepped(player, 1, 4)];
+    stepped(player, -1, 2);
+    player.requeue([...LIST].reverse());
+    expect(stepped(player, 1, 2)).toEqual(order.slice(3));
+    expect(stepped(player, -1, 4)).toEqual(order.slice(0, 4).reverse());
+  });
+
+  it.each([1, 7, 42])(
+    "slots added tracks into what's still to come and drops removed ones with seed %i",
+    (seed) => {
+      const player = shuffling(seed);
+      const played = ["/music/c.mp3", ...stepped(player, 1, 1)];
+      const queue = [...LIST.filter((path) => !played.includes(path)).slice(1), ...played, "/music/f.mp3"];
+      player.requeue(queue);
+      const rest = stepped(player, 1, queue.length - 2);
+      expect([...played, ...rest].sort()).toEqual([...queue].sort());
+      expect(stepped(player, -1, queue.length - 1).at(-1)).toBe("/music/c.mp3");
+    },
+  );
+
+  it("keeps what it's played when another track in the list is picked", () => {
+    const player = shuffling(5);
+    const first = stepped(player, 1, 1)[0];
+    const pick = LIST.find((path) => path !== first && path !== "/music/c.mp3") ?? "";
+    player.playTrack(pick, LIST);
+    expect(stepped(player, -1, 2)).toEqual([first, "/music/c.mp3"]);
+  });
+
+  it("keeps stepping through a mix track by track", () => {
+    prefs.shuffle = true;
+    const audio = new Audio();
+    const player = new Player(() => 30, vi.fn(), audio, seeded(1));
+    player.playMix(mixDocument(), 100);
+    player.step(1);
+    expect(audio.currentTime).toBe(245);
+  });
+
+  it("starts a fresh order around a restored track", () => {
+    prefs.shuffle = true;
+    const player = new Player(() => 30, vi.fn(), new Audio(), seeded(2));
+    player.restore({ kind: "track", path: "/music/b.mp3", queue: LIST, from: null, clip: 30 }, 12);
+    const played = ["/music/b.mp3", ...stepped(player, 1, 4)];
+    expect([...played].sort()).toEqual(LIST);
+    expect(player.playing).toMatchObject({ queue: LIST });
   });
 });

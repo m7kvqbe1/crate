@@ -153,6 +153,7 @@
       n: () => skip(1),
       p: () => skip(-1),
       c: () => run("auto"),
+      S: () => run("shuffle"),
       "-": () => player.nudgeVolume(-1),
       "=": () => player.nudgeVolume(1),
       "+": () => player.nudgeVolume(1),

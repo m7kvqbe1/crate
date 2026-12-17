@@ -361,3 +361,11 @@ export function usbStatus(overrides: Partial<UsbStatus> = {}): UsbStatus {
     ...overrides,
   };
 }
+
+export function seeded(seed: number): () => number {
+  const state = { value: seed };
+  return () => {
+    state.value = (state.value * 1103515245 + 12345) % 2147483648;
+    return state.value / 2147483648;
+  };
+}
