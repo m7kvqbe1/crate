@@ -432,13 +432,21 @@ def test_refuses_clip_lengths_it_does_not_offer(tmp_path: Path, length: str) -> 
     assert (status, json.loads(answer)) == (400, {"error": "length must be one of 15, 30, 60, 120, full"})
 
 
-def test_says_ffmpeg_is_missing_when_a_clip_cannot_be_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("bundled", "message"),
+    [
+        ("", "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"),
+        ("1", "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release"),
+    ],
+)
+def test_says_ffmpeg_is_missing_when_a_clip_cannot_be_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str, message: str) -> None:
     config = Config(home=tmp_path, roots=())
     source = listed_tune(config, "tune.wav")
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("CRATE_BUNDLED_FFMPEG", bundled)
     with serving(config, review.Jobs(unused)) as port:
         status, _, answer = request(port, f"/snippet?path={urllib.parse.quote(str(source))}")
-    assert (status, json.loads(answer)) == (500, {"error": "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"})
+    assert (status, json.loads(answer)) == (500, {"error": message})
 
 
 def test_saves_settings_from_the_page(tmp_path: Path) -> None:
@@ -503,7 +511,7 @@ def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPat
             "files": [{"name": name, "present": False, "bytes": None} for name in models.FILES],
             "job": {"state": "idle", "done": 0, "total": 0, "current": None, "error": None},
         },
-        "ffmpeg": {"ready": True, "missing": []},
+        "ffmpeg": {"ready": True, "missing": [], "message": "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"},
         "library": {"tracks": 0, "analysed": 0, "playlists": False},
         "first_run": True,
     }

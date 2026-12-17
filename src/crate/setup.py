@@ -66,6 +66,7 @@ class ModelStatus(TypedDict):
 class Ffmpeg(TypedDict):
     ready: bool
     missing: list[str]
+    message: str
 
 
 class Library(TypedDict):
@@ -248,7 +249,7 @@ def status(config: Config, job: Download) -> Status:
         "roots": roots,
         "discogs": {"configured": token is not None, "masked": masked(token)},
         "models": {"ready": all(file["present"] for file in files), "files": files, "job": asdict(job)},
-        "ffmpeg": {"ready": not absent, "missing": absent},
+        "ffmpeg": {"ready": not absent, "missing": absent, "message": ffmpeg.message()},
         "library": found,
         "first_run": not found["playlists"] or found["tracks"] == 0,
     }

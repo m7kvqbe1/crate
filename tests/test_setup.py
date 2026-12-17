@@ -11,6 +11,8 @@ from crate import db, models, setup
 from crate.config import Config
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
+HOMEBREW = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
+REINSTALL = "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release"
 
 
 def written(models_dir: Path, name: str) -> Path:
@@ -237,9 +239,9 @@ def test_only_reveals_tracks_and_what_is_inside_the_mixes_folder(revealing: Conf
 @pytest.mark.parametrize(
     ("installed", "found"),
     [
-        (["ffmpeg", "ffprobe"], {"ready": True, "missing": []}),
-        (["ffmpeg"], {"ready": False, "missing": ["ffprobe"]}),
-        ([], {"ready": False, "missing": ["ffmpeg", "ffprobe"]}),
+        (["ffmpeg", "ffprobe"], {"ready": True, "missing": [], "message": HOMEBREW}),
+        (["ffmpeg"], {"ready": False, "missing": ["ffprobe"], "message": HOMEBREW}),
+        ([], {"ready": False, "missing": ["ffmpeg", "ffprobe"], "message": HOMEBREW}),
     ],
 )
 def test_is_ready_once_ffmpeg_and_ffprobe_are_on_the_path(
@@ -253,3 +255,10 @@ def test_is_ready_once_ffmpeg_and_ffprobe_are_on_the_path(
     monkeypatch.setenv("PATH", str(tools))
     config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
     assert setup.status(config, setup.Download())["ffmpeg"] == found
+
+
+def test_the_app_asks_for_a_reinstall_rather_than_homebrew(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("CRATE_BUNDLED_FFMPEG", "1")
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
+    assert setup.status(config, setup.Download())["ffmpeg"] == {"ready": False, "missing": ["ffmpeg", "ffprobe"], "message": REINSTALL}

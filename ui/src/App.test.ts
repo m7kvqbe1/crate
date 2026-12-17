@@ -99,6 +99,9 @@ function list(): HTMLElement {
 }
 
 const TRACK_LIST = /^Tracks(, |$)/;
+const HOMEBREW = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg";
+const REINSTALL =
+  "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release";
 
 function tracks(): string[] {
   return within(screen.getByRole("listbox", { name: TRACK_LIST }))
@@ -2033,15 +2036,16 @@ group("first run", () => {
     expect(screen.getByText("Add the folders your music lives in.")).toBeInTheDocument();
   });
 
-  it("says how to install ffmpeg and waits for it before building", async () => {
+  it.each([
+    ["the command line", HOMEBREW],
+    ["the app", REINSTALL],
+  ])("passes on how %s gets ffmpeg back and waits for it before building", async (_, message) => {
     const ready = { ...unready, models: setupStatus().models };
-    const noFfmpeg = { ...ready, ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"] } };
+    const noFfmpeg = { ...ready, ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"], message } };
     server.use(http.get("/api/setup", () => HttpResponse.json(noFfmpeg)));
     const user = await mountApp();
     const welcome = await screen.findByRole("region", { name: "Welcome to Crate Dig" });
-    expect(within(welcome).getByRole("alert")).toHaveTextContent(
-      "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then press Try again.",
-    );
+    expect(within(welcome).getByRole("alert")).toHaveTextContent(`${message}, then press Try again.`);
     expect(screen.getByText("Waiting for ffmpeg.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
     server.use(http.get("/api/setup", () => HttpResponse.json(ready)));
@@ -2054,7 +2058,11 @@ group("first run", () => {
   it("lists everything it is waiting for", async () => {
     server.use(
       http.get("/api/setup", () =>
-        HttpResponse.json({ ...unready, roots: [], ffmpeg: { ready: false, missing: ["ffprobe"] } }),
+        HttpResponse.json({
+          ...unready,
+          roots: [],
+          ffmpeg: { ready: false, missing: ["ffprobe"], message: HOMEBREW },
+        }),
       ),
     );
     await mountApp();
@@ -3052,21 +3060,22 @@ group("trouble", () => {
     expect(within(deck()).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("says ffmpeg is missing when a clip can't be cut without it", async () => {
+  it.each([
+    ["the command line", HOMEBREW],
+    ["the app", REINSTALL],
+  ])("says how %s gets ffmpeg back when a clip can't be cut without it", async (_, message) => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
     server.use(
       http.get("/api/setup", () =>
-        HttpResponse.json(setupStatus({ ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"] } })),
+        HttpResponse.json(setupStatus({ ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"], message } })),
       ),
     );
     await user.keyboard("{Enter}");
     (play.mock.contexts[0] as HTMLAudioElement).dispatchEvent(new Event("error"));
-    expect(
-      await within(deck()).findByText(
-        "Couldn't play that. Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then try again.",
-      ),
-    ).toHaveRole("alert");
+    expect(await within(deck()).findByText(`Couldn't play that. ${message}, then try again.`)).toHaveRole(
+      "alert",
+    );
   });
 
   it("says when Crate Dig isn't answering and tries again", async () => {
