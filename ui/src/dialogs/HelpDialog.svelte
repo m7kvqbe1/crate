@@ -32,6 +32,7 @@
         ["n  p", "Next or previous track"],
         ["A", "Audition the whole list from the top"],
         ["C", "Turn auto-advance on or off"],
+        ["Shift+S", "Shuffle the rest of the list, or play it in order"],
         ["-  +  0", "Volume down, up, or mute"],
       ],
     ],

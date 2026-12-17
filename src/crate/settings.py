@@ -23,6 +23,7 @@ class Settings(TypedDict, total=False):
     volume: float
     muted: bool
     zoom: float
+    shuffle: bool
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -61,6 +62,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "volume": (volume_level, "volume must be a number from 0 to 1"),
     "muted": (true_or_false, "muted must be true or false"),
     "zoom": (zoom_level, f"zoom must be one of {', '.join(map(str, ZOOMS))}"),
+    "shuffle": (true_or_false, "shuffle must be true or false"),
 }
 
 

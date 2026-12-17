@@ -56,3 +56,18 @@ it("keeps what you've started playing when the last deck arrives late", async ()
   await restoring;
   expect([player.path, player.time, player.paused, saves]).toEqual(["/music/a.mp3", 0, false, []]);
 });
+
+it("shuffles a restored list and still remembers it in list order", async () => {
+  const queue = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
+  const saves = remembered(() => ({ ...LEFT_ON, queue }));
+  const { memory, player } = await fresh();
+  const { prefs } = await import("./prefs.svelte");
+  prefs.shuffle = true;
+  await memory.restore();
+  player.step(1);
+  const second = player.path;
+  player.step(1);
+  expect(["/music/b.mp3", second, player.path].sort()).toEqual(queue);
+  await memory.save();
+  expect(saves.at(-1)).toMatchObject({ kind: "track", path: player.path, queue });
+});

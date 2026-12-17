@@ -23,6 +23,7 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"volume": NaN}',
         '{"auto": "yes"}',
         '{"muted": 1}',
+        '{"shuffle": "on"}',
         '{"roots": []}',
         '{"roots": "/Music"}',
         '{"zoom": 1.1}',
@@ -71,7 +72,8 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"zoom": 1.5},
         {"zoom": 1.75},
         {"zoom": 2},
-        {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5},
+        {"shuffle": True},
+        {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5, "shuffle": False},
     ],
 )
 def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings.Settings) -> None:
@@ -91,6 +93,7 @@ ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
         ({"auto": "yes"}, "auto must be true or false"),
         ({"textMouse": 1}, "textMouse must be true or false"),
         ({"muted": None}, "muted must be true or false"),
+        ({"shuffle": 0}, "shuffle must be true or false"),
         ({"volume": 1.5}, VOLUME_RULE),
         ({"volume": -0.1}, VOLUME_RULE),
         ({"volume": True}, VOLUME_RULE),

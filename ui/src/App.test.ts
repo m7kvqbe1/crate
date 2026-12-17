@@ -2488,7 +2488,15 @@ group("setup", () => {
     const saved = savedSettings();
     await renderApp();
     await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
-    expect(saved).toEqual({ clip: 30, auto: false, textMouse: true, volume: 0.4, muted: true, zoom: 1 });
+    expect(saved).toEqual({
+      clip: 30,
+      auto: false,
+      textMouse: true,
+      volume: 0.4,
+      muted: true,
+      zoom: 1,
+      shuffle: false,
+    });
     expect(within(deck()).getByRole("button", { name: "auto-advance off" })).toBeInTheDocument();
     expect(within(deck()).getByRole("slider", { name: "Volume" })).toHaveAttribute("aria-valuetext", "Muted");
   });
@@ -2514,7 +2522,9 @@ group("setup", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Couldn't save your settings: disk full");
     await user.keyboard("0");
     await waitFor(() =>
-      expect(posted).toEqual([{ auto: false, textMouse: true, volume: 0.4, muted: true, zoom: 1 }]),
+      expect(posted).toEqual([
+        { auto: false, textMouse: true, volume: 0.4, muted: true, zoom: 1, shuffle: false },
+      ]),
     );
     await waitFor(() => expect(localStorage.getItem("crate-sort:prefs")).toBeNull());
   });
@@ -2571,6 +2581,56 @@ group("setup", () => {
     audio.dispatchEvent(new Event("ended"));
     expect(audio.src).toMatch(/path=%2Fmusic%2Fb\.mp3/);
     await waitFor(() => expect(posted).toEqual([{ auto: false }, { auto: true }]));
+  });
+
+  it("turns shuffle on and off from the Deck or with Shift+S", async () => {
+    const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
+    const user = await renderApp();
+    const toggle = within(deck()).getByRole("button", { name: "Shuffle" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.keyboard("S");
+    expect(screen.getByRole("status")).toHaveTextContent("Shuffle on");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent("shuffle on");
+    await user.click(toggle);
+    expect(screen.getByRole("status")).toHaveTextContent("Shuffle off");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(posted).toEqual([{ shuffle: true }, { shuffle: false }]));
+  });
+
+  it("plays the rest of the crate once each in a shuffled order", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("S{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    const now = () => decodeURIComponent(/path=([^&]+)/.exec(audio.src)?.[1] ?? "");
+    const first = now();
+    await user.keyboard("n");
+    const second = now();
+    await user.keyboard("n");
+    const third = now();
+    await user.keyboard("n");
+    expect(first).toBe("/music/a.mp3");
+    expect(now()).toBe(third);
+    expect([first, second, third].sort()).toEqual(["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"]);
+  });
+
+  it("remembers shuffle when the app opens again", async () => {
+    savedSettings({ shuffle: true });
+    await renderApp();
+    expect(within(deck()).getByRole("button", { name: "Shuffle" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lists the shuffle key in Help", async () => {
+    const user = await renderApp();
+    await user.keyboard("?");
+    const help = within(screen.getByRole("dialog", { name: "Help" }));
+    const rows = [...(help.getByText("Listening").nextElementSibling?.children ?? [])].map(
+      (cell) => cell.textContent,
+    );
+    expect(rows).toEqual(
+      expect.arrayContaining(["Shift+S", "Shuffle the rest of the list, or play it in order"]),
+    );
   });
 
   it("changes nothing when cancelled", async () => {

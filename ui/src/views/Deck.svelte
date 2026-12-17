@@ -117,6 +117,16 @@
               onclick={() => run("auto")}
             >
               auto-advance {prefs.auto ? "on" : "off"}
+            </button><span class="sep">·</span><button
+              type="button"
+              class="auto"
+              class:on={prefs.shuffle}
+              aria-label="Shuffle"
+              aria-pressed={prefs.shuffle}
+              title="Turn shuffle {prefs.shuffle ? 'off' : 'on'} (Shift+S)"
+              onclick={() => run("shuffle")}
+            >
+              shuffle {prefs.shuffle ? "on" : "off"}
             </button>{/if}
         {/if}
       </div>
@@ -274,6 +284,10 @@
   .auto {
     text-decoration: underline dotted;
     text-underline-offset: 3px;
+  }
+
+  .auto.on {
+    color: var(--white);
   }
 
   .auto:hover,

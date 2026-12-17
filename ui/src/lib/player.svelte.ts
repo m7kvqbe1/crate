@@ -1,5 +1,6 @@
 import { mixFileUrl, snippetUrl } from "./api";
 import { prefs } from "./prefs.svelte";
+import { around, pick, rearrange, type Random } from "./shuffle";
 import type { ListRef } from "./store.svelte";
 import type { ClipLength, MixDocument, Prefs } from "./types";
 
@@ -34,16 +35,20 @@ export class Player {
   #positions = $state.raw<Readonly<Record<string, number>>>({});
   #held = false;
   #restored = false;
+  #order: string[] | null = null;
   #setting: () => ClipLength;
   #remember: (changes: Partial<Prefs>) => void;
+  #random: Random;
 
   constructor(
     clip: () => ClipLength,
     remember: (changes: Partial<Prefs>) => void,
     audio: HTMLAudioElement = new Audio(),
+    random: Random = Math.random,
   ) {
     this.#setting = clip;
     this.#remember = remember;
+    this.#random = random;
     this.audio = audio;
     this.audio.preload = "auto";
     this.audio.addEventListener("play", () => {
@@ -167,6 +172,7 @@ export class Player {
 
   restore(playing: Playing, at: number): void {
     this.#restored = true;
+    this.#order = null;
     if (converts(playing)) {
       this.#show(playing, at);
       this.#held = true;
@@ -180,16 +186,29 @@ export class Player {
     const playing = this.playing;
     if (playing?.kind === "track" && playing.path === path) {
       this.playing = { ...playing, queue, from };
+      this.#order = this.#order && rearrange(this.#order, path, queue, this.#random);
       this.toggle();
       return;
     }
+    this.#order = this.#ordered(path, queue);
     this.#load({ kind: "track", path, queue, from, clip: this.#setting() });
+  }
+
+  #ordered(path: string, queue: string[]): string[] | null {
+    if (!prefs.shuffle) {
+      return null;
+    }
+    const current = this.path;
+    return this.#order && current
+      ? pick(this.#order, current, path, queue, this.#random)
+      : around(path, queue, this.#random);
   }
 
   requeue(queue: string[]): void {
     const playing = this.playing;
     if (playing?.kind === "track" && queue.includes(playing.path)) {
       this.playing = { ...playing, queue };
+      this.#order = this.#order && rearrange(this.#order, playing.path, queue, this.#random);
     }
   }
 
@@ -202,6 +221,7 @@ export class Player {
       this.#start();
       return;
     }
+    this.#order = null;
     this.#load({ kind: "mix", mix }, at ?? this.#positions[mix.id] ?? 0);
   }
 
@@ -252,8 +272,9 @@ export class Player {
       return;
     }
     if (playing?.kind === "track") {
-      const index = playing.queue.indexOf(playing.path);
-      const target = playing.queue[index + offset];
+      const sequence = this.#sequence(playing.path, playing.queue);
+      const index = sequence.indexOf(playing.path);
+      const target = sequence[index + offset];
       if (target) {
         this.#load({ ...playing, path: target, clip: this.#setting() });
         return;
@@ -263,6 +284,15 @@ export class Player {
         this.#start();
       }
     }
+  }
+
+  #sequence(path: string, queue: string[]): string[] {
+    this.#order = prefs.shuffle ? this.#shuffled(path, queue) : null;
+    return this.#order ?? queue;
+  }
+
+  #shuffled(path: string, queue: string[]): string[] {
+    return this.#order?.includes(path) ? this.#order : around(path, queue, this.#random);
   }
 
   #jumpTrack(mix: MixDocument, offset: number): void {
@@ -279,6 +309,7 @@ export class Player {
   stop(): void {
     this.#held = false;
     this.#restored = false;
+    this.#order = null;
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.playing = null;

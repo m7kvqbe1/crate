@@ -12,7 +12,7 @@ import { usb } from "./usb.svelte";
 import type { MixDocument, Zoom } from "./types";
 import { percent, stepZoom, type ZoomStep } from "./zoom";
 
-export type Command = Action | "audition" | "reveal" | "auto";
+export type Command = Action | "audition" | "reveal" | "auto" | "shuffle";
 
 export function playListed(path: string): void {
   player.playTrack(path, store.playable, store.listRef);
@@ -246,6 +246,10 @@ const COMMANDS: Record<Command, () => void> = {
   auto: () => {
     store.savePrefs({ auto: !prefs.auto });
     store.flash(prefs.auto ? "Auto-advance on" : "Auto-advance off");
+  },
+  shuffle: () => {
+    store.savePrefs({ shuffle: !prefs.shuffle });
+    store.flash(prefs.shuffle ? "Shuffle on" : "Shuffle off");
   },
 };
 
