@@ -41,7 +41,7 @@ def test_skips_files_that_are_not_audio(library: Config) -> None:
 @pytest.mark.parametrize(
     ("name", "release_key"),
     [
-        ("01 Opener.flac", "tags:|01 opener"),
+        ("01 Opener.flac", "tags:ruth mallory|quiet rooms"),
         ("Ben Buitendijk - Colourblind.mp3", "tags:ben buitendijk|colourblind"),
     ],
 )
@@ -214,12 +214,12 @@ def test_prefers_the_catalogue_number_to_the_label_number(tmp_path: Path) -> Non
     ],
 )
 def test_falls_back_to_a_catalogue_number_in_brackets(album: str, catno: str | None) -> None:
-    assert scan.tags_release(Path("track.flac"), scan.Tags(artist="Artist", album=album)).catno == catno
+    assert scan.tags_release(Path("track.flac"), Path("."), scan.Tags(artist="Artist", album=album)).catno == catno
 
 
 def test_prefers_the_tagged_catalogue_number_to_one_in_brackets() -> None:
     tags = scan.Tags(artist="Artist", album="The Block EP [DK001]", catno="DK 1")
-    assert scan.tags_release(Path("track.flac"), tags).catno == "DK 1"
+    assert scan.tags_release(Path("track.flac"), Path("."), tags).catno == "DK 1"
 
 
 def releases(config: Config) -> dict[str, sqlite3.Row]:
@@ -257,3 +257,116 @@ def test_keeps_what_discogs_found_when_a_release_gains_a_catalogue_number(tmp_pa
     scan.scan(config)
     release = releases(config)["tags:|quiet rooms"]
     assert (release["catno"], release["discogs_id"]) == ("DK001", 7)
+
+
+@pytest.mark.parametrize(
+    ("stem", "artist", "title"),
+    [
+        ("01. Dario Zenker - Mood", "Dario Zenker", "Mood"),
+        ("A1. Pure Science - Shades", "Pure Science", "Shades"),
+        ("A1 Dj Hell - My Definition", "Dj Hell", "My Definition"),
+        ("B1., B2. Pure Science - Can't Stand It", "Pure Science", "Can't Stand It"),
+        ("1.01. Alan Braxe & Fred Falke - Intro", "Alan Braxe & Fred Falke", "Intro"),
+        ("Ruth Mallory - 01. Opener", "Ruth Mallory", "Opener"),
+        ("A1 - Driving In The Beat", None, "Driving In The Beat"),
+        ("a1 - Set U Free", None, "Set U Free"),
+        ("01 - Biometry", None, "Biometry"),
+        ("B2 Te Quiero", None, "Te Quiero"),
+        ("1-01 Untitled 1-1", None, "Untitled 1-1"),
+        ("01 Opener", None, "Opener"),
+        ("2 For Joy - A1 - Driving In The Beat", "2 For Joy", "Driving In The Beat"),
+        ("The Sun Kiss EP - 1 - David Alvarado - Aqua", "David Alvarado", "Aqua"),
+        ("01 808 State - Cubik", "808 State", "Cubik"),
+        ("B2. 2 Bit Crew - Untitled", "2 Bit Crew", "Untitled"),
+        ("2 Bit Crew - Untitled", "2 Bit Crew", "Untitled"),
+        ("808 State - Pacific State", "808 State", "Pacific State"),
+        ("33 1/3 Queen - Searching", "33 1/3 Queen", "Searching"),
+        ("6th Borough Project - Iznae", "6th Borough Project", "Iznae"),
+        ("A Guy Called Gerald - Voodoo Ray", "A Guy Called Gerald", "Voodoo Ray"),
+        ("51 Days - Paper Moon", "51 Days", "Paper Moon"),
+        ("E2-E4 - Part 1", "E2-E4", "Part 1"),
+        ("Untitled 2", None, "Untitled 2"),
+    ],
+)
+def test_strips_track_numbers_from_filenames(stem: str, artist: str | None, title: str) -> None:
+    tags = scan.filename_tags(stem)
+    assert (tags.artist, tags.title) == (artist, title)
+
+
+@pytest.mark.parametrize(
+    ("stem", "artist", "title", "catno"),
+    [
+        ("[CAC 999|1992] 2 For Joy - A1 - Driving In The Beat", "2 For Joy", "Driving In The Beat", "CAC 999"),
+        ("[CAC 999 - 1992] 2 For Joy - A2 - Rockin Down The House", "2 For Joy", "Rockin Down The House", "CAC 999"),
+        ("[YR 029 - 1998] The Sun Kiss EP - 1 - David Alvarado - Big'N'Black", "David Alvarado", "Big'N'Black", "YR 029"),
+        ("[DK001] Ruth Mallory - Opener", "Ruth Mallory", "Opener", "DK001"),
+        ("[2020] Ruth Mallory - Opener", "[2020] Ruth Mallory", "Opener", None),
+    ],
+)
+def test_pulls_a_catalogue_number_from_the_front_of_a_filename(stem: str, artist: str, title: str, catno: str | None) -> None:
+    tags = scan.filename_tags(stem)
+    assert (tags.artist, tags.title, tags.catno) == (artist, title, catno)
+
+
+def test_prefers_the_tags_to_the_filename() -> None:
+    tags = scan.from_filename(Path("[DK001] 01. Someone - Something.flac"), scan.Tags(artist="Ruth Mallory", title="Opener", catno="DK 1"))
+    assert (tags.artist, tags.title, tags.catno) == ("Ruth Mallory", "Opener", "DK 1")
+
+
+def scanned_keys(tmp_path: Path, *names: str) -> dict[str, str]:
+    root = tmp_path / "Music"
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(b"")
+    config = Config(home=tmp_path / "home", roots=(root,))
+    scan.scan(config)
+    return {name: tracks(config)[Path(name).name]["release_key"] for name in names}
+
+
+def test_gives_untagged_tracks_in_an_artist_release_folder_one_release(tmp_path: Path) -> None:
+    keys = scanned_keys(tmp_path, "DJ Rum - Mountains EP (Part 1)/01 Plateau.flac", "DJ Rum - Mountains EP (Part 1)/A1 - Ridge.flac")
+    assert set(keys.values()) == {"tags:dj rum|mountains ep (part 1)"}
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("Downloads/Ben Buitendijk - Colourblind.mp3", "Downloads/Ruth Mallory - Opener.mp3"),
+        ("Beatport October 2022/Ben Buitendijk - Colourblind.mp3", "Beatport October 2022/Ruth Mallory - Opener.mp3"),
+        ("Der Zyklus -/01 - Biometry.flac", "Der Zyklus -/02 - Polar Coordinates.flac"),
+        ("Ben Buitendijk - Colourblind.mp3", "Ruth Mallory - Opener.mp3"),
+    ],
+)
+def test_keeps_singles_apart_in_folders_that_are_not_releases(tmp_path: Path, names: tuple[str, str]) -> None:
+    assert len(set(scanned_keys(tmp_path, *names).values())) == 2
+
+
+def test_prefers_the_album_tag_to_the_folder(tmp_path: Path) -> None:
+    tagged(tmp_path / "Music" / "DJ Rum - Mountains EP (Part 1)" / "01 Plateau.flac", album="Mountains EP")
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Music",))
+    scan.scan(config)
+    assert tracks(config)["01 Plateau.flac"]["release_key"] == "tags:|mountains ep"
+
+
+def test_takes_a_catalogue_number_from_a_release_folder(tmp_path: Path) -> None:
+    scanned_keys(tmp_path, "Ruth Mallory - Quiet Rooms [DK001]/01 Opener.flac")
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Music",))
+    assert releases(config)["tags:ruth mallory|quiet rooms [dk001]"]["catno"] == "DK001"
+
+
+def test_drops_tags_releases_left_without_tracks(library: Config) -> None:
+    scan.scan(library)
+    give_release(library, "01 Opener.flac", "tags:|01 opener", "tags")
+    scan.scan(library)
+    assert "tags:|01 opener" not in releases(library)
+    assert tracks(library)["01 Opener.flac"]["release_key"] == "tags:ruth mallory|quiet rooms"
+
+
+def test_keeps_releases_that_did_not_come_from_the_tags(library: Config) -> None:
+    scan.scan(library)
+    give_release(library, "01 Opener.flac", "folder:ruth mallory - quiet rooms", "folder")
+    connection = db.connect(library.database_path)
+    connection.execute("UPDATE tracks SET release_key = 'tags:ruth mallory|quiet rooms'")
+    connection.commit()
+    scan.scan(library)
+    assert "folder:ruth mallory - quiet rooms" in releases(library)

@@ -80,6 +80,16 @@ CATALOGUE_NUMBER = re.compile(
     r"(?=.*[a-z])(?=.*\d)(?!.*(?:flac|mp3|wav|aiff|vinyl|web|bit|kbps|khz))[a-z0-9][a-z0-9.\-]*(?: [a-z0-9.\-]+)?",
     re.IGNORECASE,
 )
+BRACKET_PREFIX = re.compile(r"\[[^\]]*\]\s*")
+TRACK_INDEX = re.compile(r"(?:\d{1,2}|0\d{2}|\d-\d{2}|[A-Ha-h]\d{1,2})\.?")
+LEADING_INDEX = re.compile(
+    r"^(?:"
+    r"(?:\d{1,2}[.-])?\d{1,3}\.\s+"
+    r"|(?:\d-)?0\d{1,2}\s+"
+    r"|\d-\d{2}\s+"
+    r"|(?:[A-Ha-h]\d{1,2}\.?,\s*)*[A-Ha-h]\d{1,2}(?:\.\s*|\s+)"
+    r")(?=\S)"
+)
 
 
 def id3_text(frame: TextFrame) -> list[str]:
@@ -145,28 +155,57 @@ def read_tags(path: Path) -> Tags:
     )
 
 
+def strip_index(text: str) -> str:
+    return LEADING_INDEX.sub("", text.strip(), count=1)
+
+
+def split_catno(stem: str) -> tuple[str | None, str]:
+    prefix = BRACKET_PREFIX.match(stem)
+    catno = bracketed_catno(prefix.group()) if prefix else None
+    return (catno, stem[prefix.end() :]) if catno and prefix else (None, stem)
+
+
+def artist_and_title(stem: str) -> tuple[str | None, str]:
+    parts = [part.strip() for part in stem.split(" - ")]
+    index = next((position for position, part in enumerate(parts) if TRACK_INDEX.fullmatch(part)), None)
+    if index is None:
+        return (strip_index(parts[0]), strip_index(" - ".join(parts[1:]))) if len(parts) > 1 else (None, strip_index(stem))
+    before, after = parts[:index], parts[index + 1 :]
+    if len(after) > 1:
+        return after[0], " - ".join(after[1:])
+    return " - ".join(before) or None, " - ".join(after)
+
+
+def filename_tags(stem: str) -> Tags:
+    catno, rest = split_catno(stem)
+    artist, title = artist_and_title(rest)
+    return Tags(artist=artist or None, title=title or None, catno=catno)
+
+
 def from_filename(path: Path, tags: Tags) -> Tags:
-    artist, _, title = path.stem.partition(" - ")
-    return Tags(
-        artist=tags.artist or (artist.strip() if title else None),
-        title=tags.title or title.strip() or path.stem,
-        album=tags.album,
-        genre=tags.genre,
-        label=tags.label,
-        catno=tags.catno,
-        year=tags.year,
+    found = filename_tags(path.stem)
+    return replace(
+        tags,
+        artist=tags.artist or found.artist,
+        title=tags.title or found.title or path.stem,
+        catno=tags.catno or found.catno,
     )
 
 
-def tags_release(path: Path, tags: Tags) -> Release:
-    artist = tags.artist or ""
-    title = tags.album or tags.title or path.stem
+def folder_release(path: Path, root: Path) -> tuple[str, str] | None:
+    artist, _, title = path.parent.name.partition(" - ")
+    return (artist.strip(), title.strip()) if path.parent != root and artist.strip() and title.strip() else None
+
+
+def tags_release(path: Path, root: Path, tags: Tags) -> Release:
+    folder = None if tags.album else folder_release(path, root)
+    artist, title = folder or (tags.artist or "", tags.album or tags.title or path.stem)
     return Release(
         key=f"tags:{artist.lower()}|{title.lower()}",
         artist=artist,
         title=title,
         label=tags.label,
-        catno=tags.catno or bracketed_catno(tags.album),
+        catno=tags.catno or bracketed_catno(tags.album) or (bracketed_catno(path.parent.name) if folder else None),
         year=tags.year,
         source="tags",
     )
@@ -235,7 +274,7 @@ def scan(config: Config) -> dict[str, int]:
     seen = [(path, root) for root in mounted for path in audio_files(root)]
     settled = settled_releases(connection)
     scanned = list(read_all(seen, report))
-    worked_out = {str(path): tags_release(path, tags) for path, _, tags in scanned if str(path) not in settled}
+    worked_out = {str(path): tags_release(path, root, tags) for path, root, tags in scanned if str(path) not in settled}
     save_releases(connection, merge(worked_out.values()))
     release_keys = {**{path: release.key for path, release in worked_out.items()}, **settled}
     connection.executemany(
@@ -269,6 +308,9 @@ def scan(config: Config) -> dict[str, int]:
     missing = sum(row["root"] in unplugged for row in known)
     connection.executemany("DELETE FROM tracks WHERE path = ?", [(path,) for path in stale])
     connection.executemany("DELETE FROM analysis WHERE path = ?", [(path,) for path in stale])
+    connection.execute(
+        "DELETE FROM releases WHERE source = 'tags' AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.release_key = releases.key)"
+    )
     connection.commit()
     sources = dict(
         connection.execute(
