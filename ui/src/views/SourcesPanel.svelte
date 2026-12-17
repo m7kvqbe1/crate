@@ -3,7 +3,7 @@
   import Button from "../components/Button.svelte";
   import { litCells } from "../lib/format";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
-  import { modelLine, NEEDS_FFMPEG, shortPath, sources } from "../lib/sources.svelte";
+  import { modelLine, shortPath, sources } from "../lib/sources.svelte";
 
   type Props = { numbered?: boolean; width?: number };
 
@@ -64,7 +64,7 @@
 {#if status}
   {#if !status.ffmpeg.ready}
     <section aria-label="ffmpeg">
-      <p class="note error" role="alert">{NEEDS_FFMPEG}, then press Try again.</p>
+      <p class="note error" role="alert">{status.ffmpeg.message}, then press Try again.</p>
       <div class="buttons">
         <Button label="Try again" onclick={() => void sources.load()} />
       </div>

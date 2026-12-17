@@ -27,7 +27,7 @@ def status(config: Config, _: argparse.Namespace) -> None:
     for name, count in db.counts(db.connect(config.database_path)).items():
         print(f"{name.replace('_', ' '):>22}: {count}")
     if ffmpeg.missing():
-        print(ffmpeg.MISSING)
+        print(ffmpeg.message())
 
 
 def plural(number: int, noun: str) -> str:

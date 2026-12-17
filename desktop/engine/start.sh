@@ -6,6 +6,7 @@ support="$HOME/Library/Application Support/Crate"
 engine="$support/engine/$(cat "$here/stamp")"
 
 export PATH="$here/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export CRATE_BUNDLED_FFMPEG=1
 export UV_CACHE_DIR="$support/cache"
 export UV_PYTHON_INSTALL_DIR="$support/python"
 export UV_PYTHON_PREFERENCE=only-managed

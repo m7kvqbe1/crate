@@ -209,7 +209,7 @@ export type SetupStatus = {
   roots: MusicFolder[];
   discogs: { configured: boolean; masked: string | null };
   models: { ready: boolean; files: ModelFile[]; job: Download };
-  ffmpeg: { ready: boolean; missing: string[] };
+  ffmpeg: { ready: boolean; missing: string[]; message: string };
   library: { tracks: number; analysed: number; playlists: boolean };
   first_run: boolean;
 };

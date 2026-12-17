@@ -5,8 +5,6 @@ import type { MusicFolder, SetupStatus } from "./types";
 
 const POLL_MS = 1000;
 
-export const NEEDS_FFMPEG = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg";
-
 export type Note = { text: string; tone: Tone };
 
 export function problemText(error: unknown): string {
