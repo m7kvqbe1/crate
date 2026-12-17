@@ -11,7 +11,7 @@
   <img src="https://github.com/m7kvqbe1/cratedig/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
-Crate Dig listens to your library using neural networks and sorts it into crates of tracks that sound alike. It takes your crates to rekordbox or straight onto a USB stick for your CDJs. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered.
+Crate Dig listens to your library using neural networks and sorts it into crates of tracks that sound alike. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
 - **Crates**: grouped by sound, style and mood, and yours to edit
 - **Mixes**: pick a style, length and energy arc; vocals never clash
