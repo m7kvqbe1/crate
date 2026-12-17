@@ -63,7 +63,6 @@ def chosen_roots(settings_path: Path, database: Path) -> list[str] | None:
 class Config:
     home: Path = field(default_factory=lambda: Path(os.environ.get("CRATE_HOME") or Path.home() / ".crate"))
     roots: tuple[Path, ...] = ()
-    slsk_db: Path = Path.home() / ".slsk-search" / "state.db"
     discogs_token: Path = Path.home() / ".config" / "discogs" / "token"
     web_root: Path = Path(__file__).parent / "web"
 

@@ -31,12 +31,6 @@ class Tags:
     year: int | None = None
 
 
-@dataclass(frozen=True)
-class SlskFile:
-    complete: bool
-    release: Release | None
-
-
 def first(tags: dict[str, list[str]], name: str) -> str | None:
     values = tags.get(name) or []
     return (values[0].strip() or None) if values else None
@@ -88,52 +82,6 @@ def read_tags(path: Path) -> Tags:
     )
 
 
-def load_slsk(path: Path) -> dict[str, SlskFile]:
-    if not path.exists():
-        return {}
-    connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
-    rows = connection.execute(
-        """
-        SELECT f.local_path, f.state, r.id, r.artist, r.title, r.label, r.catno, r.year
-        FROM files f
-        JOIN candidates c ON c.id = f.candidate_id
-        JOIN releases r ON r.id = c.release_id
-        ORDER BY f.state = 'complete'
-        """
-    ).fetchall()
-    connection.close()
-    return {
-        row["local_path"]: SlskFile(
-            complete=row["state"] == "complete",
-            release=Release(
-                key=f"slsk:{row['id']}",
-                artist=row["artist"],
-                title=row["title"],
-                label=row["label"],
-                catno=row["catno"],
-                year=row["year"],
-                source="slsk",
-            ),
-        )
-        for row in rows
-    }
-
-
-def folder_release(path: Path, root: Path) -> Release:
-    folder = path.relative_to(root).parts[0]
-    artist, _, title = folder.partition(" - ")
-    return Release(
-        key=f"folder:{folder.lower()}",
-        artist=artist.strip() if title else None,
-        title=(title or folder).strip(),
-        label=None,
-        catno=None,
-        year=None,
-        source="folder",
-    )
-
-
 def from_filename(path: Path, tags: Tags) -> Tags:
     artist, _, title = path.stem.partition(" - ")
     return Tags(
@@ -160,15 +108,6 @@ def tags_release(path: Path, tags: Tags) -> Release:
     )
 
 
-def release_for(path: Path, root: Path, tags: Tags, slsk: dict[str, SlskFile]) -> Release:
-    linked = slsk.get(str(path))
-    if linked and linked.release:
-        return linked.release
-    if path.parent != root and root.name == "Soulseek":
-        return folder_release(path, root)
-    return tags_release(path, tags)
-
-
 def audio_files(root: Path) -> Iterator[Path]:
     return (
         path
@@ -177,37 +116,38 @@ def audio_files(root: Path) -> Iterator[Path]:
     )
 
 
-def in_flight(path: Path, slsk: dict[str, SlskFile]) -> bool:
-    linked = slsk.get(str(path))
-    return linked is not None and not linked.complete
+def settled_releases(connection: sqlite3.Connection) -> dict[str, str]:
+    rows = connection.execute(
+        "SELECT t.path, t.release_key FROM tracks t JOIN releases r ON r.key = t.release_key WHERE r.source != 'tags'"
+    )
+    return {row["path"]: row["release_key"] for row in rows}
+
+
+def save_release(connection: sqlite3.Connection, release: Release) -> str:
+    connection.execute(
+        """
+        INSERT INTO releases (key, artist, title, label, catno, year, source)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (key) DO UPDATE SET
+            artist = excluded.artist, title = excluded.title, label = excluded.label,
+            catno = excluded.catno, year = excluded.year, source = excluded.source
+        """,
+        (release.key, release.artist, release.title, release.label, release.catno, release.year, release.source),
+    )
+    return release.key
 
 
 def scan(config: Config) -> dict[str, int]:
     connection = db.connect(config.database_path)
     report = progress.reporter()
     report(0.0, "finding tracks")
-    slsk = load_slsk(config.slsk_db)
     mounted = [root for root in config.roots if root.exists()]
-    seen = [
-        (path, root)
-        for root in mounted
-        for path in audio_files(root)
-        if not in_flight(path, slsk)
-    ]
+    seen = [(path, root) for root in mounted for path in audio_files(root)]
+    settled = settled_releases(connection)
     for index, (path, root) in enumerate(seen, 1):
         tags = from_filename(path, read_tags(path))
-        release = release_for(path, root, tags, slsk)
+        release_key = settled.get(str(path)) or save_release(connection, tags_release(path, tags))
         stat = path.stat()
-        connection.execute(
-            """
-            INSERT INTO releases (key, artist, title, label, catno, year, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (key) DO UPDATE SET
-                artist = excluded.artist, title = excluded.title, label = excluded.label,
-                catno = excluded.catno, year = excluded.year, source = excluded.source
-            """,
-            (release.key, release.artist, release.title, release.label, release.catno, release.year, release.source),
-        )
         connection.execute(
             """
             INSERT INTO tracks (path, root, size, mtime, artist, title, album, genre, release_key)
@@ -226,7 +166,7 @@ def scan(config: Config) -> dict[str, int]:
                 tags.title,
                 tags.album,
                 tags.genre,
-                release.key,
+                release_key,
             ),
         )
         report(index / len(seen), f"scanning {index}/{len(seen)}")
