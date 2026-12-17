@@ -5,7 +5,7 @@ from pathlib import Path
 
 Upgrade = Callable[[sqlite3.Connection], None]
 
-NEWER = "This library was made by a newer Crate. Update Crate to open it."
+NEWER = "This library was made by a newer Crate Dig. Update Crate Dig to open it."
 
 SCHEMA = (
     """

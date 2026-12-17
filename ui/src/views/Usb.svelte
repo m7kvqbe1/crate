@@ -89,7 +89,7 @@
   <Window title="Sticks" foot={usb.volumes.length ? `${usb.volumes.length} plugged in` : ""}>
     <div class="scroll column">
       {#if usb.unreadable}
-        <p class="problem">Couldn't look for sticks. Is crate still running?</p>
+        <p class="problem">Couldn't look for sticks. Is Crate Dig still running?</p>
       {:else if !status}
         <p class="hint">Looking for sticks…</p>
       {:else if !usb.volumes.length}

@@ -138,7 +138,7 @@ export class Player {
         return;
       }
       this.paused = true;
-      this.error ??= "Couldn't play that. Is crate still running?";
+      this.error ??= "Couldn't play that. Is Crate Dig still running?";
     });
   }
 

@@ -375,8 +375,8 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
-UNSET_OLD_HOME = "the old default, but Crate now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
-SET_CRATE_HOME = "but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
+UNSET_OLD_HOME = "the old default, but Crate Dig now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
+SET_CRATE_HOME = "but Crate Dig now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
 
 
 def main(argv: list[str] | None = None) -> None:

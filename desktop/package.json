@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
-  "description": "Crate as a macOS app: a Tauri shell around crate review",
+  "description": "Crate Dig as a macOS app: a Tauri shell around crate review",
   "scripts": {
     "build": "tauri build",
     "dev": "tauri dev",

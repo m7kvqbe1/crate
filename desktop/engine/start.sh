@@ -18,12 +18,12 @@ megabytes() {
 report() {
   while :; do
     sleep 5
-    echo "Setting up Crate: $(megabytes) MB downloaded so far"
+    echo "Setting up Crate Dig: $(megabytes) MB downloaded so far"
   done
 }
 
 install() {
-  echo "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes."
+  echo "Setting up Crate Dig for the first time. It downloads about 1 GB, so this takes a few minutes."
   rm -rf "$engine"
   mkdir -p "$support/engine"
   report &
@@ -41,7 +41,7 @@ install() {
       rm -rf "$other"
     fi
   done
-  echo "Crate is set up"
+  echo "Crate Dig is set up"
 }
 
 if [ ! -f "$engine/.ready" ]; then

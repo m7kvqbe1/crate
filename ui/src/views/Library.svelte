@@ -57,7 +57,7 @@
       {:else}
         <p class="hint" class:problem={updater.factsUnreadable}>
           {updater.factsUnreadable
-            ? "Couldn't read the library's numbers. Is crate still running?"
+            ? "Couldn't read the library's numbers. Is Crate Dig still running?"
             : "Reading the library…"}
         </p>
       {/if}

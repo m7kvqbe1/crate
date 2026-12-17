@@ -19,8 +19,8 @@ from crate.device import backups, export, restore
 from crate.mix import outputs
 from crate.mix.model import MixOptions, encode
 
-UNSET_IT = "the old default, but Crate now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
-SET_CRATE_HOME = "but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
+UNSET_IT = "the old default, but Crate Dig now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
+SET_CRATE_HOME = "but Crate Dig now reads its library folder from CRATE_HOME: set CRATE_HOME instead"
 
 
 def options(argv: list[str]) -> MixOptions:
@@ -208,7 +208,7 @@ def test_says_how_to_install_ffmpeg_when_it_is_missing(
     monkeypatch.setenv("PATH", str(tmp_path))
     seeded.database(tmp_path / "state.db")
     cli.main(["status"])
-    assert capsys.readouterr().out.splitlines()[-1] == "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
+    assert capsys.readouterr().out.splitlines()[-1] == "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
 
 
 def test_runs_as_a_python_module(tmp_path: Path) -> None:
@@ -233,7 +233,7 @@ def test_refuses_to_run_while_only_the_old_crate_sort_home_is_set(tmp_path: Path
         text=True,
         timeout=60,
     )
-    refusal = "CRATE_SORT_HOME is set to /music/scratch, but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead\n"
+    refusal = "CRATE_SORT_HOME is set to /music/scratch, but Crate Dig now reads its library folder from CRATE_HOME: set CRATE_HOME instead\n"
     assert (finished.returncode, finished.stdout, finished.stderr) == (1, "", refusal)
     assert [path.name for path in tmp_path.iterdir()] == [".crate-sort"]
 
@@ -400,7 +400,7 @@ def test_says_to_update_crate_when_a_newer_one_made_the_library(tmp_path: Path, 
     monkeypatch.setattr(review, "serve", lambda config, port, stop_with: served.append(port))
     with pytest.raises(SystemExit) as raised:
         cli.main(argv)
-    assert str(raised.value) == "This library was made by a newer Crate. Update Crate to open it."
+    assert str(raised.value) == "This library was made by a newer Crate Dig. Update Crate Dig to open it."
     assert served == []
 
 

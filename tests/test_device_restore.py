@@ -78,7 +78,7 @@ def test_lists_a_sticks_backups_newest_first(config: Config, tmp_path: Path) -> 
 
 def test_says_when_a_stick_has_no_backups_yet(config: Config, tmp_path: Path) -> None:
     said = restore.listing(config, tmp_path / "stick", Options(stage=True))
-    assert said == f"There are no backups of the library on {tmp_path / 'stick'} yet: Crate takes one each time it replaces the library."
+    assert said == f"There are no backups of the library on {tmp_path / 'stick'} yet: Crate Dig takes one each time it replaces the library."
 
 
 def stick_with_a_backup(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Destination, Path]:
@@ -327,5 +327,5 @@ def test_says_when_it_cannot_keep_its_record_on_the_stick_after_a_restore(config
     restored = restore.restore(config, place.root, Options(stage=True))
     assert rekordbox(place.root)[LIBRARY] == library(*TITLES)
     (warning,) = restored.warnings
-    assert warning.startswith(f"couldn't keep Crate's record of {place.root} on it (")
+    assert warning.startswith(f"couldn't keep Crate Dig's record of {place.root} on it (")
     assert restore.summarise(restored).splitlines()[-1] == warning

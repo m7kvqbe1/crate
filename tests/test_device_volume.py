@@ -12,7 +12,7 @@ SECOND = "TOMDJ is partition 2; players read the first partition unless another 
 EXFAT = {"FilesystemType": "exfat", "FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}
 FAT16 = {"FilesystemName": "MS-DOS FAT16", "FilesystemUserVisibleName": "MS-DOS (FAT16)", "Content": "Windows_FAT_16"}
 HFS = {"FilesystemType": "hfs", "FilesystemName": "Journaled HFS+", "FilesystemUserVisibleName": "Mac OS Extended (Journaled)"}
-REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
+REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate Dig's library: format it as MS-DOS (FAT32), which every player reads"
 
 
 def stick(**changes: object) -> dict[str, object]:

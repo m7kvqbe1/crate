@@ -51,7 +51,7 @@ def load(path: Path) -> Manifest:
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise ManifestError(f"can't read {path}: {error}") from error
     if found is None:
-        raise ManifestError(f"{path} was written by another version of Crate")
+        raise ManifestError(f"{path} was written by another version of Crate Dig")
     return found
 
 
