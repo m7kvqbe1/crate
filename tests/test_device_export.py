@@ -311,7 +311,9 @@ def test_reexports_rewrite_nothing_and_removed_tracks_leave_the_stick(config: Co
         path: after[path] for path in after if path != "/PIONEER/rekordbox/export.pdb"
     }
     assert all(sync.location(root, path).read_bytes() == data for path, data in foreign.items())
-    assert [path.name.startswith("export-") for path in (workspace(config) / "backups").iterdir()] == [True]
+    assert [sorted(path.name for path in taken.iterdir()) for taken in (workspace(config) / "backups").iterdir()] == [
+        ["export.pdb", "manifest.json"]
+    ]
     assert {delivery.source for delivery in manifest.load(workspace(config) / "manifest.json").deliveries} == {
         str(music(config) / name) for name in SOURCES if name != "untagged.wav"
     }
@@ -519,6 +521,7 @@ def test_stops_before_export_pdb_when_stopped_during_the_checks(config: Config, 
     with pytest.raises(Stopped, match="before writing export.pdb"):
         export.export(config, root, Options(workers=2, stage=True), report, stop)
     assert files(root) == before
+    assert not (workspace(config) / "backups").exists()
 
 
 def test_keeps_the_previous_copy_when_a_changed_source_fails_to_transcode(
@@ -679,6 +682,37 @@ def test_clears_rekordbox_copy_of_the_library_only_when_it_writes_a_new_export_p
 def test_says_how_many_of_rekordboxs_files_a_write_cleared(cleared: int, said: list[str]) -> None:
     summary = export.Summary(Path("/Volumes/TOMDJ"), "TOMDJ", True, 6, 6, 0, 0, 0, 6, (), cleared=cleared)
     assert export.summarise(summary).splitlines()[1:] == [*said, "Eject TOMDJ before unplugging it."]
+
+
+def test_backs_up_the_whole_library_before_replacing_it(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    put(root, REKORDBOX_COPY)
+    library = database(root)
+    record = manifest.load(workspace(config) / "manifest.json")
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    summary = stage(config, root)
+    (taken,) = (workspace(config) / "backups").iterdir()
+    assert summary.backup == taken
+    assert {path.name: path.read_bytes() for path in taken.iterdir() if path.name != "manifest.json"} == {
+        "export.pdb": library,
+        **{PurePosixPath(path).name: b"rekordbox" for path in REKORDBOX_COPY},
+    }
+    assert manifest.load(taken / "manifest.json") == record
+    assert f"Kept a copy of the old library on your Mac in {taken}" in export.summarise(summary).splitlines()
+
+
+def test_leaves_the_library_alone_when_it_cannot_be_backed_up(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    put(root, REKORDBOX_COPY)
+    library = database(root)
+    (workspace(config) / "backups").write_bytes(b"in the way")
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    with pytest.raises(ExportError, match=f"couldn't back up the library on {root} to your Mac .*, so it was left as it was"):
+        stage(config, root)
+    assert database(root) == library
+    assert left(root, REKORDBOX_COPY) == REKORDBOX_COPY
 
 
 def test_refuses_to_clear_a_onelibrary_beside_no_export_pdb_of_its_own(config: Config, tmp_path: Path) -> None:

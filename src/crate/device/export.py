@@ -10,13 +10,12 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, S
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from crate import db, rekordbox, tree
 from crate.config import Config
-from crate.device import anlz, anlzverify, manifest, media, paths, pdb, sync, verify, volume
+from crate.device import anlz, anlzverify, backups, manifest, media, paths, pdb, sync, verify, volume
 from crate.device.manifest import Delivery, Manifest
 from crate.device.model import DeviceAudio
 from crate.device.volume import Space, Volume
@@ -26,15 +25,10 @@ from crate.tree import Node
 PDB_PATH = "/PIONEER/rekordbox/export.pdb"
 ARTWORK_PATHS = tuple(str(PurePosixPath(pdb.ARTWORK_PATH).parent / name) for name in pdb.ARTWORK_SIZES)
 FIXED = (*ARTWORK_PATHS, PDB_PATH)
-REKORDBOX_COPY = tuple(
-    str(PurePosixPath(PDB_PATH).with_name(name + suffix))
-    for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db")
-    for suffix in ("", "-wal", "-shm")
-)
+REKORDBOX_COPY = tuple(str(PurePosixPath(PDB_PATH).with_name(name)) for name in backups.REKORDBOX)
 FILE_TYPE_NAMES = {number: name for name, number in pdb.FILE_TYPES.items()}
 NAMED_AS = {FILE_TYPE_NAMES[media.FILE_TYPES[kind]]: suffixes for kind, suffixes in media.SUFFIXES.items()}
 ANLZ_VERSION = 1
-BACKUPS_KEPT = 10
 SAVE_EVERY = 20
 ANLZ_FILE_BYTES = 8192
 ANLZ_BYTES_PER_SECOND = 160
@@ -180,11 +174,19 @@ class Summary:
     stick_warnings: tuple[str, ...] = ()
     left_off: int = 0
     cleared: int = 0
+    backup: Path | None = None
+
+
+@dataclass(frozen=True)
+class Replaced:
+    cleared: tuple[str, ...] = ()
+    backup: Path | None = None
 
 
 class Ledger:
     def __init__(self, path: Path, found: Manifest) -> None:
         self.path = path
+        self.before = found
         self.deliveries = found.tracks
         self.claims = set(found.audio)
         self.files = dict(found.files)
@@ -713,31 +715,37 @@ def publish(destination: Destination, ledger: Ledger, files: Sequence[str], repo
     return len(writes)
 
 
-def backup(destination: Destination, current_pdb: Path) -> Path:
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    copy = destination.backups / f"export-{stamp}.pdb"
-    sync.copy(current_pdb, copy)
-    for old in sorted(destination.backups.glob("export-*.pdb"))[:-BACKUPS_KEPT]:
-        old.unlink()
-    return copy
+def held_library(destination: Destination) -> list[Path]:
+    return [sync.location(destination.root, path) for path in (PDB_PATH, *REKORDBOX_COPY) if sync.location(destination.root, path).is_file()]
 
 
-def replace_library(destination: Destination, target: Path, data: bytes, report: Report) -> list[str]:
-    kept = backup(destination, target) if target.is_file() else None
+def backed_up(destination: Destination, record: Manifest) -> Path | None:
+    held = held_library(destination)
+    if not held:
+        return None
+    try:
+        return backups.take(destination.backups, held, record)
+    except OSError as error:
+        reason = (error.strerror or str(error)).lower()
+        raise ExportError([f"couldn't back up the library on {destination.label} to your Mac ({reason}), so it was left as it was"]) from error
+
+
+def replace_library(destination: Destination, record: Manifest, target: Path, data: bytes, report: Report) -> Replaced:
+    kept = backed_up(destination, record)
     cleared = sync.remove(destination.root, REKORDBOX_COPY)
     sync.put(target, data)
     if target.read_bytes() != data:
-        raise ExportError(["export.pdb didn't read back as written" + (f"; the previous one is in {kept}" if kept else "")])
+        raise ExportError(["export.pdb didn't read back as written" + (f"; the previous library is in {kept}" if kept else "")])
     report(Progress("writing", PDB_PATH, 1, 1))
-    return cleared
+    return Replaced(tuple(cleared), kept)
 
 
-def publish_library(destination: Destination, ledger: Ledger, data: bytes, report: Report) -> list[str]:
+def publish_library(destination: Destination, ledger: Ledger, data: bytes, report: Report) -> Replaced:
     target = sync.location(destination.root, PDB_PATH)
     current = target.is_file() and target.read_bytes() == data
-    cleared = [] if current else replace_library(destination, target, data, report)
+    replaced = Replaced() if current else replace_library(destination, ledger.before, target, data, report)
     ledger.files[PDB_PATH] = digest(data)
-    return cleared
+    return replaced
 
 
 def tidy(destination: Destination, ledger: Ledger, deliveries: Mapping[str, Delivery], files: Collection[str]) -> list[str]:
@@ -813,7 +821,7 @@ def publish_all(
     ledger: Ledger,
     report: Report,
     stop: threading.Event | None,
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], Replaced]:
     report(Progress("library", PDB_PATH, 0, 1))
     data = build(config, connection, root, outcome, place.staging)
     report(Progress("checking", PDB_PATH, 0, 1))
@@ -825,14 +833,14 @@ def publish_all(
     ledger.save()
     publish(place, ledger, sorted(files), report, stop)
     stop_before("writing export.pdb", stop)
-    cleared = publish_library(place, ledger, data, report)
+    replaced = publish_library(place, ledger, data, report)
     report(Progress("tidying", str(place.root), 0, 1))
     if options.analysis:
         tidy_staging(place.staging, files)
-    return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH)), cleared
+    return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH)), replaced
 
 
-def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int, cleared: Sequence[str]) -> Summary:
+def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int, replaced: Replaced) -> Summary:
     def delivered_by(action: Action) -> int:
         return sum(item.track.source in outcome.fresh for item in plan.of(action))
 
@@ -849,7 +857,8 @@ def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequenc
         warnings=(*plan.skipped, *outcome.warnings),
         stick_warnings=place.warnings,
         left_off=left_off,
-        cleared=len(cleared),
+        cleared=len(replaced.cleared),
+        backup=replaced.backup,
     )
 
 
@@ -871,10 +880,10 @@ def run(
     ledger.save()
     try:
         outcome = prepare(config, place, options, plan, ledger, report, stop)
-        removed, cleared = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
+        removed, replaced = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
     finally:
         ledger.save()
-    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()), cleared)
+    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()), replaced)
 
 
 def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
@@ -929,5 +938,6 @@ def summarise(summary: Summary) -> str:
     warnings = ["Warnings:", *listed(noted)] if noted else []
     files = "file" if summary.cleared == 1 else "files"
     cleared = [f"Cleared rekordbox's copy of the library: {summary.cleared} {files}"] if summary.cleared else []
+    kept = [f"Kept a copy of the old library on your Mac in {summary.backup}"] if summary.backup else []
     eject = [f"Eject {summary.label} before unplugging it."] if summary.stick else []
-    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *cleared, *warnings, *eject])
+    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *kept, *cleared, *warnings, *eject])
