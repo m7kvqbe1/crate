@@ -151,7 +151,7 @@ def destination_of(config: Config, path: Path, found: volume.Volume) -> export.D
 
 def delivered(place: export.Destination) -> Manifest:
     try:
-        return manifest.load(place.manifest_path)
+        return export.recorded(place)
     except manifest.ManifestError:
         return Manifest()
 

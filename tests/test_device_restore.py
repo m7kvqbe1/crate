@@ -307,3 +307,25 @@ def test_refuses_to_restore_and_leaves_the_stick_alone(
         restore.restore(config, place.root, Options(stage=True), wanted)
     assert raised.value.problems == (said,)
     assert (held(place.root), sorted(place.backups.iterdir())) == before
+
+
+def test_keeps_its_record_on_the_stick_in_step_with_the_restored_library(config: Config, place: Destination) -> None:
+    backed_up(place)
+    written_since(place, {LIBRARY: library(*TITLES[:2])})
+    restored = restore.restore(config, place.root, Options(stage=True))
+    record = manifest.load(place.manifest_path)
+    assert manifest.load(sync.location(place.root, export.RECORD_PATH)) == record
+    assert restored.warnings == ()
+    place.manifest_path.unlink()
+    assert export.previous(place) == record
+
+
+def test_says_when_it_cannot_keep_its_record_on_the_stick_after_a_restore(config: Config, place: Destination) -> None:
+    backed_up(place)
+    written_since(place, {LIBRARY: library(*TITLES[:2])})
+    put(place.root, {"/PIONEER/.crate": b"in the way"})
+    restored = restore.restore(config, place.root, Options(stage=True))
+    assert rekordbox(place.root)[LIBRARY] == library(*TITLES)
+    (warning,) = restored.warnings
+    assert warning.startswith(f"couldn't keep Crate's record of {place.root} on it (")
+    assert restore.summarise(restored).splitlines()[-1] == warning

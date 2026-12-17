@@ -55,5 +55,9 @@ def load(path: Path) -> Manifest:
     return found
 
 
+def dumped(manifest: Manifest) -> bytes:
+    return json.dumps({"version": VERSION, **encode(manifest)}, indent=1).encode()
+
+
 def save(path: Path, manifest: Manifest) -> None:
-    sync.put(path, json.dumps({"version": VERSION, **encode(manifest)}, indent=1).encode())
+    sync.put(path, dumped(manifest))
