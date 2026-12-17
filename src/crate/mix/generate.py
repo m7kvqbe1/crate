@@ -163,7 +163,7 @@ def either(names: list[str]) -> str:
 
 
 def find_run(config: Config, wanted: str) -> runs.Run:
-    saved = runs.load(config.runs_path)
+    saved = runs.load(config.runs_path, config.backups_dir)
     exact = [run for run in saved if run["id"] == wanted]
     found = exact or [run for run in saved if run["name"].strip().lower() == wanted.strip().lower()]
     if not found:
@@ -302,8 +302,8 @@ def free_name(name: str, saved: list[runs.Run]) -> str:
 
 def save_run(config: Config, mix_id: str, name: str, mix: Timeline) -> None:
     paths = [placement.deck.choice.path for placement in mix.placements]
-    saved = runs.load(config.runs_path)
-    runs.save(config.runs_path, [*saved, {"id": f"mix-{mix_id}", "name": free_name(name, saved), "tracks": paths}])
+    saved = runs.load(config.runs_path, config.backups_dir)
+    runs.save(config.runs_path, config.backups_dir, [*saved, {"id": f"mix-{mix_id}", "name": free_name(name, saved), "tracks": paths}])
 
 
 def generate(

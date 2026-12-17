@@ -26,7 +26,7 @@ from crate import cluster, db, discogs, roles, runs, settings, setup, sticks, su
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
-from crate.files import staged, written
+from crate.files import save_json, staged, written
 from crate.mix import outputs
 from crate.mix.model import Json, MixOptions, decode, encode
 from crate.pipeline import InvalidSteps, Pipeline, stamp
@@ -126,7 +126,7 @@ def library(config: Config) -> dict[str, object]:
     playlists = json.loads(config.playlists_path.read_text()) if config.playlists_path.exists() else UNBUILT_LIBRARY
     saved = [
         {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
-        for run in runs.load(config.runs_path)
+        for run in runs.load(config.runs_path, config.backups_dir)
     ]
     return {**playlists, "runs": saved, "tracks": track_info(tracks, known_styles(config.models_dir), durations)}
 
@@ -158,7 +158,7 @@ def curated_from(vibes: list[Playlist]) -> list[Curated]:
 
 def save(config: Config, vibes: list[Playlist]) -> int:
     curated = curated_from(vibes)
-    written(config.curated_path, json.dumps(curated, indent=1))
+    save_json(config.curated_path, config.backups_dir, curated)
     playlists = json.loads(config.playlists_path.read_text())
     written(config.playlists_path, json.dumps({**playlists, "vibes": vibes}, indent=1))
     return len(curated)
@@ -550,7 +550,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ejected": str(target)})
 
     def save_runs(self, payload: Json) -> None:
-        merged = runs.update(self.config.runs_path, payload["runs"], payload.get("deleted", []))
+        merged = runs.update(self.config.runs_path, self.config.backups_dir, payload["runs"], payload.get("deleted", []))
         self.send_json({"saved": len(merged), "runs": merged})
 
     def save_settings(self, payload: Json) -> None:

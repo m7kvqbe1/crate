@@ -25,7 +25,7 @@ def proposals(config: Config, tracks: list[Track], report: progress.Report) -> P
         return [], [], []
     classes = style_classes(config.models_dir)
     report(0.3, "grouping vibes")
-    vibes = cluster.vibe_playlists(tracks, classes, cluster.load_curated(config.curated_path))
+    vibes = cluster.vibe_playlists(tracks, classes, cluster.load_curated(config.curated_path, config.backups_dir))
     report(0.7, "banding mixes")
     mixes = cluster.mix_playlists(tracks)
     report(0.75, "finding roles")

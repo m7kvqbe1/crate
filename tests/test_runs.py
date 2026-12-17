@@ -1,10 +1,17 @@
+import logging
 from pathlib import Path
 
 import fakes
 import pytest
 
 from crate import runs
+from crate.config import Config
 from crate.runs import Run
+
+
+@pytest.fixture
+def config(tmp_path: Path) -> Config:
+    return Config(home=tmp_path, roots=())
 
 
 @pytest.mark.parametrize(
@@ -15,14 +22,13 @@ from crate.runs import Run
         ([{"id": "a", "name": "  ", "tracks": ["/1"]}], []),
     ],
 )
-def test_saves_runs_in_order_without_repeats(tmp_path: Path, given: list[Run], kept: list[Run]) -> None:
-    path = tmp_path / "runs.json"
-    assert runs.save(path, given) == len(kept)
-    assert runs.load(path) == kept
+def test_saves_runs_in_order_without_repeats(config: Config, given: list[Run], kept: list[Run]) -> None:
+    assert runs.save(config.runs_path, config.backups_dir, given) == len(kept)
+    assert runs.load(config.runs_path, config.backups_dir) == kept
 
 
-def test_starts_with_no_runs(tmp_path: Path) -> None:
-    assert runs.load(tmp_path / "runs.json") == []
+def test_starts_with_no_runs(config: Config) -> None:
+    assert runs.load(config.runs_path, config.backups_dir) == []
 
 
 FRIDAY: Run = {"id": "run-1", "name": "Friday", "tracks": ["/1", "/2"]}
@@ -38,18 +44,26 @@ LATE: Run = {"id": "mix-20261215-0300-late-one", "name": "Late one", "tracks": [
         ([FRIDAY], ["mix-20261215-0300-late-one"], [FRIDAY]),
     ],
 )
-def test_updates_runs_without_losing_ones_saved_elsewhere(tmp_path: Path, changed: list[Run], deleted: list[str], kept: list[Run]) -> None:
-    path = tmp_path / "runs.json"
-    runs.save(path, [FRIDAY, LATE])
-    assert runs.update(path, changed, deleted) == kept
-    assert runs.load(path) == kept
+def test_updates_runs_without_losing_ones_saved_elsewhere(config: Config, changed: list[Run], deleted: list[str], kept: list[Run]) -> None:
+    runs.save(config.runs_path, config.backups_dir, [FRIDAY, LATE])
+    assert runs.update(config.runs_path, config.backups_dir, changed, deleted) == kept
+    assert runs.load(config.runs_path, config.backups_dir) == kept
 
 
-def test_keeps_the_saved_runs_when_a_save_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "runs.json"
-    runs.save(path, [FRIDAY])
+def test_keeps_the_saved_runs_when_a_save_fails_part_way(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    runs.save(config.runs_path, config.backups_dir, [FRIDAY])
+    saved = fakes.contents(config.home)
     fakes.disk_full_half_way(monkeypatch)
     with pytest.raises(OSError, match="No space left"):
-        runs.update(path, [LATE], [])
-    assert runs.load(path) == [FRIDAY]
-    assert list(tmp_path.iterdir()) == [path]
+        runs.update(config.runs_path, config.backups_dir, [LATE], [])
+    assert fakes.contents(config.home) == saved
+
+
+def test_falls_back_to_the_last_saved_runs_when_the_file_is_damaged(config: Config, caplog: pytest.LogCaptureFixture) -> None:
+    runs.save(config.runs_path, config.backups_dir, [FRIDAY])
+    runs.update(config.runs_path, config.backups_dir, [LATE], [])
+    config.runs_path.write_text('[{"id": "run-1", "na')
+    with caplog.at_level(logging.WARNING):
+        assert runs.load(config.runs_path, config.backups_dir) == [LATE, FRIDAY]
+    assert [path.read_text() for path in config.home.glob("runs.json.broken-*")] == ['[{"id": "run-1", "na']
+    assert "runs.json" in caplog.text

@@ -96,6 +96,10 @@ class Config:
         return self.home / "runs.json"
 
     @property
+    def backups_dir(self) -> Path:
+        return self.home / "backups"
+
+    @property
     def settings_path(self) -> Path:
         return self.home / "settings.json"
 

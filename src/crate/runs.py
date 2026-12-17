@@ -1,8 +1,7 @@
-import json
 from pathlib import Path
 from typing import TypedDict
 
-from crate.files import written
+from crate.files import load_json, save_json
 
 
 class Run(TypedDict):
@@ -11,8 +10,8 @@ class Run(TypedDict):
     tracks: list[str]
 
 
-def load(path: Path) -> list[Run]:
-    return json.loads(path.read_text()) if path.exists() else []
+def load(path: Path, backups: Path) -> list[Run]:
+    return load_json(path, backups, [])
 
 
 def tidied(runs: list[Run]) -> list[Run]:
@@ -23,14 +22,14 @@ def tidied(runs: list[Run]) -> list[Run]:
     ]
 
 
-def save(path: Path, runs: list[Run]) -> int:
+def save(path: Path, backups: Path, runs: list[Run]) -> int:
     kept = tidied(runs)
-    written(path, json.dumps(kept, indent=1))
+    save_json(path, backups, kept)
     return len(kept)
 
 
-def update(path: Path, changed: list[Run], deleted: list[str]) -> list[Run]:
+def update(path: Path, backups: Path, changed: list[Run], deleted: list[str]) -> list[Run]:
     known = {run["id"] for run in changed} | set(deleted)
-    merged = [*changed, *(run for run in load(path) if run["id"] not in known)]
-    save(path, merged)
+    merged = [*changed, *(run for run in load(path, backups) if run["id"] not in known)]
+    save(path, backups, merged)
     return tidied(merged)

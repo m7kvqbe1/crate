@@ -97,7 +97,7 @@ def export(config: Config) -> dict[str, int]:
     rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
     report(0.3, "spotting vocals")
     deck = deck_notes(config, connection, playlists["vibes"])
-    saved = tree.saved_runs(config.runs_path)
+    saved = tree.saved_runs(config.runs_path, config.backups_dir)
     report(0.7, "writing rekordbox.xml")
     xml = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck)
     xml.write(config.rekordbox_xml_path, encoding="UTF-8", xml_declaration=True)

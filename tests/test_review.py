@@ -25,7 +25,7 @@ import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate import cli, db, discogs, models, review, runs, settings, setup, sticks
+from crate import cli, cluster, db, discogs, models, review, runs, settings, setup, sticks
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device import export
@@ -75,11 +75,20 @@ def test_keeps_the_crates_when_saving_them_fails_part_way(tmp_path: Path, monkey
     config = Config(home=tmp_path, roots=())
     config.playlists_path.write_text(json.dumps({"vibes": [], "mixes": []}))
     review.save(config, [{"id": "vibe-1", "name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac"]}])
-    saved = {path.name: path.read_text() for path in tmp_path.iterdir()}
+    saved = fakes.contents(tmp_path)
     fakes.disk_full_half_way(monkeypatch)
     with pytest.raises(OSError, match="No space left"):
         review.save(config, [{"id": "vibe-1", "name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac", "/b.flac"]}])
-    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == saved
+    assert fakes.contents(tmp_path) == saved
+
+
+def test_falls_back_to_the_last_saved_crates_when_the_file_is_damaged(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text(json.dumps({"vibes": [], "mixes": []}))
+    review.save(config, [{"id": "vibe-1", "name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac"]}])
+    config.curated_path.write_bytes(b"\xff\xfe")
+    assert cluster.load_curated(config.curated_path, config.backups_dir) == [{"name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac"]}]
+    assert [path.read_bytes() for path in tmp_path.glob("curated.json.broken-*")] == [b"\xff\xfe"]
 
 
 def track(path: str, activations: list[float]) -> Track:
@@ -897,7 +906,7 @@ def test_merges_run_saves_with_runs_saved_elsewhere(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     friday: runs.Run = {"id": "run-1", "name": "Friday", "tracks": ["/1", "/2"]}
     late: runs.Run = {"id": "mix-20261215-0300-late-one", "name": "Late one", "tracks": ["/3"]}
-    runs.save(config.runs_path, [friday, late])
+    runs.save(config.runs_path, config.backups_dir, [friday, late])
     body = json.dumps({"runs": [{**friday, "name": "Friday night"}], "deleted": []}).encode()
     with serving(config, review.Jobs(unused)) as port:
         status, _, answer = request(port, "/api/runs", "POST", body, {"Content-Type": "application/json"})
