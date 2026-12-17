@@ -1,12 +1,14 @@
 import itertools
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 
 import audio_files
 import fakes
@@ -36,6 +38,7 @@ CRATES = {("House", "Deep"): ["Röyksopp - Eple.flac", "a/Track.mp3", "b/TRACK.m
 MIXES = {"120 BPM": ["a/Track.mp3", "Röyksopp - Eple.flac"]}
 RUNS = {"Friday": ["untagged.wav", "Röyksopp - Eple.flac"]}
 TRANSCODED = {"Röyksopp - Eple.flac", "Moodymann - Shades.mp3"}
+STATVFS = os.statvfs
 
 
 def stick_paths(extension: str) -> dict[str, str]:
@@ -713,6 +716,43 @@ def test_leaves_the_library_alone_when_it_cannot_be_backed_up(config: Config, tm
         stage(config, root)
     assert database(root) == library
     assert left(root, REKORDBOX_COPY) == REKORDBOX_COPY
+
+
+def mac(monkeypatch: pytest.MonkeyPatch, config: Config, free: int) -> None:
+    def statvfs(path: str) -> object:
+        return SimpleNamespace(f_bavail=free // 512, f_frsize=512) if Path(path).is_relative_to(config.home) else STATVFS(path)
+
+    monkeypatch.setattr(os, "statvfs", statvfs)
+
+
+def test_refuses_a_write_when_the_mac_has_no_room_for_the_backup(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    put(root, REKORDBOX_COPY)
+    library = database(root)
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    mac(monkeypatch, config, 10**12)
+    needed = export.preview(config, root, Options(stage=True)).layout.backup
+    record = (workspace(config) / "manifest.json").stat().st_size
+    assert needed == sum(-(-size // 512) * 512 for size in (len(library), *(len(b"rekordbox") for _ in REKORDBOX_COPY), record))
+
+    mac(monkeypatch, config, needed - 1)
+    refusal = f"backing up the library on {root} needs {export.size_text(needed)} on your Mac, but it has {export.size_text(needed - 512)} free"
+    assert export.preview(config, root, Options(stage=True)).refusals == (refusal,)
+    with pytest.raises(ExportError, match=re.escape(refusal)):
+        stage(config, root)
+    assert database(root) == library
+    assert left(root, REKORDBOX_COPY) == REKORDBOX_COPY
+    assert not (workspace(config) / "backups").exists()
+
+    mac(monkeypatch, config, needed)
+    assert stage(config, root).backup is not None
+
+
+def test_needs_no_room_on_the_mac_for_a_first_write(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mac(monkeypatch, config, 0)
+    assert export.preview(config, tmp_path / "stick", Options(stage=True)).layout.backup == 0
+    assert stage(config, tmp_path / "stick").backup is None
 
 
 def test_refuses_to_clear_a_onelibrary_beside_no_export_pdb_of_its_own(config: Config, tmp_path: Path) -> None:

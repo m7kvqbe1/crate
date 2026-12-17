@@ -144,6 +144,7 @@ class Layout:
     refusals: tuple[str, ...]
     dropping: int = 0
     cleared: tuple[str, ...] = ()
+    backup: int = 0
 
     def of(self, action: Action) -> list[Planned]:
         return [item for item in self.planned if item.action == action]
@@ -489,6 +490,23 @@ def rekordbox_copy(destination: Destination) -> tuple[str, ...]:
     return tuple(path for path in REKORDBOX_COPY if sync.location(destination.root, path).is_file())
 
 
+def held_library(destination: Destination) -> list[Path]:
+    return [sync.location(destination.root, path) for path in (PDB_PATH, *REKORDBOX_COPY) if sync.location(destination.root, path).is_file()]
+
+
+def backup_bytes(destination: Destination, found: Manifest, room: Space) -> int:
+    record = [destination.manifest_path] if destination.manifest_path.is_file() else []
+    return backups.needed([*held_library(destination), *record], room) if ours(destination, found) else 0
+
+
+def cramped(destination: Destination, needed: int, room: Space) -> list[str]:
+    if needed <= room.free:
+        return []
+    return [
+        f"backing up the library on {destination.label} needs {size_text(needed)} on your Mac, but it has {size_text(room.free)} free"
+    ]
+
+
 def foreign(destination: Destination, found: Manifest) -> list[str]:
     checked = FIXED if ours(destination, found) else (*FIXED, *REKORDBOX_COPY)
     present = [path for path in checked if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
@@ -533,10 +551,12 @@ def layout(
     short = [f"{destination.label} needs {size_text(needed)} but has {size_text(space.free)} free"] if needed > space.free else []
     removed = removable(destination.root, found, planned)
     dropping, guarded = pruning(destination, found, removed, options)
-    refusals = (*foreign(destination, found), *short, *guarded)
+    room = volume.space(destination.backups)
+    backup = backup_bytes(destination, found, room)
+    refusals = (*foreign(destination, found), *short, *cramped(destination, backup, room), *guarded)
     warnings = (*unknown, *explained(problems, stranded))
     cleared = rekordbox_copy(destination) if ours(destination, found) else ()
-    return Layout(planned, removed, warnings, needed, space.free, refusals, dropping, cleared)
+    return Layout(planned, removed, warnings, needed, space.free, refusals, dropping, cleared, backup)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
@@ -713,10 +733,6 @@ def publish(destination: Destination, ledger: Ledger, files: Sequence[str], repo
         ledger.note()
         report(Progress("writing", path, index, len(writes)))
     return len(writes)
-
-
-def held_library(destination: Destination) -> list[Path]:
-    return [sync.location(destination.root, path) for path in (PDB_PATH, *REKORDBOX_COPY) if sync.location(destination.root, path).is_file()]
 
 
 def backed_up(destination: Destination, record: Manifest) -> Path | None:
