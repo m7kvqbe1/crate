@@ -24,13 +24,13 @@ def config(tmp_path: Path) -> Config:
     connection.executemany(
         "INSERT INTO releases (key, artist, title, label, catno, source) VALUES (?, ?, ?, ?, ?, ?)",
         [
-            ("slsk:1", "Anton Zap", "Pepper Exchange EP", "Ethereal Sound", "ES 001", "slsk"),
+            ("folder:anton zap - pepper exchange ep", "Anton Zap", "Pepper Exchange EP", "Ethereal Sound", "ES 001", "folder"),
             ("tags:a|b", "Christopher Ledger", "Lost with K", None, None, "tags"),
         ],
     )
     connection.executemany(
         "INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, '/', 0, 0, ?)",
-        [("/a.flac", "slsk:1"), ("/b.mp3", "tags:a|b")],
+        [("/a.flac", "folder:anton zap - pepper exchange ep"), ("/b.mp3", "tags:a|b")],
     )
     connection.commit()
     return Config(home=tmp_path, roots=())
@@ -53,7 +53,7 @@ def test_matches_by_catalogue_number_first(config: Config) -> None:
     calls: list[dict[str, str]] = []
     search = fake_search({json.dumps({"artist": "Anton Zap", "catno": "ES 001"}, sort_keys=True): [WRONG, DEEP]}, calls)
     discogs.lookup(config, search=search)
-    stored = release(config, "slsk:1")
+    stored = release(config, "folder:anton zap - pepper exchange ep")
     assert (stored["discogs_id"], json.loads(str(stored["styles"])), stored["lookup"]) == (1, ["Deep House"], "catno+artist")
 
 
@@ -87,7 +87,7 @@ def test_reports_progress_between_lookups_when_asked(
 def test_leaves_releases_waiting_when_there_is_no_token(config: Config, tmp_path: Path) -> None:
     tokenless = replace(config, discogs_token=tmp_path / "no-token")
     assert discogs.lookup(tokenless) == {"looked up": 0, "matched": 0, "skipped": 2}
-    assert [release(config, key)["looked_up_at"] for key in ("slsk:1", "tags:a|b")] == [None, None]
+    assert [release(config, key)["looked_up_at"] for key in ("folder:anton zap - pepper exchange ep", "tags:a|b")] == [None, None]
 
 
 def test_only_retries_unmatched_releases_when_asked(config: Config) -> None:
@@ -107,7 +107,7 @@ def test_keeps_what_it_found_when_discogs_stops_answering_part_way(config: Confi
         return found(params)
 
     assert discogs.lookup(config, search=search) == {"looked up": 1, "matched": 1, "unreachable": 1}
-    assert (release(config, "slsk:1")["discogs_id"], release(config, "tags:a|b")["looked_up_at"]) == (1, None)
+    assert (release(config, "folder:anton zap - pepper exchange ep")["discogs_id"], release(config, "tags:a|b")["looked_up_at"]) == (1, None)
 
 
 @pytest.mark.parametrize("reason", ["unreachable", "refused"])
@@ -120,7 +120,7 @@ def test_stops_asking_once_discogs_cannot_help(config: Config, reason: discogs.R
 
     assert discogs.lookup(config, search=search) == {"looked up": 0, "matched": 0, reason: 2}
     assert len(calls) == 1
-    assert [release(config, key)["looked_up_at"] for key in ("slsk:1", "tags:a|b")] == [None, None]
+    assert [release(config, key)["looked_up_at"] for key in ("folder:anton zap - pepper exchange ep", "tags:a|b")] == [None, None]
 
 
 class Page(io.BytesIO):

@@ -310,7 +310,7 @@ def run_all(config: Config, _: argparse.Namespace) -> None:
 
 COMMANDS: dict[str, Command] = {
     "all": Command("Scan, look up, analyse, cluster and export in one go", run_all),
-    "scan": Command("Find tracks and link Soulseek downloads to their wantlist release", run_scan),
+    "scan": Command("Find the tracks in your music folders", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
     "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),

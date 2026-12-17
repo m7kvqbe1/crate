@@ -153,7 +153,7 @@ ROOTS_RULE = "roots must be a list of 1 to 20 different absolute folder paths"
     "roots",
     [
         ["/Users/me/Music/Tunes"],
-        ["/Volumes/DJ USB/Music", "/Users/me/Music/Soulseek"],
+        ["/Volumes/DJ USB/Music", "/Users/me/Music/Records"],
         [f"/Music/{number}" for number in range(20)],
         None,
     ],
