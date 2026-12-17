@@ -249,9 +249,16 @@
             <dt>Renamed to fit the stick</dt>
             <dd>{count.format(plan.renamed)}</dd>
           {/if}
+          {#if plan.backup}
+            <dt>Back up the old library</dt>
+            <dd>{size(plan.backup)} to your Mac</dd>
+          {/if}
           {#if plan.cleared}
             <dt>Clear rekordbox's copy</dt>
-            <dd>{count.format(plan.cleared)} {plan.cleared === 1 ? "file" : "files"}</dd>
+            <dd>
+              {count.format(plan.cleared)}
+              {plan.cleared === 1 ? "file" : "files"}, kept on your Mac
+            </dd>
           {/if}
         </dl>
         {#each plan.warnings as warning (warning)}

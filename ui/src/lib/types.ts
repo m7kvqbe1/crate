@@ -243,6 +243,7 @@ export type UsbPlan = {
   remove: number;
   renamed: number;
   cleared: number;
+  backup: number;
   bytes_needed: number;
   free: number;
   warnings: string[];

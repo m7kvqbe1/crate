@@ -208,7 +208,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
     )
     cleared = ("/PIONEER/rekordbox/exportLibrary.db", "/PIONEER/rekordbox/exportSyncCore.db")
     layout = export.Layout(planned, ("/Contents/old.mp3",), ("/music/c.mp3 is missing",), 5_000_000, 9_000_000, ("not enough room",))
-    fake = FakeExport(replace(layout, cleared=cleared))
+    fake = FakeExport(replace(layout, cleared=cleared, backup=3_200_000))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     started = found.start(config, path, "mp3", check=True)
@@ -227,6 +227,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "remove": 1,
         "renamed": 1,
         "cleared": 2,
+        "backup": 3_200_000,
         "bytes_needed": 5_000_000,
         "free": 9_000_000,
         "warnings": ["/music/c.mp3 is missing"],
