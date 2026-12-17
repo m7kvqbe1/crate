@@ -11,7 +11,7 @@
   <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
-Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, MS-DOS-style interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
+Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, text-mode interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
 
 - **Crates**: playlists of tracks that sound alike, which you can rename, merge and move tracks between.
 - **Tempo and roles**: playlists by tempo band in key order, and warm-up, peak time and closing playlists for House, Techno, and Electro & Breaks.
