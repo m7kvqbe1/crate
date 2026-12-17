@@ -11,13 +11,14 @@
   <img src="https://github.com/m7kvqbe1/cratedig/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
-Crate Dig listens to your music, sorts it into crates of tracks that sound alike, and gets them into rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a keyboard-driven Mac app with a blue, text-mode look (F1 lists the keys), plus a `crate` command line.
+Crate Dig listens to your library using neural networks and sorts it into crates of tracks that sound alike. It takes your crates to rekordbox or straight onto a USB stick for your CDJs. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered.
 
-- **Crates** of tracks that sound alike, which you can rename, merge and edit
-- **Tempo and roles**: tempo bands in key order, plus warm-up, peak-time and closing playlists
-- **What goes next**: tracks that mix well after any track, saved as runs
-- **Mixes**: beatmatched, key-matched DJ mixes from your library
-- **rekordbox** export, or **USB sticks** written directly, no rekordbox needed
+- **Crates**: grouped by sound, style and mood, and yours to edit
+- **Mixes**: pick a style, length and energy arc; vocals never clash
+- **What goes next**: tracks that mix well after any track
+- **To the decks**: rekordbox, or a USB stick CDJs and XDJs read directly
+
+A keyboard-driven Mac app with a text-mode look, plus a `crate` command line.
 
 ## Install
 
