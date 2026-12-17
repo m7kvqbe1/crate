@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from crate import analyse, db, models, setup
+from crate import db, models, setup
 from crate.config import Config
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
@@ -90,11 +90,14 @@ def test_has_nothing_to_download_once_every_model_is_there(tmp_path: Path) -> No
 def test_fetches_every_listed_model_file_and_nothing_else(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     requested: list[str] = []
 
-    def fetch(url: str, target: Path) -> None:
+    def fetch(url: str, target: Path, sha256: str) -> Path:
+        assert sha256 == models.CHECKSUMS[target.name]
         requested.append(url)
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"weights")
+        return target
 
-    monkeypatch.setattr(analyse, "fetch", fetch)
+    monkeypatch.setattr("crate.downloads.fetch", fetch)
     downloads = setup.Downloads()
     downloads.start(tmp_path / "models")
     assert finished(downloads).state == "done"

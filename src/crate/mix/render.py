@@ -1,6 +1,5 @@
 import tempfile
 import threading
-import urllib.request
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
@@ -13,6 +12,7 @@ import numpy as np
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import resample_poly
 
+from crate import downloads, models
 from crate.mix import audio, dsp, lanes, qa, stretch
 from crate.mix.model import (
     BEATS_PER_BAR,
@@ -94,14 +94,11 @@ def quiet(stage: str, share: float) -> None:
     return None
 
 
-def ensure_vocal_model(models_dir: Path, url: str = VOCAL_MODEL_URL) -> Path:
+def ensure_vocal_model(models_dir: Path, url: str = VOCAL_MODEL_URL, sha256: str | None = None) -> Path:
     target = models_dir / VOCAL_MODEL
     if target.exists():
         return target
-    models_dir.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f"{target.name}.part")
-    urllib.request.urlretrieve(url, partial)
-    return partial.replace(target)
+    return downloads.fetch(url, target, sha256 or models.CHECKSUMS[VOCAL_MODEL])
 
 
 class Separator:

@@ -1,5 +1,4 @@
 import math
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import reduce
@@ -10,6 +9,7 @@ from scipy.ndimage import median_filter
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfilt
 from scipy.special import expit
 
+from crate import downloads, models
 from crate.mix.audio import MAX_SECONDS
 from crate.mix.keys import fold_bpm
 from crate.mix.model import BEATS_PER_BAR, CLEAR_DOWNBEAT, KICK_BLOCK_BEATS, QA_RATE, Grid
@@ -83,14 +83,11 @@ def checkpoint_url() -> str:
     return f"{CHECKPOINT_URL}/final0.ckpt"
 
 
-def ensure_checkpoint(models_dir: Path, url: str | None = None) -> Path:
+def ensure_checkpoint(models_dir: Path, url: str | None = None, sha256: str | None = None) -> Path:
     target = models_dir / CHECKPOINT
     if target.exists():
         return target
-    models_dir.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f"{target.name}.part")
-    urllib.request.urlretrieve(url or checkpoint_url(), partial)
-    return partial.replace(target)
+    return downloads.fetch(url or checkpoint_url(), target, sha256 or models.CHECKSUMS[CHECKPOINT])
 
 
 class Tracker:

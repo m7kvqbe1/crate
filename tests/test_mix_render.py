@@ -1,3 +1,4 @@
+import hashlib
 import subprocess
 import threading
 import tracemalloc
@@ -13,6 +14,7 @@ import pytest
 import synth
 from scipy.signal import butter, hilbert, sosfiltfilt
 
+from crate import downloads
 from crate.config import Config
 from crate.mix import audio, qa, render, timeline, transitions
 from crate.mix.model import (
@@ -629,6 +631,26 @@ def test_integrated_loudness_streams_a_memmap_without_a_float64_copy(tmp_path: P
     tracemalloc.stop()
     assert peak < signal.nbytes / 2
     assert measured == pytest.approx(pyloudnorm.Meter(SAMPLE_RATE).integrated_loudness(signal.astype(np.float64).T), abs=0.02)
+
+
+def test_downloads_a_missing_vocal_model(tmp_path: Path) -> None:
+    source = tmp_path / "published.safetensors"
+    source.write_bytes(b"weights")
+
+    downloaded = render.ensure_vocal_model(tmp_path / "models", source.as_uri(), hashlib.sha256(b"weights").hexdigest())
+
+    assert downloaded == tmp_path / "models" / render.VOCAL_MODEL
+    assert [path.read_bytes() for path in downloaded.parent.iterdir()] == [b"weights"]
+
+
+def test_throws_away_a_vocal_model_that_does_not_match_its_checksum(tmp_path: Path) -> None:
+    source = tmp_path / "published.safetensors"
+    source.write_bytes(b"tampered")
+
+    with pytest.raises(downloads.DownloadError, match=f"{render.VOCAL_MODEL} didn't match its checksum"):
+        render.ensure_vocal_model(tmp_path / "models", source.as_uri(), hashlib.sha256(b"weights").hexdigest())
+
+    assert list((tmp_path / "models").iterdir()) == []
 
 
 @pytest.mark.skipif(not (MODELS / render.VOCAL_MODEL).exists(), reason="Demucs vocal model not downloaded")
