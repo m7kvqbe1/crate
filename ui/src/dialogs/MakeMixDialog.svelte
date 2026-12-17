@@ -5,22 +5,14 @@
   import Dialog from "../components/Dialog.svelte";
   import { trackLabel } from "../lib/format";
   import type { KeyMap } from "../lib/keys";
-  import {
-    ARCS,
-    clampMinutes,
-    defaultName,
-    FAMILIES,
-    jobLine,
-    jobShare,
-    mixes,
-    MINUTES,
-  } from "../lib/mixes.svelte";
+  import { ARCS, clampMinutes, defaultName, jobLine, jobShare, mixes, MINUTES } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
 
   type Props = { onclose: () => void };
 
   const { onclose }: Props = $props();
   const search = $state({ query: "" });
+  mixes.offerFamilies();
   const form = mixes.form;
   const picks = $derived.by(() => {
     const words = search.query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -104,7 +96,7 @@
     <div>
       <div class="label" id="family-label"><u>F</u>amily</div>
       <div class="opts" role="radiogroup" aria-labelledby="family-label">
-        {#each FAMILIES as family (family)}
+        {#each store.families as family (family)}
           <Choice
             kind="radio"
             name="family"
@@ -112,6 +104,8 @@
             checked={form.family === family}
             onchange={() => (form.family = family)}
           />
+        {:else}
+          <div class="hint">None of your dance families has enough tracks to mix yet.</div>
         {/each}
       </div>
     </div>

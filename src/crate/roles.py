@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -5,18 +6,49 @@ import numpy as np
 from crate import heads
 from crate.cluster import Playlist, Track, by_bpm
 
-FAMILIES = {
-    "House": (
-        "House", "Deep House", "Tech House", "Progressive House", "Acid House", "Disco", "Nu-Disco", "Tribal House",
-        "Ghetto House", "Euro House", "Garage House", "Italo House", "Hip-House", "Beatdown", "Italo-Disco",
-    ),
-    "Techno": ("Techno", "Minimal Techno", "Minimal", "Dub Techno", "Deep Techno", "Hard Techno", "Acid", "Bleep", "Schranz"),
-    "Electro & Breaks": (
-        "Electro", "Breakbeat", "Breaks", "Progressive Breaks", "UK Garage", "Speed Garage", "Dubstep", "Broken Beat",
-        "Ghetto", "Juke", "Footwork", "Bassline", "Freestyle", "Miami Bass",
-    ),
+FAMILIES: dict[str, dict[str, tuple[str, ...]]] = {
+    "House": {
+        "Electronic": (
+            "House", "Deep House", "Tech House", "Progressive House", "Acid House", "Disco", "Nu-Disco", "Tribal House",
+            "Ghetto House", "Euro House", "Garage House", "Italo House", "Hip-House", "Beatdown", "Italo-Disco",
+        ),
+        "Funk / Soul": ("Disco",),
+    },
+    "Techno": {
+        "Electronic": ("Techno", "Minimal Techno", "Minimal", "Dub Techno", "Deep Techno", "Hard Techno", "Acid", "Bleep", "Schranz"),
+    },
+    "Electro & Breaks": {
+        "Electronic": (
+            "Electro", "Breakbeat", "Breaks", "Progressive Breaks", "UK Garage", "Speed Garage", "Dubstep", "Broken Beat",
+            "Ghetto", "Juke", "Bassline", "Freestyle",
+        ),
+        "Hip Hop": ("Electro", "Miami Bass"),
+    },
+    "Drum & Bass": {"Electronic": ("Drum n Bass", "Jungle", "Halftime")},
+    "Trance": {"Electronic": ("Trance", "Progressive Trance", "Psy-Trance", "Goa Trance", "Hard Trance", "Tech Trance", "Hands Up")},
+    "Hard Dance": {
+        "Electronic": ("Hardstyle", "Hardcore", "Gabber", "Happy Hardcore", "Speedcore", "Hard House", "Jumpstyle", "Makina", "Donk"),
+    },
+    "Funk & Soul": {
+        "Funk / Soul": ("Funk", "Soul", "Boogie", "P.Funk", "Free Funk", "Afrobeat", "Rhythm & Blues", "UK Street Soul"),
+        "Jazz": ("Jazz-Funk", "Afrobeat"),
+        "Electronic": ("Euro-Disco", "Hi NRG"),
+    },
+    "Hip-Hop & R&B": {
+        "Hip Hop": (
+            "Boom Bap", "Bounce", "Britcore", "Cloud Rap", "Conscious", "Crunk", "Cut-up/DJ", "G-Funk", "Gangsta", "Grime",
+            "Hardcore Hip-Hop", "Horrorcore", "Instrumental", "Jazzy Hip-Hop", "Pop Rap", "Ragga HipHop", "RnB/Swing", "Screw",
+            "Thug Rap", "Trap", "Turntablism", "Bass Music",
+        ),
+        "Electronic": ("Hip Hop", "Grime"),
+        "Funk / Soul": ("Contemporary R&B", "Neo Soul", "New Jack Swing", "Swingbeat"),
+    },
 }
-FAMILY_OF = {style: family for family, styles in FAMILIES.items() for style in styles}
+FAMILY_OF = {
+    f"{genre}---{style}": family for family, genres in FAMILIES.items() for genre, styles in genres.items() for style in styles
+}
+MIN_FAMILY_TRACKS = 40
+DEFAULT_FAMILY = "House"
 MOODS = ("mood_party", "mood_aggressive", "mood_relaxed", "mood_happy", "mood_sad", "danceability")
 PEAK_SHARE = 0.2
 WARM_UP_SHARE = 0.25
@@ -30,7 +62,17 @@ ROLES = {
 
 
 def family(track: Track, classes: list[str]) -> str | None:
-    return FAMILY_OF.get(classes[int(np.argmax(track.activations))].split("---")[-1])
+    return FAMILY_OF.get(classes[int(np.argmax(track.activations))])
+
+
+def offered(families: list[str | None]) -> list[str]:
+    counts = Counter(families)
+    return [name for name in FAMILIES if counts[name] >= MIN_FAMILY_TRACKS]
+
+
+def default_family(families: list[str | None]) -> str | None:
+    found = offered(families)
+    return DEFAULT_FAMILY if DEFAULT_FAMILY in found else max(found, key=Counter(families).__getitem__, default=None)
 
 
 def ranks(values: np.ndarray) -> np.ndarray:
@@ -85,7 +127,7 @@ def role_playlists(tracks: list[Track], classes: list[str], moods: dict[str, np.
     families = [family(track, classes) for track in tracks]
     return [
         playlist
-        for name in FAMILIES
+        for name in offered(families)
         for playlist in family_playlists(name, [i for i, found in enumerate(families) if found == name], tracks, moods)
     ]
 

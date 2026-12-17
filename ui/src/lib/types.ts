@@ -26,6 +26,8 @@ export type Library = {
   roles?: Playlist[];
   runs?: Playlist[];
   tracks: Record<string, Track>;
+  families?: string[];
+  default_family?: string | null;
 };
 
 export type Run = {

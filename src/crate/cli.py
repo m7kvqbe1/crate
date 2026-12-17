@@ -192,7 +192,9 @@ def non_negative(text: str) -> int:
 
 
 def mix_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--family", choices=list(roles.FAMILIES), help="Dance family to mix (default: the start track's, or House)")
+    command.add_argument(
+        "--family", choices=list(roles.FAMILIES), help="Dance family to mix (default: the start track's, else House or your biggest)"
+    )
     command.add_argument("--minutes", type=positive, default=60.0, help="Length of the mix (default: 60)")
     command.add_argument("--arc", choices=list(plan.ARCS), default="journey", help="Energy shape across the mix")
     opening = command.add_mutually_exclusive_group()
@@ -227,11 +229,15 @@ def prepare_line(tallied: dict[str, int]) -> str:
 
 
 def run_prepare(config: Config, args: argparse.Namespace) -> None:
-    print(prepare_line(generate.tally(generate.prepare(config, args.family, args.limit, print_progress))))
+    try:
+        prepared = generate.prepare(config, args.family, args.limit, print_progress)
+    except generate.MixError as error:
+        sys.exit(f"Couldn't prepare the tracks: {error}")
+    print(prepare_line(generate.tally(prepared)))
 
 
 def prepare_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--family", choices=list(roles.FAMILIES), help="Dance family to prepare (default: House)")
+    command.add_argument("--family", choices=list(roles.FAMILIES), help="Dance family to prepare (default: House, else your biggest)")
     command.add_argument("--limit", type=int, help="Only analyse this many tracks, the most driving first")
 
 

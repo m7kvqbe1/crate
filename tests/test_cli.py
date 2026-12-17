@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import re
@@ -16,7 +17,7 @@ import seeded
 from crate import cli, db, pipeline, review, settings, sticks
 from crate.config import Config
 from crate.device import backups, export, restore
-from crate.mix import outputs
+from crate.mix import generate, outputs
 from crate.mix.model import MixOptions, encode
 
 UNSET_IT = "the old default, but Crate Dig now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME"
@@ -75,6 +76,30 @@ def test_rejects_bad_mix_arguments(argv: list[str]) -> None:
 def test_parses_prepare_arguments(argv: list[str], family: str | None, limit: int | None) -> None:
     parsed = cli.parser().parse_args(argv)
     assert (parsed.family, parsed.limit) == (family, limit)
+
+
+@pytest.mark.parametrize(
+    ("command", "argv", "said"),
+    [
+        (cli.run_mix, ["mix", "--family", "Trance"], "Couldn't make the mix: only 3 of your tracks are Trance"),
+        (cli.run_prepare, ["prepare", "--family", "Trance"], "Couldn't prepare the tracks: only 3 of your tracks are Trance"),
+    ],
+)
+def test_says_why_a_family_cannot_be_mixed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: Callable[[Config, argparse.Namespace], None],
+    argv: list[str],
+    said: str,
+) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise generate.MixError("only 3 of your tracks are Trance")
+
+    monkeypatch.setattr(generate, "generate", refuse)
+    monkeypatch.setattr(generate, "prepare", refuse)
+    with pytest.raises(SystemExit) as raised:
+        command(Config(home=tmp_path, roots=()), cli.parser().parse_args(argv))
+    assert str(raised.value) == said
 
 
 def document(mix_id: str, name: str, created: str, verdict: str | None) -> outputs.Document:

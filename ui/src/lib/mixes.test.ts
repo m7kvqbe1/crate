@@ -12,6 +12,7 @@ import {
   mixLength,
   mixPath,
   Mixes,
+  offeredFamily,
   optionsFrom,
   type MixForm,
 } from "./mixes.svelte";
@@ -65,6 +66,14 @@ group("making mixes", () => {
     [Number.NaN, 60],
   ])("rounds %s minutes to %s", (minutes, expected) => {
     expect(clampMinutes(minutes)).toBe(expected);
+  });
+
+  it.each([
+    ["Techno", ["House", "Techno"], "House", "Techno"],
+    ["House", ["Techno", "Trance"], "Trance", "Trance"],
+    ["House", [], null, "House"],
+  ])("keeps %s when the library offers %j, else takes %s", (wanted, families, fallback, expected) => {
+    expect(offeredFamily(wanted, families, fallback)).toBe(expected);
   });
 
   it("names a mix after its family and arc", () => {

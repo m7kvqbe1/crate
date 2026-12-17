@@ -109,6 +109,8 @@ export function library(): Library {
       ),
     ],
     tracks,
+    families: ["House", "Techno"],
+    default_family: "House",
   };
 }
 

@@ -1340,6 +1340,35 @@ group("mixes", () => {
     expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toHaveTextContent(/new/);
   });
 
+  it("offers only the library's families and opens on its usual one", async () => {
+    server.use(
+      http.get("/api/library", () =>
+        HttpResponse.json({ ...library(), families: ["Techno", "Trance"], default_family: "Trance" }),
+      ),
+    );
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    const family = within(dialog).getByRole("radiogroup", { name: "Family" });
+    expect(within(family).getAllByRole("radio")).toHaveLength(2);
+    expect(within(family).getByRole("radio", { name: "Techno" })).not.toBeChecked();
+    await user.keyboard("{Alt>}s{/Alt}rain{Enter}");
+    expect(within(dialog).getByRole("radio", { name: "Trance" })).toBeChecked();
+  });
+
+  it("says when no family has enough tracks to mix", async () => {
+    server.use(
+      http.get("/api/library", () => HttpResponse.json({ ...library(), families: [], default_family: null })),
+    );
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    expect(
+      within(dialog).getByText("None of your dance families has enough tracks to mix yet."),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radio", { name: "House" })).not.toBeInTheDocument();
+  });
+
   it("follows a mix that's being made from the moment the app opens", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const answers = [idleJob({ state: "running", stage: "rendering" })];
@@ -2261,7 +2290,7 @@ group("first run", () => {
     [
       "Roles",
       "r",
-      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; they're made from your House, Techno and Electro & Breaks tracks.",
+      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; each dance family with enough tracks gets its own.",
     ],
   ])("says how to fill %s when setup was skipped before anything was built", async (_tab, key, said) => {
     server.use(

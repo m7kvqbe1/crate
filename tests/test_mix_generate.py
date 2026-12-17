@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from mutagen.id3 import ID3
 
-from crate import db, runs, suggest
+from crate import db, roles, runs, suggest
 from crate.cluster import Track
 from crate.config import Config
 from crate.mix import analysis, audio, generate, grid, outputs, plan
@@ -58,6 +58,11 @@ MOODS = {
     "danceability": np.full(COUNT, 0.9),
 }
 SOUND = np.ones((COUNT, 4)) + np.random.default_rng(3).normal(scale=0.2, size=(COUNT, 4))
+
+
+@pytest.fixture(autouse=True)
+def small_families(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(roles, "MIN_FAMILY_TRACKS", COUNT)
 
 
 def shelf(config: Config) -> generate.Shelf:
@@ -319,6 +324,7 @@ def test_matches_a_full_path_exactly_before_searching() -> None:
         (MixOptions(start="tune 3"), "Can't start with Artist 3 – Tune 3: it couldn't be analysed"),
         (MixOptions(run="Saturday"), "No saved run called 'Saturday'"),
         (MixOptions(run="Saturday", start="tune 4"), "Pick a start track or a saved run, not both"),
+        (MixOptions(family="Techno"), "Only 0 of your tracks are Techno: a family needs 12 to mix, choose from House"),
     ],
 )
 def test_explains_what_it_cannot_mix(tmp_path: Path, options: MixOptions, message: str) -> None:
