@@ -16,7 +16,11 @@ from crate.device.volume import Space
 KEPT = 10
 STAMP = "%Y%m%d-%H%M%S-%f"
 RECORD = "manifest.json"
-REKORDBOX = tuple(name + suffix for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db") for suffix in ("", "-wal", "-shm"))
+LIBRARY = "export.pdb"
+SUFFIXES = ("", "-wal", "-shm")
+REKORDBOX = tuple(name + suffix for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db") for suffix in SUFFIXES)
+EXTENDED = tuple("exportExt.pdb" + suffix for suffix in SUFFIXES)
+ONELIBRARY = tuple(name for name in REKORDBOX if name not in EXTENDED)
 TAKEN = re.compile(r"\d{8}-\d{6}-\d{6}")
 EXPORT_ONLY = re.compile(rf"export-({TAKEN.pattern})\.pdb")
 
@@ -72,3 +76,28 @@ def take(folder: Path, files: Iterable[Path], record: Manifest) -> Path:
 
 def needed(files: Iterable[Path], space: Space) -> int:
     return sum(space.footprint(file.stat().st_size) for file in files)
+
+
+def contents(backup: Backup) -> dict[str, Path]:
+    if backup.path.is_file():
+        return {LIBRARY: backup.path}
+    return {path.name: path for path in backup.path.iterdir() if path.is_file()}
+
+
+def holds(backup: Backup) -> list[str]:
+    names = contents(backup).keys()
+    parts = {
+        "export.pdb": LIBRARY in names,
+        "exportExt.pdb": not names.isdisjoint(EXTENDED),
+        "rekordbox's OneLibrary copy": not names.isdisjoint(ONELIBRARY),
+    }
+    return [part for part, held in parts.items() if held]
+
+
+def size(backup: Backup) -> int:
+    return sum(path.stat().st_size for path in contents(backup).values())
+
+
+def when(backup: Backup) -> str:
+    taken = datetime.strptime(backup.taken, STAMP)
+    return f"{taken.day} {taken:%b %Y %H:%M:%S}"
