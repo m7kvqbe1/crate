@@ -16,7 +16,7 @@ import pytest
 
 from crate import db
 from crate.config import Config
-from crate.device import anlz, anlzverify, export, manifest, media, paths, sync, verify
+from crate.device import anlz, anlzverify, export, manifest, media, paths, restore, sync, verify
 from crate.device.export import ExportError, Options, Progress, Stopped
 from crate.device.model import DeviceAnalysis
 from crate.mix import analysis as mix_analysis
@@ -705,6 +705,26 @@ def test_backs_up_the_whole_library_before_replacing_it(config: Config, tmp_path
     }
     assert manifest.load(taken / "manifest.json") == record
     assert f"Kept a copy of the old library on your Mac in {taken}" in export.summarise(summary).splitlines()
+
+
+def test_writes_over_a_restored_library_as_normal(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    stage(config, root)
+    first = database(root)
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    stage(config, root)
+    second = database(root)
+    restored = restore.restore(config, root, Options(stage=True))
+    assert (database(root), restored.tracks, restored.missing) == (first, 7, 1)
+    before = files(root)
+    summary = stage(config, root)
+    assert database(root) == second
+    assert (summary.copied, summary.transcoded, summary.removed) == (0, 0, 0)
+    assert {path: found for path, found in files(root).items() if path.startswith("/Contents/")} == {
+        path: found for path, found in before.items() if path.startswith("/Contents/")
+    }
+    assert summary.backup is not None
+    assert (summary.backup / "export.pdb").read_bytes() == first
 
 
 def test_leaves_the_library_alone_when_it_cannot_be_backed_up(config: Config, tmp_path: Path) -> None:

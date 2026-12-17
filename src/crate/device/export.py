@@ -735,19 +735,21 @@ def publish(destination: Destination, ledger: Ledger, files: Sequence[str], repo
     return len(writes)
 
 
-def backed_up(destination: Destination, record: Manifest) -> Path | None:
+def backed_up(destination: Destination, record: Manifest, spare: Collection[Path] = ()) -> Path | None:
     held = held_library(destination)
     if not held:
         return None
     try:
-        return backups.take(destination.backups, held, record)
+        return backups.take(destination.backups, held, record, spare)
     except OSError as error:
         reason = (error.strerror or str(error)).lower()
         raise ExportError([f"couldn't back up the library on {destination.label} to your Mac ({reason}), so it was left as it was"]) from error
 
 
-def replace_library(destination: Destination, record: Manifest, target: Path, data: bytes, report: Report) -> Replaced:
-    kept = backed_up(destination, record)
+def replace_library(
+    destination: Destination, record: Manifest, target: Path, data: bytes, report: Report, spare: Collection[Path] = ()
+) -> Replaced:
+    kept = backed_up(destination, record, spare)
     cleared = sync.remove(destination.root, REKORDBOX_COPY)
     sync.put(target, data)
     if target.read_bytes() != data:

@@ -1,5 +1,6 @@
 import argparse
 import math
+import re
 import signal
 import sys
 import threading
@@ -263,6 +264,9 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
     if args.backups:
         run_backups(config, target, options)
         return
+    if args.restore is not None:
+        run_restore(config, target, options, args.restore)
+        return
     try:
         if args.dry_run:
             print(export.describe(export.preview(config, target, options, usb_progress)))
@@ -288,6 +292,21 @@ def run_backups(config: Config, target: Path, options: export.Options) -> None:
         sys.exit("\n".join(["Couldn't list the backups:", *(f"  {problem}" for problem in error.problems)]))
 
 
+def run_restore(config: Config, target: Path, options: export.Options, wanted: str) -> None:
+    try:
+        print(restore.summarise(restore.restore(config, target, options, wanted)))
+    except export.ExportError as error:
+        sys.exit("\n".join(["Couldn't restore:", *(f"  {problem}" for problem in error.problems)]))
+    except OSError as error:
+        sys.exit(f"Couldn't restore: {error}")
+
+
+def taken_at(text: str) -> str:
+    if not re.fullmatch(r"[\d-]*", text):
+        raise argparse.ArgumentTypeError("give the stick first, then the time of a backup as --backups lists it, for example 20261217-104300")
+    return text
+
+
 def at_least_one(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -303,6 +322,14 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     action = command.add_mutually_exclusive_group()
     action.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
     action.add_argument("--backups", action="store_true", help="List the backups of the stick's library kept on your Mac")
+    action.add_argument(
+        "--restore",
+        nargs="?",
+        const="",
+        type=taken_at,
+        metavar="TIME",
+        help="Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac",
+    )
     command.add_argument("--no-analysis", action="store_true", help="Leave out waveforms and beat grids")
     command.add_argument("--workers", type=at_least_one, default=export.DEFAULT_WORKERS, help="Files to work on at once")
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
