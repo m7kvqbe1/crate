@@ -8,10 +8,19 @@ export type Playing =
   | { kind: "mix"; mix: MixDocument };
 
 const RESTART_AFTER = 3;
+export const BROWSER_TYPES = [".mp3", ".flac", ".wav"];
 export const VOLUME_STEPS = 10;
 
 export function mixTrackAt(mix: MixDocument, seconds: number): number {
   return mix.tracks.findLastIndex((track) => track.start <= seconds + 0.05);
+}
+
+function converts(playing: Playing): boolean {
+  if (playing.kind !== "track" || playing.clip !== "full") {
+    return false;
+  }
+  const path = playing.path.toLowerCase();
+  return !BROWSER_TYPES.some((type) => path.endsWith(type));
 }
 
 export class Player {
@@ -22,6 +31,8 @@ export class Player {
   duration = $state(0);
   error = $state<string | null>(null);
   #positions = $state.raw<Readonly<Record<string, number>>>({});
+  #held = false;
+  #restored = false;
   #setting: () => ClipLength;
   #remember: (changes: Partial<Prefs>) => void;
 
@@ -35,6 +46,7 @@ export class Player {
     this.audio = audio;
     this.audio.preload = "auto";
     this.audio.addEventListener("play", () => {
+      this.#restored = false;
       this.paused = false;
       this.error = null;
     });
@@ -47,6 +59,10 @@ export class Player {
     });
     this.audio.addEventListener("ended", () => this.#ended());
     this.audio.addEventListener("error", () => {
+      if (this.#restored) {
+        this.stop();
+        return;
+      }
       this.paused = true;
       this.error = "Couldn't play that. Is the file still there?";
     });
@@ -110,7 +126,7 @@ export class Player {
 
   #start(): void {
     const playing = this.playing;
-    if (this.error && playing) {
+    if ((this.error || this.#held) && playing) {
       this.#load(playing, this.time);
       return;
     }
@@ -123,16 +139,37 @@ export class Player {
     });
   }
 
-  #load(playing: Playing, at = 0): void {
+  #show(playing: Playing, at: number): void {
     this.playing = playing;
     this.time = at;
     this.duration = 0;
     this.error = null;
+  }
+
+  #cue(playing: Playing, at: number): void {
+    this.#show(playing, at);
+    this.#held = false;
     this.audio.src = this.#source(playing);
     if (at) {
       this.audio.currentTime = at;
     }
+  }
+
+  #load(playing: Playing, at = 0): void {
+    this.#restored = false;
+    this.#cue(playing, at);
     this.#start();
+  }
+
+  restore(playing: Playing, at: number): void {
+    this.#restored = true;
+    if (converts(playing)) {
+      this.#show(playing, at);
+      this.#held = true;
+      this.audio.removeAttribute("src");
+      return;
+    }
+    this.#cue(playing, at);
   }
 
   playTrack(path: string, queue: string[], from: ListRef | null = null): void {
@@ -235,6 +272,8 @@ export class Player {
   }
 
   stop(): void {
+    this.#held = false;
+    this.#restored = false;
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.playing = null;

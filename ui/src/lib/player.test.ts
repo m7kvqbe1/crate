@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe as group, expect, it, vi } from "vitest";
 import { mixDocument } from "../test/fixtures";
-import { Player } from "./player.svelte";
+import { BROWSER_TYPES, Player, type Playing } from "./player.svelte";
 
 const QUEUE = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
 
@@ -95,5 +96,72 @@ group("playback trouble", () => {
     player.playTrack("/music/a.mp3", QUEUE);
     await new Promise((resolve) => setTimeout(resolve));
     expect(player.error).toBe(message);
+  });
+});
+
+group("restoring", () => {
+  it.each<[string, Playing, number, RegExp]>([
+    [
+      "a clip",
+      { kind: "track", path: "/music/b.mp3", queue: QUEUE, from: null, clip: 60 },
+      12,
+      /path=%2Fmusic%2Fb\.mp3&length=60$/,
+    ],
+    [
+      "a whole track the browser plays",
+      { kind: "track", path: "/music/b.flac", queue: [], from: null, clip: "full" },
+      90,
+      /length=full$/,
+    ],
+    ["a mix", { kind: "mix", mix: mixDocument() }, 300, /mix\.mp3$/],
+  ])("loads %s paused at its position and carries on from there", (_label, playing, at, source) => {
+    const audio = new Audio();
+    const play = vi.spyOn(audio, "play");
+    const player = new Player(() => 30, vi.fn(), audio);
+    player.restore(playing, at);
+    expect([audio.src, audio.currentTime, player.time, player.paused]).toEqual([
+      expect.stringMatching(source),
+      at,
+      at,
+      true,
+    ]);
+    expect(play).not.toHaveBeenCalled();
+    player.toggle();
+    expect([audio.currentTime, audio.paused]).toEqual([at, false]);
+  });
+
+  it("leaves the same file types to the browser as the server does", () => {
+    const review = readFileSync(`${import.meta.dirname}/../../../src/crate/review.py`, "utf8");
+    const served = review.match(/^BROWSER_TYPES = \{(.*)\}$/m)?.[1] ?? "";
+    expect(BROWSER_TYPES).toEqual([...served.matchAll(/"(\.\w+)":/g)].map(([, type]) => type));
+  });
+
+  it("waits for play before fetching a whole track that has to be converted", () => {
+    const audio = new Audio();
+    const player = new Player(() => 30, vi.fn(), audio);
+    player.restore({ kind: "track", path: "/music/a.m4a", queue: [], from: null, clip: "full" }, 75);
+    expect([audio.getAttribute("src"), player.path, player.time]).toEqual([null, "/music/a.m4a", 75]);
+    player.seek(80);
+    player.toggle();
+    expect(audio.src).toMatch(/path=%2Fmusic%2Fa\.m4a&length=full$/);
+    expect([audio.currentTime, audio.paused]).toEqual([80, false]);
+  });
+
+  it.each([
+    ["empties the deck quietly when the file fails to load before it's played", false, [null, null]],
+    [
+      "says so when the file fails once it's been played",
+      true,
+      ["/music/b.mp3", "Couldn't play that. Is the file still there?"],
+    ],
+  ])("%s", (_label, played, expected) => {
+    const audio = new Audio();
+    const player = new Player(() => 30, vi.fn(), audio);
+    player.restore({ kind: "track", path: "/music/b.mp3", queue: QUEUE, from: null, clip: 30 }, 5);
+    if (played) {
+      player.toggle();
+    }
+    audio.dispatchEvent(new Event("error"));
+    expect([player.path, player.error]).toEqual(expected);
   });
 });
