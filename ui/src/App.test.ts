@@ -1977,6 +1977,36 @@ group("first run", () => {
     expect(screen.getByText("Add the folders your music lives in.")).toBeInTheDocument();
   });
 
+  it("says how to install ffmpeg and waits for it before building", async () => {
+    const ready = { ...unready, models: setupStatus().models };
+    const noFfmpeg = { ...ready, ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"] } };
+    server.use(http.get("/api/setup", () => HttpResponse.json(noFfmpeg)));
+    const user = await mountApp();
+    const welcome = await screen.findByRole("region", { name: "Welcome to Crate" });
+    expect(within(welcome).getByRole("alert")).toHaveTextContent(
+      "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then press Try again.",
+    );
+    expect(screen.getByText("Waiting for ffmpeg.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
+    server.use(http.get("/api/setup", () => HttpResponse.json(ready)));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Build my crates" })).toBeEnabled();
+    expect(within(welcome).queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for/)).not.toBeInTheDocument();
+  });
+
+  it("lists everything it is waiting for", async () => {
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json({ ...unready, roots: [], ffmpeg: { ready: false, missing: ["ffprobe"] } }),
+      ),
+    );
+    await mountApp();
+    expect(
+      await screen.findByText("Waiting for ffmpeg, a music folder that exists and the analysis models."),
+    ).toBeInTheDocument();
+  });
+
   it("welcomes a first run, fetches the models and builds the crates", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
     const user = await mountApp();

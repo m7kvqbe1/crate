@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, sticks, suggest
+from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, review, roles, scan, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import export, restore
 from crate.mix import generate, outputs, plan
@@ -26,6 +26,8 @@ class Command:
 def status(config: Config, _: argparse.Namespace) -> None:
     for name, count in db.counts(db.connect(config.database_path)).items():
         print(f"{name.replace('_', ' '):>22}: {count}")
+    if ffmpeg.missing():
+        print(ffmpeg.MISSING)
 
 
 def plural(number: int, noun: str) -> str:
