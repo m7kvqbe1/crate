@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import fakes
 import pytest
 
 from crate import runs
@@ -42,3 +43,13 @@ def test_updates_runs_without_losing_ones_saved_elsewhere(tmp_path: Path, change
     runs.save(path, [FRIDAY, LATE])
     assert runs.update(path, changed, deleted) == kept
     assert runs.load(path) == kept
+
+
+def test_keeps_the_saved_runs_when_a_save_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "runs.json"
+    runs.save(path, [FRIDAY])
+    fakes.disk_full_half_way(monkeypatch)
+    with pytest.raises(OSError, match="No space left"):
+        runs.update(path, [LATE], [])
+    assert runs.load(path) == [FRIDAY]
+    assert list(tmp_path.iterdir()) == [path]

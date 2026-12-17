@@ -18,6 +18,7 @@ from pathlib import Path
 
 import fake_steps
 import fake_sticks
+import fakes
 import numpy as np
 import pytest
 import seeded
@@ -68,6 +69,17 @@ def test_saves_edited_vibes_as_curated_playlists(tmp_path: Path) -> None:
     assert review.save(config, vibes) == 1
     assert json.loads(config.curated_path.read_text()) == [{"name": "Sunday Dub", "folder": "Unfiled", "tracks": ["/a.flac"]}]
     assert json.loads(config.playlists_path.read_text())["mixes"] == [{"name": "120–123 BPM"}]
+
+
+def test_keeps_the_crates_when_saving_them_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text(json.dumps({"vibes": [], "mixes": []}))
+    review.save(config, [{"id": "vibe-1", "name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac"]}])
+    saved = {path.name: path.read_text() for path in tmp_path.iterdir()}
+    fakes.disk_full_half_way(monkeypatch)
+    with pytest.raises(OSError, match="No space left"):
+        review.save(config, [{"id": "vibe-1", "name": "Sunday Dub", "folder": "Dub", "tracks": ["/a.flac", "/b.flac"]}])
+    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == saved
 
 
 def track(path: str, activations: list[float]) -> Track:

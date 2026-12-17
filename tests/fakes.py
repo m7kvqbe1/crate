@@ -49,3 +49,12 @@ def pgrep(folder: Path, monkeypatch: pytest.MonkeyPatch, running: bool) -> Path:
 
 def statvfs(monkeypatch: pytest.MonkeyPatch, free: int, fragment: int = 512) -> None:
     monkeypatch.setattr(os, "statvfs", lambda _: SimpleNamespace(f_bavail=free // fragment, f_frsize=fragment))
+
+
+def disk_full_half_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    def half_written(path: Path, data: str, *rest: object, **options: object) -> int:
+        with path.open("w") as file:
+            file.write(data[: len(data) // 2])
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_text", half_written)

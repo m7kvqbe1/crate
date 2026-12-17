@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import TypedDict
 
+from crate.files import written
+
 
 class Run(TypedDict):
     id: str
@@ -23,7 +25,7 @@ def tidied(runs: list[Run]) -> list[Run]:
 
 def save(path: Path, runs: list[Run]) -> int:
     kept = tidied(runs)
-    path.write_text(json.dumps(kept, indent=1))
+    written(path, json.dumps(kept, indent=1))
     return len(kept)
 
 
