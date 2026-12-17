@@ -274,6 +274,7 @@ def test_previews_the_plan_without_writing_anything(config: Config, tmp_path: Pa
     assert not (config.home / "device").exists()
     assert found.refusals == ()
     assert text.splitlines()[:2] == [f"Export to {root} (a staging folder)", "  copy 5, transcode 2, keep 0, remove 0"]
+    assert "backs up" not in text
     assert f"  {music(config) / 'Röyksopp - Eple.flac'} -> /Contents/Royksopp/Melody A.M/Royksopp - Eple.aiff (FLAC)" in text
     assert f"  {music(config) / 'Moodymann - Shades.mp3'} -> /Contents/Moodymann/UnknownAlbum/Moodymann - Shades.aiff (VBR MP3)" in text
     assert text.split("Renamed to avoid a collision:\n")[1].splitlines() == [
@@ -674,7 +675,8 @@ def test_clears_rekordbox_copy_of_the_library_only_when_it_writes_a_new_export_p
     assert left(root, [*REKORDBOX_COPY, *NEAR_MISSES]) == NEAR_MISSES
     assert found.layout.cleared == tuple(REKORDBOX_COPY)
     described = export.describe(found).splitlines()
-    following = described[described.index("Clear rekordbox's copy of the library:") + 1 :]
+    assert described[3] == f"  backs up {export.size_text(found.layout.backup)} of the library to your Mac first"
+    following = described[described.index("Clear rekordbox's copy of the library, keeping it on your Mac:") + 1 :]
     assert list(itertools.takewhile(lambda line: line.startswith("  "), following)) == [f"  {path}" for path in REKORDBOX_COPY]
 
 

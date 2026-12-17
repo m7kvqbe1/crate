@@ -3097,7 +3097,7 @@ group("usb sticks", () => {
       check: true,
       target: "/Volumes/TOMDJ",
       format: "aiff",
-      plan: usbPlan({ cleared: 5 }),
+      plan: usbPlan({ cleared: 5, backup: 3_200_000 }),
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     await user.keyboard("k");
@@ -3110,7 +3110,8 @@ group("usb sticks", () => {
     expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
     expect(plan).toHaveTextContent(/Convert\s*2,587/);
     expect(plan).toHaveTextContent(/Renamed to fit the stick\s*2/);
-    expect(plan).toHaveTextContent(/Clear rekordbox's copy\s*5 files/);
+    expect(plan).toHaveTextContent(/Back up the old library\s*3\.2 MB to your Mac/);
+    expect(plan).toHaveTextContent(/Clear rekordbox's copy\s*5 files, kept on your Mac/);
     expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
     expect(within(menu()).getByRole("status")).toHaveTextContent(
       "Checked TOMDJ: see USB for what a write would do",
@@ -3156,6 +3157,7 @@ group("usb sticks", () => {
     const plan = screen.getByLabelText("What a write would do once that's fixed");
     expect(screen.getByText("What a write would do once that's fixed")).toBeVisible();
     expect(plan).not.toHaveTextContent("rekordbox's copy");
+    expect(plan).not.toHaveTextContent("Back up");
     expect(
       screen.getByText(problem).compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -3249,7 +3251,7 @@ group("usb sticks", () => {
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "This write takes 480 tracks off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. Write anyway?",
+      "This write takes 480 tracks off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac. Write anyway?",
     );
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
@@ -3478,7 +3480,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone.",
+      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. It keeps a copy of the old library, rekordbox's copy included, on your Mac.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));

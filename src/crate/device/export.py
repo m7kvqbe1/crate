@@ -926,12 +926,13 @@ def describe(found: Preview) -> str:
         f"Export to {place.root} ({kind})",
         f"  copy {len(plan.of('copy'))}, transcode {len(plan.of('transcode'))}, keep {len(plan.of('keep'))}, remove {len(plan.removed)}",
         f"  needs {size_text(plan.needed)}, {size_text(plan.free)} free",
+        *([f"  backs up {size_text(plan.backup)} of the library to your Mac first"] if plan.backup else []),
     ]
     sections = {
         "Copy": [f"{item.track.source} -> {item.path}" for item in plan.of("copy")],
         "Transcode": [f"{item.track.source} -> {item.path} ({item.reason})" for item in plan.of("transcode")],
         "Remove": list(plan.removed),
-        "Clear rekordbox's copy of the library": list(plan.cleared),
+        "Clear rekordbox's copy of the library, keeping it on your Mac": list(plan.cleared),
         "Renamed to avoid a collision": [f"{item.track.source} -> {item.path}" for item in plan.planned if item.renamed],
         "Warnings": [*place.warnings, *plan.skipped],
         "Would refuse": [*found.refusals, *([PRUNE_HINT] if plan.dropping else [])],
