@@ -8,6 +8,7 @@
   import { prefs } from "../lib/prefs.svelte";
   import { scrub } from "../lib/scrub";
   import { player } from "../lib/session.svelte";
+  import { NEEDS_FFMPEG, sources } from "../lib/sources.svelte";
   import { store } from "../lib/store.svelte";
 
   const CLIPS: Record<string, string> = {
@@ -25,8 +26,18 @@
   const loud = $derived(Math.round(prefs.volume * VOLUME_STEPS));
   const keyed = $derived(keysDriveDeck());
   const idle = $derived(!deckCanPlay());
+  const noFfmpeg = $derived(Boolean(player.path) && sources.status?.ffmpeg.ready === false);
+  const trouble = $derived(
+    player.error && noFfmpeg ? `Couldn't play that. ${NEEDS_FFMPEG}, then try again.` : player.error,
+  );
   const progress = $state<{ value: HTMLElement | null }>({ value: null });
   const cells = $state({ count: 60 });
+
+  $effect(() => {
+    if (player.error) {
+      void sources.load();
+    }
+  });
 
   $effect(() => {
     const bar = progress.value;
@@ -93,8 +104,8 @@
         </span>
       </div>
       <div class="times">
-        {#if player.error}
-          <span class="error" role="alert">{player.error}</span>
+        {#if trouble}
+          <span class="error" role="alert">{trouble}</span>
         {:else}
           {#if player.playing}
             <b>{clock(player.time)}</b> of {clock(player.duration)} ·

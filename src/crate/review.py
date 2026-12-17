@@ -22,7 +22,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
@@ -479,7 +479,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             target, content_type = playable(self.config, path, row["duration"] or 0, length)
         except (subprocess.SubprocessError, OSError) as error:
-            self.send_json({"error": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            self.send_json({"error": ffmpeg.explained(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
         self.send_file(target, content_type)
 

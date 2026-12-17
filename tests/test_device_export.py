@@ -662,6 +662,21 @@ def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path:
     assert not (root / "Contents").exists()
 
 
+def test_says_ffmpeg_is_missing_before_writing_anything(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "stick"
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    with pytest.raises(ExportError) as raised:
+        stage(config, root)
+    assert raised.value.problems == ("Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
+    assert not root.exists()
+
+
+def test_check_says_ffmpeg_is_missing(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    found = export.preview(config, tmp_path / "stick", Options(stage=True))
+    assert found.refusals == ("Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
+
+
 def test_clears_rekordbox_copy_of_the_library_only_when_it_writes_a_new_export_pdb(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     stage(config, root)
