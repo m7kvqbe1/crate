@@ -293,7 +293,7 @@ def onto_stick(destination: Destination, record: Manifest) -> list[str]:
         if not (target.is_file() and target.read_bytes() == data):
             sync.put(target, data)
     except OSError as error:
-        return [f"couldn't keep Crate Dig's record of {destination.label} on it ({because(error)}), so another Mac can't update it"]
+        return [f"couldn't keep Crate's record of {destination.label} on it ({because(error)}), so another Mac can't update it"]
     return []
 
 
@@ -568,7 +568,7 @@ def foreign(destination: Destination, found: Manifest) -> list[str]:
     checked = FIXED if ours(destination, found) else (*FIXED, *REKORDBOX_COPY)
     present = [path for path in checked if path.lower() not in found.owned and sync.location(destination.root, path).exists()]
     move = "use another stick, or move its PIONEER folder aside first"
-    return [f"{destination.label} already has {', '.join(present)}, which Crate Dig didn't write: {move}"] if present else []
+    return [f"{destination.label} already has {', '.join(present)}, which Crate didn't write: {move}"] if present else []
 
 
 def layout(

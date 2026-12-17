@@ -88,7 +88,7 @@ impl Shell {
 
     pub fn shut_down(&self) {
         if !self.quitting.swap(true, Ordering::SeqCst) {
-            self.note("Crate Dig is quitting");
+            self.note("Crate is quitting");
         }
         self.stop_running("Stopping the review server");
     }
@@ -344,7 +344,7 @@ mod tests {
         let log = rig.log();
         assert!(log.contains(&format!("server {REVIEW_LINE}")));
         assert!(log.contains("shell  The review page is ready at http://127.0.0.1:4321/"));
-        assert!(log.contains("shell  Crate Dig is quitting"));
+        assert!(log.contains("shell  Crate is quitting"));
         assert!(log.contains("shell  The review server stopped (signal 15)"));
     }
 
@@ -370,13 +370,13 @@ mod tests {
     fn keeps_waiting_while_a_first_launch_setup_keeps_reporting() {
         let rig = Rig::start(
             script(
-                "for step in 1 2 3 4 5 6; do echo \"Setting up Crate Dig: $step\"; sleep 0.15; done; echo 'Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)'; sleep 30",
+                "for step in 1 2 3 4 5 6; do echo \"Setting up Crate: $step\"; sleep 0.15; done; echo 'Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)'; sleep 30",
             ),
             Duration::from_millis(500),
         );
         let shown = rig.screen.wait_until(|shown| ready(shown) == 1 || failure(shown).is_some());
         assert_eq!(failure(&shown), None);
-        assert!(shown.contains(&Status::starting("Setting up Crate Dig: 6")));
+        assert!(shown.contains(&Status::starting("Setting up Crate: 6")));
         rig.shell.shut_down();
     }
 

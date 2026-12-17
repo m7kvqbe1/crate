@@ -1,11 +1,11 @@
 ---
-name: crate-dig
-description: Drive Crate Dig from its `crate` command line - build and update crates from a music library, export them to rekordbox or a Pioneer USB stick, make DJ mixes and work out what's wrong when something fails. Use when asked to sort music into crates, refresh the library after new music, write a rekordbox XML or a USB stick, suggest what to play next, make a mix, or diagnose Crate Dig.
+name: crate
+description: Drive Crate from its `crate` command line - build and update crates from a music library, export them to rekordbox or a Pioneer USB stick, make DJ mixes and work out what's wrong when something fails. Use when asked to sort music into crates, refresh the library after new music, write a rekordbox XML or a USB stick, suggest what to play next, make a mix, or diagnose Crate.
 ---
 
-# Crate Dig
+# Crate
 
-Crate Dig listens to a music library and sorts it into crates of tracks that sound alike, plus Tempo and Roles playlists, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It can also make beatmatched DJ mixes from the library. It's a Mac app, and the same engine is the `crate` command (run as `uv run crate` from a checkout of this repo).
+Crate listens to a music library and sorts it into crates of tracks that sound alike, plus Tempo and Roles playlists, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It can also make beatmatched DJ mixes from the library. It's a Mac app, and the same engine is the `crate` command (run as `uv run crate` from a checkout of this repo).
 
 ## Where things live
 
@@ -64,7 +64,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 
 **First run**
 1. `crate status`. All zeros means a new library, but if `CRATE_HOME` is set, check the path first: a mistyped one makes a new empty library.
-2. The music folders are chosen in the app's Library window (Welcome to Crate Dig on first launch), under Music folders; there's no command-line flag. If `crate scan` says `Found 0 tracks`, ask the user to choose them there.
+2. The music folders are chosen in the app's Library window (Welcome to Crate on first launch), under Music folders; there's no command-line flag. If `crate scan` says `Found 0 tracks`, ask the user to choose them there.
 3. If the user wants Discogs styles, they add the token in the same place, under Discogs. Without it `discogs` says `No Discogs token yet` and the rest still works.
 4. `crate all` in a background shell. Tell the user it may take a while and report the final lines.
 
@@ -77,7 +77,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 2. `crate usb /Volumes/MYSTICK --dry-run`. It writes nothing and shows how much will be copied, transcoded, kept and removed, the space needed, warnings, and a `Would refuse:` section. Read it back to the user.
 3. Fix refusals rather than forcing them: rekordbox running (quit it; it rewrites any library it can see), not the root of the volume, a file system other than FAT32 or FAT16 (HFS+ and exFAT are refused), read-only, not enough space, or removing more than a tenth of the tracks (only add `--prune` if the user agrees to the removals it lists). A partition that isn't MBR FAT32 (type 0x0C) only gets a warning.
 4. When they say go, `crate usb /Volumes/MYSTICK` (same flags as the dry run). Ctrl-C stops after the files in progress; the same command carries on.
-5. Check the last lines: `Exported N tracks …` and any `Warnings:`. Crate Dig checks the library it built before writing it. Then run the same dry run again: it should show copy 0, transcode 0, remove 0 and no `Would refuse:`. Remind the user to eject the stick in the Finder. If they need an earlier library back, `crate usb /Volumes/MYSTICK --backups` lists the copies and `--restore [TIME]` puts one back, only with their go-ahead for that stick. A restore backs up the current library first and leaves rekordbox's OneLibrary copy on the Mac.
+5. Check the last lines: `Exported N tracks …` and any `Warnings:`. Crate checks the library it built before writing it. Then run the same dry run again: it should show copy 0, transcode 0, remove 0 and no `Would refuse:`. Remind the user to eject the stick in the Finder. If they need an earlier library back, `crate usb /Volumes/MYSTICK --backups` lists the copies and `--restore [TIME]` puts one back, only with their go-ahead for that stick. A restore backs up the current library first and leaves rekordbox's OneLibrary copy on the Mac.
 
 **Making a mix**
 1. `crate mixes` to see what exists. To open on a track, `crate next <words>` confirms what the words match.
@@ -93,7 +93,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 ## Safety
 
 - Never write to, eject or restore a USB stick unless the user has said so for that stick in this conversation. A dry run first, every time.
-- Never delete, move, rename or retag the user's music. Crate Dig only reads it.
+- Never delete, move, rename or retag the user's music. Crate only reads it.
 - Never edit files in the library folder by hand. Use the commands, or ask the user to change things in the app.
 - When experimenting, work on a fresh clone each time: `home="$(mktemp -d)/home"; cp -cR ~/.crate "$home"` (a real copy, not a symlink), then `CRATE_HOME="$home" uv run crate …`. The clone still shares the token and the music folders, so `discogs` still goes online. For USB, use `--stage` with a temporary folder.
 - Don't ask for the Discogs token or print it. The user enters it in the app's Library window, under Discogs.

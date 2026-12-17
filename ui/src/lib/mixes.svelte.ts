@@ -110,7 +110,7 @@ function startProblem(error: unknown): string {
   if (error instanceof ApiError && error.status) {
     return error.message;
   }
-  return "Crate Dig isn't answering. Is it still running?";
+  return "Crate isn't answering. Is it still running?";
 }
 
 export class Mixes {
@@ -242,7 +242,7 @@ export class Mixes {
     const messages: Record<MixJob["state"], string> = {
       done: made ? `Made “${made.name}”` : "The mix is ready",
       failed: "The mix failed: see Mixes",
-      idle: "Crate Dig restarted before the mix was finished",
+      idle: "Crate restarted before the mix was finished",
       running: "",
     };
     this.fresh = made?.id ?? this.fresh;

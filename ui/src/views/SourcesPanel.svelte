@@ -124,7 +124,7 @@
     {:else}
       <p class="hint">
         Optional, but the crates come out much sharper with it. A free personal token from
-        discogs.com/settings/developers lets Crate Dig read each release's styles.
+        discogs.com/settings/developers lets Crate read each release's styles.
       </p>
       <form class="token" onsubmit={(event) => void saveToken(event)}>
         <input
@@ -164,7 +164,7 @@
       </div>
     {/if}
     {#if canDownload}
-      <p class="hint">Crate Dig listens to each track with these. They download once.</p>
+      <p class="hint">Crate listens to each track with these. They download once.</p>
       <div class="buttons">
         <Button label="&Download the models" onclick={download} />
       </div>

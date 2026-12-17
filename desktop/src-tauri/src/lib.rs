@@ -58,7 +58,7 @@ fn open_log(log: State<'_, Arc<AppLog>>) -> Result<(), String> {
 
 #[tauri::command]
 fn quit(app: AppHandle, log: State<'_, Arc<AppLog>>) {
-    log.write("shell", "The review page asked Crate Dig to quit");
+    log.write("shell", "The review page asked Crate to quit");
     app.exit(0);
 }
 
@@ -100,7 +100,7 @@ fn on_window(window: &Window, event: &WindowEvent) {
 fn ask_page_when_macos_quits(app: &AppHandle, log: &Arc<AppLog>) {
     let (handle, quit_log) = (app.clone(), Arc::clone(log));
     let hooked = terminate::ask_first(move || {
-        quit_log.write("shell", "macOS asked Crate Dig to quit");
+        quit_log.write("shell", "macOS asked Crate to quit");
         let reply = ask_page_first(&handle, Asked::ByMacos);
         let decision = match reply {
             Reply::Now => "Quitting, as macOS asked",
@@ -182,21 +182,21 @@ pub fn run() {
     match built {
         Ok(app) => app.run(stop_on_exit),
         Err(error) => {
-            eprintln!("Crate Dig couldn't start: {error}");
+            eprintln!("Crate couldn't start: {error}");
             process::exit(1);
         }
     }
 }
 
 fn open(app: &App, log: &Arc<AppLog>) {
-    log.write("shell", &format!("Crate Dig {} is starting", app.package_info().version));
+    log.write("shell", &format!("Crate {} is starting", app.package_info().version));
     if let Err(error) = signals::quit_on_signals(app.handle().clone(), Arc::clone(log)) {
         log.write("shell", &format!("Couldn't listen for SIGTERM and SIGINT: {error}"));
     }
     #[cfg(target_os = "macos")]
     ask_page_when_macos_quits(app.handle(), log);
     if let Err(error) = start(app, log) {
-        log.write("shell", &format!("Couldn't open the Crate Dig window: {error}"));
+        log.write("shell", &format!("Couldn't open the Crate window: {error}"));
         app.handle().exit(1);
     }
 }

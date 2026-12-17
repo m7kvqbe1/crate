@@ -44,7 +44,7 @@ def test_describes_a_fat32_stick_with_its_space(tmp_path: Path) -> None:
     assert found["last"] is None
 
 
-REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate Dig's library: format it as MS-DOS (FAT32), which every player reads"
+REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_says_why_a_stick_cannot_be_written(tmp_path: Path, changes: dict[str, o
 
 
 REKORDBOX = (
-    "TOMDJ already has a rekordbox library, which Crate Dig won't replace. "
+    "TOMDJ already has a rekordbox library, which Crate won't replace. "
     "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
 )
 
@@ -114,7 +114,7 @@ def test_lists_a_stick_it_cannot_look_inside_as_one_it_cannot_write(tmp_path: Pa
     finally:
         paths[0].chmod(0o755)
     assert [(shown["name"], shown["usable"], shown["reason"]) for shown in listed] == [
-        ("LOCKED", False, "Crate Dig can't look inside LOCKED (permission denied)"),
+        ("LOCKED", False, "Crate can't look inside LOCKED (permission denied)"),
         ("TOMDJ", True, None),
     ]
 

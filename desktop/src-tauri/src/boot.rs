@@ -16,7 +16,7 @@ or
 then press Try again.";
 const MOVED_CHECKOUT: &str = "The app runs crate review from that checkout. \
     Move it back, or rebuild the app from where it is now with desktop/scripts/install.sh.";
-const SLOW_START: &str = "Setting Crate Dig up for the first time downloads about 1 GB, which can stall on a slow connection. \
+const SLOW_START: &str = "Setting Crate up for the first time downloads about 1 GB, which can stall on a slow connection. \
     Open the log to see how far it got, then press Try again.";
 const STOPPED: &str = "Its last lines are below and the full output is in the log. Press Try again to start it again.";
 
@@ -54,7 +54,7 @@ impl Failure {
             Self::NoProject(project) => format!("Can't find the checkout at {}.", project.display()),
             Self::NoUv => "uv isn't installed, so the review server can't start.".to_owned(),
             Self::CantRun { program, error } => format!("Couldn't run {}: {error}.", program.display()),
-            Self::Internal(error) => format!("Crate Dig couldn't start a background task: {error}."),
+            Self::Internal(error) => format!("Crate couldn't start a background task: {error}."),
             Self::TimedOut(limit) => format!("The review server went quiet for {} before it was ready.", spoken(*limit)),
             Self::Exited { ready: false, outcome } => format!("The review server stopped before it was ready ({outcome})."),
             Self::Exited { ready: true, outcome } => format!("The review server stopped unexpectedly ({outcome})."),
@@ -66,7 +66,7 @@ impl Failure {
             Self::NoProject(_) => MOVED_CHECKOUT,
             Self::NoUv => INSTALL_UV,
             Self::CantRun { .. } => "Check that uv runs in a terminal, then press Try again.",
-            Self::Internal(_) => "Press Try again. If it keeps happening, quit and reopen Crate Dig.",
+            Self::Internal(_) => "Press Try again. If it keeps happening, quit and reopen Crate.",
             Self::TimedOut(_) => SLOW_START,
             Self::Exited { .. } => STOPPED,
         };

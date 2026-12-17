@@ -77,9 +77,9 @@ function stoppedText(job: UsbJob, name: string): string {
 
 function restartedText(job: UsbJob, name: string): string {
   if (job.check) {
-    return `Crate Dig restarted before it finished checking ${name}.`;
+    return `Crate restarted before it finished checking ${name}.`;
   }
-  return `Crate Dig restarted before ${name} was written. It still has the crates from its last write, if it had one. Write again to carry on.`;
+  return `Crate restarted before ${name} was written. It still has the crates from its last write, if it had one. Write again to carry on.`;
 }
 
 function checkedNote(job: UsbJob, name: string): Note {

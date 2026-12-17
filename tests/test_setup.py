@@ -11,8 +11,8 @@ from crate import db, models, setup
 from crate.config import Config
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
-HOMEBREW = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
-REINSTALL = "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release"
+HOMEBREW = "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
+REINSTALL = "Crate can't find the ffmpeg it comes with. Reinstall Crate from the latest release"
 
 
 def written(models_dir: Path, name: str) -> Path:

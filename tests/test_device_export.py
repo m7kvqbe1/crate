@@ -656,7 +656,7 @@ def test_refuses_to_replace_a_library_it_did_not_write(config: Config, tmp_path:
     root = tmp_path / "stick"
     (root / "PIONEER/rekordbox").mkdir(parents=True)
     (root / "PIONEER/rekordbox/export.pdb").write_bytes(b"someone else's library")
-    with pytest.raises(ExportError, match="already has /PIONEER/rekordbox/export.pdb, which Crate Dig didn't write"):
+    with pytest.raises(ExportError, match="already has /PIONEER/rekordbox/export.pdb, which Crate didn't write"):
         stage(config, root)
     assert (root / "PIONEER/rekordbox/export.pdb").read_bytes() == b"someone else's library"
     assert not (root / "Contents").exists()
@@ -667,14 +667,14 @@ def test_says_ffmpeg_is_missing_before_writing_anything(config: Config, tmp_path
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     with pytest.raises(ExportError) as raised:
         stage(config, root)
-    assert raised.value.problems == ("Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
+    assert raised.value.problems == ("Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
     assert not root.exists()
 
 
 def test_check_says_ffmpeg_is_missing(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     found = export.preview(config, tmp_path / "stick", Options(stage=True))
-    assert found.refusals == ("Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
+    assert found.refusals == ("Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",)
 
 
 def test_clears_rekordbox_copy_of_the_library_only_when_it_writes_a_new_export_pdb(config: Config, tmp_path: Path) -> None:
@@ -797,7 +797,7 @@ def test_needs_no_room_on_the_mac_for_a_first_write(config: Config, tmp_path: Pa
 def test_refuses_to_clear_a_onelibrary_beside_no_export_pdb_of_its_own(config: Config, tmp_path: Path) -> None:
     root = tmp_path / "stick"
     onelibrary = "/PIONEER/rekordbox/exportLibrary.db"
-    refusal = f"already has {onelibrary}, which Crate Dig didn't write"
+    refusal = f"already has {onelibrary}, which Crate didn't write"
     put(root, [onelibrary])
     with pytest.raises(ExportError, match=refusal):
         stage(config, root)
@@ -946,7 +946,7 @@ def test_never_trusts_a_record_on_the_stick_that_does_not_match_its_library(
     lose_the_macs_record(config)
     change(root)
     library = database(root)
-    with pytest.raises(ExportError, match="/PIONEER/rekordbox/export.pdb, which Crate Dig didn't write"):
+    with pytest.raises(ExportError, match="/PIONEER/rekordbox/export.pdb, which Crate didn't write"):
         export.export(config, root, Options(workers=2))
     assert database(root) == library
     assert not (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
@@ -976,7 +976,7 @@ def test_warns_when_it_cannot_keep_its_record_on_the_stick(config: Config, tmp_p
     summary = export.export(config, root, Options(workers=2))
     assert verify.problems(database(root)) == []
     (warning,) = summary.warnings
-    assert re.fullmatch(r"couldn't keep Crate Dig's record of TOMDJ on it \(.+\), so another Mac can't update it", warning)
+    assert re.fullmatch(r"couldn't keep Crate's record of TOMDJ on it \(.+\), so another Mac can't update it", warning)
     assert f"  {warning}" in export.summarise(summary).splitlines()
 
 

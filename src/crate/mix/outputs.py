@@ -15,8 +15,8 @@ from mutagen.id3 import CHAP, COMM, CTOC, ID3, TALB, TIT2, TPE1, CTOCFlags
 from crate.mix.keys import shift_key
 from crate.mix.model import BEATS_PER_BAR, Json, MixOptions, Placement, Report, Timeline, Transition, TransitionCheck, encode
 
-PERFORMER = "Crate Dig"
-ALBUM = "Crate Dig mixes"
+PERFORMER = "Crate"
+ALBUM = "Crate mixes"
 DOCUMENT = "mix.json"
 TRACKLIST = "tracklist.txt"
 CUE = "mix.cue"

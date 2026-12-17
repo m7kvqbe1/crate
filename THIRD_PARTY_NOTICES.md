@@ -1,12 +1,12 @@
 # Third-party notices
 
-Crate Dig is under the [GNU Affero General Public License v3.0 or later](LICENSE). It builds on the work below, each under its own licence.
+Crate is under the [GNU Affero General Public License v3.0 or later](LICENSE). It builds on the work below, each under its own licence.
 
 ## Models
 
-Crate Dig downloads these the first time it needs them. They aren't part of Crate Dig's code or its releases. Crate Dig checks every download against the checksum it expects and throws away any file that doesn't match.
+Crate downloads these the first time it needs them. They aren't part of Crate's code or its releases. Crate checks every download against the checksum it expects and throws away any file that doesn't match.
 
-| Model | What Crate Dig uses it for | From | Licence |
+| Model | What Crate uses it for | From | Licence |
 | --- | --- | --- | --- |
 | discogs-effnet-bsdynamic-1, with the voice_instrumental, mood_party, mood_aggressive, mood_relaxed, mood_happy, mood_sad and danceability heads | Styles, moods and vocals | [Essentia models](https://essentia.upf.edu/models.html), Music Technology Group, Universitat Pompeu Fabra | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): non-commercial use only |
 | HTDemucs-ft | Splitting tracks into stems for mixes | [Demucs](https://github.com/adefossez/demucs), Meta AI | MIT |
@@ -14,7 +14,7 @@ Crate Dig downloads these the first time it needs them. They aren't part of Crat
 
 ## Python libraries
 
-The Mac app downloads these into `~/Library/Application Support/Crate` on its first launch; the command line installs them with uv. Essentia's AGPL-3.0 is why Crate Dig is AGPL too.
+The Mac app downloads these into `~/Library/Application Support/Crate` on its first launch; the command line installs them with uv. Essentia's AGPL-3.0 is why Crate is AGPL too.
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -70,16 +70,16 @@ The Mac app downloads these into `~/Library/Application Support/Crate` on its fi
 ## Fonts and formats
 
 - The IBM VGA font (`ui/src/fonts`, `desktop/boot`) is "WebPlus IBM VGA 8x16" from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-- The waveforms Crate Dig writes to USB sticks follow [baken](https://github.com/M-Igashi/baken), MIT, Copyright (c) 2025 Jesse Pinkman (JPHFA).
+- The waveforms Crate writes to USB sticks follow [baken](https://github.com/M-Igashi/baken), MIT, Copyright (c) 2025 Jesse Pinkman (JPHFA).
 
-## Tools Crate Dig runs but doesn't ship
+## Tools Crate runs but doesn't ship
 
 - [uv](https://github.com/astral-sh/uv) (MIT OR Apache-2.0), which the Mac app installs on its first launch, and the Python 3.12 it installs (PSF-2.0).
-- [ffmpeg](https://ffmpeg.org/legal.html) for the command line, which you install yourself (`brew install ffmpeg`). Crate Dig runs it as a separate program.
+- [ffmpeg](https://ffmpeg.org/legal.html) for the command line, which you install yourself (`brew install ffmpeg`). Crate runs it as a separate program.
 
 ## FFmpeg in the Mac app
 
-The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8.1.4, built with [LAME](https://lame.sourceforge.io/) 3.100 linked in for MP3 encoding. Crate Dig runs them as separate programs; it doesn't link to them.
+The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8.1.4, built with [LAME](https://lame.sourceforge.io/) 3.100 linked in for MP3 encoding. Crate runs them as separate programs; it doesn't link to them.
 
 - FFmpeg is under the [GNU Lesser General Public License v2.1 or later](https://ffmpeg.org/legal.html). The app's build leaves out every GPL and non-free part, so the binaries are LGPL-2.1-or-later.
 - LAME is under the [GNU Library General Public License v2 or later](https://lame.sourceforge.io/license.txt).
@@ -98,7 +98,7 @@ The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8
   --enable-filter=aevalsrc,aformat,anull,anullsrc,aresample,atrim,color,format,null,scale,trim
   ```
 
-- Using your own: the binaries live in `Crate Dig.app/Contents/Resources/engine/bin`. Replace `ffmpeg` and `ffprobe` there with your own build (or a modified one built with the script), then re-sign the app with `codesign --force --deep --sign - "/Applications/Crate Dig.app"`. The engine uses whatever it finds there first.
+- Using your own: the binaries live in `Crate.app/Contents/Resources/engine/bin`. Replace `ffmpeg` and `ffprobe` there with your own build (or a modified one built with the script), then re-sign the app with `codesign --force --deep --sign - "/Applications/Crate.app"`. The engine uses whatever it finds there first.
 
 ## The Mac app
 

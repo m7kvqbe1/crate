@@ -54,8 +54,8 @@ group("setup", () => {
 
   it.each([
     [new ApiError(400, "can't find the folder /nope"), "Can't find the folder /nope"],
-    [new ApiError(0, "The crate server isn't answering"), "Crate Dig isn't answering. Is it still running?"],
-    [new Error("boom"), "Crate Dig isn't answering. Is it still running?"],
+    [new ApiError(0, "The crate server isn't answering"), "Crate isn't answering. Is it still running?"],
+    [new Error("boom"), "Crate isn't answering. Is it still running?"],
   ])("explains %s", (error, expected) => {
     expect(problemText(error)).toBe(expected);
   });

@@ -100,7 +100,7 @@ function plural(count: number, word: string): string {
 function failure(error: unknown, fallback: string): string {
   return error instanceof ApiError && error.status
     ? `${fallback}: ${error.message}`
-    : `${fallback}. Is Crate Dig still running?`;
+    : `${fallback}. Is Crate still running?`;
 }
 
 export class Store {
@@ -246,8 +246,8 @@ export class Store {
     } catch (error) {
       this.loadError =
         error instanceof ApiError && error.status
-          ? `Crate Dig couldn't read your library: ${error.message}`
-          : "Crate Dig isn't answering. Is it still running?";
+          ? `Crate couldn't read your library: ${error.message}`
+          : "Crate isn't answering. Is it still running?";
     }
   }
 

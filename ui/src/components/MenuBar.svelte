@@ -46,7 +46,7 @@
   {#if zoom !== 1}
     <span class="zoom" title="Zoom {percent(zoom)} · ⌘0 goes back to 100%">{percent(zoom)}</span>
   {/if}
-  <span class="clock">Crate Dig │ {stamp}</span>
+  <span class="clock">Crate │ {stamp}</span>
 </nav>
 
 <style>

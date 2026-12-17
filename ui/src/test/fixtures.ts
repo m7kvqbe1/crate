@@ -288,7 +288,7 @@ export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
     ffmpeg: {
       ready: true,
       missing: [],
-      message: "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg",
+      message: "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",
     },
     library: { tracks: 3412, analysed: 3390, playlists: true },
     first_run: false,

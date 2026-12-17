@@ -35,7 +35,7 @@ def listing(config: Config, target: Path, options: Options) -> str:
         raise ExportError(refusals)
     found = backups.listed(place.backups)
     if not found:
-        return f"There are no backups of the library on {place.label} yet: Crate Dig takes one each time it replaces the library."
+        return f"There are no backups of the library on {place.label} yet: Crate takes one each time it replaces the library."
     return "\n".join(
         [
             f"Backups of the library on {place.label}, newest first, kept in {place.backups}:",

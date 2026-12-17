@@ -11,7 +11,7 @@ export function problemText(error: unknown): string {
   if (error instanceof ApiError && error.status) {
     return sentence(error.message);
   }
-  return "Crate Dig isn't answering. Is it still running?";
+  return "Crate isn't answering. Is it still running?";
 }
 
 export function shortPath(path: string, width: number): string {
