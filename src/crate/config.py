@@ -104,6 +104,10 @@ class Config:
         return self.home / "settings.json"
 
     @property
+    def deck_path(self) -> Path:
+        return self.home / "deck.json"
+
+    @property
     def rekordbox_xml_path(self) -> Path:
         return self.home / "rekordbox.xml"
 
