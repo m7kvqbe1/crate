@@ -23,6 +23,8 @@ rm -f "$engine/.gitignore"
 uv export --quiet --frozen --no-dev --no-emit-project --format requirements.txt --project "$repo" --output-file "$engine/requirements.txt"
 cp "$repo/desktop/engine/start.sh" "$engine/start.sh"
 install -m 0755 "$(command -v uv)" "$engine/bin/uv"
+sh "$repo/desktop/scripts/build-ffmpeg.sh" "$build/ffmpeg"
+install -m 0755 "$build/ffmpeg/ffmpeg" "$build/ffmpeg/ffprobe" "$engine/bin/"
 cat "$engine"/crate-*.whl "$engine/requirements.txt" | shasum -a 256 | cut -c1-16 > "$engine/stamp"
 
 npm --prefix "$repo/desktop" ci
