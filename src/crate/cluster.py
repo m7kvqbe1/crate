@@ -13,6 +13,7 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
 from crate import camelot
+from crate.files import load_json
 
 MIN_CLUSTER = 6
 COHERENCE = 0.8
@@ -265,8 +266,8 @@ def unique_names(playlists: list[Playlist]) -> list[Playlist]:
     ]
 
 
-def load_curated(path: Path) -> list[Curated]:
-    return json.loads(path.read_text()) if path.exists() else []
+def load_curated(path: Path, backups: Path) -> list[Curated]:
+    return load_json(path, backups, [])
 
 
 def vibe_playlists(tracks: list[Track], classes: list[str], curated: list[Curated]) -> list[Playlist]:

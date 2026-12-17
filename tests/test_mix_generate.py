@@ -330,7 +330,7 @@ def test_explains_what_it_cannot_mix(tmp_path: Path, options: MixOptions, messag
 def test_mixes_a_saved_run_in_its_own_order(tmp_path: Path, wanted: str) -> None:
     config = library(tmp_path, BROKEN)
     order = [path(5), path(2), path(6), path(11), "/music/gone.flac", path(8)]
-    runs.save(config.runs_path, [{"id": "run-7", "name": "Friday warm-up", "tracks": order}])
+    runs.save(config.runs_path, config.backups_dir, [{"id": "run-7", "name": "Friday warm-up", "tracks": order}])
     recorder = Recorder()
     folder = made(config, MixOptions(run=wanted, minutes=600.0, plan_only=True), recorder)
     assert folder.name == "20261215-0100-friday-warm-up"
@@ -342,21 +342,21 @@ def test_mixes_a_saved_run_in_its_own_order(tmp_path: Path, wanted: str) -> None
 def test_saves_the_mix_as_a_run(tmp_path: Path) -> None:
     config = library(tmp_path)
     folder = made(config, MixOptions(minutes=20.0, plan_only=True, save_run=True, name="Late one"))
-    assert runs.load(config.runs_path) == [{"id": f"mix-{folder.name}", "name": "Late one", "tracks": mixed_paths(folder)}]
+    assert runs.load(config.runs_path, config.backups_dir) == [{"id": f"mix-{folder.name}", "name": "Late one", "tracks": mixed_paths(folder)}]
 
 
 def test_saves_the_run_under_a_name_no_other_run_has(tmp_path: Path) -> None:
     config = library(tmp_path)
     taken: list[runs.Run] = [{"id": "run-1", "name": "Late one", "tracks": [path(1)]}, {"id": "run-2", "name": "late one 2", "tracks": [path(2)]}]
-    runs.save(config.runs_path, taken)
+    runs.save(config.runs_path, config.backups_dir, taken)
     made(config, MixOptions(minutes=20.0, plan_only=True, save_run=True, name="Late one"))
-    assert [run["name"] for run in runs.load(config.runs_path)] == ["Late one", "late one 2", "Late one 3"]
+    assert [run["name"] for run in runs.load(config.runs_path, config.backups_dir)] == ["Late one", "late one 2", "Late one 3"]
 
 
 def test_refuses_a_run_name_that_several_runs_share(tmp_path: Path) -> None:
     config = library(tmp_path)
     shared: list[runs.Run] = [{"id": "run-1", "name": "Sunday", "tracks": [path(1)]}, {"id": "run-2", "name": " sunday", "tracks": [path(2)]}]
-    runs.save(config.runs_path, shared)
+    runs.save(config.runs_path, config.backups_dir, shared)
     with pytest.raises(generate.MixError, match=r"^2 saved runs are called 'Sunday': use run-1 or run-2$"):
         made(config, MixOptions(run="Sunday", plan_only=True))
 

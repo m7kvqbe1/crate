@@ -56,13 +56,13 @@ def crate(vibes: Sequence["Playlist"], mixes: Sequence["Playlist"], sets: Sequen
     return folder(ROOT_FOLDER, sections)
 
 
-def saved_runs(path: Path) -> list["Playlist"]:
-    return [{"name": run["name"], "tracks": run["tracks"]} for run in runs.load(path)]
+def saved_runs(path: Path, backups: Path) -> list["Playlist"]:
+    return [{"name": run["name"], "tracks": run["tracks"]} for run in runs.load(path, backups)]
 
 
 def load(config: Config) -> Node:
     playlists = json.loads(config.playlists_path.read_text())
-    return crate(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved_runs(config.runs_path))
+    return crate(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved_runs(config.runs_path, config.backups_dir))
 
 
 def paths(node: Node) -> Iterator[str]:

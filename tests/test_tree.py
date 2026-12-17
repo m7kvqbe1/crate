@@ -53,5 +53,5 @@ def test_lists_tracks_in_tree_order() -> None:
 def test_loads_playlists_and_saved_runs(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     config.playlists_path.write_text(json.dumps({"vibes": VIBES, "mixes": MIXES}))
-    runs.save(config.runs_path, [{"id": "run-1", "name": "Friday", "tracks": ["/eple.flac", "/loose.wav"]}])
+    runs.save(config.runs_path, config.backups_dir, [{"id": "run-1", "name": "Friday", "tracks": ["/eple.flac", "/loose.wav"]}])
     assert tree.load(config) == tree.crate(VIBES, MIXES, [], SAVED)
