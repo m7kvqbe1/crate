@@ -37,7 +37,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | --- | --- |
 | `crate status` | Counts: tracks, releases, releases with styles, analysed, analysis errors. Quick. Creates an empty library if the folder doesn't exist |
 | `crate scan` | Finds tracks in the music folders and notices removed ones. Seconds |
-| `crate discogs [--retry-missing]` | Looks up genres and styles per release; needs the token, about a second per new release |
+| `crate discogs [--retry-missing]` | Looks up genres and styles per release; needs the token, up to about 50 searches a minute (Discogs allows 60) |
 | `crate analyse [--workers N] [--limit N] [--retry-errors]` | BPM, key, energy, style and embeddings for new or changed tracks. Roughly half an hour per few thousand tracks |
 | `crate cluster` | Rebuilds crates, Tempo and Roles playlists, keeping the user's crate edits. Seconds |
 | `crate export` | Writes `rekordbox.xml`. Seconds |

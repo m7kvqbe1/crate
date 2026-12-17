@@ -20,6 +20,8 @@ API = "https://api.discogs.com"
 MIN_SIMILARITY = 0.6
 USER_AGENT = "CrateDig/0.1"
 CHECK_SECONDS = 10
+WINDOW = 60
+CRUISING = 15
 
 Verdict = Literal["accepted", "rejected", "unchecked"]
 VERDICTS: dict[int, Verdict] = {200: "accepted", 401: "rejected", 403: "rejected"}
@@ -102,11 +104,20 @@ def find(release: sqlite3.Row, search: Search) -> Match | None:
     )
 
 
+def spacing(limit: int, remaining: int) -> float:
+    return WINDOW * CRUISING / (max(limit, 1) * max(remaining, 1))
+
+
 def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
+    started = time.monotonic()
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
-        remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", "60"))
-        time.sleep(1.0 if remaining > 5 else 10.0)
-        return json.load(response).get("results", [])
+        results = json.load(response).get("results", [])
+        limit = int(response.headers.get("X-Discogs-Ratelimit", "60"))
+        remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", str(limit)))
+    wait = spacing(limit, remaining) - (time.monotonic() - started)
+    if wait > 0:
+        time.sleep(wait)
+    return results
 
 
 def pause(attempt: int, seconds: int, reason: str) -> None:
