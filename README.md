@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml"><img src="https://github.com/m7kvqbe1/crate/actions/workflows/release.yml/badge.svg?branch=main" alt="Release"></a>
-  <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-engine.svg" alt="Engine coverage">
-  <img src="https://github.com/m7kvqbe1/crate/raw/badges/coverage-ui.svg" alt="UI coverage">
+  <a href="https://github.com/m7kvqbe1/cratedig/actions/workflows/release.yml"><img src="https://github.com/m7kvqbe1/cratedig/actions/workflows/release.yml/badge.svg?branch=main" alt="Release"></a>
+  <img src="https://github.com/m7kvqbe1/cratedig/raw/badges/coverage-engine.svg" alt="Engine coverage">
+  <img src="https://github.com/m7kvqbe1/cratedig/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
 Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, text-mode interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
@@ -23,7 +23,7 @@ Crate listens to your music and sorts it into crates you can browse, audition an
 
 ## Install
 
-Download `Crate_<version>_aarch64.dmg` from the [latest release](https://github.com/m7kvqbe1/crate/releases/latest), open it and drag Crate into Applications. You need a Mac with Apple silicon and macOS 15 or later, and ffmpeg, which Crate looks for in [Homebrew](https://brew.sh): `brew install ffmpeg`.
+Download `Crate_<version>_aarch64.dmg` from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest), open it and drag Crate into Applications. You need a Mac with Apple silicon and macOS 15 or later, and ffmpeg, which Crate looks for in [Homebrew](https://brew.sh): `brew install ffmpeg`.
 
 Crate isn't notarised by Apple, so macOS won't open it the first time: click **Open Anyway** in System Settings › Privacy & Security, then open Crate again. If macOS still refuses, or blocks part of Crate while it sets up, run `xattr -dr com.apple.quarantine /Applications/Crate.app` in Terminal and try again.
 
