@@ -88,7 +88,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 - `crate status`: `analysis errors` above zero → `crate analyse --retry-errors`; `releases with styles` well below `releases` → `crate discogs --retry-missing` (after checking the token is set, without reading it).
 - Commands exit with a plain reason, for example `Couldn't export:` followed by each problem, or `Couldn't make the mix: …`. Report it as it is.
 - For the app, read the end of `app.log`: `shell` lines are the app, `server` lines the engine.
-- ffmpeg is needed for auditioning, analysis and USB transcoding; `crate status` says if it's missing (`brew install ffmpeg`).
+- ffmpeg is needed for auditioning, analysis and USB transcoding. The app comes with its own; the `crate` command uses the one on PATH, and `crate status` says if it's missing (`brew install ffmpeg`).
 
 ## Safety
 

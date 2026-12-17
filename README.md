@@ -22,7 +22,7 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line.
 
 ## Install
 
-Download the DMG from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest) and drag Crate Dig into Applications. You need an Apple silicon Mac on macOS 15+ and `brew install ffmpeg`.
+Download the DMG from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest) and drag Crate Dig into Applications. You need an Apple silicon Mac on macOS 15+. The app comes with its own ffmpeg.
 
 It isn't notarised yet, so the first time click **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [docs/install.md](docs/install.md).
 

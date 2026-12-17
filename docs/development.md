@@ -8,7 +8,7 @@ The `crate` command runs from a checkout with [uv](https://docs.astral.sh/uv/). 
 
 ## Development
 
-`src/crate` holds the engine and the `crate` command (Python 3.12), `ui` the interface (Svelte 5 and TypeScript) and `desktop` the Mac app shell (Tauri 2). You need uv, Node 24.15 or later and ffmpeg (`brew install uv node ffmpeg`), and Rust from [rustup](https://rustup.rs).
+`src/crate` holds the engine and the `crate` command (Python 3.12), `ui` the interface (Svelte 5 and TypeScript) and `desktop` the Mac app shell (Tauri 2). You need uv, Node 24.15 or later and ffmpeg (`brew install uv node ffmpeg`), and Rust from [rustup](https://rustup.rs). The `crate` command and the tests use the ffmpeg on your PATH. The Mac app comes with its own: `desktop/scripts/build-ffmpeg.sh` builds an audio-only, LGPL ffmpeg and ffprobe from pinned FFmpeg and LAME source (about a minute, with Xcode's command line tools), and `install.sh` and releases reuse that build from `desktop/build/ffmpeg` until the script changes.
 
 ```sh
 npm --prefix ui ci && npm --prefix ui run build           # build the interface into src/crate/web
@@ -28,4 +28,4 @@ npm --prefix ui run lint && npm --prefix ui test
 
 ## Releases
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Every merge to `main` runs CI, then [semantic-release](https://semantic-release.gitbook.io/) works out the next version from the commits (`fix:` and `perf:` bump the patch, `feat:` the minor, `!` the major) and, when there is one, builds the DMG and publishes a GitHub release with it attached.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Every merge to `main` runs CI, then [semantic-release](https://semantic-release.gitbook.io/) works out the next version from the commits (`fix:` and `perf:` bump the patch, `feat:` the minor, `!` the major) and, when there is one, builds the DMG and publishes a GitHub release with it attached, along with the FFmpeg and LAME source the app's ffmpeg was built from.

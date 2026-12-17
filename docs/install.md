@@ -1,6 +1,6 @@
 # Install and your library
 
-Download the Crate Dig DMG from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest), open it and drag Crate Dig into Applications. You need a Mac with Apple silicon and macOS 15 or later, and ffmpeg, which Crate Dig looks for in [Homebrew](https://brew.sh): `brew install ffmpeg`.
+Download the Crate Dig DMG from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest), open it and drag Crate Dig into Applications. You need a Mac with Apple silicon and macOS 15 or later. Crate Dig comes with its own ffmpeg, so there's nothing else to install.
 
 Crate Dig isn't notarised by Apple, so macOS won't open it the first time: click **Open Anyway** in System Settings › Privacy & Security, then open Crate Dig again. If macOS still refuses, or blocks part of Crate Dig while it sets up, run `xattr -dr com.apple.quarantine "/Applications/Crate Dig.app"` in Terminal and try again.
 
