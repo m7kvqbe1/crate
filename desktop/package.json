@@ -2,7 +2,7 @@
   "name": "crate-desktop",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "description": "Crate as a macOS app: a Tauri shell around crate review",
   "scripts": {
     "build": "tauri build",
