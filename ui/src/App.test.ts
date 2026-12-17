@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/svelte
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi, type Mock } from "vitest";
+import { SAVE_EVERY_MS } from "./lib/deck.svelte";
 import type {
+  DeckState,
   MixOptions,
   MixSummary,
   Playlist,
@@ -2712,6 +2714,158 @@ group("deck", () => {
     expect(audio.currentTime).toBe(15);
     await user.pointer({ keys: "[/MouseLeft]", target: bar });
     expect(bar).toHaveAttribute("aria-valuenow", "15");
+  });
+});
+
+group("carrying on where you left off", () => {
+  const LEFT_ON: DeckState = {
+    kind: "track",
+    path: "/music/b.mp3",
+    queue: ["/music/a.mp3", "/music/b.mp3", "/music/gone.mp3", "/music/c.mp3"],
+    clip: 60,
+    at: 12,
+  };
+  const HOUSE_JOURNEY = "20261215-0556-house-journey";
+
+  function remembered(state: DeckState | null): (DeckState | null)[] {
+    const saves: (DeckState | null)[] = [];
+    server.use(
+      http.get("/api/deck", () => HttpResponse.json(state)),
+      http.post("/api/deck", async ({ request }) => {
+        const body = (await request.json()) as DeckState | null;
+        saves.push(body);
+        return HttpResponse.json(body);
+      }),
+    );
+    return saves;
+  }
+
+  async function reopened(state: DeckState, title: RegExp) {
+    const saves = remembered(state);
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await within(deck()).findByText(title);
+    return { saves, play, user };
+  }
+
+  it("reopens the last track paused where you left it, with its queue and clip length", async () => {
+    const { play, user } = await reopened(LEFT_ON, /Falling Up/);
+    expect(deck()).toHaveTextContent("00:12 of 00:00 · 1 minute clips");
+    expect(within(deck()).getByRole("button", { name: "Play" })).toBeInTheDocument();
+    expect(play).not.toHaveBeenCalled();
+    await user.keyboard(" ");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect([audio.src, audio.currentTime]).toEqual([expect.stringMatching(/b\.mp3&length=60$/), 12]);
+    await user.keyboard("n");
+    expect(audio.src).toMatch(/c\.mp3&length=30$/);
+  });
+
+  it.each([
+    [100, /House journey ▸ Moodymann — Shades of Jae/, "01:40", 100],
+    [9999, /House journey ▸ Kerri Chandler — Rain/, "08:00", 480],
+  ])("reopens the last mix paused at %is, inside its length", async (at, playing, shown, seconds) => {
+    const { play, user } = await reopened({ kind: "mix", id: HOUSE_JOURNEY, at }, /House journey/);
+    expect(deck()).toHaveTextContent(playing);
+    expect(deck()).toHaveTextContent(`${shown} of 00:00 · whole mix`);
+    expect(play).not.toHaveBeenCalled();
+    await user.keyboard(" ");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    expect([audio.src, audio.currentTime]).toEqual([expect.stringMatching(/mix\.mp3$/), seconds]);
+  });
+
+  it.each<[string, DeckState, () => void, (audio: () => HTMLMediaElement | undefined) => Promise<void>]>([
+    [
+      "a track that's left the library",
+      { ...LEFT_ON, path: "/music/gone.mp3" },
+      () => undefined,
+      async () => undefined,
+    ],
+    [
+      "a mix that's been deleted",
+      { kind: "mix", id: "20261001-0900-gone", at: 30 },
+      () =>
+        server.use(
+          http.get("/api/mixes/:id", () => HttpResponse.json({ error: "not found" }, { status: 404 })),
+        ),
+      async () => undefined,
+    ],
+    [
+      "a mix with no audio",
+      { kind: "mix", id: HOUSE_JOURNEY, at: 30 },
+      () => server.use(http.get("/api/mixes/:id", () => HttpResponse.json({ ...mixDocument(), file: null }))),
+      async () => undefined,
+    ],
+    [
+      "a track whose audio won't load",
+      LEFT_ON,
+      () => undefined,
+      async (audio) => {
+        await within(deck()).findByText(/Falling Up/);
+        audio()?.dispatchEvent(new Event("error"));
+      },
+    ],
+  ])("quietly forgets %s", async (_label, state, answer, fail) => {
+    const saves = remembered(state);
+    const sources = vi.spyOn(HTMLMediaElement.prototype, "src", "set");
+    answer();
+    await renderApp();
+    await fail(() => sources.mock.contexts[0] as HTMLMediaElement | undefined);
+    await waitFor(() => expect(saves).toEqual([null]));
+    expect(within(deck()).getByText(/No track loaded/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("saves when you play, every few seconds while playing, and when you pause", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { saves, play, user } = await reopened(LEFT_ON, /Falling Up/);
+    await user.keyboard(" ");
+    await waitFor(() => expect(saves).toHaveLength(1));
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    audio.currentTime = 20;
+    audio.dispatchEvent(new Event("timeupdate"));
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY_MS);
+    await waitFor(() => expect(saves).toHaveLength(2));
+    await user.keyboard(" ");
+    await waitFor(() => expect(saves).toHaveLength(3));
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY_MS * 3);
+    expect(saves).toEqual([
+      { ...LEFT_ON, queue: ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"] },
+      expect.objectContaining({ path: "/music/b.mp3", at: 20 }),
+      expect.objectContaining({ path: "/music/b.mp3", at: 20 }),
+    ]);
+  });
+
+  it("saves where you move to while paused", async () => {
+    const { saves, user } = await reopened(LEFT_ON, /Falling Up/);
+    within(deck()).getByRole("slider", { name: "Position" }).focus();
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(saves).toEqual([expect.objectContaining({ at: 17 })]));
+  });
+
+  it("never saves from a window that only reopened the deck", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { saves } = await reopened(LEFT_ON, /Falling Up/);
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY_MS * 4);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(saves).toEqual([]);
+  });
+
+  it("saves one last time when the page goes away", async () => {
+    const { saves, user } = await reopened(LEFT_ON, /Falling Up/);
+    await user.keyboard(" ");
+    await waitFor(() => expect(saves).toHaveLength(1));
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(saves).toHaveLength(2));
+  });
+
+  it("forgets the mix once it's moved to the Bin", async () => {
+    const { saves, user } = await reopened({ kind: "mix", id: HOUSE_JOURNEY, at: 100 }, /House journey/);
+    await user.keyboard("{Alt>}m{/Alt}");
+    await screen.findByRole("listbox", { name: "Tracks in this mix" });
+    await user.keyboard("{ArrowRight}d{Enter}");
+    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+    await waitFor(() => expect(saves).toEqual([null]));
   });
 });
 

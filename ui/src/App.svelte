@@ -23,6 +23,7 @@
   } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { UNSORTED } from "./lib/crates";
+  import { rememberDeck } from "./lib/deck.svelte";
   import { crateName } from "./lib/format";
   import { combo, keys, PRIORITY, type KeyMap } from "./lib/keys";
   import { mixes } from "./lib/mixes.svelte";
@@ -170,6 +171,7 @@
     void store.load();
     void sources.load();
     void mixes.poll();
+    const forget = rememberDeck();
     const remove = keys.push(appKeys, PRIORITY.app);
     const listen = (event: KeyboardEvent) => {
       zoomIn(event);
@@ -184,6 +186,7 @@
     window.addEventListener("beforeunload", guard);
     window.crate = { quit, zoom: (step) => void zoom(step) };
     return () => {
+      forget();
       remove();
       window.removeEventListener("keydown", listen);
       window.removeEventListener("beforeunload", guard);

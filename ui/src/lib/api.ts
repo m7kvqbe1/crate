@@ -1,5 +1,6 @@
 import type {
   ClipLength,
+  DeckState,
   DeletedMix,
   Library,
   LibraryStatus,
@@ -59,11 +60,17 @@ async function get<T>(path: string): Promise<T> {
   return parse<T>(response);
 }
 
-async function post<T>(path: string, payload: unknown): Promise<T> {
+type Sending = { keepalive?: boolean };
+
+const KEEPALIVE_BYTES = 60_000;
+
+async function post<T>(path: string, payload: unknown, { keepalive = false }: Sending = {}): Promise<T> {
+  const body = JSON.stringify(payload);
   const response = await fetch(address(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body,
+    keepalive: keepalive && new Blob([body]).size <= KEEPALIVE_BYTES,
   }).catch(() => {
     throw new ApiError(0, "The crate server isn't answering");
   });
@@ -82,6 +89,9 @@ export const api = {
   library: () => get<Library>("/api/library"),
   settings: () => get<Settings>("/api/settings"),
   saveSettings: (changes: Partial<Settings>) => post<Settings>("/api/settings", changes),
+  deck: () => get<DeckState | null>("/api/deck"),
+  saveDeck: (deck: DeckState | null) => post<DeckState | null>("/api/deck", deck),
+  leaveDeck: (deck: DeckState | null) => post<DeckState | null>("/api/deck", deck, { keepalive: true }),
   saveCrates: (vibes: Playlist[]) => post<{ saved: number }>("/api/save", { vibes }),
   saveRuns: (runs: Run[], deleted: string[]) =>
     post<{ saved: number; runs: Run[] }>("/api/runs", { runs, deleted }),

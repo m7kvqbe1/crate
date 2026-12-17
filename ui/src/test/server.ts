@@ -22,6 +22,8 @@ export const handlers = [
   http.post("/api/settings", async ({ request }) =>
     HttpResponse.json(settings((await request.json()) as object)),
   ),
+  http.get("/api/deck", () => HttpResponse.json(null)),
+  http.post("/api/deck", async ({ request }) => HttpResponse.json(await request.json())),
   http.post("/api/save", async ({ request }) => {
     const body = (await request.json()) as { vibes: unknown[] };
     return HttpResponse.json({ saved: body.vibes.length });
