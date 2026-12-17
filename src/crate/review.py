@@ -22,7 +22,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, discogs, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
@@ -421,6 +421,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes": lambda: self.send_json(mix_list(self.config.mixes_dir)),
             "/api/mixes/job": lambda: self.send_json(encode(self.jobs.status())),
             "/api/settings": lambda: self.send_json(settings.load(self.config.settings_path)),
+            "/api/deck": lambda: self.send_json(deck.load(self.config.deck_path)),
             "/api/setup": self.send_setup,
             "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
             "/api/status": lambda: self.send_json(library_status(self.config)),
@@ -560,6 +561,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json(settings.update(self.config.settings_path, payload))
 
+    def save_deck(self, payload: Json) -> None:
+        if deck.clearing(payload):
+            deck.forget(self.config.deck_path)
+            self.send_json(None)
+            return
+        problems = deck.problems(payload)
+        if problems:
+            self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json(deck.save(self.config.deck_path, payload))
+
     def save_roots(self, payload: Json) -> None:
         problems = setup.root_problems(payload)
         if problems:
@@ -633,6 +645,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes": self.start_mix,
             "/api/mixes/delete": self.delete_mix,
             "/api/settings": self.save_settings,
+            "/api/deck": self.save_deck,
             "/api/setup/roots": self.save_roots,
             "/api/setup/discogs": self.save_token,
             "/api/setup/models": self.download_models,
