@@ -535,6 +535,75 @@ group("ordering tracks", () => {
     ]);
   });
 
+  it("keeps the highlight and marks on the same tracks and scrolls the highlight into view", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}x");
+    scrolled.mockClear();
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    expect(highlighted()).toBe("Kerri Chandler — Rain");
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    expect(highlighted()).toBe("Kerri Chandler — Rain");
+    expect(tracks().at(-1)).toBe("Kerri Chandler — Rain");
+    expect(scrolled.mock.contexts.at(-1)).toHaveAttribute("aria-label", "Kerri Chandler — Rain");
+    expect(screen.getByRole("option", { name: "Theo Parrish — Falling Up" })).toHaveTextContent("√");
+  });
+
+  it("plays on through the playing crate in its new order without stopping", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    expect([play, pause].map((spy) => spy.mock.calls.length)).toEqual([1, 0]);
+    expect(within(deck()).getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
+  });
+
+  it("leaves the playing queue alone when ordering a different list", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}{Alt>}t{/Alt}");
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fb\.mp3/);
+  });
+
+  it("plays on in the new order after ordering the tab from a different crate", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}{Tab}{ArrowDown}{Tab}");
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.keyboard("{Tab}{ArrowUp}{Tab}");
+    expect(tracks()).toEqual([
+      "Theo Parrish — Falling Up",
+      "Moodymann — Shades of Jae",
+      "Kerri Chandler — Rain",
+    ]);
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
+  });
+
+  it("plays on through what's left of the crate after a track moves out of it", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}{ArrowDown}x{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move track to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    await user.click(screen.getByRole("button", { name: "Order by Artist" }));
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
+  });
+
   it("leaves a run in the order you built it", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}");

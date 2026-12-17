@@ -1,6 +1,7 @@
 import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
 import { mixes, mixPath } from "./mixes.svelte";
+import type { Order } from "./order";
 import { updater } from "./pipeline.svelte";
 import { prefs } from "./prefs.svelte";
 import { quitReason, type Losing } from "./quitting";
@@ -13,13 +14,16 @@ import { percent, stepZoom, type ZoomStep } from "./zoom";
 
 export type Command = Action | "audition" | "reveal" | "auto";
 
+export function playListed(path: string): void {
+  player.playTrack(path, store.playable, store.listRef);
+}
+
 function audition(): void {
-  const paths = store.playable;
-  const first = paths[0];
+  const first = store.playable[0];
   if (first) {
     store.pane = "tracks";
     store.moveCursor(store.paths.indexOf(first));
-    player.playTrack(first, paths);
+    playListed(first);
   }
 }
 
@@ -85,6 +89,15 @@ export function skip(offset: number): void {
     return;
   }
   startList();
+}
+
+export function reorder(order: Order): void {
+  store.setOrder(order);
+  const from = player.from;
+  const queue = from ? store.queue(from) : null;
+  if (queue) {
+    player.requeue(queue);
+  }
 }
 
 async function mixFromRun(): Promise<void> {

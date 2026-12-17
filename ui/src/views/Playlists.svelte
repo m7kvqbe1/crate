@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { run } from "../lib/actions";
+  import { playListed, run } from "../lib/actions";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
-  import { player } from "../lib/session.svelte";
   import { store, type ListTab } from "../lib/store.svelte";
   import ListPane from "./ListPane.svelte";
   import NextPanel from "./NextPanel.svelte";
@@ -54,7 +53,7 @@
       Enter: () => {
         const path = store.cursorPath;
         if (path && path in store.tracks) {
-          player.playTrack(path, store.playable);
+          playListed(path);
         }
       },
       ArrowRight: () => run("next"),

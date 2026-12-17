@@ -1,9 +1,11 @@
 import { mixFileUrl, snippetUrl } from "./api";
 import { prefs } from "./prefs.svelte";
+import type { ListRef } from "./store.svelte";
 import type { ClipLength, MixDocument, Prefs } from "./types";
 
 export type Playing =
-  { kind: "track"; path: string; queue: string[]; clip: ClipLength } | { kind: "mix"; mix: MixDocument };
+  | { kind: "track"; path: string; queue: string[]; from: ListRef | null; clip: ClipLength }
+  | { kind: "mix"; mix: MixDocument };
 
 const RESTART_AFTER = 3;
 export const VOLUME_STEPS = 10;
@@ -62,6 +64,10 @@ export class Player {
 
   get mix(): MixDocument | null {
     return this.playing?.kind === "mix" ? this.playing.mix : null;
+  }
+
+  get from(): ListRef | null {
+    return this.playing?.kind === "track" ? this.playing.from : null;
   }
 
   get clip(): ClipLength | null {
@@ -129,14 +135,21 @@ export class Player {
     this.#start();
   }
 
-  playTrack(path: string, queue: string[]): void {
+  playTrack(path: string, queue: string[], from: ListRef | null = null): void {
     const playing = this.playing;
     if (playing?.kind === "track" && playing.path === path) {
-      this.playing = { ...playing, queue };
+      this.playing = { ...playing, queue, from };
       this.toggle();
       return;
     }
-    this.#load({ kind: "track", path, queue, clip: this.#setting() });
+    this.#load({ kind: "track", path, queue, from, clip: this.#setting() });
+  }
+
+  requeue(queue: string[]): void {
+    const playing = this.playing;
+    if (playing?.kind === "track" && queue.includes(playing.path)) {
+      this.playing = { ...playing, queue };
+    }
   }
 
   playMix(mix: MixDocument, at?: number): void {

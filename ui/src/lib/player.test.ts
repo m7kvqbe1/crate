@@ -32,6 +32,24 @@ group("stepping through clips", () => {
   });
 });
 
+group("reordering the queue", () => {
+  it("steps through the new order without stopping the track that's playing", () => {
+    const { player, audio } = loaded("/music/b.mp3");
+    const source = audio.src;
+    player.requeue(["/music/c.mp3", "/music/b.mp3", "/music/a.mp3"]);
+    expect([audio.src, audio.paused]).toEqual([source, false]);
+    player.step(1);
+    expect(player.path).toBe("/music/a.mp3");
+  });
+
+  it("keeps the queue it has when the playing track isn't in the new one", () => {
+    const { player } = loaded("/music/b.mp3");
+    player.requeue(["/music/d.mp3", "/music/a.mp3"]);
+    player.step(1);
+    expect(player.path).toBe("/music/c.mp3");
+  });
+});
+
 group("stepping through a mix", () => {
   it.each([
     [100, 1, 245],
