@@ -80,9 +80,7 @@ export class Sources {
       if ("cancelled" in picked) {
         return;
       }
-      const kept = this.roots
-        .filter((root) => !this.status?.using_defaults || root.exists)
-        .map((root) => root.path);
+      const kept = this.roots.map((root) => root.path);
       if (kept.includes(picked.path)) {
         this.folderNote = { text: "That folder is already in the list.", tone: "error" };
         return;

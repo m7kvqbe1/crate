@@ -413,15 +413,12 @@ def setup_config(tmp_path: Path) -> Config:
     return Config(home=tmp_path / "crate", roots=(), discogs_token=tmp_path / "discogs" / "token")
 
 
-def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+def test_describes_a_fresh_install(tmp_path: Path) -> None:
     with serving(setup_config(tmp_path), review.Jobs(unused)) as port:
         status, headers, body = request(port, "/api/setup")
-    music = tmp_path / "me" / "Music"
     assert (status, headers["content-type"]) == (200, "application/json")
     assert json.loads(body) == {
-        "roots": [{"path": str(music / "Tunes"), "exists": False, "tracks": 0}, {"path": str(music / "Soulseek"), "exists": False, "tracks": 0}],
-        "using_defaults": True,
+        "roots": [],
         "discogs": {"configured": False, "masked": None},
         "models": {
             "ready": False,
@@ -451,8 +448,7 @@ def test_describes_an_install_that_is_set_up(tmp_path: Path) -> None:
     with serving(config, review.Jobs(unused)) as port:
         found = get_json(port, "/api/setup")
     assert found["roots"] == [{"path": str(tunes), "exists": True, "tracks": 2}, {"path": "/Volumes/Unplugged/Music", "exists": False, "tracks": 0}]
-    assert (found["using_defaults"], found["discogs"], found["library"], found["first_run"]) == (
-        False,
+    assert (found["discogs"], found["library"], found["first_run"]) == (
         {"configured": True, "masked": "••••wxyz"},
         {"tracks": 3, "analysed": 1, "playlists": True},
         False,
@@ -476,23 +472,20 @@ def test_saves_the_music_folders_chosen_in_setup(tmp_path: Path) -> None:
     with serving(config, review.Jobs(unused)) as port:
         status, found = post_json(port, "/api/setup/roots", {"roots": [f"{tunes}/", str(crates)]})
         again = get_json(port, "/api/setup")
-    assert (status, found["using_defaults"], found["roots"]) == (
+    assert (status, found["roots"]) == (
         200,
-        False,
         [{"path": str(tunes), "exists": True, "tracks": 0}, {"path": str(crates), "exists": True, "tracks": 0}],
     )
     assert again == found
     assert settings.load(config.settings_path) == {"clip": 60, "roots": [str(tunes), str(crates)]}
 
 
-def test_goes_back_to_the_default_music_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+def test_forgets_the_music_folders_when_asked(tmp_path: Path) -> None:
     config = setup_config(tmp_path)
     settings.update(config.settings_path, {"roots": [str(tmp_path)]})
     with serving(config, review.Jobs(unused)) as port:
         status, found = post_json(port, "/api/setup/roots", {"roots": None})
-    music = tmp_path / "me" / "Music"
-    assert (status, found["using_defaults"], [root["path"] for root in found["roots"]]) == (200, True, [str(music / "Tunes"), str(music / "Soulseek")])
+    assert (status, found["roots"]) == (200, [])
 
 
 @pytest.mark.parametrize(

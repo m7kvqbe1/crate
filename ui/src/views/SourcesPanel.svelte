@@ -89,8 +89,8 @@
         </li>
       {/each}
     </ul>
-    {#if status.using_defaults}
-      <p class="hint">These are the usual places. Add your own folder if your music lives somewhere else.</p>
+    {#if !status.roots.length}
+      <p class="hint">Add the folders your music lives in.</p>
     {/if}
     <div class="buttons">
       <Button
