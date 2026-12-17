@@ -19,6 +19,7 @@ from mutagen.wave import WAVE
 from crate.device import timeline
 from crate.device.paths import TEMP_PREFIX
 from crate.device.timeline import Mp3Header
+from crate.files import flush
 
 Kind = Literal["mp3", "wav", "aiff", "flac", "alac", "aac", "other"]
 Format = Literal["mp3", "wav", "aiff"]
@@ -259,14 +260,6 @@ def command(plan: Plan, output: Path) -> list[str]:
 def failure(error: subprocess.SubprocessError) -> str:
     lines = (getattr(error, "stderr", None) or b"").decode(errors="replace").strip().splitlines()
     return lines[-1] if lines else type(error).__name__
-
-
-def flush(path: Path) -> None:
-    handle = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(handle)
-    finally:
-        os.close(handle)
 
 
 def transcode(plan: Plan, destination: Path) -> None:

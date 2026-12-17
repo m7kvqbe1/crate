@@ -26,7 +26,7 @@ from crate import cluster, db, discogs, roles, runs, settings, setup, sticks, su
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
-from crate.files import staged
+from crate.files import staged, written
 from crate.mix import outputs
 from crate.mix.model import Json, MixOptions, decode, encode
 from crate.pipeline import InvalidSteps, Pipeline, stamp
@@ -158,9 +158,9 @@ def curated_from(vibes: list[Playlist]) -> list[Curated]:
 
 def save(config: Config, vibes: list[Playlist]) -> int:
     curated = curated_from(vibes)
-    config.curated_path.write_text(json.dumps(curated, indent=1))
+    written(config.curated_path, json.dumps(curated, indent=1))
     playlists = json.loads(config.playlists_path.read_text())
-    config.playlists_path.write_text(json.dumps({**playlists, "vibes": vibes}, indent=1))
+    written(config.playlists_path, json.dumps({**playlists, "vibes": vibes}, indent=1))
     return len(curated)
 
 

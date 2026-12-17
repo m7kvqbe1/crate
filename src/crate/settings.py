@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from crate.files import staged
+from crate.files import written
 
 Length = int | Literal["full"]
 CLIP_LENGTHS = (15, 30, 60, 120)
@@ -91,6 +91,5 @@ def update(path: Path, changes: Settings) -> Settings:
     with SAVING:
         merged: Settings = {**load(path), **changes}
         path.parent.mkdir(parents=True, exist_ok=True)
-        with staged(path, ".json") as temp:
-            temp.write_text(json.dumps(merged, indent=1), encoding="utf-8")
+        written(path, json.dumps(merged, indent=1))
         return merged

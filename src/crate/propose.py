@@ -4,6 +4,7 @@ from crate import cluster, db, progress, roles
 from crate.analyse import style_classes
 from crate.cluster import Playlist, Track
 from crate.config import Config
+from crate.files import written
 
 Proposals = tuple[list[Playlist], list[Playlist], list[Playlist]]
 
@@ -37,6 +38,6 @@ def propose(config: Config) -> dict[str, int]:
     report(0.0, "loading tracks")
     tracks = cluster.load_tracks(db.connect(config.database_path))
     vibes, mixes, sets = proposals(config, tracks, report)
-    config.playlists_path.write_text(json.dumps({"vibes": vibes, "mixes": mixes, "roles": sets}, indent=1))
+    written(config.playlists_path, json.dumps({"vibes": vibes, "mixes": mixes, "roles": sets}, indent=1))
     report(1.0, "done")
     return tally(len(tracks), vibes, mixes, sets)
