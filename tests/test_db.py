@@ -126,7 +126,7 @@ def test_fails_an_upgrade_that_commits_partway_through(tmp_path: Path) -> None:
 
 def test_refuses_a_database_from_a_newer_crate(tmp_path: Path) -> None:
     db.connect(tmp_path / "state.db", (add_rating,)).close()
-    with pytest.raises(db.NewerLibrary, match="This library was made by a newer Crate Dig. Update Crate Dig to open it."):
+    with pytest.raises(db.NewerLibrary, match="This library was made by a newer Crate. Update Crate to open it."):
         db.connect(tmp_path / "state.db")
     with closing(sqlite3.connect(tmp_path / "state.db")) as connection:
         assert db.version(connection) == 2

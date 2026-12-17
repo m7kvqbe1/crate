@@ -2,8 +2,8 @@
 set -eu
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-built="${CARGO_TARGET_DIR:-$repo/desktop/src-tauri/target}/release/bundle/macos/Crate Dig.app"
-installed="/Applications/Crate Dig.app"
+built="${CARGO_TARGET_DIR:-$repo/desktop/src-tauri/target}/release/bundle/macos/Crate.app"
+installed="/Applications/Crate.app"
 version=$(git -C "$repo" describe --tags --abbrev=0 2> /dev/null | sed 's/^v//' || true)
 
 quit() {
@@ -24,7 +24,7 @@ quit() {
 
 sh "$repo/desktop/scripts/bundle.sh" "${version:-0.0.0}"
 
-quit "Crate Dig" "crate-desktop" "uk.co.crate.desktop"
+quit "Crate" "crate-desktop" "uk.co.crate.desktop"
 quit "Crate" "crate-desktop" "uk.co.crate.desktop"
 quit "Crate Sort" "crate-sort-desktop" "uk.co.cratesort.desktop"
 rm -rf "$installed" "/Applications/Crate.app" "/Applications/Crate Sort.app"

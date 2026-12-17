@@ -162,7 +162,7 @@ group("finding a mix on disk", () => {
 group("following a mix while it's made", () => {
   it.each([
     [idleJob({ state: "done", mix: MADE }), "Made “House journey”"],
-    [idleJob(), "Crate Dig restarted before the mix was finished"],
+    [idleJob(), "Crate restarted before the mix was finished"],
   ])("keeps checking after a status request fails, then reports %j", async (after, message) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const left = replies(HttpResponse.error(), HttpResponse.json(after));

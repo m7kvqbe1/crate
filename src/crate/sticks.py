@@ -52,10 +52,10 @@ NOT_PLUGGED_IN = "that stick isn't plugged in"
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
 TRY_IT = "Try it in the deck before you rely on it."
 REKORDBOX = (
-    "{label} already has a rekordbox library, which Crate Dig won't replace. "
+    "{label} already has a rekordbox library, which Crate won't replace. "
     "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
 )
-UNREADABLE = "Crate Dig can't look inside {label} ({problem})"
+UNREADABLE = "Crate can't look inside {label} ({problem})"
 
 
 @dataclass(frozen=True)

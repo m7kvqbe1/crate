@@ -56,7 +56,7 @@ def test_knows_which_paths_crate_owns() -> None:
         ("{not json", "can't read"),
         ('{"version": 1, "deliveries": [{"source": "/a.mp3"}]}', "can't read"),
         ("[]", "can't read"),
-        ('{"version": 99}', "written by another version of Crate Dig"),
+        ('{"version": 99}', "written by another version of Crate"),
     ],
 )
 def test_refuses_a_manifest_it_cannot_trust(tmp_path: Path, text: str, message: str) -> None:

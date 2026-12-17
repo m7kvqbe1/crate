@@ -55,7 +55,7 @@ pub fn ask_page(step: Step) -> &'static str {
 
 pub fn plan(asked: f64, shown: f64, window: &Geometry) -> Result<Plan, String> {
     if !LEVELS.contains(&asked) {
-        return Err(format!("Crate Dig can't zoom to {asked}"));
+        return Err(format!("Crate can't zoom to {asked}"));
     }
     let fitted = LEVELS.into_iter().rev().filter(|level| *level <= asked).find_map(|level| fit(level, shown, window));
     Ok(fitted.unwrap_or(Plan { level: LEVELS[0], growth: None }))
@@ -174,7 +174,7 @@ mod tests {
     fn grows_a_window_too_small_for_the_zoom_as_much_as_the_page_grows() {
         let opened = window(1280.0, 820.0, Some(LAPTOP));
         let cases = [
-            ("125% fits the window Crate Dig opens with", 1.25, 1.0, &opened, stays(1.25)),
+            ("125% fits the window Crate opens with", 1.25, 1.0, &opened, stays(1.25)),
             ("125% to 150% grows the window by 1.2", 1.5, 1.25, &opened, grows(1.5, (1536.0, 984.0), (132.0, 98.0))),
             (
                 "150% to 175% grows the window up to the screen",
@@ -196,7 +196,7 @@ mod tests {
             ("zooming out leaves the window alone", 1.25, 1.75, &window(1792.0, 1102.0, Some(LAPTOP)), stays(1.25)),
             ("a full-screen window never grows", 2.0, 1.0, &full_screen(), stays(1.75)),
             ("without the screen's size the window stays put", 1.5, 1.0, &window(1280.0, 820.0, None), stays(1.25)),
-            ("only Crate Dig's levels", 1.1, 1.0, &opened, Err("Crate Dig can't zoom to 1.1".to_owned())),
+            ("only Crate's levels", 1.1, 1.0, &opened, Err("Crate can't zoom to 1.1".to_owned())),
         ];
         for (case, asked, shown, window, expected) in cases {
             assert_eq!(plan(asked, shown, window), expected, "{case}");

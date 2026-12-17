@@ -4,7 +4,7 @@
 
 The `crate` command runs from a checkout with [uv](https://docs.astral.sh/uv/). `uv run crate --help` lists the commands with a line on each, and `uv run crate <command> --help` shows its options. Set `CRATE_HOME` to use a library other than `~/.crate`.
 
-`.claude/skills/crate-dig/SKILL.md` is the playbook for an agent using the `crate` command: where the library lives, what each command does, building and updating crates, exporting to rekordbox or a USB stick, making mixes and keeping the user's music and sticks safe.
+`.claude/skills/crate/SKILL.md` is the playbook for an agent using the `crate` command: where the library lives, what each command does, building and updating crates, exporting to rekordbox or a USB stick, making mixes and keeping the user's music and sticks safe.
 
 ## Development
 
@@ -15,7 +15,7 @@ npm --prefix ui ci && npm --prefix ui run build           # build the interface 
 uv run crate review                                       # serve it at http://127.0.0.1:8765
 npm --prefix ui run dev                                   # alongside it, a hot-reloading interface at http://localhost:5173
 npm --prefix desktop ci && npm --prefix desktop run dev   # the app shell, running crate review from this checkout
-sh desktop/scripts/install.sh                             # build the app and replace /Applications/Crate Dig.app
+sh desktop/scripts/install.sh                             # build the app and replace /Applications/Crate.app
 ```
 
 Tests and lint:

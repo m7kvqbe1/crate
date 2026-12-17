@@ -32,7 +32,7 @@ group("quitting", () => {
       { unsaved: true, stick: "TOMDJ" },
       "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
     ],
-    [{}, "Quit Crate Dig?"],
+    [{}, "Quit Crate?"],
   ])("warns about %o before quitting", (losing, message) => {
     expect(quitMessage({ ...NOTHING, ...losing })).toBe(message);
   });

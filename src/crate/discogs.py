@@ -18,7 +18,7 @@ from crate.files import staged
 
 API = "https://api.discogs.com"
 MIN_SIMILARITY = 0.6
-USER_AGENT = "CrateDig/0.1"
+USER_AGENT = "Crate/0.1"
 CHECK_SECONDS = 10
 WINDOW = 60
 CRUISING = 15
@@ -30,7 +30,7 @@ ATTEMPTS = 5
 REFUSED = (401, 403)
 BUSY = 429
 NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
-SLOW_DOWN = "Discogs asked Crate Dig to slow down, so waiting {} s"
+SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
 
 
 class Unavailable(Exception):

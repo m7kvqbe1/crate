@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Crate Dig",
+  "productName": "Crate",
   "version": "0.1.0",
   "identifier": "uk.co.crate.desktop",
   "build": {
@@ -12,7 +12,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Crate Dig",
+        "title": "Crate",
         "url": "index.html",
         "width": 1280,
         "height": 820,

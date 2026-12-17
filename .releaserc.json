@@ -10,8 +10,8 @@
       {
         "assets": [
           {
-            "path": "desktop/src-tauri/target/release/bundle/dmg/Crate Dig_*.dmg",
-            "label": "Crate Dig ${nextRelease.version} for Apple silicon Macs (DMG)"
+            "path": "desktop/src-tauri/target/release/bundle/dmg/Crate_*.dmg",
+            "label": "Crate ${nextRelease.version} for Apple silicon Macs (DMG)"
           },
           {
             "path": "desktop/build/ffmpeg/ffmpeg-*.tar.xz",

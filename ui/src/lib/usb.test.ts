@@ -128,13 +128,13 @@ group("usb sticks", () => {
     [
       job({ state: "idle" }),
       {
-        text: "Crate Dig restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
+        text: "Crate restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
         tone: "error",
       },
     ],
     [
       job({ state: "idle", check: true }),
-      { text: "Crate Dig restarted before it finished checking TOMDJ.", tone: "error" },
+      { text: "Crate restarted before it finished checking TOMDJ.", tone: "error" },
     ],
     [job({ state: "running" }), null],
   ])("reports the end of a write as %#", (finished, expected) => {

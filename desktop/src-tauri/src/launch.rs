@@ -274,8 +274,8 @@ mod tests {
 
     #[test]
     fn looks_for_the_engine_among_the_app_resources() {
-        let plan = Plan::from_environment(Some(PathBuf::from("/Applications/Crate Dig.app/Contents/Resources")));
-        assert_eq!(plan.engine, Some(PathBuf::from("/Applications/Crate Dig.app/Contents/Resources/engine/start.sh")));
+        let plan = Plan::from_environment(Some(PathBuf::from("/Applications/Crate.app/Contents/Resources")));
+        assert_eq!(plan.engine, Some(PathBuf::from("/Applications/Crate.app/Contents/Resources/engine/start.sh")));
     }
 
     #[test]

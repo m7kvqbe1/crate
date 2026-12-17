@@ -46,6 +46,6 @@ export function quitMessage(losing: Losing): string {
   return (
     losses(losing)
       .map((loss) => loss.warning)
-      .join(" ") || "Quit Crate Dig?"
+      .join(" ") || "Quit Crate?"
   );
 }

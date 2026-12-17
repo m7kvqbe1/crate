@@ -4,8 +4,8 @@ import shutil
 TOOLS = ("ffmpeg", "ffprobe")
 BUNDLED = "CRATE_BUNDLED_FFMPEG"
 MESSAGES = {
-    True: "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release",
-    False: "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg",
+    True: "Crate can't find the ffmpeg it comes with. Reinstall Crate from the latest release",
+    False: "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg",
 }
 
 

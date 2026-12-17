@@ -170,7 +170,7 @@ export class Updater {
     try {
       await api.stopPipeline();
     } catch {
-      this.problem = "Couldn't stop the update. Is Crate Dig still running?";
+      this.problem = "Couldn't stop the update. Is Crate still running?";
       return;
     }
     await this.poll();

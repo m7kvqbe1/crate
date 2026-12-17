@@ -33,7 +33,7 @@ from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Status
 
 MP3 = bytes(range(256)) * 8192
-CUE = 'PERFORMER "Crate Dig"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
+CUE = 'PERFORMER "Crate"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
 TRACKLIST = "00:00  Artist A – Opener  (8A, 124.0 → 124.0 BPM)\n"
 HOUSE = "20261213-2100-house-journey"
 TECHNO = "20261214-2315-techno-rise"
@@ -435,8 +435,8 @@ def test_refuses_clip_lengths_it_does_not_offer(tmp_path: Path, length: str) -> 
 @pytest.mark.parametrize(
     ("bundled", "message"),
     [
-        ("", "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"),
-        ("1", "Crate Dig can't find the ffmpeg it comes with. Reinstall Crate Dig from the latest release"),
+        ("", "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"),
+        ("1", "Crate can't find the ffmpeg it comes with. Reinstall Crate from the latest release"),
     ],
 )
 def test_says_ffmpeg_is_missing_when_a_clip_cannot_be_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str, message: str) -> None:
@@ -511,7 +511,7 @@ def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPat
             "files": [{"name": name, "present": False, "bytes": None} for name in models.FILES],
             "job": {"state": "idle", "done": 0, "total": 0, "current": None, "error": None},
         },
-        "ffmpeg": {"ready": True, "missing": [], "message": "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"},
+        "ffmpeg": {"ready": True, "missing": [], "message": "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"},
         "library": {"tracks": 0, "analysed": 0, "playlists": False},
         "first_run": True,
     }
@@ -931,7 +931,7 @@ def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None
     with serving(config, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
     assert (status, headers["content-type"]) == (503, "text/html; charset=utf-8")
-    assert b"Crate Dig's review page hasn't been built yet" in body
+    assert b"Crate's review page hasn't been built yet" in body
     assert b"npm --prefix ui run build" in body
     assert b"classic" not in body
 
