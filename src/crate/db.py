@@ -1,68 +1,80 @@
 import sqlite3
+from collections.abc import Callable, Sequence
+from contextlib import closing
 from pathlib import Path
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS tracks (
-    path TEXT PRIMARY KEY,
-    root TEXT NOT NULL,
-    size INTEGER NOT NULL,
-    mtime REAL NOT NULL,
-    artist TEXT,
-    title TEXT,
-    album TEXT,
-    genre TEXT,
-    release_key TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS tracks_release ON tracks (release_key);
+Upgrade = Callable[[sqlite3.Connection], None]
 
-CREATE TABLE IF NOT EXISTS releases (
-    key TEXT PRIMARY KEY,
-    artist TEXT,
-    title TEXT,
-    label TEXT,
-    catno TEXT,
-    year INTEGER,
-    source TEXT NOT NULL,
-    discogs_id INTEGER,
-    genres TEXT,
-    styles TEXT,
-    lookup TEXT,
-    looked_up_at REAL
-);
+NEWER = "This library was made by a newer Crate. Update Crate to open it."
 
-CREATE TABLE IF NOT EXISTS analysis (
-    path TEXT PRIMARY KEY,
-    mtime REAL NOT NULL,
-    duration REAL,
-    bpm REAL,
-    key TEXT,
-    scale TEXT,
-    key_strength REAL,
-    rms_db REAL,
-    danceability REAL,
-    onset_rate REAL,
-    activations BLOB,
-    embedding BLOB,
-    error TEXT
-);
-
-CREATE TABLE IF NOT EXISTS mix_analysis (
-    path TEXT PRIMARY KEY,
-    mtime REAL NOT NULL,
-    version INTEGER NOT NULL,
-    data TEXT,
-    error TEXT
-);
-
-CREATE TABLE IF NOT EXISTS device_ids (
-    kind TEXT NOT NULL,
-    key TEXT NOT NULL,
-    id INTEGER NOT NULL,
-    added REAL NOT NULL,
-    PRIMARY KEY (kind, key),
-    UNIQUE (kind, id)
-);
-"""
+SCHEMA = (
+    """
+    CREATE TABLE IF NOT EXISTS tracks (
+        path TEXT PRIMARY KEY,
+        root TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        mtime REAL NOT NULL,
+        artist TEXT,
+        title TEXT,
+        album TEXT,
+        genre TEXT,
+        release_key TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS tracks_release ON tracks (release_key)",
+    """
+    CREATE TABLE IF NOT EXISTS releases (
+        key TEXT PRIMARY KEY,
+        artist TEXT,
+        title TEXT,
+        label TEXT,
+        catno TEXT,
+        year INTEGER,
+        source TEXT NOT NULL,
+        discogs_id INTEGER,
+        genres TEXT,
+        styles TEXT,
+        lookup TEXT,
+        looked_up_at REAL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS analysis (
+        path TEXT PRIMARY KEY,
+        mtime REAL NOT NULL,
+        duration REAL,
+        bpm REAL,
+        key TEXT,
+        scale TEXT,
+        key_strength REAL,
+        rms_db REAL,
+        danceability REAL,
+        onset_rate REAL,
+        activations BLOB,
+        embedding BLOB,
+        error TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS mix_analysis (
+        path TEXT PRIMARY KEY,
+        mtime REAL NOT NULL,
+        version INTEGER NOT NULL,
+        data TEXT,
+        error TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS device_ids (
+        kind TEXT NOT NULL,
+        key TEXT NOT NULL,
+        id INTEGER NOT NULL,
+        added REAL NOT NULL,
+        PRIMARY KEY (kind, key),
+        UNIQUE (kind, id)
+    )
+    """,
+)
 
 
 COUNTS = {
@@ -74,12 +86,65 @@ COUNTS = {
 }
 
 
-def connect(path: Path) -> sqlite3.Connection:
+UPGRADES: tuple[Upgrade, ...] = ()
+
+
+class NewerLibrary(Exception):
+    pass
+
+
+def version(connection: sqlite3.Connection) -> int:
+    return connection.execute("PRAGMA user_version").fetchone()[0]
+
+
+def has_tables(connection: sqlite3.Connection) -> bool:
+    return connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone() is not None
+
+
+def back_up(path: Path, old: int) -> None:
+    with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(path.with_name(f"{path.name}.bak-v{old}"))) as copy:
+        source.backup(copy)
+
+
+def bring_up_to_date(connection: sqlite3.Connection, path: Path, upgrades: Sequence[Upgrade]) -> None:
+    latest = len(upgrades) + 1
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        found = version(connection)
+        old = found or int(has_tables(connection))
+        if old > latest:
+            raise NewerLibrary(NEWER)
+        if 0 < old < latest:
+            back_up(path, old)
+        if found == 0:
+            for statement in SCHEMA:
+                connection.execute(statement)
+        for upgrade in upgrades[max(old, 1) - 1 :]:
+            upgrade(connection)
+            if not connection.in_transaction:
+                raise RuntimeError(f"{upgrade.__name__} committed partway through an upgrade")
+        connection.execute(f"PRAGMA user_version = {latest}")
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+
+
+def connect(path: Path, upgrades: Sequence[Upgrade] = UPGRADES) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=120)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode = WAL")
-    connection.executescript(SCHEMA)
+    try:
+        latest = len(upgrades) + 1
+        found = version(connection)
+        if found > latest:
+            raise NewerLibrary(NEWER)
+        if found != latest:
+            bring_up_to_date(connection, path, upgrades)
+        connection.execute("PRAGMA journal_mode = WAL")
+    except BaseException:
+        connection.close()
+        raise
     return connection
 
 
