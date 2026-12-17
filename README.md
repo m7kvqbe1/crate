@@ -46,6 +46,8 @@ The USB tab, or `crate usb`, writes your playlists onto a stick as a rekordbox D
 
 Every Device Library player should read a Crate stick, though only the XDJ-700 has been tried so far. OneLibrary players need one more step: connect the stick to rekordbox 7.3 or later once after writing, and rekordbox should add OneLibrary from Crate's library, though that hasn't been tried yet. Crate clears that copy whenever it writes a new library, so a OneLibrary player never sees an old one.
 
+Before Crate replaces the library on a stick, it keeps a copy of the old one on your Mac, in `~/.crate/device/<stick>/backups`: export.pdb, rekordbox's copy of the library and Crate's record of the stick. It keeps the newest 10, plus the newest that holds rekordbox's copy. `crate usb /Volumes/TOMDJ --backups` lists them, and `crate usb /Volumes/TOMDJ --restore` puts the newest back, or `--restore <time>` the one taken then. A restore backs up the library it replaces first, so you can undo it the same way. It puts back export.pdb and exportExt.pdb but leaves rekordbox's OneLibrary copy on your Mac, so a OneLibrary player never reads an out-of-date library. It keeps Crate's current record of what's on the stick, so the next write doesn't copy tracks again, and it tells you how many tracks in the restored library aren't on the stick any more.
+
 ## Command line
 
 The `crate` command runs from a checkout with [uv](https://docs.astral.sh/uv/). `uv run crate --help` lists the commands with a line on each, and `uv run crate <command> --help` shows its options. Set `CRATE_HOME` to use a library other than `~/.crate`.
