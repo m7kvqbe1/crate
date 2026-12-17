@@ -6,13 +6,14 @@ import subprocess
 import sys
 import urllib.request
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 
 import fakes
 import pytest
 import seeded
 
-from crate import cli, pipeline, settings, sticks
+from crate import cli, db, pipeline, review, settings, sticks
 from crate.config import Config
 from crate.device import export
 from crate.mix import outputs
@@ -364,6 +365,19 @@ def test_previews_a_staged_export_without_writing_it(
     expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  copy 0, transcode 0, keep 0, remove 0"]
     assert capsys.readouterr().out.splitlines()[:2] == expected
     assert not (tmp_path / "stick").exists()
+
+
+@pytest.mark.parametrize("argv", [["status"], ["review", "--port", "0"]], ids=["status", "review"])
+def test_says_to_update_crate_when_a_newer_one_made_the_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        connection.execute("PRAGMA user_version = 2")
+    served: list[int] = []
+    monkeypatch.setattr(review, "serve", lambda config, port, stop_with: served.append(port))
+    with pytest.raises(SystemExit) as raised:
+        cli.main(argv)
+    assert str(raised.value) == "This library was made by a newer Crate. Update Crate to open it."
+    assert served == []
 
 
 def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

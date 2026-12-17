@@ -107,6 +107,7 @@ def run_export(config: Config, _: argparse.Namespace) -> None:
 
 
 def run_review(config: Config, args: argparse.Namespace) -> None:
+    db.connect(config.database_path).close()
     review.serve(config, args.port, sys.stdin.fileno() if args.stop_with_stdin else None)
 
 
@@ -346,4 +347,7 @@ def main(argv: list[str] | None = None) -> None:
     moved = move_old_home()
     if moved is not None:
         print(f"Moved your library from ~/.crate-sort to {moved}", flush=True)
-    COMMANDS[args.command].run(Config.load(), args)
+    try:
+        COMMANDS[args.command].run(Config.load(), args)
+    except db.NewerLibrary as error:
+        sys.exit(str(error))
