@@ -9,7 +9,23 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, retag, retag_report, review, roles, scan, sticks, suggest
+from crate import (
+    analyse,
+    cluster,
+    db,
+    discogs,
+    ffmpeg,
+    propose,
+    rekordbox,
+    retag,
+    retag_report,
+    retag_write,
+    review,
+    roles,
+    scan,
+    sticks,
+    suggest,
+)
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import export, restore
 from crate.files import moment
@@ -93,6 +109,13 @@ def discogs_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def run_retag(config: Config, args: argparse.Namespace) -> None:
+    if args.write:
+        results, record = retag_write.write(args.write, args.min_confidence)
+        print(f"{retag_write.summarise(results, 'Retagged')}\nTo put the old tags back: crate retag --undo {record}")
+        return
+    if args.undo:
+        print(retag_write.summarise(retag_write.undo(args.undo), "Put back the tags of"))
+        return
     fetch = discogs.token_release(config.discogs_token)
     if fetch is None:
         sys.exit("No Discogs token yet, so there's nothing to match the files against")
@@ -104,7 +127,13 @@ def run_retag(config: Config, args: argparse.Namespace) -> None:
 
 
 def retag_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--out", type=Path, metavar="DIR", help="Folder for the plan and report (default: a new folder in ~/.crate/retag)")
+    action = command.add_mutually_exclusive_group()
+    action.add_argument("--out", type=Path, metavar="DIR", help="Folder for the plan and report (default: a new folder in ~/.crate/retag)")
+    action.add_argument("--write", type=Path, metavar="PLAN", help="Write the tags in a reviewed plan.json to the music files")
+    action.add_argument("--undo", type=Path, metavar="RECORD", help="Put back the tags an earlier --write replaced, from its undo record")
+    command.add_argument(
+        "--min-confidence", choices=retag.CONFIDENCES[:3], default="high", help="With --write, only files matched at least this well (default: high)"
+    )
 
 
 def run_analyse(config: Config, args: argparse.Namespace) -> None:
@@ -370,7 +399,7 @@ COMMANDS: dict[str, Command] = {
     "all": Command("Scan, look up, analyse, cluster and export in one go", run_all),
     "scan": Command("Find the tracks in your music folders", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
-    "retag": Command("Plan tags for each file from its Discogs release, as a report to review", run_retag, retag_arguments),
+    "retag": Command("Plan tags for each file from its Discogs release, then write a reviewed plan", run_retag, retag_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
     "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),

@@ -38,7 +38,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | `crate status` | Counts: tracks, releases, releases with styles, analysed, analysis errors. Quick. Creates an empty library if the folder doesn't exist |
 | `crate scan` | Finds tracks in the music folders and notices removed ones. Seconds |
 | `crate discogs [--retry-missing]` | Looks up genres and styles per release; needs the token, up to about 50 searches a minute (Discogs allows 60) |
-| `crate retag --out DIR` | Dry run: matches each file to its Discogs release's tracklist and writes `plan.json`, `summary.txt` and `report.html` (low and unmatched first) to DIR. Reads the music, changes nothing. About a second per release |
+| `crate retag --out DIR` | Dry run: matches each file to its Discogs release's tracklist and writes `plan.json`, `summary.txt` and `report.html` (low and unmatched first) to DIR. Reads the music, changes nothing. About a second per release. `--write DIR/plan.json [--min-confidence high\|medium\|low]` writes that plan's tags into the music files (default: high only) and prints the undo record; `--undo RECORD` puts the old tags back |
 | `crate analyse [--workers N] [--limit N] [--retry-errors]` | BPM, key, energy, style and embeddings for new or changed tracks. Roughly half an hour per few thousand tracks |
 | `crate cluster` | Rebuilds crates, Tempo and Roles playlists, keeping the user's crate edits. Seconds |
 | `crate export` | Writes `rekordbox.xml`. Seconds |
@@ -94,7 +94,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 ## Safety
 
 - Never write to, eject or restore a USB stick unless the user has said so for that stick in this conversation. A dry run first, every time.
-- Never delete, move, rename or retag the user's music. Crate Dig only reads it.
+- Never delete, move, rename or retag the user's music. Crate Dig only reads it, except `crate retag --write` and `--undo`, which change tags in the user's own files: run them only after the user has reviewed the dry-run report and said go for that plan and confidence level. To try them, copy a few files into a temporary folder with `cp -c` and write a plan pointing at the copies.
 - Never edit files in the library folder by hand. Use the commands, or ask the user to change things in the app.
 - When experimenting, work on a fresh clone each time: `home="$(mktemp -d)/home"; cp -cR ~/.crate "$home"` (a real copy, not a symlink), then `CRATE_HOME="$home" uv run crate …`. The clone still shares the token and the music folders, so `discogs` still goes online. For USB, use `--stage` with a temporary folder.
 - Don't ask for the Discogs token or print it. The user enters it in the app's Library window, under Discogs.

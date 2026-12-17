@@ -5,9 +5,9 @@ from pathlib import Path
 import mutagen
 from mutagen.aiff import AIFF
 from mutagen.flac import FLAC
-from mutagen.id3 import ID3
+from mutagen.id3 import ID3, TXXX, WOAS, Frame
 from mutagen.mp3 import MP3
-from mutagen.mp4 import MP4, MP4Tags
+from mutagen.mp4 import MP4, MP4FreeForm, MP4Tags
 from mutagen.wave import WAVE
 
 FIELDS = (
@@ -35,6 +35,7 @@ class Codec:
     name: str
     keys: dict[str, tuple[str, ...]]
     get: Callable[[Tags, str], Values]
+    put: Callable[[Tags, str, Values], None]
     disc: str
 
 
@@ -48,6 +49,41 @@ def id3_get(tags: Tags, key: str) -> Values:
     frames = tags.getall(key) if isinstance(tags, ID3) else []
     values = [str(text) for frame in frames for text in ([frame.url] if key == "WOAS" else frame.text)]
     return values or None
+
+
+def id3_frame(key: str, values: list[str]) -> Frame:
+    kind, _, description = key.partition(":")
+    builders: dict[str, Callable[[], Frame]] = {
+        "TXXX": lambda: TXXX(encoding=3, desc=description, text=values),
+        "WOAS": lambda: WOAS(url=values[0]),
+    }
+    return builders.get(kind, lambda: getattr(mutagen.id3, kind)(encoding=3, text=values))()
+
+
+def id3_put(tags: Tags, key: str, values: Values) -> None:
+    tags.delall(key)
+    if values:
+        tags.add(id3_frame(key, values))
+
+
+def vorbis_put(tags: Tags, key: str, values: Values) -> None:
+    if key in tags:
+        del tags[key]
+    if values:
+        tags[key] = values
+
+
+def mp4_value(key: str, value: str) -> object:
+    if key == "trkn":
+        number, _, total = value.partition("/")
+        return (int(number), int(total or 0))
+    return MP4FreeForm(value.encode("utf-8")) if key.startswith(FREEFORM) else value
+
+
+def mp4_put(tags: Tags, key: str, values: Values) -> None:
+    tags.pop(key, None)
+    if values:
+        tags[key] = [mp4_value(key, value) for value in values]
 
 
 def vorbis_get(tags: Tags, key: str) -> Values:
@@ -109,13 +145,13 @@ MP4_KEYS = {
     "discogs_release_id": (f"{FREEFORM}DISCOGS_RELEASE_ID",),
     "discogs_url": (f"{FREEFORM}WWWAUDIOSOURCE",),
 }
-ID3_CODEC = Codec("id3", ID3_KEYS, id3_get, "TPOS")
+ID3_CODEC = Codec("id3", ID3_KEYS, id3_get, id3_put, "TPOS")
 CODECS: dict[type, Codec] = {
     MP3: ID3_CODEC,
     AIFF: ID3_CODEC,
     WAVE: ID3_CODEC,
-    FLAC: Codec("vorbis", VORBIS_KEYS, vorbis_get, "DISCNUMBER"),
-    MP4: Codec("mp4", MP4_KEYS, mp4_get, "disk"),
+    FLAC: Codec("vorbis", VORBIS_KEYS, vorbis_get, vorbis_put, "DISCNUMBER"),
+    MP4: Codec("mp4", MP4_KEYS, mp4_get, mp4_put, "disk"),
 }
 
 
@@ -128,14 +164,17 @@ def opened(path: Path) -> Opened | None:
     return Opened(audio, codec) if codec else None
 
 
-def raw(found: Opened) -> dict[str, Values]:
+def keys(found: Opened, fields: list[str] | tuple[str, ...]) -> list[str]:
+    return [key for field in fields for key in found.codec.keys[field]]
+
+
+def raw(found: Opened, wanted: list[str]) -> dict[str, Values]:
     tags = found.audio.tags
-    keys = [key for field in FIELDS for key in found.codec.keys[field]]
-    return {key: found.codec.get(tags, key) if tags is not None else None for key in keys}
+    return {key: found.codec.get(tags, key) if tags is not None else None for key in wanted}
 
 
 def current(found: Opened) -> dict[str, str | None]:
-    values = raw(found)
+    values = raw(found, keys(found, FIELDS))
     return {
         field: next(("; ".join(values[key]) for key in found.codec.keys[field] if values[key]), None) for field in FIELDS
     }
@@ -148,3 +187,12 @@ def disc(found: Opened) -> str | None:
 
 def seconds(found: Opened) -> float | None:
     return getattr(found.audio.info, "length", None)
+
+
+def put(found: Opened, values: dict[str, Values]) -> None:
+    version = found.audio.tags.version if isinstance(found.audio.tags, ID3) else (2, 3, 0)
+    if found.audio.tags is None:
+        found.audio.add_tags()
+    for key, value in values.items():
+        found.codec.put(found.audio.tags, key, value)
+    found.audio.save(**({"v2_version": 3 if version[1] == 3 else 4} if found.codec is ID3_CODEC else {}))
