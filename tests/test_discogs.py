@@ -123,6 +123,35 @@ def test_stops_asking_once_discogs_cannot_help(config: Config, reason: discogs.R
     assert [release(config, key)["looked_up_at"] for key in ("folder:anton zap - pepper exchange ep", "tags:a|b")] == [None, None]
 
 
+def linked_by_tag(config: Config) -> None:
+    connection = db.connect(config.database_path)
+    connection.execute("UPDATE releases SET discogs_id = 77, lookup = 'tag' WHERE key = 'tags:a|b'")
+    connection.commit()
+
+
+def lacking(discogs_id: int) -> discogs.Release:
+    raise urllib.error.HTTPError(f"https://api.discogs.com/releases/{discogs_id}", 404, "not found", Message(), None)
+
+
+@pytest.mark.parametrize(
+    ("fetch", "expected", "searched"),
+    [
+        (lambda discogs_id: discogs.Release(id=discogs_id, genres=["Electronic"], styles=["Acid House"]), (77, ["Acid House"], "tag"), False),
+        (lacking, (None, None, "none"), True),
+    ],
+    ids=["by its id", "falls back to a search"],
+)
+def test_fetches_a_release_linked_by_its_tags_by_id(
+    config: Config, fetch: discogs.Fetch, expected: tuple[object, ...], searched: bool
+) -> None:
+    linked_by_tag(config)
+    calls: list[dict[str, str]] = []
+    discogs.lookup(config, search=fake_search({}, calls), fetch=fetch)
+    stored = release(config, "tags:a|b")
+    assert (stored["discogs_id"], stored["styles"] and json.loads(str(stored["styles"])), stored["lookup"]) == expected
+    assert any(params.get("artist") == "Christopher Ledger" for params in calls) == searched
+
+
 class Page(io.BytesIO):
     def __init__(self, body: bytes, limit: int = 60, remaining: int = 5) -> None:
         super().__init__(body)
@@ -224,6 +253,13 @@ def test_gives_up_when_discogs_cannot_help(
     with pytest.raises(discogs.Unavailable) as raised:
         discogs.http_search("s3cr3t")({"q": "Pepper Exchange"})
     assert (raised.value.reason, slept, len(asked)) == (reason, waits, len(outcomes))
+
+
+def test_fetches_a_release_by_id_and_tries_again_when_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    answering([502, json.dumps({"id": 77, "styles": ["Acid House"]}).encode()], asked, monkeypatch)
+    assert discogs.http_release("s3cr3t")(77) == {"id": 77, "styles": ["Acid House"]}
+    assert asked == ["https://api.discogs.com/releases/77"] * 2
 
 
 @pytest.mark.parametrize(

@@ -37,7 +37,8 @@ def plural(number: int, noun: str) -> str:
 def scan_line(found: dict[str, int]) -> str:
     removed = f", {found['removed']:,} removed" if found["removed"] else ""
     missing = f"; {found['missing']:,} more in folders that aren't there" if found.get("missing") else ""
-    return f"Found {plural(found['tracks'], 'track')}{removed}{missing}"
+    linked = f"; {plural(found['linked'], 'release')} linked to Discogs by their tags" if found.get("linked") else ""
+    return f"Found {plural(found['tracks'], 'track')}{removed}{missing}{linked}"
 
 
 HELD_BACK = {"skipped": "No Discogs token yet", "unreachable": "Couldn't reach Discogs", "refused": "Discogs turned down your token"}

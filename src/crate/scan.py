@@ -3,7 +3,7 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from itertools import groupby
-from operator import attrgetter
+from operator import attrgetter, itemgetter
 from pathlib import Path
 
 import mutagen
@@ -34,6 +34,7 @@ class Tags:
     label: str | None = None
     catno: str | None = None
     year: int | None = None
+    discogs_id: int | None = None
 
 
 def first(tags: dict[str, list[str]], name: str) -> str | None:
@@ -73,6 +74,23 @@ CATALOGUE_NAMES = (
     "discogs_catalog_number",
     "labelno",
 )
+
+DISCOGS_ID_NAMES = ("discogs_release_id", "discogs-id", "discogsid")
+DISCOGS_URL_NAMES = (
+    "woas",
+    "wwwaudiosource",
+    "www",
+    "wwwaudiofile",
+    "url",
+    "location",
+    "url_discogs_release_site",
+    "discogs_release_url",
+    "discogs_release",
+    "musicbrainz_relationship_url__discogs",
+    "",
+)
+DISCOGS_NAMES = (*DISCOGS_ID_NAMES[:1], *DISCOGS_URL_NAMES[:2], *DISCOGS_ID_NAMES[1:], *DISCOGS_URL_NAMES[2:])
+RELEASE_URL = re.compile(r"discogs\.com/(?:\S*?/)?release/(\d+)", re.IGNORECASE)
 
 BRACKETED = re.compile(r"\[([^\]]*)\]")
 BRACKET_PARTS = re.compile(r"\s*\|\s*|\s+-\s+")
@@ -126,6 +144,50 @@ def tag_values(tags: ID3 | MP4Tags | Mapping[str, object]) -> dict[str, list[str
     return plain_values(tags)
 
 
+def id3_links(tags: ID3) -> list[tuple[str, str]]:
+    return [
+        (getattr(frame, "desc", frame.FrameID), str(value))
+        for frame in (*tags.getall("TXXX"), *tags.getall("WXXX"), *tags.getall("WOAS"))
+        for value in ([frame.url] if hasattr(frame, "url") else frame.text)
+    ]
+
+
+def mp4_links(tags: MP4Tags) -> list[tuple[str, str]]:
+    return [
+        (key.removeprefix(MP4_FREEFORM), bytes(value).decode("utf-8", "replace"))
+        for key, values in tags.items()
+        if key.startswith(MP4_FREEFORM)
+        for value in values
+    ]
+
+
+def plain_links(tags: Mapping[str, object]) -> list[tuple[str, str]]:
+    return [
+        (name, value)
+        for name in DISCOGS_NAMES
+        if name and isinstance(values := tags.get(name), list)
+        for value in values
+        if isinstance(value, str)
+    ]
+
+
+def release_number(name: str, value: str) -> int | None:
+    if name in DISCOGS_ID_NAMES:
+        return int(value.strip()) if value.strip().isdigit() else None
+    found = RELEASE_URL.search(value) if name in DISCOGS_URL_NAMES else None
+    return int(found[1]) if found else None
+
+
+def discogs_release(tags: ID3 | MP4Tags | Mapping[str, object]) -> int | None:
+    links = id3_links(tags) if isinstance(tags, ID3) else mp4_links(tags) if isinstance(tags, MP4Tags) else plain_links(tags)
+    ranked = sorted(
+        (DISCOGS_NAMES.index(name.lower()), name != name.upper(), number)
+        for name, value in links
+        if name.lower() in DISCOGS_NAMES and (number := release_number(name.lower(), value)) is not None
+    )
+    return ranked[0][2] if ranked else None
+
+
 def bracketed_catno(text: str | None) -> str | None:
     candidates = (BRACKET_PARTS.split(inside.strip())[0].strip() for inside in BRACKETED.findall(text or ""))
     return next((candidate for candidate in candidates if CATALOGUE_NUMBER.fullmatch(candidate)), None)
@@ -152,6 +214,7 @@ def read_tags(path: Path) -> Tags:
         label=first(tags, "organization"),
         catno=next(filter(None, (first(tags, name) for name in CATALOGUE_NAMES)), None),
         year=parse_year(first(tags, "date")),
+        discogs_id=discogs_release(audio.tags),
     )
 
 
@@ -260,6 +323,31 @@ def save_releases(connection: sqlite3.Connection, releases: Iterable[Release]) -
     )
 
 
+def agreed(numbers: list[int | None], linked: int | None) -> int | None:
+    found = set(numbers) - {None}
+    if len(found) != 1:
+        return None
+    [number] = found
+    return number if number != linked and (linked is None or None not in numbers) else None
+
+
+def tag_links(connection: sqlite3.Connection, tagged: list[tuple[str, int | None]]) -> list[tuple[int, str]]:
+    linked = {row["key"]: row["discogs_id"] for row in connection.execute("SELECT key, discogs_id FROM releases")}
+    return [
+        (number, key)
+        for key, group in groupby(sorted(tagged, key=itemgetter(0)), key=itemgetter(0))
+        if (number := agreed([found for _, found in group], linked.get(key))) is not None
+    ]
+
+
+def link_by_tags(connection: sqlite3.Connection, tagged: list[tuple[str, int | None]]) -> int:
+    links = tag_links(connection, tagged)
+    connection.executemany(
+        "UPDATE releases SET discogs_id = ?, genres = NULL, styles = NULL, lookup = 'tag', looked_up_at = NULL WHERE key = ?", links
+    )
+    return len(links)
+
+
 def read_all(seen: list[tuple[Path, Path]], report: progress.Report) -> Iterator[tuple[Path, Path, Tags]]:
     for index, (path, root) in enumerate(seen, 1):
         yield path, root, from_filename(path, read_tags(path))
@@ -301,6 +389,7 @@ def scan(config: Config) -> dict[str, int]:
             for path, root, tags in scanned
         ],
     )
+    linked = link_by_tags(connection, [(release_keys[str(path)], tags.discogs_id) for path, _, tags in scanned])
     present = {str(path) for path, _ in seen}
     unplugged = {str(root) for root in config.roots if root not in mounted}
     known = connection.execute("SELECT path, root FROM tracks").fetchall()
@@ -317,4 +406,4 @@ def scan(config: Config) -> dict[str, int]:
             "SELECT r.source, count(*) FROM tracks t JOIN releases r ON r.key = t.release_key GROUP BY r.source"
         ).fetchall()
     )
-    return {"tracks": len(seen), "removed": len(stale), "missing": missing, **sources}
+    return {"tracks": len(seen), "removed": len(stale), "missing": missing, "linked": linked, **sources}

@@ -55,7 +55,14 @@ class Match:
     method: str
 
 
+class Release(TypedDict, total=False):
+    id: int
+    genres: list[str]
+    styles: list[str]
+
+
 Search = Callable[[dict[str, str]], list[SearchResult]]
+Fetch = Callable[[int], Release]
 
 
 def normalise(value: str | None) -> str:
@@ -108,16 +115,16 @@ def spacing(limit: int, remaining: int) -> float:
     return WINDOW * CRUISING / (max(limit, 1) * max(remaining, 1))
 
 
-def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
+def paced(url: str, headers: dict[str, str]) -> dict[str, object]:
     started = time.monotonic()
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
-        results = json.load(response).get("results", [])
+        body = json.load(response)
         limit = int(response.headers.get("X-Discogs-Ratelimit", "60"))
         remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", str(limit)))
     wait = spacing(limit, remaining) - (time.monotonic() - started)
     if wait > 0:
         time.sleep(wait)
-    return results
+    return body
 
 
 def pause(attempt: int, seconds: int, reason: str) -> None:
@@ -127,25 +134,43 @@ def pause(attempt: int, seconds: int, reason: str) -> None:
         time.sleep(wait)
 
 
-def http_search(token: str) -> Search:
-    headers = {"Authorization": f"Discogs token={token}", "User-Agent": USER_AGENT}
+def patiently(url: str, headers: dict[str, str]) -> dict[str, object]:
+    for attempt in range(ATTEMPTS):
+        try:
+            return paced(url, headers)
+        except urllib.error.HTTPError as error:
+            if error.code in REFUSED:
+                raise Unavailable("refused") from error
+            if error.code != BUSY and error.code < 500:
+                raise
+            pause(attempt, *((15, SLOW_DOWN) if error.code == BUSY else (5, NOT_ANSWERING)))
+        except (OSError, http.client.HTTPException, ValueError):
+            pause(attempt, 5, NOT_ANSWERING)
+    raise Unavailable("unreachable")
 
+
+def headers_for(token: str) -> dict[str, str]:
+    return {"Authorization": f"Discogs token={token}", "User-Agent": USER_AGENT}
+
+
+def http_search(token: str) -> Search:
     def search(params: dict[str, str]) -> list[SearchResult]:
         url = f"{API}/database/search?" + urllib.parse.urlencode({**params, "type": "release", "per_page": 10})
-        for attempt in range(ATTEMPTS):
-            try:
-                return fetch(url, headers)
-            except urllib.error.HTTPError as error:
-                if error.code in REFUSED:
-                    raise Unavailable("refused") from error
-                if error.code != BUSY and error.code < 500:
-                    raise
-                pause(attempt, *((15, SLOW_DOWN) if error.code == BUSY else (5, NOT_ANSWERING)))
-            except (OSError, http.client.HTTPException, ValueError):
-                pause(attempt, 5, NOT_ANSWERING)
-        raise Unavailable("unreachable")
+        return patiently(url, headers_for(token)).get("results", [])
 
     return search
+
+
+def http_release(token: str) -> Fetch:
+    def release(discogs_id: int) -> Release:
+        return patiently(f"{API}/releases/{discogs_id}", headers_for(token))
+
+    return release
+
+
+def token_release(path: Path) -> Fetch | None:
+    token = saved_token(path)
+    return http_release(token) if token else None
 
 
 def token_search(path: Path) -> Search | None:
@@ -177,7 +202,20 @@ def check_token(token: str) -> Verdict:
         return "unchecked"
 
 
-def lookup(config: Config, retry_missing: bool = False, search: Search | None = None) -> dict[str, int]:
+def by_id(release: sqlite3.Row, fetch: Fetch) -> Match | None:
+    try:
+        found = fetch(release["discogs_id"])
+    except urllib.error.HTTPError:
+        return None
+    return Match(release["discogs_id"], found.get("genres", []), found.get("styles", []), release["lookup"] or "tag")
+
+
+def matched(release: sqlite3.Row, search: Search, fetch: Fetch | None) -> Match | None:
+    linked = by_id(release, fetch) if fetch and release["discogs_id"] is not None else None
+    return linked or find(release, search)
+
+
+def lookup(config: Config, retry_missing: bool = False, search: Search | None = None, fetch: Fetch | None = None) -> dict[str, int]:
     connection = db.connect(config.database_path)
     pending = connection.execute(
         """
@@ -189,20 +227,21 @@ def lookup(config: Config, retry_missing: bool = False, search: Search | None = 
         (retry_missing,),
     ).fetchall()
     searcher = search or token_search(config.discogs_token)
+    fetcher = fetch if search else token_release(config.discogs_token)
     if searcher is None:
         return {"looked up": 0, "matched": 0, "skipped": len(pending)}
-    results = list(outcomes(connection, pending, searcher, progress.reporter()))
+    results = list(outcomes(connection, pending, searcher, fetcher, progress.reporter()))
     stored = [result for result in results if isinstance(result, bool)]
     stopped = {result.reason: len(pending) - len(stored) for result in results if isinstance(result, Unavailable)}
     return {"looked up": len(stored), "matched": sum(stored), **stopped}
 
 
 def outcomes(
-    connection: sqlite3.Connection, pending: list[sqlite3.Row], searcher: Search, report: progress.Report
+    connection: sqlite3.Connection, pending: list[sqlite3.Row], searcher: Search, fetcher: Fetch | None, report: progress.Report
 ) -> Iterator[bool | Unavailable]:
     for index, release in enumerate(pending, 1):
         try:
-            match = find(release, searcher)
+            match = matched(release, searcher, fetcher)
         except Unavailable as error:
             yield error
             return

@@ -6,7 +6,7 @@ from pathlib import Path
 import mutagen
 import pytest
 from mutagen.flac import FLAC
-from mutagen.id3 import TALB, TXXX
+from mutagen.id3 import ID3, TALB, TXXX, WOAS, WXXX
 from mutagen.mp4 import MP4, MP4FreeForm
 
 from crate import db, scan
@@ -83,7 +83,7 @@ def test_removes_tracks_that_have_gone(library: Config) -> None:
 def test_keeps_the_tracks_of_a_music_folder_that_is_not_plugged_in(library: Config, tmp_path: Path) -> None:
     scan.scan(library)
     (tmp_path / "Records").rename(tmp_path / "Unplugged")
-    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 1, "tags": 2}
+    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 1, "linked": 0, "tags": 2}
     assert sorted(tracks(library)) == ["01 Opener.flac", "Ben Buitendijk - Colourblind.mp3"]
 
 
@@ -100,7 +100,7 @@ def test_keeps_the_tracks_of_a_music_folder_that_comes_back_during_the_scan(
         return reading(path)
 
     monkeypatch.setattr(scan, "read_tags", plugged_in_while_reading)
-    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 1, "tags": 2}
+    assert scan.scan(library) == {"tracks": 1, "removed": 0, "missing": 1, "linked": 0, "tags": 2}
     assert sorted(tracks(library)) == ["01 Opener.flac", "Ben Buitendijk - Colourblind.mp3"]
 
 
@@ -370,3 +370,86 @@ def test_keeps_releases_that_did_not_come_from_the_tags(library: Config) -> None
     connection.commit()
     scan.scan(library)
     assert "folder:ruth mallory - quiet rooms" in releases(library)
+
+
+@pytest.mark.parametrize("suffix", list(CODECS))
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"DISCOGS_RELEASE_ID": "4082147"}, 4082147),
+        ({"WWWAUDIOSOURCE": "https://www.discogs.com/release/4082147"}, 4082147),
+        ({"discogs-id": "4082147"}, 4082147),
+        ({"URL_DISCOGS_RELEASE_SITE": "http://www.discogs.com/Vakula-Autumn/release/4082147"}, 4082147),
+        ({"discogsid": "9", "DISCOGS_RELEASE_ID": "4082147"}, 4082147),
+        ({"DISCOGS_RELEASE_NOTES": "samples https://www.discogs.com/release/9"}, None),
+        ({"DISCOGS_ARTIST_ID": "9"}, None),
+        ({"DISCOGS_RELEASE_ID": "none"}, None),
+    ],
+)
+def test_reads_the_discogs_release_from_the_tags(tmp_path: Path, suffix: str, fields: dict[str, str], expected: int | None) -> None:
+    assert scan.read_tags(tagged(tmp_path / f"track{suffix}", **fields)).discogs_id == expected
+
+
+@pytest.mark.parametrize(
+    ("frames", "expected"),
+    [
+        ([WOAS(url="https://www.discogs.com/release/4082147")], 4082147),
+        ([WXXX(desc="", url="http://www.discogs.com/ru/release/4082147-Vakula")], 4082147),
+        ([TXXX(desc="discogs_release_id", text=["9"]), TXXX(desc="DISCOGS_RELEASE_ID", text=["4082147"])], 4082147),
+        ([WXXX(desc="DISCOGS_ARTWORK_URL", url="https://www.discogs.com/viewimages?release=9")], None),
+    ],
+)
+def test_reads_the_discogs_release_from_id3_links(tmp_path: Path, frames: list[object], expected: int | None) -> None:
+    path = silent(tmp_path / "track.mp3")
+    tags = ID3()
+    for frame in frames:
+        tags.add(frame)
+    tags.save(path)
+    assert scan.read_tags(path).discogs_id == expected
+
+
+@pytest.mark.parametrize(
+    ("linked", "ids", "expected"),
+    [
+        (None, ("5", "5"), (5, "tag", None, None)),
+        (None, ("5", None), (5, "tag", None, None)),
+        (None, ("5", "6"), (None, "none", 1.0, '["House"]')),
+        (7, ("5", "5"), (5, "tag", None, None)),
+        (7, ("5", None), (7, "catno+artist", 1.0, '["House"]')),
+        (5, ("5", "5"), (5, "catno+artist", 1.0, '["House"]')),
+        (7, (None, None), (7, "catno+artist", 1.0, '["House"]')),
+    ],
+    ids=["agreeing", "partly tagged", "disagreeing", "overrides the lookup", "partly tagged keeps the lookup", "already linked", "untagged"],
+)
+def test_links_a_release_its_tracks_agree_on(tmp_path: Path, linked: int | None, ids: tuple[str | None, str | None], expected: tuple[object, ...]) -> None:
+    folder = tmp_path / "Records" / "Ruth Mallory - Quiet Rooms"
+    for name, number in zip(("01 Opener.flac", "02 Closer.flac"), ids):
+        tagged(folder / name, album="Quiet Rooms", **({"DISCOGS_RELEASE_ID": number} if number else {}))
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Records",))
+    connection = db.connect(config.database_path)
+    connection.execute(
+        "INSERT INTO releases (key, title, source, discogs_id, styles, lookup, looked_up_at) VALUES ('slsk:1', 'Quiet Rooms', 'slsk', ?, '[\"House\"]', ?, 1.0)",
+        (linked, "none" if linked is None else "catno+artist"),
+    )
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 0, 0, 'slsk:1')",
+        [(str(path), str(tmp_path / "Records")) for path in sorted(folder.iterdir())],
+    )
+    connection.commit()
+    found = scan.scan(config)
+    release = releases(config)["slsk:1"]
+    assert (release["discogs_id"], release["lookup"], release["looked_up_at"], release["styles"]) == expected
+    assert found["linked"] == int(expected[1] == "tag" and linked != 5)
+
+
+def test_links_new_releases_by_their_tags_alone(tmp_path: Path) -> None:
+    folder = tmp_path / "Records" / "Ruth Mallory - Quiet Rooms"
+    tagged(folder / "01 Opener.mp3", album="Quiet Rooms", DISCOGS_RELEASE_ID="5")
+    tagged(folder / "02 Closer.mp3", album="Other Rooms", DISCOGS_RELEASE_ID="6")
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Records",))
+    assert scan.scan(config)["linked"] == 2
+    assert scan.scan(config)["linked"] == 0
+    assert {key: (row["discogs_id"], row["lookup"], row["looked_up_at"]) for key, row in releases(config).items()} == {
+        "tags:|quiet rooms": (5, "tag", None),
+        "tags:|other rooms": (6, "tag", None),
+    }
