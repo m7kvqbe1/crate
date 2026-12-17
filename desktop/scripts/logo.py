@@ -2,7 +2,7 @@ from pathlib import Path
 
 from brand import BLUE, LIGHT_BLUE, LIGHT_CYAN, LIGHT_GREY, WHITE, lettering, rects, svg
 
-WORD = "CRATE"
+WORD = "CRATE DIG"
 PIXEL = 8
 THEMES = {
     "light": {"top": LIGHT_BLUE, "bottom": BLUE, "shadow": LIGHT_GREY},

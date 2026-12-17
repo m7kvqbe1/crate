@@ -64,7 +64,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 
 **First run**
 1. `crate status`. All zeros means a new library, but if `CRATE_HOME` is set, check the path first: a mistyped one makes a new empty library.
-2. The music folders are chosen in the app's Library window (Welcome to Crate on first launch), under Music folders; there's no command-line flag. If `crate scan` says `Found 0 tracks`, ask the user to choose them there.
+2. The music folders are chosen in the app's Library window (Welcome to Crate Dig on first launch), under Music folders; there's no command-line flag. If `crate scan` says `Found 0 tracks`, ask the user to choose them there.
 3. If the user wants Discogs styles, they add the token in the same place, under Discogs. Without it `discogs` says `No Discogs token yet` and the rest still works.
 4. `crate all` in a background shell. Tell the user it may take a while and report the final lines.
 
