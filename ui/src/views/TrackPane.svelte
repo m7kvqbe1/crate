@@ -18,6 +18,7 @@
   import { player } from "../lib/session.svelte";
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
+  import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
   import type { Command } from "../lib/actions";
 
   type Props = { tab: ListTab; onaction: (command: Command) => void };
@@ -45,6 +46,12 @@
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
   const clearing = $derived(store.marked.size > 0);
+  const orderable = $derived(store.orderTab !== null);
+
+  function nextOrder(column: Column): string {
+    const next = clicked(store.order, column);
+    return next ? `Order ${describeOrder(next)}` : "Back to the list's own order";
+  }
 
   function marker(path: string): string {
     if (player.path !== path) {
@@ -188,11 +195,23 @@
         <span class="th r" aria-hidden="true">#</span>
       {/if}
       <span class="th" aria-hidden="true"></span>
-      <span class="th" aria-hidden="true">Artist</span>
-      <span class="th" aria-hidden="true">Title</span>
-      <span class="th r" aria-hidden="true">BPM</span>
-      <span class="th" aria-hidden="true">Key</span>
-      <span class="th" aria-hidden="true">Energy</span>
+      {#each COLUMNS as column (column)}
+        {#if orderable}
+          <button
+            type="button"
+            class="th order"
+            class:r={column === "bpm"}
+            tabindex="-1"
+            aria-label="Order by {HEADINGS[column]}"
+            title={nextOrder(column)}
+            onclick={() => store.setOrder(clicked(store.order, column))}
+          >
+            {HEADINGS[column]}{arrow(store.order, column)}
+          </button>
+        {:else}
+          <span class="th" class:r={column === "bpm"} aria-hidden="true">{HEADINGS[column]}</span>
+        {/if}
+      {/each}
       <span class="th" aria-hidden="true">Styles</span>
       {#if isRun}<span class="th" aria-hidden="true"></span>{/if}
     </div>
@@ -201,7 +220,7 @@
       class:run={isRun}
       role="listbox"
       tabindex="0"
-      aria-label="Tracks"
+      aria-label={store.order ? `Tracks, ${describeOrder(store.order)}` : "Tracks"}
       aria-multiselectable={store.markable}
       aria-activedescendant={paths.length ? `row-${store.cursor}` : undefined}
       bind:this={scroller.value}
@@ -427,12 +446,12 @@
 
   .grid {
     display: grid;
-    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 4ch 9ch minmax(0, 40ch);
+    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch minmax(0, 40ch);
     padding-right: 1ch;
   }
 
   .grid.run {
-    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 4ch 9ch minmax(0, 36ch) 2ch;
+    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch minmax(0, 36ch) 2ch;
   }
 
   .tracks-grid {
@@ -469,7 +488,8 @@
   }
 
   button.n:hover,
-  .all:hover {
+  .all:hover,
+  .order:hover {
     background: var(--lcyan);
     color: var(--black);
   }
