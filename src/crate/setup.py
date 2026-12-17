@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from crate import analyse, db, discogs, models, settings
+from crate import analyse, db, discogs, ffmpeg, models, settings
 from crate.config import Config, roots_from
 
 MASK = "••••"
@@ -63,6 +63,11 @@ class ModelStatus(TypedDict):
     job: dict[str, object]
 
 
+class Ffmpeg(TypedDict):
+    ready: bool
+    missing: list[str]
+
+
 class Library(TypedDict):
     tracks: int
     analysed: int
@@ -73,6 +78,7 @@ class Status(TypedDict):
     roots: list[Folder]
     discogs: Token
     models: ModelStatus
+    ffmpeg: Ffmpeg
     library: Library
     first_run: bool
 
@@ -234,6 +240,7 @@ def status(config: Config, job: Download) -> Status:
     saved = settings.load(config.settings_path).get("roots")
     token = discogs.saved_token(config.discogs_token)
     files = [model_file(config.models_dir / name) for name in models.FILES]
+    absent = ffmpeg.missing()
     with closing(db.connect(config.database_path)) as connection:
         roots = folders(connection, roots_from(saved))
         found = library(connection, config.playlists_path)
@@ -241,6 +248,7 @@ def status(config: Config, job: Download) -> Status:
         "roots": roots,
         "discogs": {"configured": token is not None, "masked": masked(token)},
         "models": {"ready": all(file["present"] for file in files), "files": files, "job": asdict(job)},
+        "ffmpeg": {"ready": not absent, "missing": absent},
         "library": found,
         "first_run": not found["playlists"] or found["tracks"] == 0,
     }

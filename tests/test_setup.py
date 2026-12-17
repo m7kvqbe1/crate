@@ -229,3 +229,24 @@ def revealing(tmp_path: Path) -> Config:
 def test_only_reveals_tracks_and_what_is_inside_the_mixes_folder(revealing: Config, payload: object, known: bool) -> None:
     filled = json.loads(json.dumps(payload).replace("{mixes}", str(revealing.mixes_dir)))
     assert setup.known_path(revealing, filled) == (filled["path"] if known else None)
+
+
+@pytest.mark.parametrize(
+    ("installed", "found"),
+    [
+        (["ffmpeg", "ffprobe"], {"ready": True, "missing": []}),
+        (["ffmpeg"], {"ready": False, "missing": ["ffprobe"]}),
+        ([], {"ready": False, "missing": ["ffmpeg", "ffprobe"]}),
+    ],
+)
+def test_is_ready_once_ffmpeg_and_ffprobe_are_on_the_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed: list[str], found: setup.Ffmpeg
+) -> None:
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in installed:
+        (tools / name).write_text("#!/bin/sh\n")
+        (tools / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(tools))
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
+    assert setup.status(config, setup.Download())["ffmpeg"] == found

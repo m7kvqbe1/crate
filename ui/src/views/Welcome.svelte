@@ -13,6 +13,8 @@
   const status = $derived(sources.status);
   const hasMusic = $derived(Boolean(status?.roots.some((root) => root.exists)));
   const modelsReady = $derived(Boolean(status?.models.ready));
+  const ffmpegReady = $derived(Boolean(status?.ffmpeg.ready));
+  const ready = $derived(hasMusic && modelsReady && ffmpegReady);
   const finished = $derived(updater.status.state === "done" && !updater.finishing);
   const empty = $derived(finished && !status?.library.tracks);
   const sorted = $derived(
@@ -22,8 +24,13 @@
   const built = $derived(finished && !empty && crates);
   const alone = $derived(finished && !empty && !crates && sorted);
   const waitingFor = $derived(
-    [hasMusic ? "" : "a music folder that exists", modelsReady ? "" : "the analysis models"].filter(Boolean),
+    [
+      ffmpegReady ? "" : "ffmpeg",
+      hasMusic ? "" : "a music folder that exists",
+      modelsReady ? "" : "the analysis models",
+    ].filter(Boolean),
   );
+  const listed = new Intl.ListFormat("en-GB");
 
   function finish(): void {
     sources.welcome = false;
@@ -44,7 +51,7 @@
     keys.push(
       () => ({
         b: () => {
-          if (hasMusic && modelsReady && !built && !updater.running) {
+          if (ready && !built && !updater.running) {
             build();
           }
         },
@@ -69,15 +76,10 @@
           The first build analyses every track, so it can take a while. Later updates only look at what's new.
         </p>
         {#if waitingFor.length && !built}
-          <p class="waiting">Waiting for {waitingFor.join(" and ")}.</p>
+          <p class="waiting">Waiting for {listed.format(waitingFor)}.</p>
         {/if}
         <div class="panel">
-          <UpdatePanel
-            choosable={false}
-            start="&Build my crates"
-            ready={hasMusic && modelsReady && !built}
-            onstart={build}
-          >
+          <UpdatePanel choosable={false} start="&Build my crates" ready={ready && !built} onstart={build}>
             {#if empty}
               <p class="waiting" role="status">
                 Crate didn't find any music in your folders. Add the folder your music is in, then build

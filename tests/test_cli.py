@@ -201,6 +201,16 @@ def test_sums_up_each_step_in_a_sentence(line: Callable[[dict[str, int]], str], 
     assert line(result) == expected
 
 
+def test_says_how_to_install_ffmpeg_when_it_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    seeded.database(tmp_path / "state.db")
+    cli.main(["status"])
+    assert capsys.readouterr().out.splitlines()[-1] == "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
+
+
 def test_runs_as_a_python_module(tmp_path: Path) -> None:
     finished = subprocess.run(
         [sys.executable, "-m", "crate", "mixes"],

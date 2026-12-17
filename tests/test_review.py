@@ -463,7 +463,9 @@ def setup_config(tmp_path: Path) -> Config:
     return Config(home=tmp_path / "crate", roots=(), discogs_token=tmp_path / "discogs" / "token")
 
 
-def test_describes_a_fresh_install(tmp_path: Path) -> None:
+def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("ffmpeg", "ffprobe"):
+        fakes.tool(tmp_path, monkeypatch, name, "")
     with serving(setup_config(tmp_path), review.Jobs(unused)) as port:
         status, headers, body = request(port, "/api/setup")
     assert (status, headers["content-type"]) == (200, "application/json")
@@ -475,6 +477,7 @@ def test_describes_a_fresh_install(tmp_path: Path) -> None:
             "files": [{"name": name, "present": False, "bytes": None} for name in models.FILES],
             "job": {"state": "idle", "done": 0, "total": 0, "current": None, "error": None},
         },
+        "ffmpeg": {"ready": True, "missing": []},
         "library": {"tracks": 0, "analysed": 0, "playlists": False},
         "first_run": True,
     }
