@@ -1,8 +1,13 @@
 import sqlite3
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
+import mutagen
 import pytest
+from mutagen.flac import FLAC
+from mutagen.id3 import TALB, TXXX
+from mutagen.mp4 import MP4, MP4FreeForm
 
 from crate import db, scan
 from crate.config import Config
@@ -122,3 +127,133 @@ def test_scans_quietly_otherwise(library: Config, monkeypatch: pytest.MonkeyPatc
     monkeypatch.delenv("CRATE_PROGRESS", raising=False)
     scan.scan(library)
     assert capsys.readouterr().out == ""
+
+
+CODECS = {
+    ".mp3": ["-c:a", "libmp3lame"],
+    ".flac": ["-c:a", "flac"],
+    ".m4a": ["-c:a", "aac"],
+    ".aiff": ["-c:a", "pcm_s16be", "-f", "aiff"],
+    ".wav": ["-c:a", "pcm_s16le"],
+}
+
+
+def silent(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=d=0.1", *CODECS[path.suffix], str(path)]
+    subprocess.run(command, check=True)
+    return path
+
+
+def tag_id3(path: Path, fields: dict[str, str]) -> None:
+    audio = mutagen.File(path)
+    if audio.tags is None:
+        audio.add_tags()
+    for name, value in fields.items():
+        audio.tags.add(TALB(text=[value]) if name == "album" else TXXX(desc=name, text=[value]))
+    audio.save()
+
+
+def tag_flac(path: Path, fields: dict[str, str]) -> None:
+    audio = FLAC(path)
+    for name, value in fields.items():
+        audio[name] = value
+    audio.save()
+
+
+def tag_mp4(path: Path, fields: dict[str, str]) -> None:
+    audio = MP4(path)
+    for name, value in fields.items():
+        audio["\xa9alb" if name == "album" else f"----:com.apple.iTunes:{name}"] = (
+            [value] if name == "album" else [MP4FreeForm(value.encode())]
+        )
+    audio.save()
+
+
+TAGGERS = {".mp3": tag_id3, ".flac": tag_flac, ".m4a": tag_mp4, ".aiff": tag_id3, ".wav": tag_id3}
+
+
+def tagged(path: Path, **fields: str) -> Path:
+    TAGGERS[path.suffix](silent(path), fields)
+    return path
+
+
+@pytest.mark.parametrize("suffix", list(CODECS))
+@pytest.mark.parametrize("field", ["CATALOGNUMBER", "LABELNO", "Catalog #", "DISCOGS_CATALOG", "catalogid"])
+def test_reads_the_catalogue_number_from_the_tags(tmp_path: Path, suffix: str, field: str) -> None:
+    path = tagged(tmp_path / f"track{suffix}", **{field: "DK001"})
+    assert scan.read_tags(path).catno == "DK001"
+
+
+def test_ignores_other_custom_tags(tmp_path: Path) -> None:
+    path = tagged(tmp_path / "track.mp3", ORGANIZATION="Mahogani Music", LOCATION="DK001")
+    assert (scan.read_tags(path).label, scan.read_tags(path).catno) == (None, None)
+
+
+def test_prefers_the_catalogue_number_to_the_label_number(tmp_path: Path) -> None:
+    path = tagged(tmp_path / "track.flac", LABELNO="LBL 9", CATALOGNUMBER="DK001")
+    assert scan.read_tags(path).catno == "DK001"
+
+
+@pytest.mark.parametrize(
+    ("album", "catno"),
+    [
+        ("The Block EP [DK001]", "DK001"),
+        ("[ANIARA 010] Trust", "ANIARA 010"),
+        ("Wisdom [CMV 03-5001]", "CMV 03-5001"),
+        ("[2NDRP12 013] Mountains EP - Part 1", "2NDRP12 013"),
+        ("[SBR-BO-02 ] Beat Down & Out", "SBR-BO-02"),
+        ("[CAC 999|1992] Mainstream E.P", "CAC 999"),
+        ("[CAC 999 - 1992] Mainstream E.P", "CAC 999"),
+        ("Cat Groove EP [cryn 001][flac vinyl 24bit]", "cryn 001"),
+        ("Hacking The Planet [2020]", None),
+        ('Obsession [12" Single]', None),
+        ("Referenz 1 [FLAC]", None),
+        ("Beat Down [Vinyl 320]", None),
+        ("Hilo Edition", None),
+    ],
+)
+def test_falls_back_to_a_catalogue_number_in_brackets(album: str, catno: str | None) -> None:
+    assert scan.tags_release(Path("track.flac"), scan.Tags(artist="Artist", album=album)).catno == catno
+
+
+def test_prefers_the_tagged_catalogue_number_to_one_in_brackets() -> None:
+    tags = scan.Tags(artist="Artist", album="The Block EP [DK001]", catno="DK 1")
+    assert scan.tags_release(Path("track.flac"), tags).catno == "DK 1"
+
+
+def releases(config: Config) -> dict[str, sqlite3.Row]:
+    connection = db.connect(config.database_path)
+    return {row["key"]: row for row in connection.execute("SELECT * FROM releases")}
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "catno"),
+    [
+        ({}, {"CATALOGNUMBER": "DK001"}, "DK001"),
+        ({"CATALOGNUMBER": "DK001"}, {}, "DK001"),
+        ({"CATALOGNUMBER": "DK001"}, {"CATALOGNUMBER": "DK002"}, "DK001"),
+    ],
+)
+def test_gives_a_release_the_first_catalogue_number_its_tracks_carry(
+    tmp_path: Path, first: dict[str, str], second: dict[str, str], catno: str
+) -> None:
+    folder = tmp_path / "Records" / "Ruth Mallory - Quiet Rooms"
+    tagged(folder / "01 Opener.flac", album="Quiet Rooms", **first)
+    tagged(folder / "02 Closer.flac", album="Quiet Rooms", **second)
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Records",))
+    scan.scan(config)
+    assert releases(config)["tags:|quiet rooms"]["catno"] == catno
+
+
+def test_keeps_what_discogs_found_when_a_release_gains_a_catalogue_number(tmp_path: Path) -> None:
+    path = tagged(tmp_path / "Records" / "track.flac", album="Quiet Rooms")
+    config = Config(home=tmp_path / "home", roots=(tmp_path / "Records",))
+    scan.scan(config)
+    connection = db.connect(config.database_path)
+    connection.execute("UPDATE releases SET discogs_id = 7, looked_up_at = 1 WHERE key = 'tags:|quiet rooms'")
+    connection.commit()
+    tag_flac(path, {"CATALOGNUMBER": "DK001"})
+    scan.scan(config)
+    release = releases(config)["tags:|quiet rooms"]
+    assert (release["catno"], release["discogs_id"]) == ("DK001", 7)
