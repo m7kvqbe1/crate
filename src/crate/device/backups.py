@@ -2,7 +2,7 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
@@ -51,16 +51,16 @@ def discard(path: Path) -> None:
     path.unlink(missing_ok=True)
 
 
-def prune(folder: Path) -> None:
+def prune(folder: Path, spare: Collection[Path] = ()) -> None:
     every = listed(folder)
     keep = {*every[:KEPT], *[backup for backup in every if backup.rekordbox][:1]}
     half_made = [entry for entry in folder.iterdir() if entry.name.startswith(TEMP_PREFIX)]
-    for path in [*(backup.path for backup in every if backup not in keep), *half_made]:
+    for path in [*(backup.path for backup in every if backup not in keep and backup.path not in spare), *half_made]:
         with suppress(OSError):
             discard(path)
 
 
-def take(folder: Path, files: Iterable[Path], record: Manifest) -> Path:
+def take(folder: Path, files: Iterable[Path], record: Manifest, spare: Collection[Path] = ()) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     building = Path(tempfile.mkdtemp(dir=folder, prefix=TEMP_PREFIX))
     try:
@@ -70,7 +70,7 @@ def take(folder: Path, files: Iterable[Path], record: Manifest) -> Path:
         taken = building.rename(folder / datetime.now().strftime(STAMP))
     finally:
         shutil.rmtree(building, ignore_errors=True)
-    prune(folder)
+    prune(folder, spare)
     return taken
 
 

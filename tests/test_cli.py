@@ -15,7 +15,7 @@ import seeded
 
 from crate import cli, db, pipeline, review, settings, sticks
 from crate.config import Config
-from crate.device import export
+from crate.device import backups, export, restore
 from crate.mix import outputs
 from crate.mix.model import MixOptions, encode
 
@@ -353,12 +353,20 @@ def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expecte
         ["/Volumes/TOMDJ", "--format", "flac"],
         ["/Volumes/TOMDJ", "--workers", "0"],
         ["/Volumes/TOMDJ", "--backups", "--dry-run"],
+        ["/Volumes/TOMDJ", "--restore", "--dry-run"],
+        ["--restore", "/Volumes/TOMDJ"],
     ],
-    ids=["no target", "two targets", "flac", "no workers", "backups and dry run"],
+    ids=["no target", "two targets", "flac", "no workers", "backups and dry run", "restore and dry run", "restore before the target"],
 )
 def test_rejects_bad_usb_arguments(argv: list[str]) -> None:
     with pytest.raises(SystemExit):
         cli.parser().parse_args(["usb", *argv])
+
+
+def test_says_to_give_the_stick_before_restore(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["usb", "--restore", "/Volumes/TOMDJ"])
+    assert "give the stick first, then the time of a backup" in capsys.readouterr().err
 
 
 def test_previews_a_staged_export_without_writing_it(
@@ -400,6 +408,41 @@ def test_says_why_it_cannot_list_a_sticks_backups(tmp_path: Path, monkeypatch: p
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", str(tmp_path / "TOMDJ"), "--backups"])
     assert str(raised.value).splitlines() == ["Couldn't list the backups:", f"  {tmp_path / 'TOMDJ'} is not the root of a mounted volume"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "wanted"),
+    [([], None), (["--restore"], ""), (["--restore", "20261217-1043"], "20261217-1043")],
+    ids=["no restore", "the newest", "a given time"],
+)
+def test_reads_which_backup_to_restore(argv: list[str], wanted: str | None) -> None:
+    assert cli.parser().parse_args(["usb", "/Volumes/TOMDJ", *argv]).restore == wanted
+
+
+def test_restores_a_staged_stick_and_says_what_it_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "stick"
+    taken = tmp_path / "backups" / "20261217-104300-000000"
+    asked: list[tuple[Path, export.Options, str]] = []
+
+    def restored(config: Config, target: Path, options: export.Options, wanted: str) -> restore.Restored:
+        asked.append((target, options, wanted))
+        place = export.Destination(target, tmp_path, str(target), stick=False)
+        return restore.Restored(place, backups.Backup(taken, taken.name, False), None, 7, 0, False)
+
+    monkeypatch.setattr(restore, "restore", restored)
+    cli.main(["usb", "--stage", str(root), "--restore", "20261217"])
+    assert asked == [(root, export.Options(stage=True), "20261217")]
+    assert capsys.readouterr().out == f"Restored the library on {root} from the backup taken 17 Dec 2026 10:43:00\n"
+
+
+def test_says_why_it_will_not_restore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fakes.diskutil(tmp_path, monkeypatch, None)
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["usb", "--stage", str(tmp_path / "stick"), "--restore"])
+    assert str(raised.value).splitlines() == ["Couldn't restore:", f"  there are no backups of the library on {tmp_path / 'stick'} yet"]
+    assert not (tmp_path / "stick").exists()
 
 
 def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
