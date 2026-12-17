@@ -71,7 +71,6 @@ class Library(TypedDict):
 
 class Status(TypedDict):
     roots: list[Folder]
-    using_defaults: bool
     discogs: Token
     models: ModelStatus
     library: Library
@@ -240,7 +239,6 @@ def status(config: Config, job: Download) -> Status:
         found = library(connection, config.playlists_path)
     return {
         "roots": roots,
-        "using_defaults": saved is None,
         "discogs": {"configured": token is not None, "masked": masked(token)},
         "models": {"ready": all(file["present"] for file in files), "files": files, "job": asdict(job)},
         "library": found,

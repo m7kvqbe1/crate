@@ -1764,13 +1764,22 @@ group("library", () => {
 group("first run", () => {
   const unready = setupStatus({
     first_run: true,
-    using_defaults: true,
     library: { tracks: 0, analysed: 0, playlists: false },
     models: {
       ready: false,
       files: [{ name: "discogs-effnet-bsdynamic-1.onnx", present: false, bytes: null }],
       job: { state: "idle", done: 0, total: 0, current: null, error: null },
     },
+  });
+
+  it("asks for a music folder when none has been chosen yet", async () => {
+    server.use(http.get("/api/setup", () => HttpResponse.json({ ...unready, roots: [] })));
+    await mountApp();
+    await screen.findByRole("region", { name: "Welcome to Crate" });
+    expect(
+      screen.getByText("Waiting for a music folder that exists and the analysis models."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Add the folders your music lives in.")).toBeInTheDocument();
   });
 
   it("welcomes a first run, fetches the models and builds the crates", async () => {

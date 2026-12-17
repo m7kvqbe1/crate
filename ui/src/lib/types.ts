@@ -203,7 +203,6 @@ export type Download = {
 
 export type SetupStatus = {
   roots: MusicFolder[];
-  using_defaults: boolean;
   discogs: { configured: boolean; masked: string | null };
   models: { ready: boolean; files: ModelFile[]; job: Download };
   library: { tracks: number; analysed: number; playlists: boolean };

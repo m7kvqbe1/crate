@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from crate import db, settings
 from crate.config import Config, move_old_home
 
 
@@ -14,12 +15,33 @@ def crate_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize("stored", [None, '{"roots": null}', '{"clip": 60}', '{"roots": []}', '{"roots": ["Music"]}', "{not json"])
-def test_uses_the_built_in_music_folders_until_others_are_saved(crate_home: Path, stored: str | None) -> None:
+def test_has_no_music_folders_until_some_are_chosen(crate_home: Path, stored: str | None) -> None:
     if stored is not None:
         (crate_home / "settings.json").write_text(stored)
     loaded = Config.load()
-    music = crate_home.parent / "me" / "Music"
-    assert (loaded.home, loaded.roots) == (crate_home, (music / "Tunes", music / "Soulseek"))
+    assert (loaded.home, loaded.roots) == (crate_home, ())
+
+
+def library_scanned_from(home: Path, roots: list[str]) -> None:
+    connection = db.connect(home / "state.db")
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, ?, 1, 0, 'r')",
+        [(f"{root}/{index}.flac", root) for index, root in enumerate(roots)],
+    )
+    connection.commit()
+    connection.close()
+
+
+def test_keeps_the_music_folders_a_library_was_scanned_from(crate_home: Path) -> None:
+    library_scanned_from(crate_home, ["/Music/Tunes", "/Music/Records", "/Music/Tunes"])
+    assert Config.load().roots == (Path("/Music/Records"), Path("/Music/Tunes"))
+    assert settings.load(crate_home / "settings.json")["roots"] == ["/Music/Records", "/Music/Tunes"]
+
+
+def test_prefers_the_saved_music_folders_to_the_ones_a_library_was_scanned_from(crate_home: Path) -> None:
+    library_scanned_from(crate_home, ["/Music/Tunes"])
+    (crate_home / "settings.json").write_text('{"roots": ["/Music/Records"]}')
+    assert Config.load().roots == (Path("/Music/Records"),)
 
 
 def test_uses_the_saved_music_folders(crate_home: Path) -> None:

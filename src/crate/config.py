@@ -1,4 +1,6 @@
 import os
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Self
@@ -33,19 +35,34 @@ def move_old_home() -> Path | None:
     return new
 
 
-def default_roots() -> tuple[Path, ...]:
-    music = Path.home() / "Music"
-    return (music / "Tunes", music / "Soulseek")
-
-
 def roots_from(saved: list[str] | None) -> tuple[Path, ...]:
-    return default_roots() if saved is None else tuple(Path(root) for root in saved)
+    return tuple(Path(root) for root in saved or ())
+
+
+def scanned_roots(database: Path) -> list[str]:
+    if not database.exists():
+        return []
+    with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as connection:
+        try:
+            return [row[0] for row in connection.execute("SELECT DISTINCT root FROM tracks ORDER BY root")]
+        except sqlite3.OperationalError:
+            return []
+
+
+def chosen_roots(settings_path: Path, database: Path) -> list[str] | None:
+    saved = settings.load(settings_path).get("roots")
+    if saved is not None:
+        return saved
+    scanned = scanned_roots(database)
+    if scanned:
+        settings.update(settings_path, {"roots": scanned})
+    return scanned or None
 
 
 @dataclass(frozen=True)
 class Config:
     home: Path = field(default_factory=lambda: Path(os.environ.get("CRATE_HOME") or Path.home() / ".crate"))
-    roots: tuple[Path, ...] = field(default_factory=default_roots)
+    roots: tuple[Path, ...] = ()
     slsk_db: Path = Path.home() / ".slsk-search" / "state.db"
     discogs_token: Path = Path.home() / ".config" / "discogs" / "token"
     web_root: Path = Path(__file__).parent / "web"
@@ -53,7 +70,7 @@ class Config:
     @classmethod
     def load(cls) -> Self:
         config = cls()
-        return replace(config, roots=roots_from(settings.load(config.settings_path).get("roots")))
+        return replace(config, roots=roots_from(chosen_roots(config.settings_path, config.database_path)))
 
     @property
     def database_path(self) -> Path:

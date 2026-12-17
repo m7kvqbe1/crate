@@ -274,7 +274,6 @@ export function pipelineStatus(overrides: Partial<PipelineStatus> = {}): Pipelin
 export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
   return {
     roots: [{ path: "/Users/dj/Music/Tunes", exists: true, tracks: 3104 }],
-    using_defaults: false,
     discogs: { configured: true, masked: "••••a1b2" },
     models: {
       ready: true,
