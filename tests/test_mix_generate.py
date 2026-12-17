@@ -7,6 +7,7 @@ from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 
+import fakes
 import numpy as np
 import pytest
 from mutagen.id3 import ID3
@@ -14,7 +15,7 @@ from mutagen.id3 import ID3
 from crate import db, runs, suggest
 from crate.cluster import Track
 from crate.config import Config
-from crate.mix import analysis, audio, generate, outputs, plan
+from crate.mix import analysis, audio, generate, grid, outputs, plan
 from crate.mix.model import (
     Analysis,
     Choice,
@@ -132,7 +133,7 @@ def refuse(mix: Timeline, options: RenderOptions, folder: Path, models_dir: Path
     raise AssertionError("a plan should never render")
 
 
-def unchecked(rendered: Rendered, models_dir: Path) -> Report:
+def unchecked(rendered: Rendered, models_dir: Path, progress: generate.Progress) -> Report:
     raise AssertionError("a plan should never be checked")
 
 
@@ -394,7 +395,7 @@ class Renderer:
         return Rendered(mp3, mix.seconds + 0.25, -14.1, -1.2, windows)
 
 
-def checked(rendered: Rendered, models_dir: Path) -> Report:
+def checked(rendered: Rendered, models_dir: Path, progress: generate.Progress) -> Report:
     checks = tuple(TransitionCheck(window.index, 1.0, 0.5, 0, 0.4, -1.3, None, "good", ()) for window in rendered.windows)
     return Report(rendered.seconds, rendered.lufs, rendered.peak_dbtp, checks, "good")
 
@@ -417,6 +418,31 @@ def test_renders_checks_and_writes_a_finished_mix(tmp_path: Path) -> None:
         ("planning transitions", 0.25), ("rendering 0/2", 0.3), ("rendering 1/2", 0.575), ("mastering", 0.885),
         ("checking transitions", 0.92), ("writing", 0.98), ("done", 1.0),
     ]
+
+
+def test_lets_the_check_report_progress_while_checking_transitions(tmp_path: Path) -> None:
+    config = library(tmp_path)
+    recorder = Recorder()
+
+    def downloading(rendered: Rendered, models_dir: Path, progress: generate.Progress) -> Report:
+        progress("downloading the beat model (40 of 81 MB)", generate.STAGES["checking"][0])
+        return checked(rendered, models_dir, progress)
+
+    generate.generate(
+        config, MixOptions(minutes=20.0), recorder, load=shelf, analyse=Analyser(), render=Renderer(), check=downloading, now=lambda: NOW, present=everywhere
+    )
+    assert recorder.calls[-4:-2] == [("checking transitions", 0.92), ("downloading the beat model (40 of 81 MB)", 0.92)]
+
+
+def test_reports_the_beat_model_download_while_checking_transitions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    loaded = fakes.beat_model(tmp_path, monkeypatch)
+    stages: Progressed = []
+    rendered = Rendered(tmp_path / "mix.mp3", 60.0, -9.0, -1.0, ())
+
+    generate.check_mix(rendered, tmp_path / "models", lambda stage, share: stages.append((stage, share)))
+
+    assert stages == [(f"downloading the beat model ({got} of 2 MB)", generate.STAGES["checking"][0]) for got in range(3)]
+    assert loaded == [str(tmp_path / "models" / grid.CHECKPOINT)]
 
 
 def test_removes_the_folder_when_rendering_fails(tmp_path: Path) -> None:

@@ -94,11 +94,13 @@ def quiet(stage: str, share: float) -> None:
     return None
 
 
-def ensure_vocal_model(models_dir: Path, url: str = VOCAL_MODEL_URL, sha256: str | None = None) -> Path:
+def ensure_vocal_model(
+    models_dir: Path, url: str | None = None, sha256: str | None = None, report: downloads.Report = downloads.quiet
+) -> Path:
     target = models_dir / VOCAL_MODEL
     if target.exists():
         return target
-    return downloads.fetch(url, target, sha256 or models.CHECKSUMS[VOCAL_MODEL])
+    return downloads.fetch(url or VOCAL_MODEL_URL, target, sha256 or models.CHECKSUMS[VOCAL_MODEL], report)
 
 
 class Separator:
@@ -539,8 +541,11 @@ def scratch(file: IO[bytes], total: int) -> np.ndarray:
     return np.memmap(file, dtype=np.float32, mode="w+", shape=(CHANNELS, total))
 
 
-def separator(timeline: Timeline, options: RenderOptions, models_dir: Path) -> Separator | None:
-    return Separator(models_dir) if options.stems and any(wants_stems(placement) for placement in timeline.placements) else None
+def separator(timeline: Timeline, options: RenderOptions, models_dir: Path, progress: Progress = quiet) -> Separator | None:
+    if not options.stems or not any(wants_stems(placement) for placement in timeline.placements):
+        return None
+    ensure_vocal_model(models_dir, report=downloads.reporting(progress, "the vocal model", RENDERING[0]))
+    return Separator(models_dir)
 
 
 def render(
@@ -556,7 +561,7 @@ def render(
     total = round(timeline.seconds * SAMPLE_RATE)
     with ExitStack() as files:
         mix, master = (scratch(files.enter_context(tempfile.TemporaryFile(dir=folder)), total) for _ in range(2))
-        decks = rendered_decks(timeline, options, decoder, separator(timeline, options, models_dir), mix, report)
+        decks = rendered_decks(timeline, options, decoder, separator(timeline, options, models_dir, report), mix, report)
         found = ridden(decks, spans(timeline), mix)
         report("levelling", MASTERING[0])
         gain = mastered(mix, master, options)
