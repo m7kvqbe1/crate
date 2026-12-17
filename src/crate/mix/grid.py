@@ -83,21 +83,23 @@ def checkpoint_url() -> str:
     return f"{CHECKPOINT_URL}/final0.ckpt"
 
 
-def ensure_checkpoint(models_dir: Path, url: str | None = None, sha256: str | None = None) -> Path:
+def ensure_checkpoint(
+    models_dir: Path, url: str | None = None, sha256: str | None = None, report: downloads.Report = downloads.quiet
+) -> Path:
     target = models_dir / CHECKPOINT
     if target.exists():
         return target
-    return downloads.fetch(url or checkpoint_url(), target, sha256 or models.CHECKSUMS[CHECKPOINT])
+    return downloads.fetch(url or checkpoint_url(), target, sha256 or models.CHECKSUMS[CHECKPOINT], report)
 
 
 class Tracker:
-    def __init__(self, models_dir: Path, device: str | None = None) -> None:
+    def __init__(self, models_dir: Path, device: str | None = None, report: downloads.Report = downloads.quiet) -> None:
         import torch
         from beat_this.inference import Audio2Frames
         from beat_this.model.postprocessor import Postprocessor
 
         chosen = device or ("mps" if torch.backends.mps.is_available() else "cpu")
-        self.frames = Audio2Frames(checkpoint_path=str(ensure_checkpoint(models_dir)), device=chosen, float16=False)
+        self.frames = Audio2Frames(checkpoint_path=str(ensure_checkpoint(models_dir, report=report)), device=chosen, float16=False)
         self.peaks = Postprocessor(type="minimal")
 
     def __call__(self, mono: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray]:

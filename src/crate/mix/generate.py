@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from crate import roles, runs, suggest
+from crate import downloads, roles, runs, suggest
 from crate.analyse import style_classes
 from crate.cluster import Track
 from crate.config import Config
@@ -21,7 +21,7 @@ from crate.mix.model import Analysis, Choice, Deck, MixOptions, Rendered, Render
 
 Progress = Callable[[str, float], None]
 Renderer = Callable[[Timeline, RenderOptions, Path, Path, Progress | None], Rendered]
-Checker = Callable[[Rendered, Path], Report]
+Checker = Callable[[Rendered, Path, Progress], Report]
 Present = Callable[[str], bool]
 
 ROUNDS = 6
@@ -83,10 +83,10 @@ def render_mix(mix: Timeline, options: RenderOptions, folder: Path, models_dir: 
     return render.render(mix, options, folder, models_dir, progress)
 
 
-def check_mix(rendered: Rendered, models_dir: Path) -> Report:
+def check_mix(rendered: Rendered, models_dir: Path, progress: Progress) -> Report:
     from crate.mix import grid
 
-    return qa.report(rendered, grid.Tracker(models_dir))
+    return qa.report(rendered, grid.Tracker(models_dir, report=downloads.reporting(progress, "the beat model", STAGES["checking"][0])))
 
 
 def clamped(share: float) -> float:
@@ -289,7 +289,7 @@ def finish(
         return
     rendered = render(mix, render_options(options), folder, config.models_dir, rendering(progress))
     progress("checking transitions", STAGES["checking"][0])
-    report = check(rendered, config.models_dir)
+    report = check(rendered, config.models_dir, progress)
     progress("writing", STAGES["writing"][0])
     outputs.write(folder, outputs.document(folder.name, name, created, options, mix, report, rendered.path.name))
 

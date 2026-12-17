@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from crate import db
+from crate import db, downloads
 from crate.config import Config
 from crate.mix import audio, structure, vocals
 from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
@@ -39,10 +39,10 @@ def examine(path: str, stereo: np.ndarray, beats: Beats, voices: Voicing, rate: 
     return Analysis(path, duration, grid, shape, audio.integrated_lufs(stereo, rate), audio.true_peak_db(stereo))
 
 
-def analyser(models_dir: Path) -> Analyser:
+def analyser(models_dir: Path, progress: Progress) -> Analyser:
     from crate.mix import grid
 
-    tracker = grid.Tracker(models_dir)
+    tracker = grid.Tracker(models_dir, report=downloads.reporting(progress, "the beat model", 0.0))
 
     def beats(mono: np.ndarray, rate: int) -> Grid | None:
         found = grid.analyse(mono, rate, tracker)
@@ -143,10 +143,11 @@ def ensure(
     analyse: Analyser | None = None,
 ) -> dict[str, Analysis | None]:
     wanted = list(dict.fromkeys(paths))
+    notify = progress or quiet
     with closing(db.connect(config.database_path)) as connection:
         known = cached(connection, wanted)
         missing = [path for path in wanted if path not in known]
         if missing:
-            analyse_all(connection, missing, analyse or analyser(config.models_dir), progress or quiet)
+            analyse_all(connection, missing, analyse or analyser(config.models_dir, notify), notify)
         found = known | cached(connection, missing)
     return {path: found.get(path) for path in wanted}

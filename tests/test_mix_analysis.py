@@ -3,13 +3,14 @@ from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
+import fakes
 import numpy as np
 import pytest
 import synth
 
 from crate import db
 from crate.config import Config
-from crate.mix import analysis, audio, vocals
+from crate.mix import analysis, audio, grid, vocals
 from crate.mix.model import SAMPLE_RATE, Analysis, Grid, Section, Structure
 
 MODELS = Config().models_dir
@@ -194,6 +195,21 @@ def test_reports_progress_for_the_tracks_it_analyses(tmp_path: Path) -> None:
     stages: list[tuple[str, float]] = []
     analysis.ensure(config, list(LIBRARY), lambda stage, share: stages.append((stage, share)), Fake())
     assert stages == [("analysing 1/2", 0.0), ("analysing 2/2", 0.5)]
+
+
+def test_reports_the_beat_model_download_before_analysing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = library(tmp_path)
+    loaded = fakes.beat_model(tmp_path, monkeypatch)
+    monkeypatch.setattr(vocals, "Voices", lambda models_dir: None)
+    stages: list[tuple[str, float]] = []
+    analysis.ensure(config, ["/music/b.flac"], lambda stage, share: stages.append((stage, share)))
+    assert stages == [
+        ("downloading the beat model (0 of 2 MB)", 0.0),
+        ("downloading the beat model (1 of 2 MB)", 0.0),
+        ("downloading the beat model (2 of 2 MB)", 0.0),
+        ("analysing 1/1", 0.0),
+    ]
+    assert loaded == [str(config.models_dir / grid.CHECKPOINT)]
 
 
 def test_analyses_each_requested_path_once(tmp_path: Path) -> None:

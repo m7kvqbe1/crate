@@ -228,6 +228,16 @@ def test_ensure_checkpoint_downloads_a_missing_file(tmp_path: Path) -> None:
     assert sorted(path.name for path in downloaded.parent.iterdir()) == [grid.CHECKPOINT]
 
 
+def test_ensure_checkpoint_reports_how_much_has_arrived(tmp_path: Path) -> None:
+    source = tmp_path / "published.ckpt"
+    source.write_bytes(b"weights")
+    reports: list[tuple[int, int | None]] = []
+
+    grid.ensure_checkpoint(tmp_path / "models", source.as_uri(), hashlib.sha256(b"weights").hexdigest(), lambda *report: reports.append(report))
+
+    assert reports == [(0, 7), (7, 7)]
+
+
 def test_ensure_checkpoint_throws_away_a_file_that_does_not_match_its_checksum(tmp_path: Path) -> None:
     source = tmp_path / "published.ckpt"
     source.write_bytes(b"tampered")

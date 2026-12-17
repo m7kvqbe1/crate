@@ -1,3 +1,4 @@
+import hashlib
 import os
 import plistlib
 from pathlib import Path
@@ -62,3 +63,18 @@ def disk_full_half_way(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def contents(folder: Path) -> dict[str, str]:
     return {str(path.relative_to(folder)): path.read_text() for path in sorted(folder.rglob("*")) if path.is_file()}
+
+
+def beat_model(folder: Path, monkeypatch: pytest.MonkeyPatch, size: int = 2_000_000) -> list[str]:
+    inference = pytest.importorskip("beat_this.inference")
+    from crate import models
+    from crate.mix import grid
+
+    weights = bytes(size)
+    source = folder / "published.ckpt"
+    source.write_bytes(weights)
+    loaded: list[str] = []
+    monkeypatch.setattr(grid, "checkpoint_url", source.as_uri)
+    monkeypatch.setitem(models.CHECKSUMS, grid.CHECKPOINT, hashlib.sha256(weights).hexdigest())
+    monkeypatch.setattr(inference, "Audio2Frames", lambda checkpoint_path, device, float16: loaded.append(checkpoint_path))
+    return loaded

@@ -14,7 +14,7 @@ import pytest
 import synth
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from crate import downloads
+from crate import downloads, models
 from crate.config import Config
 from crate.mix import audio, qa, render, timeline, transitions
 from crate.mix.model import (
@@ -400,10 +400,26 @@ def test_skips_separation_unless_stems_are_on_and_a_lane_asks(stems: bool, vocal
     assert render.play(planned, 0, options, decoder("a"), separate).wet.shape[0] == 2
 
 
-def test_separator_is_built_lazily_only_when_a_lane_needs_it() -> None:
-    found = render.separator(blend_timeline(vocal=True), RenderOptions(stems=True), MODELS)
+def test_separator_is_built_lazily_only_when_a_lane_needs_it(tmp_path: Path) -> None:
+    (tmp_path / render.VOCAL_MODEL).write_bytes(b"weights")
+    found = render.separator(blend_timeline(vocal=True), RenderOptions(stems=True), tmp_path)
     assert isinstance(found, render.Separator)
     assert "model" not in vars(found)
+
+
+def test_separator_downloads_its_model_before_rendering_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    weights = bytes(2_000_000)
+    source = tmp_path / "published.safetensors"
+    source.write_bytes(weights)
+    monkeypatch.setattr(render, "VOCAL_MODEL_URL", source.as_uri())
+    monkeypatch.setitem(models.CHECKSUMS, render.VOCAL_MODEL, hashlib.sha256(weights).hexdigest())
+    stages: list[tuple[str, float]] = []
+
+    found = render.separator(blend_timeline(vocal=True), RenderOptions(stems=True), tmp_path / "models", lambda *stage: stages.append(stage))
+
+    assert isinstance(found, render.Separator)
+    assert (tmp_path / "models" / render.VOCAL_MODEL).read_bytes() == weights
+    assert stages == [(f"downloading the vocal model ({got} of 2 MB)", render.RENDERING[0]) for got in range(3)]
 
 
 def trimmed_timeline(trim_db: float) -> Timeline:

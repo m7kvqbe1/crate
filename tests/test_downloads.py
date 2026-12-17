@@ -113,3 +113,17 @@ def test_writes_over_a_partial_left_by_an_earlier_download(tmp_path: Path) -> No
     with hosting(Host([200])) as url:
         downloads.fetch(url, tmp_path / "weights.onnx", GOOD)
     assert sorted(path.name for path in tmp_path.iterdir()) == ["weights.onnx"]
+
+
+@pytest.mark.parametrize(
+    ("got", "size", "stage"),
+    [
+        (0, 81_058_141, "downloading the beat model (0 of 81 MB)"),
+        (40_500_000, 81_058_141, "downloading the beat model (40 of 81 MB)"),
+        (3_200_000, None, "downloading the beat model (3 MB)"),
+    ],
+)
+def test_reports_download_progress_as_a_stage(got: int, size: int | None, stage: str) -> None:
+    calls: list[tuple[str, float]] = []
+    downloads.reporting(lambda said, share: calls.append((said, share)), "the beat model", 0.3)(got, size)
+    assert calls == [(stage, 0.3)]

@@ -11,10 +11,12 @@ TIMEOUT_SECONDS = 60
 ATTEMPTS = 3
 RETRY_SECONDS = 5.0
 BLOCK = 1 << 20
+MB = 1_000_000
 BUSY = frozenset({408, 425, 429, 500, 502, 503, 504})
 NETWORK = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
 
 Report = Callable[[int, int | None], None]
+Progress = Callable[[str, float], None]
 
 
 class DownloadError(Exception):
@@ -23,6 +25,14 @@ class DownloadError(Exception):
 
 def quiet(got: int, size: int | None) -> None:
     return None
+
+
+def reporting(progress: Progress, label: str, share: float) -> Report:
+    def report(got: int, size: int | None) -> None:
+        amount = f"{got // MB} of {size // MB} MB" if size else f"{got // MB} MB"
+        progress(f"downloading {label} ({amount})", share)
+
+    return report
 
 
 def partial(target: Path) -> Path:
