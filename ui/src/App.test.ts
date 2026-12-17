@@ -2936,6 +2936,23 @@ group("trouble", () => {
     expect(within(deck()).queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("says ffmpeg is missing when a clip can't be cut without it", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json(setupStatus({ ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"] } })),
+      ),
+    );
+    await user.keyboard("{Enter}");
+    (play.mock.contexts[0] as HTMLAudioElement).dispatchEvent(new Event("error"));
+    expect(
+      await within(deck()).findByText(
+        "Couldn't play that. Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then try again.",
+      ),
+    ).toHaveRole("alert");
+  });
+
   it("says when crate isn't answering and tries again", async () => {
     server.use(http.get("/api/library", () => HttpResponse.error(), { once: true }));
     const user = await mountApp();

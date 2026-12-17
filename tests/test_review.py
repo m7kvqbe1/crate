@@ -415,6 +415,15 @@ def test_refuses_clip_lengths_it_does_not_offer(tmp_path: Path, length: str) -> 
     assert (status, json.loads(answer)) == (400, {"error": "length must be one of 15, 30, 60, 120, full"})
 
 
+def test_says_ffmpeg_is_missing_when_a_clip_cannot_be_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = listed_tune(config, "tune.wav")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    with serving(config, review.Jobs(unused)) as port:
+        status, _, answer = request(port, f"/snippet?path={urllib.parse.quote(str(source))}")
+    assert (status, json.loads(answer)) == (500, {"error": "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"})
+
+
 def test_saves_settings_from_the_page(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     with serving(config, review.Jobs(unused)) as port:

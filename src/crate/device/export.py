@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from crate import db, rekordbox, tree
+from crate import db, ffmpeg, rekordbox, tree
 from crate.config import Config
 from crate.device import anlz, anlzverify, backups, manifest, media, paths, pdb, sync, verify, volume
 from crate.device.manifest import Delivery, Manifest
@@ -264,9 +264,9 @@ def staged_folder(config: Config, target: Path) -> Destination:
 def destination(config: Config, target: Path, options: Options) -> Destination:
     resolved = target.expanduser().resolve()
     place = staged_folder(config, resolved) if options.stage else stick(config, resolved)
-    if options.stick is None or options.stick == place.workspace.name:
-        return place
-    return replace(place, refusals=(*place.refusals, SWAPPED.format(label=place.label)))
+    missing = [ffmpeg.MISSING] if ffmpeg.missing() else []
+    swapped = [] if options.stick is None or options.stick == place.workspace.name else [SWAPPED.format(label=place.label)]
+    return replace(place, refusals=(*place.refusals, *missing, *swapped))
 
 
 def because(error: OSError) -> str:
