@@ -37,6 +37,22 @@ def failing(code: int, *lines: str) -> str:
     return "\n".join(["import sys", *(f"print({line!r}, file=sys.stderr, flush=True)" for line in lines), f"sys.exit({code})"])
 
 
+def meeting(mine: str, theirs: str, *lines: str, pause: float = 0.0) -> str:
+    return "\n".join(
+        [
+            "import pathlib, sys, time",
+            "folder = pathlib.Path(sys.argv[1])",
+            f"(folder / {mine!r}).touch()",
+            "deadline = time.monotonic() + 10",
+            f"while not (folder / {theirs!r}).exists() and time.monotonic() < deadline:",
+            "    time.sleep(0.01)",
+            f"assert (folder / {theirs!r}).exists(), 'ran alone'",
+            f"time.sleep({pause})",
+            printing(*lines),
+        ]
+    )
+
+
 def scripted(scripts: dict[str, str], *args: str) -> Command:
     def command(name: str) -> list[str]:
         return [sys.executable, "-c", scripts[name], *args]

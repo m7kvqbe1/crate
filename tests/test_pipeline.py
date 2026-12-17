@@ -7,7 +7,7 @@ from pathlib import Path
 
 import fake_steps
 import pytest
-from fake_steps import STAMP, failing, printing
+from fake_steps import STAMP, failing, meeting, printing
 
 from crate import pipeline
 from crate.pipeline import Pipeline, Status, Step
@@ -85,18 +85,63 @@ def test_a_failing_step_fails_the_run_and_skips_the_rest() -> None:
         {
             "scan": printing("scanned 2 tracks"),
             "discogs": failing(3, "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
-            "analyse": printing("analysed 2 tracks"),
+            "cluster": printing("6 vibe playlists"),
         }
     )
-    runner.start(["scan", "discogs", "analyse"])
+    runner.start(["scan", "discogs", "cluster"])
     assert fake_steps.settled(runner) == Status(
         "failed",
         (
             Step("scan", "Scan", "done", 1.0, None, "scanned 2 tracks", STAMP, STAMP),
             Step("discogs", "Discogs", "failed", None, None, "FileNotFoundError: no Discogs token", STAMP, STAMP),
-            Step("analyse", "Analyse", "skipped"),
+            Step("cluster", "Cluster", "skipped"),
         ),
         ("scanned 2 tracks", "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
+        "Discogs failed with exit code 3",
+    )
+
+
+def test_looks_up_discogs_while_analysing_and_clusters_once_both_are_done(tmp_path: Path) -> None:
+    runner = fake_steps.pipeline(
+        {
+            "discogs": meeting("discogs", "analyse", "matched 1 of 1"),
+            "analyse": meeting("analyse", "discogs", "analysed 2 tracks", pause=0.3),
+            "cluster": printing("6 vibe playlists"),
+        },
+        str(tmp_path),
+    )
+    runner.start(["discogs", "analyse", "cluster"])
+    assert fake_steps.until(runner, lambda status: [step.state for step in status.steps] == ["running", "running", "waiting"])
+    assert fake_steps.settled(runner) == Status(
+        "done",
+        (
+            Step("discogs", "Discogs", "done", 1.0, None, "matched 1 of 1", STAMP, STAMP),
+            Step("analyse", "Analyse", "done", 1.0, None, "analysed 2 tracks", STAMP, STAMP),
+            Step("cluster", "Cluster", "done", 1.0, None, "6 vibe playlists", STAMP, STAMP),
+        ),
+        ("matched 1 of 1", "analysed 2 tracks", "6 vibe playlists"),
+        None,
+    )
+
+
+def test_a_failing_lookup_lets_the_analysis_finish_then_fails_the_run(tmp_path: Path) -> None:
+    runner = fake_steps.pipeline(
+        {
+            "discogs": meeting("discogs", "analyse") + "\n" + failing(3, "urllib.error.URLError: offline"),
+            "analyse": meeting("analyse", "discogs", "analysed 2 tracks", pause=0.3),
+            "cluster": printing("never"),
+        },
+        str(tmp_path),
+    )
+    runner.start(["discogs", "analyse", "cluster"])
+    assert fake_steps.settled(runner) == Status(
+        "failed",
+        (
+            Step("discogs", "Discogs", "failed", None, None, "urllib.error.URLError: offline", STAMP, STAMP),
+            Step("analyse", "Analyse", "done", 1.0, None, "analysed 2 tracks", STAMP, STAMP),
+            Step("cluster", "Cluster", "skipped"),
+        ),
+        ("urllib.error.URLError: offline", "analysed 2 tracks"),
         "Discogs failed with exit code 3",
     )
 
@@ -137,6 +182,28 @@ def test_stopping_ends_the_running_step_and_everything_it_started() -> None:
         (line,),
         None,
     )
+
+
+def test_stopping_ends_the_lookup_and_the_analysis_together() -> None:
+    runner = fake_steps.pipeline({"discogs": fake_steps.SLEEPER, "analyse": fake_steps.SLEEPER, "cluster": printing("never")})
+    runner.start(["discogs", "analyse", "cluster"])
+    lines = fake_steps.until(runner, lambda status: len(status.log) == 2).log
+    pids = [int(pid) for line in lines for pid in line.split()]
+    began = time.monotonic()
+    runner.stop()
+    assert time.monotonic() - began < 2
+    assert all(fake_steps.gone(pid) for pid in pids)
+    assert (runner.status().state, [step.state for step in runner.status().steps]) == ("stopped", ["stopped", "stopped", "skipped"])
+
+
+def test_kills_steps_that_ignore_the_request_to_stop_within_one_grace_period() -> None:
+    runner = fake_steps.pipeline({"discogs": fake_steps.STUBBORN, "analyse": fake_steps.STUBBORN}, grace=0.5)
+    runner.start(["discogs", "analyse"])
+    pids = [int(line) for line in fake_steps.until(runner, lambda status: len(status.log) == 2).log]
+    began = time.monotonic()
+    runner.stop()
+    assert 0.5 <= time.monotonic() - began < 1
+    assert all(fake_steps.gone(pid) for pid in pids)
 
 
 def test_kills_a_step_that_ignores_the_request_to_stop() -> None:
