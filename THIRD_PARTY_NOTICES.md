@@ -75,7 +75,30 @@ The Mac app downloads these into `~/Library/Application Support/Crate` on its fi
 ## Tools Crate Dig runs but doesn't ship
 
 - [uv](https://github.com/astral-sh/uv) (MIT OR Apache-2.0), which the Mac app installs on its first launch, and the Python 3.12 it installs (PSF-2.0).
-- [ffmpeg](https://ffmpeg.org/legal.html), which you install yourself (`brew install ffmpeg`). Crate Dig runs it as a separate program.
+- [ffmpeg](https://ffmpeg.org/legal.html) for the command line, which you install yourself (`brew install ffmpeg`). Crate Dig runs it as a separate program.
+
+## FFmpeg in the Mac app
+
+The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8.1.4, built with [LAME](https://lame.sourceforge.io/) 3.100 linked in for MP3 encoding. Crate Dig runs them as separate programs; it doesn't link to them.
+
+- FFmpeg is under the [GNU Lesser General Public License v2.1 or later](https://ffmpeg.org/legal.html). The app's build leaves out every GPL and non-free part, so the binaries are LGPL-2.1-or-later.
+- LAME is under the [GNU Library General Public License v2 or later](https://lame.sourceforge.io/license.txt).
+- Source: every release on GitHub carries the exact FFmpeg and LAME source tarballs the app was built from, next to the DMG. They're also at [ffmpeg.org/releases](https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz) and [SourceForge](https://sourceforge.net/projects/lame/files/lame/3.100/lame-3.100.tar.gz).
+- How it's built: [`desktop/scripts/build-ffmpeg.sh`](desktop/scripts/build-ffmpeg.sh) downloads both, checks them against pinned SHA-256 checksums and builds static arm64 binaries for macOS 15 or later. LAME is configured with `--disable-shared --enable-static --disable-frontend --disable-decoder`. FFmpeg is configured with:
+
+  ```
+  --cc=clang --disable-gpl --disable-nonfree --disable-version3 --disable-shared --enable-static
+  --disable-everything --disable-autodetect --disable-network --disable-doc --disable-debug --disable-ffplay
+  --enable-libmp3lame --enable-protocol=fd,file,pipe --enable-indev=lavfi
+  --enable-demuxer=aac,aiff,caf,flac,image2,mov,mp3,ogg,pcm_f32le,wav
+  --enable-decoder=aac,alac,flac,mjpeg,mp3,mp3float,opus,vorbis,wrapped_avframe,pcm_*
+  --enable-parser=aac,flac,mjpeg,mpegaudio,opus,vorbis
+  --enable-encoder=aac,alac,flac,libmp3lame,mjpeg,pcm_*
+  --enable-muxer=aiff,flac,image2,ipod,mp3,null,pcm_f32le,pcm_s16le,wav
+  --enable-filter=aevalsrc,aformat,anull,anullsrc,aresample,atrim,color,format,null,scale,trim
+  ```
+
+- Using your own: the binaries live in `Crate Dig.app/Contents/Resources/engine/bin`. Replace `ffmpeg` and `ffprobe` there with your own build (or a modified one built with the script), then re-sign the app with `codesign --force --deep --sign - "/Applications/Crate Dig.app"`. The engine uses whatever it finds there first.
 
 ## The Mac app
 

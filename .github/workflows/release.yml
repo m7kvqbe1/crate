@@ -42,6 +42,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
+      - uses: actions/cache@v6
+        with:
+          path: desktop/build/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/scripts/build-ffmpeg.sh') }}
+      - name: Build ffmpeg
+        run: sh desktop/scripts/build-ffmpeg.sh
       - run: npm ci
       - name: Release
         run: npx semantic-release

@@ -12,6 +12,14 @@
           {
             "path": "desktop/src-tauri/target/release/bundle/dmg/Crate Dig_*.dmg",
             "label": "Crate Dig ${nextRelease.version} for Apple silicon Macs (DMG)"
+          },
+          {
+            "path": "desktop/build/ffmpeg/ffmpeg-*.tar.xz",
+            "label": "Source of the FFmpeg the app includes (LGPL-2.1-or-later)"
+          },
+          {
+            "path": "desktop/build/ffmpeg/lame-*.tar.gz",
+            "label": "Source of the LAME the app's FFmpeg includes (LGPL-2.0-or-later)"
           }
         ],
         "successComment": false,
