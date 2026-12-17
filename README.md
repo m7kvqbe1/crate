@@ -13,8 +13,6 @@
 
 Crate Dig listens to your library using neural networks and sorts it into crates of tracks that sound alike. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
-<p align="center"><img src="docs/demo.gif" alt="Crate Dig: browsing crates, playing a track, what goes next, roles and a planned mix" width="880"></p>
-
 - **Crates**: grouped by sound, style and mood, and yours to edit
 - **Roles**: warm-up, peak-time and closing playlists for each style you own
 - **Mixes**: pick a style, length and energy arc; vocals never clash
