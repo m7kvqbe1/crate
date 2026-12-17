@@ -946,7 +946,7 @@ def test_never_trusts_a_record_on_the_stick_that_does_not_match_its_library(
     lose_the_macs_record(config)
     change(root)
     library = database(root)
-    with pytest.raises(ExportError, match="/PIONEER/rekordbox/export.pdb, which Crate didn't write"):
+    with pytest.raises(ExportError, match="/PIONEER/rekordbox/export.pdb, which Crate Dig didn't write"):
         export.export(config, root, Options(workers=2))
     assert database(root) == library
     assert not (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
