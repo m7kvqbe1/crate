@@ -12,11 +12,13 @@ import {
   type CrateFields,
 } from "./crates";
 import { crateName } from "./format";
+import { describeOrder, ordered, type Order } from "./order";
 import { changedPrefs, forgetLegacyPrefs, hasPrefs, legacyPrefs, prefs, validPrefs } from "./prefs.svelte";
 import type { ClipLength, Library, Playlist, Prefs, Run, Settings, Suggestion, Track } from "./types";
 
 export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
 export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
+export type OrderTab = Exclude<ListTab, "runs">;
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
 export type Note = { text: string; tone: Tone };
@@ -45,6 +47,10 @@ const VOLUME_SETTLE_MS = 400;
 
 function isListTab(tab: Tab): tab is ListTab {
   return !OTHER_TABS.includes(tab);
+}
+
+function isOrderTab(tab: Tab): tab is OrderTab {
+  return isListTab(tab) && tab !== "runs";
 }
 
 export const REBUILT: Partial<Record<ListTab, string>> = {
@@ -104,6 +110,7 @@ export class Store {
   tab = $state<Tab>("crates");
   current = $state<Record<ListTab, string | null>>({ crates: null, tempo: null, roles: null, runs: null });
   cursor = $state(0);
+  orders = $state<Record<OrderTab, Order>>({ crates: null, tempo: null, roles: null });
   pane = $state<Pane>("tracks");
   filter = $state("");
   dirty = $state(false);
@@ -122,6 +129,7 @@ export class Store {
   #unsavedPrefs: Partial<Prefs> = {};
   #failedPrefs: Partial<Prefs> = {};
   #prefsTimer: ReturnType<typeof setTimeout> | undefined;
+  #ordered = $derived(ordered(this.playlist?.tracks ?? [], this.order, this.tracks));
 
   get prefsLoaded(): boolean {
     return this.#prefsLoaded;
@@ -133,6 +141,15 @@ export class Store {
 
   get listTab(): ListTab | null {
     return isListTab(this.tab) ? this.tab : null;
+  }
+
+  get orderTab(): OrderTab | null {
+    return isOrderTab(this.tab) ? this.tab : null;
+  }
+
+  get order(): Order {
+    const tab = this.orderTab;
+    return tab ? this.orders[tab] : null;
   }
 
   get exploring(): Next | null {
@@ -176,7 +193,7 @@ export class Store {
   }
 
   get paths(): string[] {
-    return this.playlist?.tracks ?? [];
+    return this.#ordered;
   }
 
   get playable(): string[] {
@@ -255,6 +272,15 @@ export class Store {
     if (target) {
       this.open(target.id);
     }
+  }
+
+  setOrder(order: Order): void {
+    const tab = this.orderTab;
+    if (!tab) {
+      return;
+    }
+    this.orders[tab] = order;
+    this.flash(order ? `Ordered ${describeOrder(order)}` : "Back to the list's own order");
   }
 
   moveCursor(index: number): void {

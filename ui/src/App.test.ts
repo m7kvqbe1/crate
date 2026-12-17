@@ -96,8 +96,10 @@ function list(): HTMLElement {
   return screen.getByRole("listbox", { name: "Crates" });
 }
 
+const TRACK_LIST = /^Tracks(, |$)/;
+
 function tracks(): string[] {
-  return within(screen.getByRole("listbox", { name: "Tracks" }))
+  return within(screen.getByRole("listbox", { name: TRACK_LIST }))
     .getAllByRole("option")
     .map((row) => row.getAttribute("aria-label") ?? "");
 }
@@ -115,7 +117,7 @@ function sized(element: HTMLElement, width: number): HTMLElement {
 
 function highlighted(): string | null {
   return (
-    within(screen.getByRole("listbox", { name: "Tracks" }))
+    within(screen.getByRole("listbox", { name: TRACK_LIST }))
       .getAllByRole("option")
       .find((row) => row.getAttribute("aria-selected") === "true")
       ?.getAttribute("aria-label") ?? null
@@ -464,6 +466,81 @@ group("crates", () => {
         .getAllByRole("option")
         .map((item) => item.textContent),
     ).toEqual([expect.stringContaining("Minimal")]);
+  });
+});
+
+group("ordering tracks", () => {
+  function headings(): string[] {
+    return screen.getAllByRole("button", { name: /^Order by / }).map((button) => button.textContent ?? "");
+  }
+
+  it("cycles a heading through A to Z, Z to A and the crate's own order", async () => {
+    const user = await renderApp();
+    const artist = screen.getByRole("button", { name: "Order by Artist" });
+    await user.click(artist);
+    expect(tracks()).toEqual([
+      "Kerri Chandler — Rain",
+      "Moodymann — Shades of Jae",
+      "Theo Parrish — Falling Up",
+    ]);
+    expect(headings()).toEqual(["Artist▲", "Title", "BPM", "Key", "Energy"]);
+    expect(screen.getByRole("listbox", { name: "Tracks, by artist, A to Z" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Ordered by artist, A to Z");
+    await user.click(artist);
+    expect(tracks()).toEqual([
+      "Theo Parrish — Falling Up",
+      "Moodymann — Shades of Jae",
+      "Kerri Chandler — Rain",
+    ]);
+    expect(headings()).toEqual(["Artist▼", "Title", "BPM", "Key", "Energy"]);
+    await user.click(artist);
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Theo Parrish — Falling Up",
+      "Kerri Chandler — Rain",
+    ]);
+    expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Back to the list's own order");
+  });
+
+  it("starts a different heading A to Z and numbers the rows in the new order", async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole("button", { name: "Order by Energy" }));
+    await user.click(screen.getByRole("button", { name: "Order by Energy" }));
+    await user.click(screen.getByRole("button", { name: "Order by Title" }));
+    expect(headings()).toEqual(["Artist", "Title▲", "BPM", "Key", "Energy"]);
+    const rows = within(screen.getByRole("listbox", { name: "Tracks, by title, A to Z" })).getAllByRole(
+      "option",
+    );
+    expect(rows.map((row) => [row.getAttribute("aria-label"), row.textContent?.slice(0, 3)])).toEqual([
+      ["Theo Parrish — Falling Up", "001"],
+      ["Kerri Chandler — Rain", "002"],
+      ["Moodymann — Shades of Jae", "003"],
+    ]);
+  });
+
+  it("keeps each tab's order separately", async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole("button", { name: "Order by BPM" }));
+    await user.click(screen.getByRole("button", { name: "Order by BPM" }));
+    await user.keyboard("{Alt>}t{/Alt}");
+    expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy"]);
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Theo Parrish — Falling Up"]);
+    await user.keyboard("{Alt>}c{/Alt}");
+    expect(headings()).toEqual(["Artist", "Title", "BPM▼", "Key", "Energy"]);
+    expect(tracks()).toEqual([
+      "Kerri Chandler — Rain",
+      "Theo Parrish — Falling Up",
+      "Moodymann — Shades of Jae",
+    ]);
+  });
+
+  it("leaves a run in the order you built it", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    await screen.findByRole("option", { name: /Run from Shades of Jae/ });
+    expect(screen.queryByRole("button", { name: /^Order by / })).not.toBeInTheDocument();
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
   });
 });
 
