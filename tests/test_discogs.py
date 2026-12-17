@@ -124,18 +124,42 @@ def test_stops_asking_once_discogs_cannot_help(config: Config, reason: discogs.R
 
 
 class Page(io.BytesIO):
-    headers = {"X-Discogs-Ratelimit-Remaining": "50"}
+    def __init__(self, body: bytes, limit: int = 60, remaining: int = 5) -> None:
+        super().__init__(body)
+        self.headers = {"X-Discogs-Ratelimit": str(limit), "X-Discogs-Ratelimit-Remaining": str(remaining)}
 
 
+RESULTS = json.dumps({"results": [DEEP]}).encode()
 Outcome = int | bytes | Exception
 
 
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.waits: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+def ticking(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    clock = Clock()
+    monkeypatch.setattr(discogs.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(discogs.time, "sleep", clock.sleep)
+    return clock
+
+
 def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    waits: list[float] = []
+    clock = ticking(monkeypatch)
     replies = iter(outcomes)
 
     def urlopen(request: urllib.request.Request, timeout: float) -> Page:
         asked.append(request.full_url)
+        clock.now += 0.5
         outcome = next(replies)
         if isinstance(outcome, Exception):
             raise outcome
@@ -143,11 +167,10 @@ def answering(outcomes: list[Outcome], asked: list[str], monkeypatch: pytest.Mon
             return Page(outcome)
         if outcome != 200:
             raise urllib.error.HTTPError(request.full_url, outcome, "refused", Message(), None)
-        return Page(json.dumps({"results": [DEEP]}).encode())
+        return Page(RESULTS)
 
     monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(discogs.time, "sleep", waits.append)
-    return waits
+    return clock.waits
 
 
 OFFLINE = urllib.error.URLError("nodename nor servname provided, or not known")
@@ -163,15 +186,15 @@ SLOW_DOWN = "Discogs asked Crate Dig to slow down, so waiting {} s"
 @pytest.mark.parametrize(
     ("outcomes", "waits", "said"),
     [
-        ([200], [1.0], []),
-        ([502, 200], [5, 1.0], [NOT_ANSWERING.format(5)]),
-        ([429, 200], [15, 1.0], [SLOW_DOWN.format(15)]),
+        ([200], [2.5], []),
+        ([502, 200], [5, 2.5], [NOT_ANSWERING.format(5)]),
+        ([429, 200], [15, 2.5], [SLOW_DOWN.format(15)]),
         (
             [OFFLINE, TimeoutError("timed out"), DROPPED, 503, 200],
-            [5, 10, 15, 20, 1.0],
+            [5, 10, 15, 20, 2.5],
             [NOT_ANSWERING.format(seconds) for seconds in (5, 10, 15, 20)],
         ),
-        ([SIGN_IN_PAGE, CUT_SHORT, 200], [1.0, 5, 10, 1.0], [NOT_ANSWERING.format(5), NOT_ANSWERING.format(10)]),
+        ([SIGN_IN_PAGE, CUT_SHORT, 200], [5, 10, 2.5], [NOT_ANSWERING.format(5), NOT_ANSWERING.format(10)]),
     ],
 )
 def test_tries_again_while_discogs_is_busy_or_out_of_reach(
@@ -201,6 +224,71 @@ def test_gives_up_when_discogs_cannot_help(
     with pytest.raises(discogs.Unavailable) as raised:
         discogs.http_search("s3cr3t")({"q": "Pepper Exchange"})
     assert (raised.value.reason, slept, len(asked)) == (reason, waits, len(outcomes))
+
+
+@pytest.mark.parametrize(
+    ("limit", "remaining", "seconds"),
+    [
+        (60, 60, 0.25),
+        (60, 30, 0.5),
+        (60, 15, 1.0),
+        (60, 5, 3.0),
+        (60, 1, 15.0),
+        (60, 0, 15.0),
+        (25, 15, 2.4),
+    ],
+)
+def test_spreads_what_is_left_of_the_rate_limit(limit: int, remaining: int, seconds: float) -> None:
+    assert discogs.spacing(limit, remaining) == pytest.approx(seconds)
+
+
+@pytest.mark.parametrize(
+    ("remaining", "latency", "waits"),
+    [
+        (50, 0.5, []),
+        (15, 0.25, [0.75]),
+        (15, 1.5, []),
+        (5, 1.0, [2.0]),
+    ],
+)
+def test_counts_the_time_the_request_took_towards_the_pause(
+    monkeypatch: pytest.MonkeyPatch, remaining: int, latency: float, waits: list[float]
+) -> None:
+    clock = ticking(monkeypatch)
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> Page:
+        clock.now += latency
+        return Page(RESULTS, remaining=remaining)
+
+    monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
+    assert discogs.http_search("s3cr3t")({"q": "Pepper Exchange"}) == [DEEP]
+    assert clock.waits == pytest.approx(waits)
+
+
+def busiest_minute(sent: list[float]) -> int:
+    return max(sum(1 for later in sent if start <= later < start + discogs.WINDOW) for start in sent)
+
+
+@pytest.mark.parametrize(("latency", "per_minute"), [(0.0, 48), (0.5, 48), (1.0, 48), (1.5, 40)])
+def test_keeps_close_to_the_rate_limit_without_going_over(monkeypatch: pytest.MonkeyPatch, latency: float, per_minute: int) -> None:
+    clock = ticking(monkeypatch)
+    sent: list[float] = []
+    turned_away: list[float] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> Page:
+        used = sum(1 for moment in sent if moment > clock.now - discogs.WINDOW)
+        if used >= 60:
+            turned_away.append(clock.now)
+            raise urllib.error.HTTPError(request.full_url, 429, "slow down", Message(), None)
+        sent.append(clock.now)
+        clock.now += latency
+        return Page(RESULTS, remaining=60 - used - 1)
+
+    monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
+    search = discogs.http_search("s3cr3t")
+    found = [search({"q": "Pepper Exchange"}) for _ in range(300)]
+    assert (len(found), turned_away, busiest_minute(sent) < 60) == (300, [], True)
+    assert len(sent) * 60 / clock.now >= per_minute
 
 
 class Identity(io.BytesIO):
