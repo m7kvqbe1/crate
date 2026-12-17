@@ -13,12 +13,34 @@
 
 Crate Dig listens to your library using neural networks and sorts it into crates of tracks that sound alike. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
+<p align="center"><img src="docs/demo.gif" alt="Crate Dig: browsing crates, playing a track, what goes next, roles and a planned mix" width="880"></p>
+
 - **Crates**: grouped by sound, style and mood, and yours to edit
+- **Roles**: warm-up, peak-time and closing playlists for each style you own
 - **Mixes**: pick a style, length and energy arc; vocals never clash
 - **What goes next**: tracks that mix well after any track
 - **To the decks**: rekordbox, or a USB stick CDJs and XDJs read directly
 
-A keyboard-driven Mac app with a text-mode look, plus a `crate` command line.
+A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac: your music never leaves it, and the only service it talks to is Discogs, with your own token.
+
+## How it works
+
+1. **Listen**: [Essentia](https://essentia.upf.edu/) models tag every track's styles, mood, energy and danceability
+2. **Look up**: Discogs adds each release's styles and label (optional, but it sharpens the crates)
+3. **Sort**: tracks that sound alike are clustered into crates and named from their styles
+4. **Mix**: [beat_this](https://github.com/CPJKU/beat_this) finds every beat and bar, [Demucs](https://github.com/adefossez/demucs) finds the vocals, and tracks are ordered by key, tempo and energy, then beatmatched, gain-matched and limited
+
+## Keys
+
+| Key | |
+|---|---|
+| Space | Play or pause |
+| n / p | Next or previous track |
+| Shift+S | Shuffle |
+| F3 | What goes next |
+| F5 | Make a mix, from the Mixes tab |
+| Highlighted letter | Switch tab |
+| ? | All the keys |
 
 ## Install
 
