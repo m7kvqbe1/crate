@@ -128,7 +128,15 @@ def library(config: Config) -> dict[str, object]:
         {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
         for run in runs.load(config.runs_path, config.backups_dir)
     ]
-    return {**playlists, "runs": saved, "tracks": track_info(tracks, known_styles(config.models_dir), durations)}
+    classes = known_styles(config.models_dir)
+    families = [roles.family(track, classes) for track in tracks]
+    return {
+        **playlists,
+        "runs": saved,
+        "tracks": track_info(tracks, classes, durations),
+        "families": roles.offered(families),
+        "default_family": roles.default_family(families),
+    }
 
 
 def modified(path: Path) -> str | None:

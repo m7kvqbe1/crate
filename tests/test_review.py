@@ -25,7 +25,7 @@ import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate import cli, cluster, db, discogs, models, review, runs, settings, setup, sticks
+from crate import cli, cluster, db, discogs, models, review, roles, runs, settings, setup, sticks
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device import export
@@ -213,7 +213,24 @@ def test_lists_mixes_newest_first(mixes: Config) -> None:
 
 
 def test_describes_an_empty_library_before_the_first_run(tmp_path: Path) -> None:
-    assert review.library(Config(home=tmp_path, roots=())) == {"vibes": [], "mixes": [], "roles": [], "runs": [], "tracks": {}}
+    assert review.library(Config(home=tmp_path, roots=())) == {
+        "vibes": [], "mixes": [], "roles": [], "runs": [], "tracks": {}, "families": [], "default_family": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("minimum", "families", "default"),
+    [(2, ["House", "Techno"], "House"), (3, ["House"], "House"), (4, [], None)],
+)
+def test_offers_the_families_the_library_has_enough_tracks_of(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, minimum: int, families: list[str], default: str | None
+) -> None:
+    monkeypatch.setattr(roles, "MIN_FAMILY_TRACKS", minimum)
+    config = Config(home=tmp_path, roots=())
+    seeded.style_model(config)
+    seeded.analysed(config, range(5))
+    found = review.library(config)
+    assert (found["families"], found["default_family"]) == (families, default)
 
 
 def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
@@ -329,7 +346,7 @@ def test_reports_a_failed_mix_job(mixes: Config) -> None:
         (b'{"arc": "sideways"}', "application/json", 400, 'arc can\'t be "sideways"'),
         (b'{"minutes": "long"}', "application/json", 400, 'minutes can\'t be "long"'),
         (b'{"minutes": 0}', "application/json", 400, "minutes must be more than 0"),
-        (b'{"family": "Jazz"}', "application/json", 400, "family must be one of House, Techno, Electro & Breaks"),
+        (b'{"family": "Jazz"}', "application/json", 400, f"family must be one of {', '.join(roles.FAMILIES)}"),
         (b'{"seed": 1.5}', "application/json", 400, "seed can't be 1.5"),
         (b'{"seed": -1}', "application/json", 400, "seed must be 0 or more"),
         (b'{"preview": "yes", "plan_only": 1}', "application/json", 400, 'preview can\'t be "yes"; plan_only can\'t be 1'),

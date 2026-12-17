@@ -37,7 +37,7 @@
     crates: ["No crates yet. Open Library (Alt+L) and update it to sort your music into crates."],
     tempo: ["No tempo playlists yet. Open Library (Alt+L) and update it to make them."],
     roles: [
-      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; they're made from your House, Techno and Electro & Breaks tracks.",
+      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; each dance family with enough tracks gets its own.",
     ],
     runs: [
       "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",

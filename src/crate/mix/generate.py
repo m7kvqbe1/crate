@@ -179,6 +179,13 @@ def run_family(shelf: Shelf, fixed: tuple[str, ...]) -> str | None:
     return roles.family(first, shelf.classes) if first else None
 
 
+def family_crate(shelf: Shelf, family: str | None, keep: frozenset[str] = frozenset(), fallback: str | None = None) -> plan.Crate:
+    try:
+        return plan.crate(shelf.library.tracks, shelf.library.matrix, shelf.classes, shelf.moods, family, keep, fallback)
+    except plan.FamilyError as error:
+        raise MixError(str(error)) from error
+
+
 def select(
     config: Config,
     crate: plan.Crate,
@@ -327,8 +334,7 @@ def generate(
     fixed = tuple(run["tracks"]) if run else ()
     start = None if run else resolve_start(shelf.library, options.start)
     keep = frozenset(fixed) | ({start} if start else frozenset())
-    library = shelf.library
-    crate = plan.crate(library.tracks, library.matrix, shelf.classes, shelf.moods, options.family or run_family(shelf, fixed), keep)
+    crate = family_crate(shelf, options.family, keep, run_family(shelf, fixed))
     notify("choosing tracks", STAGES["choosing"][1] * CHOOSING_SHARE)
     selection = select(config, crate, options, start, fixed, notify, analyse, present)
     if not selection.choices:
@@ -370,7 +376,7 @@ def prepare(
     notify = progress or quiet
     notify("loading the library", 0.0)
     shelf = load(config)
-    crate = plan.crate(shelf.library.tracks, shelf.library.matrix, shelf.classes, shelf.moods, family)
+    crate = family_crate(shelf, family)
     paths = likeliest(crate, limit)
     notify(f"preparing {len(paths)} of {len(crate.tracks)} {crate.family} tracks", 0.0)
     return analysis.ensure(config, paths, notify, analyse)

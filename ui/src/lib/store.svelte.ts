@@ -140,6 +140,14 @@ export class Store {
     return this.library?.tracks ?? {};
   }
 
+  get families(): string[] {
+    return this.library?.families ?? [];
+  }
+
+  get defaultFamily(): string | null {
+    return this.library?.default_family ?? null;
+  }
+
   get listTab(): ListTab | null {
     return isListTab(this.tab) ? this.tab : null;
   }

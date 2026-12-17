@@ -1,4 +1,5 @@
 import math
+import re
 from itertools import groupby
 
 import numpy as np
@@ -10,7 +11,12 @@ from crate.mix import plan
 from crate.mix.keys import shift_key
 from crate.mix.model import Choice, MixOptions
 
-CLASSES = ["Electronic---House", "Electronic---Techno", "Electronic---Ambient"]
+CLASSES = ["Electronic---House", "Electronic---Techno", "Electronic---Experimental"]
+
+
+@pytest.fixture(autouse=True)
+def small_families(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(roles, "MIN_FAMILY_TRACKS", 1)
 
 
 def make_track(
@@ -136,10 +142,29 @@ def test_each_choice_carries_its_own_tracks_family() -> None:
     assert families == ["Techno", *["House"] * (len(families) - 1)]
 
 
-def test_rejects_an_unknown_family() -> None:
+@pytest.mark.parametrize(
+    ("family", "message"),
+    [
+        ("Ambient", "Unknown family 'Ambient': choose from House, Techno, Electro & Breaks, Drum & Bass"),
+        ("Techno", "Only 1 of your tracks are Techno: a family needs 2 to mix, choose from House"),
+    ],
+)
+def test_rejects_a_family_the_library_cannot_mix(monkeypatch: pytest.MonkeyPatch, family: str, message: str) -> None:
+    monkeypatch.setattr(roles, "MIN_FAMILY_TRACKS", 2)
     tracks, moods = library_tracks()
-    with pytest.raises(ValueError, match="Unknown family"):
-        plan.crate(tracks, np.ones((7, 3)), CLASSES, moods, "Ambient")
+    with pytest.raises(plan.FamilyError, match=f"^{re.escape(message)}"):
+        plan.crate(tracks, np.ones((7, 3)), CLASSES, moods, family)
+
+
+@pytest.mark.parametrize(
+    ("minimum", "chosen"),
+    [(1, "House"), (2, "Techno"), (5, "House")],
+)
+def test_falls_back_to_house_then_the_biggest_family(monkeypatch: pytest.MonkeyPatch, minimum: int, chosen: str) -> None:
+    monkeypatch.setattr(roles, "MIN_FAMILY_TRACKS", minimum)
+    tracks = [make_track(f"/techno/{n}", style=1) for n in range(3)] + [make_track("/house/one")]
+    moods = {head: np.ones(4) for head in roles.MOODS}
+    assert plan.crate(tracks, np.ones((4, 3)), CLASSES, moods, None).family == chosen
 
 
 def test_regrows_a_plan_after_the_tracks_it_keeps() -> None:

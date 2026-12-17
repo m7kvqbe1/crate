@@ -6,7 +6,6 @@ import { store } from "./store.svelte";
 import type { Arc, Check, MixDocument, MixJob, MixOptions, MixSummary, MixTrack, Transition } from "./types";
 
 export const NEW_MIX = "new";
-export const FAMILIES = ["House", "Techno", "Electro & Breaks"] as const;
 export const ARCS: [Arc, string][] = [
   ["journey", "Journey: warm up, build, peak, then release"],
   ["rise", "Rise: a steady climb"],
@@ -32,6 +31,10 @@ const IDLE: MixJob = { state: "idle", stage: "", share: 0, mix: null, error: nul
 
 export function defaultName(form: Pick<MixForm, "family" | "arc">): string {
   return `${form.family} ${form.arc}`;
+}
+
+export function offeredFamily(wanted: string, families: readonly string[], fallback: string | null): string {
+  return families.includes(wanted) ? wanted : (fallback ?? wanted);
 }
 
 export function clampMinutes(minutes: number): number {
@@ -277,9 +280,13 @@ export class Mixes {
   pickStart(path: string | null): void {
     this.form.start = path;
     const family = path ? store.tracks[path]?.family : null;
-    if (family) {
+    if (family && store.families.includes(family)) {
       this.form.family = family;
     }
+  }
+
+  offerFamilies(): void {
+    this.form.family = offeredFamily(this.form.family, store.families, store.defaultFamily);
   }
 }
 

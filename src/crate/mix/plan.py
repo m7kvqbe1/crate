@@ -35,7 +35,6 @@ SLOT_BARS = (64, 160)
 OVERLAP_BARS = 16
 CLOSING_BARS = 48
 DURATION_RANGE = (4 * 60.0, 15 * 60.0)
-DEFAULT_FAMILY = "House"
 TEMPO_PERCENTILES = (20, 80)
 BEAM_WIDTH = 24
 EXPANSIONS = 40
@@ -163,6 +162,21 @@ def kept_family(tracks: list[Track], families: list[str | None], keep: frozenset
     return counts.most_common(1)[0][0] if counts else None
 
 
+class FamilyError(ValueError):
+    pass
+
+
+def check_family(family: str, families: list[str | None]) -> None:
+    if family not in roles.FAMILIES:
+        raise FamilyError(f"Unknown family {family!r}: choose from {', '.join(roles.FAMILIES)}")
+    offered = roles.offered(families)
+    if family not in offered:
+        others = f"choose from {', '.join(offered)}" if offered else "no family has that many yet"
+        raise FamilyError(
+            f"Only {families.count(family)} of your tracks are {family}: a family needs {roles.MIN_FAMILY_TRACKS} to mix, {others}"
+        )
+
+
 def crate(
     tracks: list[Track],
     sound: np.ndarray,
@@ -170,11 +184,12 @@ def crate(
     moods: dict[str, np.ndarray],
     family: str | None,
     keep: frozenset[str] = frozenset(),
+    fallback: str | None = None,
 ) -> Crate:
-    if family is not None and family not in roles.FAMILIES:
-        raise ValueError(f"Unknown family {family!r}: choose from {', '.join(roles.FAMILIES)}")
     families = [roles.family(track, classes) for track in tracks]
-    chosen = family or kept_family(tracks, families, keep) or DEFAULT_FAMILY
+    if family is not None:
+        check_family(family, families)
+    chosen = family or fallback or kept_family(tracks, families, keep) or roles.default_family(families) or roles.DEFAULT_FAMILY
     danceable = moods["danceability"]
     members = [
         index

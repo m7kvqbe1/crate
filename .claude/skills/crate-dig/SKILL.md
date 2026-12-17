@@ -49,14 +49,14 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | `crate prepare [--family F] [--limit N]` | Analyses beat grids and structure ahead of mixing; also gives USB exports their beat grids |
 | `crate review [--port N]` | Serves the interface until stopped. Interactive and for the user |
 
-`crate mix` options: `--family House|Techno|"Electro & Breaks"`, `--minutes N` (60), `--arc journey|rise|peak|warm-up|closing|flat`, `--start WORDS…` or `--run NAME` (not both), `--seed N`, `--name NAME`, `--plan-only`, `--preview`, `--no-stems`, `--loudness LUFS` (-14), `--save-run`.
+`crate mix` options: `--family F` (one the library has at least 40 tracks of: House, Techno, "Electro & Breaks", "Drum & Bass", Trance, "Hard Dance", "Funk & Soul" or "Hip-Hop & R&B"; default the start track's, else House, else the biggest), `--minutes N` (60), `--arc journey|rise|peak|warm-up|closing|flat`, `--start WORDS…` or `--run NAME` (not both), `--seed N`, `--name NAME`, `--plan-only`, `--preview`, `--no-stems`, `--loudness LUFS` (-14), `--save-run`.
 
 ## How it fits together
 
 `scan` → `discogs` (optional, sharper crates) → `analyse` → `cluster` → `export` for rekordbox, or `usb` for a stick. The app runs the same five steps when it builds or updates the library, and nothing stops two runs at once: if the Mac app is open, ask whether an Update or stick write is in progress before running `scan`, `discogs`, `analyse`, `cluster` or `all`, and don't run them alongside it.
 
 - Every step is incremental: scan only picks up changes, discogs and analyse only do new releases and tracks, and new tracks join the closest crate without undoing the user's edits. Running `crate all` again is cheap when nothing changed.
-- Clustering makes the crates and two kinds of playlist: Tempo (mix playlists by tempo band, in key order) and Roles (warm-up, peak time and closing for each dance family).
+- Clustering makes the crates and two kinds of playlist: Tempo (mix playlists by tempo band, in key order) and Roles (warm-up, peak time and closing for each dance family with at least 40 tracks).
 - `usb` reads `playlists.json` and `runs.json`, so cluster first. It's incremental too: unchanged files are kept, and a stopped export carries on when run again.
 - `mix` analyses the tracks it picks (beat grids, structure, vocals), then plans and renders. `prepare` does that analysis ahead of time.
 
