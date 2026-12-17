@@ -5,7 +5,7 @@ import type { MusicFolder, SetupStatus } from "./types";
 
 const POLL_MS = 1000;
 
-export const NEEDS_FFMPEG = "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg";
+export const NEEDS_FFMPEG = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg";
 
 export type Note = { text: string; tone: Tone };
 
@@ -13,7 +13,7 @@ export function problemText(error: unknown): string {
   if (error instanceof ApiError && error.status) {
     return sentence(error.message);
   }
-  return "Crate isn't answering. Is it still running?";
+  return "Crate Dig isn't answering. Is it still running?";
 }
 
 export function shortPath(path: string, width: number): string {

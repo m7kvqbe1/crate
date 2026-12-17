@@ -60,10 +60,10 @@ WEB_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 IMMUTABLE = "public, max-age=31536000, immutable"
 UNBUILT_LIBRARY: dict[str, list[object]] = {"vibes": [], "mixes": [], "roles": []}
 UNBUILT = (
-    "<!doctype html><html lang=\"en-GB\"><meta charset=\"utf-8\"><title>Crate</title>"
+    "<!doctype html><html lang=\"en-GB\"><meta charset=\"utf-8\"><title>Crate Dig</title>"
     "<body style=\"margin:0;padding:32px;background:#0000aa;color:#aaaaaa;font:16px/1.5 monospace\">"
-    "<h1 style=\"color:#ffffff;font-size:16px\">Crate's review page hasn't been built yet</h1>"
-    "<p>From the crate folder, run:</p>"
+    "<h1 style=\"color:#ffffff;font-size:16px\">Crate Dig's review page hasn't been built yet</h1>"
+    "<p>From the checkout, run:</p>"
     "<pre style=\"color:#ffff55\">npm --prefix ui ci &amp;&amp; npm --prefix ui run build</pre>"
     "<p>then reload this page.</p>"
     "</body></html>"

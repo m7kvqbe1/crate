@@ -18,7 +18,7 @@ from crate.files import staged
 
 API = "https://api.discogs.com"
 MIN_SIMILARITY = 0.6
-USER_AGENT = "crate/0.1"
+USER_AGENT = "CrateDig/0.1"
 CHECK_SECONDS = 10
 
 Verdict = Literal["accepted", "rejected", "unchecked"]
@@ -28,7 +28,7 @@ ATTEMPTS = 5
 REFUSED = (401, 403)
 BUSY = 429
 NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
-SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
+SLOW_DOWN = "Discogs asked Crate Dig to slow down, so waiting {} s"
 
 
 class Unavailable(Exception):
@@ -117,7 +117,7 @@ def pause(attempt: int, seconds: int, reason: str) -> None:
 
 
 def http_search(token: str) -> Search:
-    headers = {"Authorization": f"Discogs token={token}", "User-Agent": "CrateSort/0.1"}
+    headers = {"Authorization": f"Discogs token={token}", "User-Agent": USER_AGENT}
 
     def search(params: dict[str, str]) -> list[SearchResult]:
         url = f"{API}/database/search?" + urllib.parse.urlencode({**params, "type": "release", "per_page": 10})

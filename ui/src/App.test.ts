@@ -1757,7 +1757,7 @@ group("library", () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}l{/Alt}");
     expect(
-      await screen.findByText("Couldn't read the library's numbers. Is crate still running?"),
+      await screen.findByText("Couldn't read the library's numbers. Is Crate Dig still running?"),
     ).toBeInTheDocument();
   });
 
@@ -1942,7 +1942,7 @@ group("library", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "8Stop" })).toBeEnabled());
   });
 
-  it("says when crate won't update the library because a stick is being written", async () => {
+  it("says when Crate Dig won't update the library because a stick is being written", async () => {
     const user = await openLibrary();
     server.use(
       http.post("/api/pipeline", () =>
@@ -1970,7 +1970,7 @@ group("first run", () => {
   it("asks for a music folder when none has been chosen yet", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json({ ...unready, roots: [] })));
     await mountApp();
-    await screen.findByRole("region", { name: "Welcome to Crate" });
+    await screen.findByRole("region", { name: "Welcome to Crate Dig" });
     expect(
       screen.getByText("Waiting for a music folder that exists and the analysis models."),
     ).toBeInTheDocument();
@@ -1982,9 +1982,9 @@ group("first run", () => {
     const noFfmpeg = { ...ready, ffmpeg: { ready: false, missing: ["ffmpeg", "ffprobe"] } };
     server.use(http.get("/api/setup", () => HttpResponse.json(noFfmpeg)));
     const user = await mountApp();
-    const welcome = await screen.findByRole("region", { name: "Welcome to Crate" });
+    const welcome = await screen.findByRole("region", { name: "Welcome to Crate Dig" });
     expect(within(welcome).getByRole("alert")).toHaveTextContent(
-      "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then press Try again.",
+      "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then press Try again.",
     );
     expect(screen.getByText("Waiting for ffmpeg.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build my crates" })).toBeDisabled();
@@ -2010,7 +2010,7 @@ group("first run", () => {
   it("welcomes a first run, fetches the models and builds the crates", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
     const user = await mountApp();
-    await screen.findByRole("region", { name: "Welcome to Crate" });
+    await screen.findByRole("region", { name: "Welcome to Crate Dig" });
     expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
     expect(screen.getByText("not scanned yet")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Deck" })).not.toBeInTheDocument();
@@ -2120,13 +2120,13 @@ group("first run", () => {
     );
     await user.click(screen.getByRole("button", { name: "Build my crates" }));
     expect(await screen.findByText("3,104", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Welcome to Crate" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Welcome to Crate Dig" })).toBeInTheDocument();
     expect(screen.queryByText("Your crates are ready.")).not.toBeInTheDocument();
   });
 
   it("says when the music folders hold no music", async () => {
     const noMusic =
-      "Crate didn't find any music in your folders. Add the folder your music is in, then build again.";
+      "Crate Dig didn't find any music in your folders. Add the folder your music is in, then build again.";
     const ready = { ...unready, models: setupStatus().models };
     server.use(
       http.get("/api/setup", () => HttpResponse.json(ready)),
@@ -2251,7 +2251,7 @@ group("first run", () => {
 
   it("goes straight to the crates once the library is set up", async () => {
     await renderApp();
-    expect(screen.queryByRole("region", { name: "Welcome to Crate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Welcome to Crate Dig" })).not.toBeInTheDocument();
   });
 });
 
@@ -2948,15 +2948,17 @@ group("trouble", () => {
     (play.mock.contexts[0] as HTMLAudioElement).dispatchEvent(new Event("error"));
     expect(
       await within(deck()).findByText(
-        "Couldn't play that. Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then try again.",
+        "Couldn't play that. Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg, then try again.",
       ),
     ).toHaveRole("alert");
   });
 
-  it("says when crate isn't answering and tries again", async () => {
+  it("says when Crate Dig isn't answering and tries again", async () => {
     server.use(http.get("/api/library", () => HttpResponse.error(), { once: true }));
     const user = await mountApp();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Crate isn't answering. Is it still running?");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Crate Dig isn't answering. Is it still running?",
+    );
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("option", { name: "Moodymann — Shades of Jae" })).toBeInTheDocument();
   });
@@ -3139,7 +3141,7 @@ group("quitting", () => {
     expect(dialog).not.toBeInTheDocument();
   });
 
-  it("focuses Cancel when macOS asks to quit while Crate's own quit dialog is open", async () => {
+  it("focuses Cancel when macOS asks to quit while Crate Dig's own quit dialog is open", async () => {
     const invoke = vi.fn(() => Promise.resolve());
     Object.assign(window, { __TAURI__: { core: { invoke } } });
     server.use(
@@ -3681,7 +3683,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. It keeps a copy of the old library, rekordbox's copy included, on your Mac.",
+      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate Dig replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. It keeps a copy of the old library, rekordbox's copy included, on your Mac.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
@@ -3745,10 +3747,10 @@ group("usb sticks", () => {
     [
       "write",
       false,
-      "Crate restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
+      "Crate Dig restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
     ],
-    ["check", true, "Crate restarted before it finished checking TOMDJ."],
-  ])("says when crate restarted before a %s finished", async (_job, check, said) => {
+    ["check", true, "Crate Dig restarted before it finished checking TOMDJ."],
+  ])("says when Crate Dig restarted before a %s finished", async (_job, check, said) => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: { ...WRITING, check } }))));
     const user = await renderApp();
     await user.keyboard("{Alt>}s{/Alt}");
@@ -3969,7 +3971,7 @@ group("usb sticks", () => {
     expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
   });
 
-  it("says when crate won't use a stick because the library is being updated", async () => {
+  it("says when Crate Dig won't use a stick because the library is being updated", async () => {
     server.use(
       http.post("/api/usb", () =>
         HttpResponse.json(

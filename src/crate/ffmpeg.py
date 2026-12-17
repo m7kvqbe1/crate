@@ -1,7 +1,7 @@
 import shutil
 
 TOOLS = ("ffmpeg", "ffprobe")
-MISSING = "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
+MISSING = "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
 
 
 def missing() -> list[str]:

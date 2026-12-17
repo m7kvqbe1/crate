@@ -82,7 +82,7 @@ group("stopping", () => {
 group("playback trouble", () => {
   it.each([
     ["NotSupportedError", true, "Couldn't play that. Is the file still there?"],
-    ["NotAllowedError", false, "Couldn't play that. Is crate still running?"],
+    ["NotAllowedError", false, "Couldn't play that. Is Crate Dig still running?"],
     ["AbortError", false, null],
   ])("explains play() failing with %s (media error first: %s)", async (name, mediaError, message) => {
     const audio = new Audio();

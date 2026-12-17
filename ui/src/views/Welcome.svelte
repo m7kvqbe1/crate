@@ -63,10 +63,10 @@
 </script>
 
 <div class="welcome">
-  <Window title="Welcome to Crate" focused>
+  <Window title="Welcome to Crate Dig" focused>
     <div class="scroll body">
       <p class="intro">
-        Crate listens to your music and sorts it into crates you can browse, audition, mix and take to
+        Crate Dig listens to your music and sorts it into crates you can browse, audition, mix and take to
         rekordbox. Three things to set up, then it builds your crates.
       </p>
       <SourcesPanel numbered width={48} />
@@ -82,7 +82,7 @@
           <UpdatePanel choosable={false} start="&Build my crates" ready={ready && !built} onstart={build}>
             {#if empty}
               <p class="waiting" role="status">
-                Crate didn't find any music in your folders. Add the folder your music is in, then build
+                Crate Dig didn't find any music in your folders. Add the folder your music is in, then build
                 again.
               </p>
             {/if}

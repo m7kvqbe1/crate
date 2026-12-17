@@ -157,7 +157,7 @@ CUT_SHORT = http.client.IncompleteRead(b'{"results": [')
 
 
 NOT_ANSWERING = "Discogs isn't answering, so trying again in {} s"
-SLOW_DOWN = "Discogs asked Crate to slow down, so waiting {} s"
+SLOW_DOWN = "Discogs asked Crate Dig to slow down, so waiting {} s"
 
 
 @pytest.mark.parametrize(
@@ -233,7 +233,7 @@ def test_checks_a_token_with_discogs(monkeypatch: pytest.MonkeyPatch, outcome: i
 
     monkeypatch.setattr(discogs.urllib.request, "urlopen", urlopen)
     assert discogs.check_token("s3cr3t") == verdict
-    assert asked == [("https://api.discogs.com/oauth/identity", {"Authorization": "Discogs token=s3cr3t", "User-agent": "crate/0.1"}, 10)]
+    assert asked == [("https://api.discogs.com/oauth/identity", {"Authorization": "Discogs token=s3cr3t", "User-agent": "CrateDig/0.1"}, 10)]
 
 
 def modes(path: Path) -> tuple[int, int]:

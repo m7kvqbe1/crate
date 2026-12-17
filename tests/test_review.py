@@ -33,7 +33,7 @@ from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Status
 
 MP3 = bytes(range(256)) * 8192
-CUE = 'PERFORMER "Crate"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
+CUE = 'PERFORMER "Crate Dig"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
 TRACKLIST = "00:00  Artist A – Opener  (8A, 124.0 → 124.0 BPM)\n"
 HOUSE = "20261213-2100-house-journey"
 TECHNO = "20261214-2315-techno-rise"
@@ -421,7 +421,7 @@ def test_says_ffmpeg_is_missing_when_a_clip_cannot_be_cut(tmp_path: Path, monkey
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     with serving(config, review.Jobs(unused)) as port:
         status, _, answer = request(port, f"/snippet?path={urllib.parse.quote(str(source))}")
-    assert (status, json.loads(answer)) == (500, {"error": "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"})
+    assert (status, json.loads(answer)) == (500, {"error": "Crate Dig needs ffmpeg. Install it with Homebrew: brew install ffmpeg"})
 
 
 def test_saves_settings_from_the_page(tmp_path: Path) -> None:
@@ -906,7 +906,7 @@ def test_explains_how_to_build_the_ui_when_it_is_missing(tmp_path: Path) -> None
     with serving(config, review.Jobs(unused)) as port:
         status, headers, body = request(port, "/")
     assert (status, headers["content-type"]) == (503, "text/html; charset=utf-8")
-    assert b"Crate's review page hasn't been built yet" in body
+    assert b"Crate Dig's review page hasn't been built yet" in body
     assert b"npm --prefix ui run build" in body
     assert b"classic" not in body
 

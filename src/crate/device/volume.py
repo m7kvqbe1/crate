@@ -25,7 +25,7 @@ PARTITION = re.compile(r"disk\d+s(\d+)")
 TIMEOUT_SECONDS = 30
 CONFIRMED = "only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
 EVERY_PLAYER = "and only FAT16 or FAT32 sticks work in every Pioneer player"
-WHY_NOT = {"HFS+": "where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"}
+WHY_NOT = {"HFS+": "where players like the CDJ-3000 can't find Crate Dig's library: format it as MS-DOS (FAT32), which every player reads"}
 
 
 @dataclass(frozen=True)
