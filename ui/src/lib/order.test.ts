@@ -1,6 +1,16 @@
 import { describe as group, expect, it } from "vitest";
 import { track } from "../test/fixtures";
-import { arrow, clicked, describeOrder, ordered, type Column, type Direction, type Order } from "./order";
+import {
+  arrow,
+  clicked,
+  describeOrder,
+  flipped,
+  following,
+  ordered,
+  type Column,
+  type Direction,
+  type Order,
+} from "./order";
 import type { Track } from "./types";
 
 const TRACKS: Record<string, Track> = {
@@ -51,6 +61,30 @@ group("clicking a heading", () => {
     [{ column: "bpm", direction: "down" }, "key", { column: "key", direction: "up" }],
   ])("from %o on %s gives %o", (order, column, expected) => {
     expect(clicked(order, column)).toEqual(expected);
+  });
+});
+
+group("ordering from the keyboard", () => {
+  it.each<[Order, Order]>([
+    [null, { column: "artist", direction: "up" }],
+    [
+      { column: "artist", direction: "down" },
+      { column: "title", direction: "up" },
+    ],
+    [
+      { column: "key", direction: "up" },
+      { column: "energy", direction: "up" },
+    ],
+    [{ column: "energy", direction: "down" }, null],
+  ])("O after %o gives %o", (order, expected) => {
+    expect(following(order)).toEqual(expected);
+  });
+
+  it.each<[Direction, Direction]>([
+    ["up", "down"],
+    ["down", "up"],
+  ])("Shift+O turns %s into %s", (direction, expected) => {
+    expect(flipped({ column: "bpm", direction })).toEqual({ column: "bpm", direction: expected });
   });
 });
 

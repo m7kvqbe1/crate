@@ -604,10 +604,57 @@ group("ordering tracks", () => {
     expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
   });
 
+  it("steps through the columns with O and reverses the order with Shift+O", async () => {
+    const user = await renderApp();
+    await user.keyboard("O");
+    expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy"]);
+    await user.keyboard("oo");
+    expect(headings()).toEqual(["Artist", "Title▲", "BPM", "Key", "Energy"]);
+    await user.keyboard("O");
+    expect(headings()).toEqual(["Artist", "Title▼", "BPM", "Key", "Energy"]);
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Kerri Chandler — Rain",
+      "Theo Parrish — Falling Up",
+    ]);
+    await user.keyboard("{Tab}ooo");
+    expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy▲"]);
+    await user.keyboard("o");
+    expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy"]);
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Theo Parrish — Falling Up",
+      "Kerri Chandler — Rain",
+    ]);
+  });
+
+  it("lists the order keys in Help", async () => {
+    const user = await renderApp();
+    await user.keyboard("?");
+    const help = within(screen.getByRole("dialog", { name: "Help" }));
+    const rows = [...(help.getByText("Moving around").nextElementSibling?.children ?? [])].map(
+      (cell) => cell.textContent,
+    );
+    expect(rows.slice(-4)).toEqual([
+      "O",
+      "Order by artist, title, BPM, key or energy",
+      "Shift+O",
+      "Reverse the order",
+    ]);
+  });
+
+  it("ignores O on a tab with no list to order", async () => {
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), roles: [] })));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}r{/Alt}o");
+    expect(screen.queryByText("Ordered by artist, A to Z")).not.toBeInTheDocument();
+  });
+
   it("leaves a run in the order you built it", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}");
     await screen.findByRole("option", { name: /Run from Shades of Jae/ });
+    await user.keyboard("o");
     expect(screen.queryByRole("button", { name: /^Order by / })).not.toBeInTheDocument();
     expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
   });
