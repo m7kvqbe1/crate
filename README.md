@@ -29,7 +29,7 @@ Crate isn't notarised by Apple, so macOS won't open it the first time: click **O
 
 The first launch downloads Crate's engine (Python and the audio analysis libraries, about 1 GB) into `~/Library/Application Support/Crate`, which takes a few minutes. Crate then asks for your music folders, a Discogs token (optional, but the crates come out sharper with it) and the analysis models, and builds your crates. Later launches start straight away, and a new version only downloads what changed.
 
-Your library (the database, playlists, settings, mixes, models and the app's log) lives in `~/.crate`. Crate keeps your last 10 saves of crate edits and runs in `~/.crate/backups`, and puts the newest good one back if either file is ever damaged.
+Your library (the database, playlists, settings, mixes, models and the app's log) lives in `~/.crate`. Crate keeps your last 10 saves of crate edits and runs in `~/.crate/backups`, and puts the newest good one back if either file is ever damaged. Before a new version of Crate changes the database, it saves a copy next to it as `state.db.bak-v1` (numbered by the version it came from). Once a newer Crate has upgraded the database, older versions won't open it, so update Crate rather than going back.
 
 To use the crates in rekordbox, choose `~/.crate/rekordbox.xml` under Preferences › Advanced › Database › rekordbox xml (the folder is hidden, so press ⌘⇧G and paste the path), tick rekordbox xml under Preferences › View › Layout, then right-click a folder under rekordbox xml › Playlists › Crate in the sidebar and choose Import Playlist. After editing crates or runs, update the library (its Export step rewrites the file), then import again.
 
