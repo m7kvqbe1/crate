@@ -347,8 +347,14 @@ def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expecte
 
 @pytest.mark.parametrize(
     "argv",
-    [[], ["/Volumes/TOMDJ", "--stage", "stick"], ["/Volumes/TOMDJ", "--format", "flac"], ["/Volumes/TOMDJ", "--workers", "0"]],
-    ids=["no target", "two targets", "flac", "no workers"],
+    [
+        [],
+        ["/Volumes/TOMDJ", "--stage", "stick"],
+        ["/Volumes/TOMDJ", "--format", "flac"],
+        ["/Volumes/TOMDJ", "--workers", "0"],
+        ["/Volumes/TOMDJ", "--backups", "--dry-run"],
+    ],
+    ids=["no target", "two targets", "flac", "no workers", "backups and dry run"],
 )
 def test_rejects_bad_usb_arguments(argv: list[str]) -> None:
     with pytest.raises(SystemExit):
@@ -378,6 +384,22 @@ def test_says_to_update_crate_when_a_newer_one_made_the_library(tmp_path: Path, 
         cli.main(argv)
     assert str(raised.value) == "This library was made by a newer Crate. Update Crate to open it."
     assert served == []
+
+
+def test_lists_a_staged_sticks_backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    fakes.diskutil(tmp_path, monkeypatch, None)
+    cli.main(["usb", "--stage", str(tmp_path / "stick"), "--backups"])
+    assert capsys.readouterr().out.startswith(f"There are no backups of the library on {tmp_path / 'stick'} yet")
+    assert not (tmp_path / "stick").exists()
+
+
+def test_says_why_it_cannot_list_a_sticks_backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
+    fakes.diskutil(tmp_path, monkeypatch, None)
+    fakes.pgrep(tmp_path, monkeypatch, False)
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["usb", str(tmp_path / "TOMDJ"), "--backups"])
+    assert str(raised.value).splitlines() == ["Couldn't list the backups:", f"  {tmp_path / 'TOMDJ'} is not the root of a mounted volume"]
 
 
 def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

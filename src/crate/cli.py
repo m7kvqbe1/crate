@@ -10,7 +10,7 @@ from pathlib import Path
 
 from crate import analyse, cluster, db, discogs, propose, rekordbox, review, roles, scan, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
-from crate.device import export
+from crate.device import export, restore
 from crate.mix import generate, outputs, plan
 from crate.mix.model import MixOptions
 
@@ -260,6 +260,9 @@ def usb_options(args: argparse.Namespace) -> export.Options:
 
 def run_usb(config: Config, args: argparse.Namespace) -> None:
     target, options = args.stage or args.target, usb_options(args)
+    if args.backups:
+        run_backups(config, target, options)
+        return
     try:
         if args.dry_run:
             print(export.describe(export.preview(config, target, options, usb_progress)))
@@ -278,6 +281,13 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
         sys.exit(f"Couldn't export: {error}")
 
 
+def run_backups(config: Config, target: Path, options: export.Options) -> None:
+    try:
+        print(restore.listing(config, target, options))
+    except export.ExportError as error:
+        sys.exit("\n".join(["Couldn't list the backups:", *(f"  {problem}" for problem in error.problems)]))
+
+
 def at_least_one(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -290,7 +300,9 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     where.add_argument("target", nargs="?", type=Path, help="Root of the mounted stick, for example /Volumes/TOMDJ")
     where.add_argument("--stage", type=Path, metavar="DIR", help="Write the stick's layout into a plain folder instead, for testing")
     command.add_argument("--format", choices=["aiff", "mp3"], default="aiff", help="Format for files the deck can't play (default: aiff)")
-    command.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
+    action = command.add_mutually_exclusive_group()
+    action.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
+    action.add_argument("--backups", action="store_true", help="List the backups of the stick's library kept on your Mac")
     command.add_argument("--no-analysis", action="store_true", help="Leave out waveforms and beat grids")
     command.add_argument("--workers", type=at_least_one, default=export.DEFAULT_WORKERS, help="Files to work on at once")
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")

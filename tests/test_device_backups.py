@@ -100,3 +100,32 @@ def test_needs_room_for_every_file_in_whole_blocks(tmp_path: Path) -> None:
     for name, size in sizes.items():
         (tmp_path / name).write_bytes(b"x" * size)
     assert backups.needed([tmp_path / name for name in sizes], Space(0, 4096)) == 4096 + 4096 + 8192
+
+
+@pytest.mark.parametrize(
+    ("names", "holds"),
+    [
+        (
+            ("export.pdb", "exportExt.pdb", "exportLibrary.db-wal", "exportSyncCore.db", "manifest.json"),
+            ["export.pdb", "exportExt.pdb", "rekordbox's OneLibrary copy"],
+        ),
+        (("export.pdb", "exportExt.pdb-shm", "manifest.json"), ["export.pdb", "exportExt.pdb"]),
+        (("export.pdb", "exportLibrary.db", "manifest.json"), ["export.pdb", "rekordbox's OneLibrary copy"]),
+    ],
+    ids=["everything", "exportExt.pdb alone", "OneLibrary alone"],
+)
+def test_says_what_a_backup_holds_and_its_size(tmp_path: Path, names: tuple[str, ...], holds: list[str]) -> None:
+    folder = tmp_path / stamp(17)
+    folder.mkdir()
+    for name in names:
+        (folder / name).write_bytes(b"x" * len(name))
+    (found,) = backups.listed(tmp_path)
+    assert (backups.holds(found), backups.size(found), backups.when(found)) == (holds, sum(map(len, names)), "17 Dec 2026 10:43:00")
+
+
+def test_reads_an_older_export_pdb_copy_as_a_backup_of_export_pdb_alone(tmp_path: Path) -> None:
+    older = tmp_path / f"export-{stamp(3)}.pdb"
+    older.write_bytes(b"library")
+    (found,) = backups.listed(tmp_path)
+    assert backups.contents(found) == {"export.pdb": older}
+    assert (backups.holds(found), backups.size(found), backups.when(found)) == (["export.pdb"], 7, "3 Dec 2026 10:43:00")
