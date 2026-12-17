@@ -47,6 +47,37 @@ class SearchResult(TypedDict, total=False):
     style: list[str]
 
 
+class Credit(TypedDict, total=False):
+    name: str
+    anv: str
+    join: str
+
+
+class Track(TypedDict, total=False):
+    position: str
+    type_: str
+    title: str
+    duration: str
+    artists: list[Credit]
+
+
+class Label(TypedDict, total=False):
+    name: str
+    catno: str
+
+
+class Release(TypedDict, total=False):
+    id: int
+    title: str
+    year: int
+    released: str
+    artists: list[Credit]
+    labels: list[Label]
+    genres: list[str]
+    styles: list[str]
+    tracklist: list[Track]
+
+
 @dataclass(frozen=True)
 class Match:
     discogs_id: int
@@ -56,6 +87,7 @@ class Match:
 
 
 Search = Callable[[dict[str, str]], list[SearchResult]]
+Fetch = Callable[[int], Release]
 
 
 def normalise(value: str | None) -> str:
@@ -108,16 +140,20 @@ def spacing(limit: int, remaining: int) -> float:
     return WINDOW * CRUISING / (max(limit, 1) * max(remaining, 1))
 
 
-def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
+def paced(url: str, headers: dict[str, str]) -> dict[str, object]:
     started = time.monotonic()
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
-        results = json.load(response).get("results", [])
+        body = json.load(response)
         limit = int(response.headers.get("X-Discogs-Ratelimit", "60"))
         remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", str(limit)))
     wait = spacing(limit, remaining) - (time.monotonic() - started)
     if wait > 0:
         time.sleep(wait)
-    return results
+    return body
+
+
+def fetch(url: str, headers: dict[str, str]) -> list[SearchResult]:
+    return paced(url, headers).get("results", [])
 
 
 def pause(attempt: int, seconds: int, reason: str) -> None:
@@ -146,6 +182,31 @@ def http_search(token: str) -> Search:
         raise Unavailable("unreachable")
 
     return search
+
+
+def http_release(token: str) -> Fetch:
+    headers = {"Authorization": f"Discogs token={token}", "User-Agent": USER_AGENT}
+
+    def release(discogs_id: int) -> Release:
+        for attempt in range(ATTEMPTS):
+            try:
+                return paced(f"{API}/releases/{discogs_id}", headers)
+            except urllib.error.HTTPError as error:
+                if error.code in REFUSED:
+                    raise Unavailable("refused") from error
+                if error.code != BUSY and error.code < 500:
+                    raise
+                pause(attempt, *((15, SLOW_DOWN) if error.code == BUSY else (5, NOT_ANSWERING)))
+            except (OSError, http.client.HTTPException, ValueError):
+                pause(attempt, 5, NOT_ANSWERING)
+        raise Unavailable("unreachable")
+
+    return release
+
+
+def token_release(path: Path) -> Fetch | None:
+    token = saved_token(path)
+    return http_release(token) if token else None
 
 
 def token_search(path: Path) -> Search | None:

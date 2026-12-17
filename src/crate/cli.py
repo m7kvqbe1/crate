@@ -9,9 +9,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, review, roles, scan, sticks, suggest
+from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, retag, retag_report, review, roles, scan, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import export, restore
+from crate.files import moment
 from crate.mix import generate, outputs, plan
 from crate.mix.model import MixOptions
 
@@ -89,6 +90,21 @@ def run_discogs(config: Config, args: argparse.Namespace) -> None:
 
 def discogs_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--retry-missing", action="store_true", help="Retry releases that had no match last time")
+
+
+def run_retag(config: Config, args: argparse.Namespace) -> None:
+    fetch = discogs.token_release(config.discogs_token)
+    if fetch is None:
+        sys.exit("No Discogs token yet, so there's nothing to match the files against")
+    out = args.out or config.home / "retag" / moment()
+    outcome = retag.plan(config, fetch, out)
+    path = retag.save(outcome, out)
+    print(retag_report.report(path))
+    print(f"Dry run only, no music files changed. Plan: {path}\nReport: {path.with_name('report.html')}")
+
+
+def retag_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--out", type=Path, metavar="DIR", help="Folder for the plan and report (default: a new folder in ~/.crate/retag)")
 
 
 def run_analyse(config: Config, args: argparse.Namespace) -> None:
@@ -354,6 +370,7 @@ COMMANDS: dict[str, Command] = {
     "all": Command("Scan, look up, analyse, cluster and export in one go", run_all),
     "scan": Command("Find the tracks in your music folders", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
+    "retag": Command("Plan tags for each file from its Discogs release, as a report to review", run_retag, retag_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
     "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),

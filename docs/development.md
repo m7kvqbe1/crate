@@ -4,6 +4,8 @@
 
 The `crate` command runs from a checkout with [uv](https://docs.astral.sh/uv/). `uv run crate --help` lists the commands with a line on each, and `uv run crate <command> --help` shows its options. Set `CRATE_HOME` to use a library other than `~/.crate`.
 
+`crate retag --out DIR` matches each file of a release found on Discogs to a track on that release and plans tags for it (artist, title, album, label, catalogue number, year, track number, styles as the genre and the release id). It only reads the music: it writes `plan.json`, `summary.txt` and `report.html` to the folder, with every file's confidence, reasons and the fields that would change.
+
 `.claude/skills/crate-dig/SKILL.md` is the playbook for an agent using the `crate` command: where the library lives, what each command does, building and updating crates, exporting to rekordbox or a USB stick, making mixes and keeping the user's music and sticks safe.
 
 ## Development

@@ -344,3 +344,19 @@ def test_replaces_a_readable_token_file_but_leaves_its_folder_alone(tmp_path: Pa
     discogs.save_token(path, "n3w")
     assert (path.read_text(), modes(path)) == ("n3w\n", (0o600, 0o755))
     assert sorted(item.name for item in path.parent.iterdir()) == ["token"]
+
+
+def test_fetches_a_release_by_id_and_tries_again_when_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    slept = answering([502, json.dumps({"id": 42, "title": "Pepper Exchange EP"}).encode()], asked, monkeypatch)
+    assert discogs.http_release("s3cr3t")(42) == {"id": 42, "title": "Pepper Exchange EP"}
+    assert (asked, slept) == ([f"{discogs.API}/releases/42"] * 2, [5, 2.5])
+
+
+@pytest.mark.parametrize(("outcome", "raised"), [(401, discogs.Unavailable), (404, urllib.error.HTTPError)])
+def test_stops_fetching_a_release_discogs_refuses_or_lacks(
+    monkeypatch: pytest.MonkeyPatch, outcome: int, raised: type[Exception]
+) -> None:
+    answering([outcome], [], monkeypatch)
+    with pytest.raises(raised):
+        discogs.http_release("s3cr3t")(42)
