@@ -256,7 +256,7 @@ def no_room(monkeypatch: pytest.MonkeyPatch, place: Destination) -> tuple[str, s
 def not_ours(monkeypatch: pytest.MonkeyPatch, place: Destination) -> tuple[str, str]:
     manifest.save(place.manifest_path, Manifest())
     move = "use another stick, or move its PIONEER folder aside first"
-    return "", f"{place.root} already has /PIONEER/rekordbox/export.pdb, which Crate didn't write: {move}"
+    return "", f"{place.root} already has /PIONEER/rekordbox/export.pdb, which Crate Dig didn't write: {move}"
 
 
 def unreadable(monkeypatch: pytest.MonkeyPatch, place: Destination) -> tuple[str, str]:
