@@ -30,6 +30,7 @@ export class Player {
   time = $state(0);
   duration = $state(0);
   error = $state<string | null>(null);
+  changes = $state(0);
   #positions = $state.raw<Readonly<Record<string, number>>>({});
   #held = false;
   #restored = false;
@@ -48,10 +49,12 @@ export class Player {
     this.audio.addEventListener("play", () => {
       this.#restored = false;
       this.paused = false;
+      this.changes += 1;
       this.error = null;
     });
     this.audio.addEventListener("pause", () => {
       this.paused = true;
+      this.changes += 1;
     });
     this.audio.addEventListener("timeupdate", () => this.#tick());
     this.audio.addEventListener("durationchange", () => {
@@ -157,6 +160,7 @@ export class Player {
 
   #load(playing: Playing, at = 0): void {
     this.#restored = false;
+    this.changes += 1;
     this.#cue(playing, at);
     this.#start();
   }
@@ -220,6 +224,7 @@ export class Player {
     const limit = this.duration || Number.POSITIVE_INFINITY;
     this.audio.currentTime = Math.max(0, Math.min(seconds, limit));
     this.time = this.audio.currentTime;
+    this.changes += 1;
   }
 
   seekShare(share: number): void {
@@ -279,5 +284,6 @@ export class Player {
     this.playing = null;
     this.time = 0;
     this.duration = 0;
+    this.changes += 1;
   }
 }
