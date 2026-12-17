@@ -113,7 +113,7 @@
   .welcome {
     display: grid;
     justify-items: center;
-    padding: 12px 6px 0;
+    padding: 12px 6px;
     height: 100%;
     min-height: 0;
   }
