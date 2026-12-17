@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 
 CONTENTS = "/Contents"
 USBANLZ = "/PIONEER/USBANLZ"
+RECORD_FOLDER = "/PIONEER/.crate"
 TEMP_PREFIX = ".crate-sort-"
 MAX_NAME = 48
 UNKNOWN_ARTIST = "UnknownArtist"

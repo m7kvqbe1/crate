@@ -92,6 +92,19 @@ def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, na
     assert (shown["usable"], shown["reason"]) == (ours, reason)
 
 
+@pytest.mark.parametrize(("held", "usable"), [(b"crate", True), (b"changed since", False)], ids=["matching", "changed since"])
+def test_trusts_the_record_on_a_stick_only_while_it_matches_the_library(tmp_path: Path, held: bytes, usable: bool) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+    folder = path / "PIONEER" / "rekordbox"
+    folder.mkdir(parents=True)
+    (folder / "export.pdb").write_bytes(held)
+    manifest.save(path / "PIONEER/.crate/manifest.json", Manifest(files={export.PDB_PATH: export.digest(b"crate")}))
+    (shown,) = sticks.Sticks(inspect=stick, mounts=lambda: [path]).status(config)["volumes"]
+    assert (shown["usable"], shown["reason"]) == (usable, None if usable else REKORDBOX)
+    assert not (config.home / "device").exists()
+
+
 def test_lists_a_stick_it_cannot_look_inside_as_one_it_cannot_write(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     paths = plugged(tmp_path, "LOCKED", "TOMDJ")

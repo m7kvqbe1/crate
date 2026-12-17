@@ -16,6 +16,7 @@ class Restored:
     tracks: int
     missing: int
     onelibrary: bool
+    warnings: tuple[str, ...] = ()
 
 
 def command(place: Destination) -> str:
@@ -79,7 +80,7 @@ def restore(config: Config, target: Path, options: Options, wanted: str = "") ->
     if place.refusals:
         raise ExportError(place.refusals)
     with export.locked(place.workspace):
-        found = export.previous(place)
+        found = export.adopted(place)
         backup = chosen(backups.listed(place.backups), wanted, place.label)
         files = backups.contents(backup)
         data = files[backups.LIBRARY].read_bytes() if backups.LIBRARY in files else b""
@@ -94,9 +95,11 @@ def restore(config: Config, target: Path, options: Options, wanted: str = "") ->
         target_pdb = sync.location(place.root, export.PDB_PATH)
         replaced = export.replace_library(place, found, target_pdb, data, export.quiet, spare=(backup.path,))
         put_back(place, files)
-        manifest.save(place.manifest_path, replace(found, files={**found.files, export.PDB_PATH: export.digest(data)}))
+        record = replace(found, files={**found.files, export.PDB_PATH: export.digest(data)})
+        manifest.save(place.manifest_path, record)
+        unkept = export.onto_stick(place, record)
         tracks, gone = missing(place, data)
-        return Restored(place, backup, replaced.backup, tracks, gone, not files.keys().isdisjoint(backups.ONELIBRARY))
+        return Restored(place, backup, replaced.backup, tracks, gone, not files.keys().isdisjoint(backups.ONELIBRARY), tuple(unkept))
 
 
 def lost(restored: Restored) -> list[str]:
@@ -116,4 +119,4 @@ def summarise(restored: Restored) -> str:
     left = [onelibrary.format(restored.backup.path)] if restored.onelibrary else []
     eject = [f"Eject {place.label} before unplugging it."] if place.stick else []
     head = f"Restored the library on {place.label} from the backup taken {backups.when(restored.backup)}"
-    return "\n".join([head, *undo, *left, *lost(restored), *eject])
+    return "\n".join([head, *undo, *left, *lost(restored), *restored.warnings, *eject])

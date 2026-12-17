@@ -154,14 +154,17 @@ def test_cleans_only_the_leftovers_it_finds(tmp_path: Path) -> None:
             "/Contents/A/B/.crate-sort-x1y2.aiff": b"half a transcode",
             "/Contents/A/B/._notes.txt": b"someone's own file",
             "/._Music": SIDECAR_BYTES,
+            "/PIONEER/.crate/manifest.json": b"{}",
+            "/PIONEER/.crate/.crate-sort-x3y4.json": b"half a record",
         },
     )
     assert [sync.stick_path(tmp_path, path) for path in sync.clean(tmp_path)] == [
         "/._Contents",
         "/Contents/A/B/._one.mp3",
         "/Contents/A/B/.crate-sort-x1y2.aiff",
+        "/PIONEER/.crate/.crate-sort-x3y4.json",
     ]
-    assert listing(tmp_path) == ["/._Music", "/Contents/A/B/._notes.txt", "/Contents/A/B/one.mp3"]
+    assert listing(tmp_path) == ["/._Music", "/Contents/A/B/._notes.txt", "/Contents/A/B/one.mp3", "/PIONEER/.crate/manifest.json"]
 
 
 def test_prunes_folders_that_hold_only_macos_sidecars(tmp_path: Path) -> None:

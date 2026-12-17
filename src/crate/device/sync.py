@@ -7,11 +7,11 @@ from functools import cache
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from crate.device.paths import CONTENTS, TEMP_PREFIX, USBANLZ
+from crate.device.paths import CONTENTS, RECORD_FOLDER, TEMP_PREFIX, USBANLZ
 
 APPLE_DOUBLE = b"\x00\x05\x16\x07"
 SIDECAR = "._"
-MANAGED = (CONTENTS, USBANLZ, "/PIONEER/rekordbox", "/PIONEER/Artwork")
+MANAGED = (CONTENTS, USBANLZ, "/PIONEER/rekordbox", "/PIONEER/Artwork", RECORD_FOLDER)
 CHUNK = 1 << 20
 
 

@@ -23,6 +23,7 @@ from crate.mix.model import Grid, encode
 from crate.tree import Node
 
 PDB_PATH = "/PIONEER/rekordbox/export.pdb"
+RECORD_PATH = f"{paths.RECORD_FOLDER}/manifest.json"
 ARTWORK_PATHS = tuple(str(PurePosixPath(pdb.ARTWORK_PATH).parent / name) for name in pdb.ARTWORK_SIZES)
 FIXED = (*ARTWORK_PATHS, PDB_PATH)
 REKORDBOX_COPY = tuple(str(PurePosixPath(PDB_PATH).with_name(name)) for name in backups.REKORDBOX)
@@ -34,6 +35,7 @@ ANLZ_FILE_BYTES = 8192
 ANLZ_BYTES_PER_SECOND = 160
 PDB_BYTES = 256 * 1024
 PDB_BYTES_PER_TRACK = 1024
+RECORD_BYTES_PER_TRACK = 1024
 DROP_SHARE = 0.1
 DROP_FLOOR = 5
 PRUNE_HINT = "pass --prune to remove them anyway"
@@ -267,11 +269,66 @@ def destination(config: Config, target: Path, options: Options) -> Destination:
     return replace(place, refusals=(*place.refusals, SWAPPED.format(label=place.label)))
 
 
-def previous(destination: Destination) -> Manifest:
+def because(error: OSError) -> str:
+    return (error.strerror or str(error)).lower()
+
+
+def matches(destination: Destination, found: Manifest) -> bool:
+    library = sync.location(destination.root, PDB_PATH)
+    return library.is_file() and found.files.get(PDB_PATH) == digest(library.read_bytes())
+
+
+def from_stick(destination: Destination) -> Manifest:
     try:
-        return manifest.load(destination.manifest_path)
+        found = manifest.load(sync.location(destination.root, RECORD_PATH))
+        return found if matches(destination, found) else Manifest()
+    except (manifest.ManifestError, OSError):
+        return Manifest()
+
+
+def onto_stick(destination: Destination, record: Manifest) -> list[str]:
+    target = sync.location(destination.root, RECORD_PATH)
+    data = manifest.dumped(record)
+    try:
+        if not (target.is_file() and target.read_bytes() == data):
+            sync.put(target, data)
+    except OSError as error:
+        return [f"couldn't keep Crate's record of {destination.label} on it ({because(error)}), so another Mac can't update it"]
+    return []
+
+
+def on_the_mac(destination: Destination) -> Manifest | None:
+    return manifest.load(destination.manifest_path) if destination.manifest_path.exists() else None
+
+
+def trusted(destination: Destination, mac: Manifest | None) -> Manifest:
+    if mac is not None and (not sync.location(destination.root, RECORD_PATH).is_file() or matches(destination, mac)):
+        return mac
+    found = from_stick(destination)
+    return mac if mac is not None and not found.files else found
+
+
+def recorded(destination: Destination) -> Manifest:
+    return trusted(destination, on_the_mac(destination))
+
+
+def records(destination: Destination) -> tuple[Manifest | None, Manifest]:
+    try:
+        mac = on_the_mac(destination)
+        return mac, trusted(destination, mac)
     except manifest.ManifestError as error:
         raise ExportError([str(error)]) from error
+
+
+def previous(destination: Destination) -> Manifest:
+    return records(destination)[1]
+
+
+def adopted(destination: Destination) -> Manifest:
+    mac, found = records(destination)
+    if found is not mac and found.files:
+        manifest.save(destination.manifest_path, found)
+    return found
 
 
 def library(config: Config) -> Node:
@@ -457,8 +514,8 @@ def needed_bytes(planned: Sequence[Planned], space: Space, options: Options, una
     audio = sum(space.footprint(media.delivered_size(plan)) for plan in plans)
     seconds = [*(plan.source.duration for plan in plans), *unanalysed]
     analysis = sum(analysis_bytes(duration, space) for duration in seconds) if options.analysis else 0
-    fixed = space.footprint(PDB_BYTES + PDB_BYTES_PER_TRACK * len(planned)) + len(ARTWORK_PATHS) * space.footprint(ARTWORK_BYTES)
-    return audio + analysis + fixed
+    library = space.footprint(PDB_BYTES + PDB_BYTES_PER_TRACK * len(planned)) + space.footprint(RECORD_BYTES_PER_TRACK * len(planned))
+    return audio + analysis + library + len(ARTWORK_PATHS) * space.footprint(ARTWORK_BYTES)
 
 
 def on_the_stick(root: Path, found: Manifest) -> list[Delivery]:
@@ -742,8 +799,8 @@ def backed_up(destination: Destination, record: Manifest, spare: Collection[Path
     try:
         return backups.take(destination.backups, held, record, spare)
     except OSError as error:
-        reason = (error.strerror or str(error)).lower()
-        raise ExportError([f"couldn't back up the library on {destination.label} to your Mac ({reason}), so it was left as it was"]) from error
+        problem = f"couldn't back up the library on {destination.label} to your Mac ({because(error)}), so it was left as it was"
+        raise ExportError([problem]) from error
 
 
 def replace_library(
@@ -858,7 +915,15 @@ def publish_all(
     return tidy(place, ledger, outcome.deliveries, (*files, PDB_PATH)), replaced
 
 
-def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequence[str], left_off: int, replaced: Replaced) -> Summary:
+def summary(
+    place: Destination,
+    plan: Layout,
+    outcome: Outcome,
+    removed: Sequence[str],
+    left_off: int,
+    replaced: Replaced,
+    unkept: Sequence[str] = (),
+) -> Summary:
     def delivered_by(action: Action) -> int:
         return sum(item.track.source in outcome.fresh for item in plan.of(action))
 
@@ -872,7 +937,7 @@ def summary(place: Destination, plan: Layout, outcome: Outcome, removed: Sequenc
         kept=len(outcome.deliveries) - len(outcome.fresh),
         removed=len(removed),
         analysed=outcome.reanalysed,
-        warnings=(*plan.skipped, *outcome.warnings),
+        warnings=(*plan.skipped, *outcome.warnings, *unkept),
         stick_warnings=place.warnings,
         left_off=left_off,
         cleared=len(replaced.cleared),
@@ -901,7 +966,8 @@ def run(
         removed, replaced = publish_all(config, place, options, connection, root, outcome, ledger, report, stop)
     finally:
         ledger.save()
-    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()), replaced)
+    unkept = onto_stick(place, ledger.manifest())
+    return summary(place, plan, outcome, removed, len(set(tree.paths(root)) - outcome.deliveries.keys()), replaced, unkept)
 
 
 def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
@@ -910,7 +976,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         raise ExportError(place.refusals)
     with locked(place.workspace), closing(db.connect(config.database_path)) as connection:
         root = library(config)
-        found = previous(place)
+        found = adopted(place)
         plan = layout(place, options, connection, root, found, report, stop)
         if plan.refusals:
             raise ExportError(plan.refusals, plan.dropping)

@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import threading
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -192,6 +193,7 @@ def test_stages_a_stick_layout_that_passes_every_check(config: Config, tmp_path:
     assert {row.file_path: row.file_type for row in rows.values() if row.file_path.endswith(".wav")} == {expected["untagged.wav"]: 11}
     stuck = files(root)
     assert sorted(path for path in stuck if not path.startswith(("/Contents/", "/PIONEER/USBANLZ/"))) == [
+        "/PIONEER/.crate/manifest.json",
         "/PIONEER/Artwork/00001/a1.jpg",
         "/PIONEER/Artwork/00001/a1_m.jpg",
         "/PIONEER/rekordbox/export.pdb",
@@ -311,9 +313,9 @@ def test_reexports_rewrite_nothing_and_removed_tracks_leave_the_stick(config: Co
     assert "/Contents/UnknownArtist/UnknownAlbum/untagged.wav" in gone
     assert len(gone) == 3
     assert not (root / "Contents/UnknownArtist").exists()
-    assert {path: first[path] for path in after if path != "/PIONEER/rekordbox/export.pdb"} == {
-        path: after[path] for path in after if path != "/PIONEER/rekordbox/export.pdb"
-    }
+    rewritten = ("/PIONEER/rekordbox/export.pdb", export.RECORD_PATH)
+    assert {path: first[path] for path in after if path not in rewritten} == {path: after[path] for path in after if path not in rewritten}
+    assert manifest.load(sync.location(root, export.RECORD_PATH)) == manifest.load(workspace(config) / "manifest.json")
     assert all(sync.location(root, path).read_bytes() == data for path, data in foreign.items())
     assert [sorted(path.name for path in taken.iterdir()) for taken in (workspace(config) / "backups").iterdir()] == [
         ["export.pdb", "manifest.json"]
@@ -882,3 +884,115 @@ def test_writes_to_a_stick_with_warnings_about_its_partition_and_missing_tracks(
 def test_counts_bytes_the_way_finder_does() -> None:
     counts = (0, 999, 1000, 1_500_000, 206_000_000_000)
     assert [export.size_text(count) for count in counts] == ["0 bytes", "999 bytes", "1.0 KB", "1.5 MB", "206.0 GB"]
+
+
+def lose_the_macs_record(config: Config) -> None:
+    shutil.rmtree(config.home / "device")
+
+
+def test_updates_its_own_stick_from_the_record_on_it_when_the_mac_has_lost_its_own(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    export.export(config, root, Options(workers=2))
+    record = manifest.load(workspace(config) / "manifest.json")
+    lose_the_macs_record(config)
+    summary = export.export(config, root, Options(workers=2))
+    assert (summary.copied, summary.transcoded, summary.kept, summary.removed) == (0, 0, 7, 0)
+    assert manifest.load(workspace(config) / "manifest.json").files == record.files
+
+
+def flip_a_byte(root: Path) -> None:
+    data = database(root)
+    (root / "PIONEER/rekordbox/export.pdb").write_bytes(data[:0x10] + bytes([data[0x10] ^ 1]) + data[0x11:])
+
+
+def claim_another_library(root: Path) -> None:
+    record = root / "PIONEER/.crate/manifest.json"
+    manifest.save(record, replace(manifest.load(record), files={export.PDB_PATH: export.digest(b"another library")}))
+
+
+def scramble_the_record(root: Path) -> None:
+    (root / "PIONEER/.crate/manifest.json").write_bytes(b"not a record")
+
+
+def drop_the_record(root: Path) -> None:
+    (root / "PIONEER/.crate/manifest.json").unlink()
+
+
+@pytest.mark.parametrize(
+    "change", [flip_a_byte, claim_another_library, scramble_the_record, drop_the_record], ids=lambda change: change.__name__
+)
+def test_never_trusts_a_record_on_the_stick_that_does_not_match_its_library(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: Callable[[Path], None]
+) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    export.export(config, root, Options(workers=2))
+    lose_the_macs_record(config)
+    change(root)
+    library = database(root)
+    with pytest.raises(ExportError, match="/PIONEER/rekordbox/export.pdb, which Crate didn't write"):
+        export.export(config, root, Options(workers=2))
+    assert database(root) == library
+    assert not (config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json").exists()
+
+
+def test_copies_the_record_on_the_stick_back_to_the_mac_when_it_goes_to_write(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    export.export(config, root, Options(workers=2))
+    on_stick = manifest.load(sync.location(root, export.RECORD_PATH))
+    lose_the_macs_record(config)
+    record = config.home / "device" / str(fakes.STICK["VolumeUUID"]) / "manifest.json"
+    assert export.preview(config, root, Options()).refusals == ()
+    assert not record.exists()
+
+    fakes.statvfs(monkeypatch, 0)
+    with pytest.raises(ExportError, match="TOMDJ needs"):
+        export.export(config, root, Options(workers=2))
+    assert manifest.load(record) == on_stick
+
+
+def test_warns_when_it_cannot_keep_its_record_on_the_stick(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = plugged(tmp_path, monkeypatch)
+    (root / "PIONEER").mkdir()
+    (root / "PIONEER/.crate").write_bytes(b"in the way")
+    summary = export.export(config, root, Options(workers=2))
+    assert verify.problems(database(root)) == []
+    (warning,) = summary.warnings
+    assert re.fullmatch(r"couldn't keep Crate's record of TOMDJ on it \(.+\), so another Mac can't update it", warning)
+    assert f"  {warning}" in export.summarise(summary).splitlines()
+
+
+def test_trusts_the_record_on_the_stick_over_an_out_of_date_one_on_the_mac(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    stage(config, root)
+    older = (workspace(config) / "manifest.json").read_bytes()
+    playlists(config, music(config))
+    stage(config, root)
+    before = files(root)
+    (workspace(config) / "manifest.json").write_bytes(older)
+    summary = stage(config, root)
+    assert (summary.copied, summary.transcoded, summary.kept, summary.removed) == (0, 0, 7, 0)
+    assert files(root) == before
+    assert manifest.load(workspace(config) / "manifest.json") == manifest.load(sync.location(root, export.RECORD_PATH))
+
+
+def test_trusts_the_record_on_the_mac_after_a_stopped_write(config: Config, tmp_path: Path) -> None:
+    root = tmp_path / "stick"
+    playlists(config, music(config), without=frozenset({"untagged.wav"}))
+    stage(config, root)
+    playlists(config, music(config))
+    stop = threading.Event()
+
+    def report(progress: Progress) -> None:
+        if progress.step == "checking":
+            stop.set()
+
+    with pytest.raises(Stopped):
+        export.export(config, root, Options(workers=2, stage=True), report, stop)
+    summary = stage(config, root)
+    assert (summary.copied, summary.transcoded, summary.kept, summary.removed) == (0, 0, 7, 0)
+    assert not [path for path in files(root) if path.startswith("/Contents/UnknownArtist/") and "(2)" in path]
