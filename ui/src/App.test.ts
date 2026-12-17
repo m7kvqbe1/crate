@@ -1903,6 +1903,33 @@ group("library", () => {
     expect(screen.getByRole("button", { name: "Update the library" })).toBeEnabled();
   });
 
+  it("shows the Discogs lookup and the analysis running side by side", async () => {
+    const user = await openLibrary();
+    server.use(
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({
+            state: "running",
+            steps: [
+              pipelineStep("scan", { state: "done", summary: "Found 3,412 tracks" }),
+              pipelineStep("discogs", { state: "running", share: 0.25, message: "Looking up 450/1,800" }),
+              pipelineStep("analyse", { state: "running", share: 0.5, message: "Analysing 1,706/3,412" }),
+              pipelineStep("cluster"),
+            ],
+          }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    expect(await screen.findByText("Looking up 450/1,800")).toBeInTheDocument();
+    expect(screen.getByText("Analysing 1,706/3,412")).toBeInTheDocument();
+    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText("Discogs running:")).toBeInTheDocument();
+    expect(screen.getByText("Analyse running:")).toBeInTheDocument();
+    expect(screen.getByText("Cluster waiting:")).toBeInTheDocument();
+  });
+
   it("refreshes the library's numbers as each step finishes", async () => {
     const user = await openLibrary();
     server.use(

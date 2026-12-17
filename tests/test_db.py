@@ -157,3 +157,28 @@ def test_upgrades_once_when_several_connections_open_at_the_same_time(tmp_path: 
     with ThreadPoolExecutor(max_workers=8) as pool:
         assert list(pool.map(open_upgraded, range(8))) == [2] * 8
     assert backups(tmp_path) == ["state.db.bak-v1"]
+
+
+def test_lets_a_lookup_and_an_analysis_write_at_the_same_time(tmp_path: Path) -> None:
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        connection.executemany("INSERT INTO releases (key, source) VALUES (?, 'tags')", [(f"r{index}",) for index in range(200)])
+        connection.commit()
+
+    def look_up() -> None:
+        with closing(db.connect(tmp_path / "state.db")) as connection:
+            for index in range(200):
+                connection.execute("UPDATE releases SET styles = '[\"Deep House\"]' WHERE key = ?", (f"r{index}",))
+                connection.commit()
+
+    def analyse() -> None:
+        with closing(db.connect(tmp_path / "state.db")) as connection:
+            for index in range(200):
+                connection.execute("INSERT INTO analysis (path, mtime, bpm) VALUES (?, 0, 124)", (f"/music/{index}.flac",))
+                connection.commit()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for running in [pool.submit(look_up), pool.submit(analyse)]:
+            running.result()
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        assert connection.execute("SELECT count(*) FROM releases WHERE styles IS NOT NULL").fetchone()[0] == 200
+        assert connection.execute("SELECT count(*) FROM analysis").fetchone()[0] == 200

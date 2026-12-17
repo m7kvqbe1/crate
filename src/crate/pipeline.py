@@ -5,8 +5,10 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import traceback
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
@@ -14,6 +16,7 @@ from typing import Literal
 from crate import progress
 
 STEPS = {"scan": "Scan", "discogs": "Discogs", "analyse": "Analyse", "cluster": "Cluster", "export": "Export"}
+STAGES = (("scan",), ("discogs", "analyse"), ("cluster",), ("export",))
 LOG_LINES = 400
 LINE_CHARS = 500
 GRACE_SECONDS = 5.0
@@ -99,6 +102,17 @@ def concluded(status: Status, ending: Ending) -> Status:
     return replace(status, state=ending.state, steps=steps, error=ending.error)
 
 
+def stages(steps: tuple[Step, ...]) -> list[list[int]]:
+    positions = {step.name: index for index, step in enumerate(steps)}
+    found = ([positions[name] for name in stage if name in positions] for stage in STAGES)
+    return [stage for stage in found if stage]
+
+
+def first(endings: list[Ending | None]) -> Ending | None:
+    found = [ending for ending in endings if ending is not None]
+    return next((ending for ending in found if ending.state == "failed"), next(iter(found), None))
+
+
 def outcome(code: int, stopping: bool) -> StepState:
     if stopping:
         return "stopped"
@@ -119,12 +133,16 @@ def signal_group(process: subprocess.Popen[str], signum: signal.Signals) -> None
         os.killpg(process.pid, signum)
 
 
-def end(process: subprocess.Popen[str], grace: float) -> None:
-    signal_group(process, signal.SIGTERM)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        process.wait(grace)
-    signal_group(process, signal.SIGKILL)
-    process.wait()
+def end(processes: list[subprocess.Popen[str]], grace: float) -> None:
+    for process in processes:
+        signal_group(process, signal.SIGTERM)
+    deadline = time.monotonic() + grace
+    for process in processes:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(max(deadline - time.monotonic(), 0))
+    for process in processes:
+        signal_group(process, signal.SIGKILL)
+        process.wait()
 
 
 def stop_at_end_of_stdin() -> None:
@@ -146,7 +164,7 @@ class Pipeline:
         self.lock = threading.Lock()
         self.current = Status()
         self.stopping = threading.Event()
-        self.process: subprocess.Popen[str] | None = None
+        self.processes: dict[int, subprocess.Popen[str]] = {}
         self.worker: threading.Thread | None = None
 
     def status(self) -> Status:
@@ -174,9 +192,8 @@ class Pipeline:
     def stop(self) -> None:
         with self.lock:
             self.stopping.set()
-            process, worker = self.process, self.worker
-        if process is not None:
-            end(process, self.grace)
+            processes, worker = list(self.processes.values()), self.worker
+        end(processes, self.grace)
         if worker is not None:
             worker.join()
 
@@ -184,7 +201,7 @@ class Pipeline:
         with self.lock:
             if self.stopping.is_set():
                 return None
-            self.process = subprocess.Popen(
+            process = subprocess.Popen(
                 self.command(self.current.steps[index].name),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -194,12 +211,13 @@ class Pipeline:
                 errors="replace",
                 start_new_session=True,
             )
+            self.processes[index] = process
             self.current = changed(self.current, index, lambda step: replace(step, state="running", started=self.clock()))
-            return self.process
+            return process
 
     def settle(self, index: int, code: int) -> StepState:
         with self.lock:
-            self.process = None
+            self.processes.pop(index, None)
             state = outcome(code, self.stopping.is_set())
             self.current = changed(self.current, index, lambda step: finished(step, state, self.clock()))
             return state
@@ -218,10 +236,14 @@ class Pipeline:
             code = process.wait()
         return ending(step, self.settle(index, code), code)
 
+    def run_stage(self, stage: list[int], steps: tuple[Step, ...]) -> Ending | None:
+        with ThreadPoolExecutor(len(stage), thread_name_prefix="pipeline-step") as pool:
+            return first(list(pool.map(lambda index: self.run(index, steps[index]), stage)))
+
     def work(self) -> None:
         try:
-            steps = enumerate(self.status().steps)
-            result = next((found for index, step in steps if (found := self.run(index, step)) is not None), Ending("done"))
+            steps = self.status().steps
+            result = next((found for stage in stages(steps) if (found := self.run_stage(stage, steps)) is not None), Ending("done"))
         except Exception as error:
             traceback.print_exc()
             result = Ending("failed", str(error) or type(error).__name__)
