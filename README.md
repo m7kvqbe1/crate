@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo-light.svg" alt="Crate" width="392">
+    <img src="docs/logo-light.svg" alt="Crate Dig" width="712">
   </picture>
 </p>
 
@@ -11,7 +11,9 @@
   <img src="https://github.com/m7kvqbe1/cratedig/raw/badges/coverage-ui.svg" alt="UI coverage">
 </p>
 
-Crate listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, text-mode interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
+Crate Dig listens to your music and sorts it into crates you can browse, audition and mix from, then takes them to rekordbox or straight onto a USB stick for Pioneer CDJ and XDJ players. It's a Mac app with a blue, text-mode interface you can drive from the keyboard (F1 or ? lists the keys), and also a `crate` command line.
+
+Crate Dig used to be called Crate: the command is still `crate`, and existing libraries in `~/.crate` carry on working.
 
 - **Crates**: playlists of tracks that sound alike, which you can rename, merge and move tracks between.
 - **Tempo and roles**: playlists by tempo band in key order, and warm-up, peak time and closing playlists for House, Techno, and Electro & Breaks.
@@ -23,13 +25,13 @@ Crate listens to your music and sorts it into crates you can browse, audition an
 
 ## Install
 
-Download `Crate_<version>_aarch64.dmg` from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest), open it and drag Crate into Applications. You need a Mac with Apple silicon and macOS 15 or later, and ffmpeg, which Crate looks for in [Homebrew](https://brew.sh): `brew install ffmpeg`.
+Download the Crate Dig DMG from the [latest release](https://github.com/m7kvqbe1/cratedig/releases/latest), open it and drag Crate Dig into Applications. You need a Mac with Apple silicon and macOS 15 or later, and ffmpeg, which Crate Dig looks for in [Homebrew](https://brew.sh): `brew install ffmpeg`.
 
-Crate isn't notarised by Apple, so macOS won't open it the first time: click **Open Anyway** in System Settings › Privacy & Security, then open Crate again. If macOS still refuses, or blocks part of Crate while it sets up, run `xattr -dr com.apple.quarantine /Applications/Crate.app` in Terminal and try again.
+Crate Dig isn't notarised by Apple, so macOS won't open it the first time: click **Open Anyway** in System Settings › Privacy & Security, then open Crate Dig again. If macOS still refuses, or blocks part of Crate Dig while it sets up, run `xattr -dr com.apple.quarantine "/Applications/Crate Dig.app"` in Terminal and try again.
 
-The first launch downloads Crate's engine (Python and the audio analysis libraries, about 1 GB) into `~/Library/Application Support/Crate`, which takes a few minutes. Crate then asks for your music folders, a Discogs token (optional, but the crates come out sharper with it) and the analysis models, and builds your crates. Later launches start straight away, and a new version only downloads what changed.
+The first launch downloads Crate Dig's engine (Python and the audio analysis libraries, about 1 GB) into `~/Library/Application Support/Crate`, which takes a few minutes. Crate Dig then asks for your music folders, a Discogs token (optional, but the crates come out sharper with it) and the analysis models, and builds your crates. Later launches start straight away, and a new version only downloads what changed.
 
-Your library (the database, playlists, settings, mixes, models and the app's log) lives in `~/.crate`. Crate keeps your last 10 saves of crate edits and runs in `~/.crate/backups`, and puts the newest good one back if either file is ever damaged. Before a new version of Crate changes the database, it saves a copy next to it as `state.db.bak-v1` (numbered by the version it came from). Once a newer Crate has upgraded the database, older versions won't open it, so update Crate rather than going back.
+Your library (the database, playlists, settings, mixes, models and the app's log) lives in `~/.crate`. Crate Dig keeps your last 10 saves of crate edits and runs in `~/.crate/backups`, and puts the newest good one back if either file is ever damaged. Before a new version of Crate Dig changes the database, it saves a copy next to it as `state.db.bak-v1` (numbered by the version it came from). Once a newer Crate Dig has upgraded the database, older versions won't open it, so update Crate Dig rather than going back.
 
 To use the crates in rekordbox, choose `~/.crate/rekordbox.xml` under Preferences › Advanced › Database › rekordbox xml (the folder is hidden, so press ⌘⇧G and paste the path), tick rekordbox xml under Preferences › View › Layout, then right-click a folder under rekordbox xml › Playlists › Crate in the sidebar and choose Import Playlist. After editing crates or runs, update the library (its Export step rewrites the file), then import again.
 
@@ -44,11 +46,11 @@ The USB tab, or `crate usb`, writes your playlists onto a stick as a rekordbox D
 | CDJ-2000NXS, CDJ-900NXS, XDJ-1000, XDJ-700, XDJ-RX and older | Device Library | Blue |
 | CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD, OMNIS-DUO | OneLibrary only | Blue, RGB and 3-band |
 
-Every Device Library player should read a Crate stick, though only the XDJ-700 has been tried so far. OneLibrary players need one more step: connect the stick to rekordbox 7.3 or later once after writing, and rekordbox should add OneLibrary from Crate's library, though that hasn't been tried yet. Crate clears that copy whenever it writes a new library, so a OneLibrary player never sees an old one.
+Every Device Library player should read a Crate Dig stick, though only the XDJ-700 has been tried so far. OneLibrary players need one more step: connect the stick to rekordbox 7.3 or later once after writing, and rekordbox should add OneLibrary from Crate Dig's library, though that hasn't been tried yet. Crate Dig clears that copy whenever it writes a new library, so a OneLibrary player never sees an old one.
 
-Before Crate replaces the library on a stick, it keeps a copy of the old one on your Mac, in `~/.crate/device/<stick>/backups`: export.pdb, rekordbox's copy of the library and Crate's record of the stick. It keeps the newest 10, plus the newest that holds rekordbox's copy. `crate usb /Volumes/TOMDJ --backups` lists them, and `crate usb /Volumes/TOMDJ --restore` puts the newest back, or `--restore <time>` the one taken then. A restore backs up the library it replaces first, so you can undo it the same way. It puts back export.pdb and exportExt.pdb but leaves rekordbox's OneLibrary copy on your Mac, so a OneLibrary player never reads an out-of-date library. It keeps Crate's current record of what's on the stick, so the next write doesn't copy tracks again, and it tells you how many tracks in the restored library aren't on the stick any more.
+Before Crate Dig replaces the library on a stick, it keeps a copy of the old one on your Mac, in `~/.crate/device/<stick>/backups`: export.pdb, rekordbox's copy of the library and Crate Dig's record of the stick. It keeps the newest 10, plus the newest that holds rekordbox's copy. `crate usb /Volumes/TOMDJ --backups` lists them, and `crate usb /Volumes/TOMDJ --restore` puts the newest back, or `--restore <time>` the one taken then. A restore backs up the library it replaces first, so you can undo it the same way. It puts back export.pdb and exportExt.pdb but leaves rekordbox's OneLibrary copy on your Mac, so a OneLibrary player never reads an out-of-date library. It keeps Crate's current record of what's on the stick, so the next write doesn't copy tracks again, and it tells you how many tracks in the restored library aren't on the stick any more.
 
-Crate keeps its record of which files on a stick are its own on the stick too, in `PIONEER/.crate/manifest.json`, so a new Mac, or one that has lost `~/.crate`, can still update it. That needs your music in the same folders on the new Mac: if it's somewhere else, Crate can't tell the tracks on the stick are the same ones, and stops rather than remove them all. It only trusts the record while the stick's library is the one Crate last wrote there, and prefers it to an older record on your Mac, so you can update one stick from two Macs. If the library has changed since, Crate leaves the stick alone, as it does with a stick it didn't write.
+Crate Dig keeps its record of which files on a stick are its own on the stick too, in `PIONEER/.crate/manifest.json`, so a new Mac, or one that has lost `~/.crate`, can still update it. That needs your music in the same folders on the new Mac: if it's somewhere else, Crate can't tell the tracks on the stick are the same ones, and stops rather than remove them all. It only trusts the record while the stick's library is the one Crate last wrote there, and prefers it to an older record on your Mac, so you can update one stick from two Macs. If the library has changed since, Crate leaves the stick alone, as it does with a stick it didn't write.
 
 ## Command line
 
@@ -65,7 +67,7 @@ npm --prefix ui ci && npm --prefix ui run build           # build the interface 
 uv run crate review                                       # serve it at http://127.0.0.1:8765
 npm --prefix ui run dev                                   # alongside it, a hot-reloading interface at http://localhost:5173
 npm --prefix desktop ci && npm --prefix desktop run dev   # the app shell, running crate review from this checkout
-sh desktop/scripts/install.sh                             # build the app and replace /Applications/Crate.app
+sh desktop/scripts/install.sh                             # build the app and replace /Applications/Crate Dig.app
 ```
 
 Tests and lint:
@@ -82,8 +84,8 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 ## Licence
 
-Crate is free software under the [GNU Affero General Public License v3.0 or later](LICENSE). It builds on [Essentia](https://essentia.upf.edu/), which is AGPL-3.0, so the AGPL covers the whole app.
+Crate Dig is free software under the [GNU Affero General Public License v3.0 or later](LICENSE). It builds on [Essentia](https://essentia.upf.edu/), which is AGPL-3.0, so the AGPL covers the whole app.
 
-The IBM VGA font comes from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the waveforms Crate writes to USB sticks follow [baken](https://github.com/M-Igashi/baken) (MIT).
+The IBM VGA font comes from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the waveforms Crate Dig writes to USB sticks follow [baken](https://github.com/M-Igashi/baken) (MIT).
 
-The models Crate downloads stay under their owners' licences: [Essentia's](https://essentia.upf.edu/models.html), from the Music Technology Group at Universitat Pompeu Fabra, are for non-commercial use only. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every model, library and font Crate uses, with its licence.
+The models Crate Dig downloads stay under their owners' licences: [Essentia's](https://essentia.upf.edu/models.html), from the Music Technology Group at Universitat Pompeu Fabra, are for non-commercial use only. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every model, library and font Crate Dig uses, with its licence.
