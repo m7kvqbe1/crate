@@ -430,6 +430,35 @@ def test_saves_settings_from_the_page(tmp_path: Path) -> None:
     ]
 
 
+def test_keeps_the_deck_from_the_page(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    mix = {"kind": "mix", "id": "warm-up", "at": 95.5}
+    with serving(config, review.Jobs(unused)) as port:
+        before = get_json(port, "/api/deck")
+        saved = post(port, mix, "/api/deck")
+        kept = get_json(port, "/api/deck")
+        refused = post(port, {**mix, "at": -1}, "/api/deck")
+        still = get_json(port, "/api/deck")
+    assert (before, saved[0], kept, refused, still) == (
+        None,
+        200,
+        saved[1],
+        (400, {"error": "at must be a number of seconds from 0"}),
+        saved[1],
+    )
+    assert saved[1] == {**mix, "saved": saved[1]["saved"]}
+
+
+@pytest.mark.parametrize("cleared", [None, {}])
+def test_clears_the_deck_from_the_page(tmp_path: Path, cleared: Json) -> None:
+    config = Config(home=tmp_path, roots=())
+    with serving(config, review.Jobs(unused)) as port:
+        post(port, {"kind": "track", "path": "/Music/a.mp3", "queue": ["/Music/a.mp3"], "clip": "full", "at": 3}, "/api/deck")
+        answer = post(port, cleared, "/api/deck")
+        after = get_json(port, "/api/deck")
+    assert (answer, after, config.deck_path.exists()) == ((200, None), None, False)
+
+
 def setup_config(tmp_path: Path) -> Config:
     return Config(home=tmp_path / "crate", roots=(), discogs_token=tmp_path / "discogs" / "token")
 
