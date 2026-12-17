@@ -80,6 +80,15 @@ export function clicked(order: Order, column: Column): Order {
   return order.direction === "up" ? { column, direction: "down" } : null;
 }
 
+export function following(order: Order): Order {
+  const column = COLUMNS[order ? COLUMNS.indexOf(order.column) + 1 : 0];
+  return column ? { column, direction: "up" } : null;
+}
+
+export function flipped(order: NonNullable<Order>): NonNullable<Order> {
+  return { ...order, direction: order.direction === "up" ? "down" : "up" };
+}
+
 export function arrow(order: Order, column: Column): string {
   return order?.column === column ? ARROWS[order.direction] : "";
 }

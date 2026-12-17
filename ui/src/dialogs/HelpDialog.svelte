@@ -20,6 +20,8 @@
         ["Home End", "Jump to the top or bottom"],
         ["/", "Filter the list"],
         ["Alt+letter", "Open a section from the menu bar"],
+        ["O", "Order by artist, title, BPM, key or energy"],
+        ["Shift+O", "Reverse the order"],
       ],
     ],
     [

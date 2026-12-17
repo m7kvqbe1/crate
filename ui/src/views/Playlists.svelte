@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { playListed, run } from "../lib/actions";
+  import { playListed, reorder, run } from "../lib/actions";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
+  import { flipped, following } from "../lib/order";
   import { store, type ListTab } from "../lib/store.svelte";
   import ListPane from "./ListPane.svelte";
   import NextPanel from "./NextPanel.svelte";
@@ -40,6 +41,17 @@
     if (store.markable) {
       store.markAll();
     }
+  }
+
+  function flipOrder(): void {
+    const order = store.order;
+    if (order) {
+      reorder(flipped(order));
+    }
+  }
+
+  function orderKeys(): KeyMap {
+    return store.orderTab && store.playlist ? { o: () => reorder(following(store.order)), O: flipOrder } : {};
   }
 
   function trackKeys(): KeyMap {
@@ -120,6 +132,7 @@
         document.getElementById("filter")?.focus();
       },
       ...buttonKeys(),
+      ...orderKeys(),
       ...(store.pane === "lists" ? listKeys() : trackKeys()),
     };
   }
