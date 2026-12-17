@@ -80,4 +80,4 @@ Crate is free software under the [GNU Affero General Public License v3.0 or late
 
 The IBM VGA font comes from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the waveforms Crate writes to USB sticks follow [baken](https://github.com/M-Igashi/baken) (MIT).
 
-The models Crate downloads stay under their owners' licences: [Essentia's](https://essentia.upf.edu/models.html), from the Music Technology Group at Universitat Pompeu Fabra, are for non-commercial use only.
+The models Crate downloads stay under their owners' licences: [Essentia's](https://essentia.upf.edu/models.html), from the Music Technology Group at Universitat Pompeu Fabra, are for non-commercial use only. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every model, library and font Crate uses, with its licence.
