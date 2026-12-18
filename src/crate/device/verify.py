@@ -60,6 +60,9 @@ class TrackRow:
     file_type: int
     size: int
     tempo: int
+    sample_rate: int = 0
+    bitrate: int = 0
+    duration: int = 0
 
 
 @dataclass(frozen=True)
@@ -181,6 +184,9 @@ def track(data: bytes, row: Row) -> TrackRow:
         file_type=u16(data, row.start + 0x5A),
         size=u32(data, row.start + 0x10),
         tempo=u32(data, row.start + 0x38),
+        sample_rate=u32(data, row.start + 0x08),
+        bitrate=u32(data, row.start + 0x30),
+        duration=u16(data, row.start + 0x54),
     )
 
 

@@ -1,6 +1,8 @@
+import json
 import os
 import re
 import shutil
+import struct
 import sys
 import time
 import unicodedata
@@ -8,12 +10,13 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from crate.device import pdb
+from crate.device import pdb, reuse, verify
 from crate.device.model import DeviceAudio, DeviceTrack, Library
 
 MAX_NAME = 48
 FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TYPES = {".mp3": "MP3", ".wav": "WAV", ".aiff": "AIFF"}
+EMPTY = b"PMAI" + struct.pack(">II", 0x1C, 0x1C) + bytes(16)
 
 
 def numbered(runs: Path) -> Path:
@@ -90,6 +93,24 @@ def pruned(device: Path, wanted: set[Path]) -> int:
     return len(stale)
 
 
+def offered(roots: list[Path]) -> dict[str, Path]:
+    dats = [dat for root in roots for dat in sorted(root.glob("*/*/ANLZ0000.DAT"))]
+    return {Path(reuse.path_in(dat.read_bytes()) or "").name: dat for dat in dats}
+
+
+def analyse(device: Path, path: Path, location: str, found: dict[str, Path], counts: dict[str, int]) -> str:
+    usb = f"/{path.relative_to(device)}"
+    analysis = f"/PIONEER/USBANLZ/{verify.anlz_folder(usb)}/ANLZ0000.DAT"
+    dat = device / analysis.lstrip("/")
+    dat.parent.mkdir(parents=True, exist_ok=True)
+    source = found.get(Path(urllib.parse.unquote(location)).name)
+    counts["analysed"] += source is None
+    for suffix in (".DAT", ".EXT"):
+        data = source.with_suffix(suffix).read_bytes() if source else EMPTY
+        dat.with_suffix(suffix).write_bytes(reuse.renamed(data, usb))
+    return analysis
+
+
 def main(args: list[str]) -> int:
     run = numbered(Path(os.environ["FAKE_RUNS"]))
     (run / "args").write_text("\n".join(args) + "\n")
@@ -107,18 +128,27 @@ def main(args: list[str]) -> int:
     if os.environ.get("FAKE_FAIL_AT", "-1") == run.name:
         sys.stderr.write("\r\x1b[2KError: the stick went away\n")
         return 1
-    counts = {"copied": 0, "kept": 0, "missing": 0}
+    counts = {"copied": 0, "kept": 0, "missing": 0, "analysed": 0}
+    roots = [Path(args[at + 1]) for at, arg in enumerate(args) if arg == "--anlz-dir"]
+    found = offered(roots)
+    (run / "anlz.json").write_text(json.dumps({name: reuse.path_in(dat.read_bytes()) for name, dat in found.items()}))
     used: set[str] = set()
-    paths = [found for track in ordered(ET.parse(args[1]).getroot()) for found in [placed(device, track, used, counts)] if found]
+    tracks = ordered(ET.parse(args[1]).getroot())
+    paths = [(track.get("Location", ""), path) for track in tracks for path in [placed(device, track, used, counts)] if path]
     if os.environ.get("FAKE_FAIL_AFTER", "-1") == run.name:
         sys.stderr.write("\r\x1b[2KError: the stick went away\n")
         return 1
-    removed = pruned(device, set(paths)) if "--prune" in args and not counts["missing"] else 0
-    audio = [
-        DeviceAudio(f"/{path.relative_to(device)}", TYPES.get(path.suffix, "MP3"), 44100, 16, 1411, 3.0, path.stat().st_size)
-        for path in paths
-    ]
-    library = Library("2026-12-18", tuple(DeviceTrack(number, f"t{number}", found) for number, found in enumerate(audio, 1)))
+    removed = pruned(device, {path for _, path in paths}) if "--prune" in args and not counts["missing"] else 0
+    rows = (
+        DeviceTrack(
+            number,
+            f"t{number}",
+            DeviceAudio(f"/{path.relative_to(device)}", TYPES.get(path.suffix, "MP3"), 44100, 16, 1411, 3.0, path.stat().st_size),
+            analyze_path=analyse(device, path, location, found, counts),
+        )
+        for number, (location, path) in enumerate(paths, 1)
+    )
+    library = Library("2026-12-18", tuple(rows))
     (device / "PIONEER/rekordbox").mkdir(parents=True, exist_ok=True)
     (device / "PIONEER/rekordbox/export.pdb").write_bytes(pdb.export(library))
     sys.stderr.write("\r\x1b[2K⠁ Exporting... [██] 3/3")
@@ -127,6 +157,7 @@ def main(args: list[str]) -> int:
     print(f"  • {counts['copied']} audio files copied\n  • {counts['kept']} audio files already on the stick")
     if removed:
         print(f"  • {removed} stale files removed")
+    print(f"  • {counts['analysed']} tracks with analysis computed from the audio")
     return 0
 
 

@@ -134,7 +134,7 @@ def test_needs_only_the_tracks_a_stick_does_not_have_yet(tmp_path: Path) -> None
     found = stick(path)
     place = usb.Destination(root=path, workspace=usb.workspace(config, path, found), label="TOMDJ")
     place.workspace.mkdir(parents=True)
-    usb.remember(place, "aiff", {"/music/a.flac": Sent("/cache/a.aiff", FLAC_BYTES)}, {}, ())
+    usb.remember(place, "aiff", {"/music/a.flac": Sent("/cache/a.aiff", FLAC_BYTES)}, {}, (), {})
     status = sticks.Sticks(inspect=lambda _: found, mounts=lambda: [path]).status(config)
     (shown,) = status["volumes"]
     assert 0 < shown["needed"]["aiff"] < status["estimates"]["aiff"]

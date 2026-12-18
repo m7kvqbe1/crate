@@ -7,17 +7,18 @@ import sqlite3
 import struct
 import threading
 import unicodedata
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass, replace
 from functools import reduce
 from itertools import groupby
-from pathlib import Path
+from operator import attrgetter
+from pathlib import Path, PurePosixPath
 
 from crate import db, rekordbox, tree
 from crate.config import Config
-from crate.device import backups, baken, media, verify, volume
+from crate.device import backups, baken, media, reuse, verify, volume
 from crate.device.export import (
     DEFAULT_WORKERS,
     PRUNE_HINT,
@@ -41,6 +42,7 @@ from crate.device.export import Options as Where
 from crate.device.export import destination as place_of
 from crate.device.export import recorded as manifest_of
 from crate.device.manifest import ManifestError
+from crate.device.reuse import Held
 from crate.files import staged
 from crate.rekordbox import Sent
 from crate.tree import Node
@@ -151,12 +153,24 @@ def cache_folder(place: Destination) -> Path:
     return place.workspace / "aiff"
 
 
+def analysis_folder(place: Destination) -> Path:
+    return place.workspace / "analysis"
+
+
 def record(place: Destination) -> tuple[str, dict[str, dict[str, str | int]]]:
     try:
         found = json.loads(record_path(place).read_text())
         return str(found["format"]), {source: item for source, item in found["tracks"].items() if isinstance(item, dict)}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return "", {}
+
+
+def analysed(place: Destination) -> dict[str, Held]:
+    try:
+        found = json.loads(record_path(place).read_text()).get("analysis", {})
+        return {source: Held(str(item["file"]), str(item["print"])) for source, item in found.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 def entry(place: Destination, item: Mapping[str, str | int]) -> Sent:
@@ -184,24 +198,34 @@ def listed_files(place: Destination) -> frozenset[str] | None:
     return frozenset(str(path) for path in found) if isinstance(found, list) else None
 
 
-def stored(place: Destination, target: str, tracks: Mapping[str, Mapping[str, str | int]], files: Collection[str]) -> None:
+def stored(
+    place: Destination, target: str, tracks: Mapping[str, Mapping[str, str | int]], files: Collection[str], analysis: Mapping[str, Held]
+) -> None:
+    held = {source: {"file": item.file, "print": item.print} for source, item in analysis.items()}
     with staged(record_path(place), ".json") as temporary:
-        temporary.write_text(json.dumps({"format": target, "tracks": tracks, "files": sorted(files)}))
+        temporary.write_text(json.dumps({"format": target, "tracks": tracks, "files": sorted(files), "analysis": held}))
 
 
-def remember(place: Destination, target: media.Target, sent: Mapping[str, Sent], keys: Mapping[str, str], files: Collection[str]) -> None:
+def remember(
+    place: Destination,
+    target: media.Target,
+    sent: Mapping[str, Sent],
+    keys: Mapping[str, str],
+    files: Collection[str],
+    analysis: Mapping[str, Held],
+) -> None:
     def item(source: str, found: Sent) -> dict[str, str | int]:
         path = Path(found.path)
         if source in keys and path.is_relative_to(place.root):
             return {"stick": f"/{path.relative_to(place.root)}", "size": found.size, "key": keys[source]}
         return {"path": found.path, "size": found.size}
 
-    stored(place, target, {source: item(source, found) for source, found in sent.items()}, files)
+    stored(place, target, {source: item(source, found) for source, found in sent.items()}, files, analysis)
 
 
 def remember_files(place: Destination, files: Collection[str]) -> None:
     target, tracks = record(place)
-    stored(place, target, tracks, files)
+    stored(place, target, tracks, files, analysed(place))
 
 
 def folded(path: str) -> str:
@@ -342,6 +366,15 @@ def halted(stop: threading.Event | None) -> bool:
     return stop is not None and stop.is_set()
 
 
+def ticker(step: str, report: Report, stop: threading.Event | None) -> baken.Tick:
+    def tick(done: int, total: int) -> None:
+        if halted(stop):
+            raise Stopped(f"stopped while {step}")
+        report(Progress(step, "", done, total))
+
+    return tick
+
+
 def size_of(item: Conversion) -> int:
     return media.delivered_size(item.plan)
 
@@ -379,6 +412,41 @@ def on_stick(place: Destination, rows: Sequence[verify.TrackRow], converted: Map
         return next((item for item in held.get((f"{name_prefix(source)} ", converted[source].size), ()) if still_there(item)), None)
 
     return {source: match for source in converted for match in [claim(source)] if match}
+
+
+def matching(stem: str, shown: str) -> bool:
+    base = re.sub(r"-\d+$", "", shown)
+    return stem == shown or (bool(base) and stem.startswith(base))
+
+
+def anything(row: verify.TrackRow) -> bool:
+    return True
+
+
+def by_size(rows: Iterable[verify.TrackRow]) -> dict[int, list[verify.TrackRow]]:
+    return {size: list(group) for size, group in groupby(sorted(rows, key=attrgetter("size")), key=attrgetter("size"))}
+
+
+def claimed(
+    rows: Sequence[verify.TrackRow], wanted: Mapping[str, Sent], fits: Callable[[verify.TrackRow], bool] = anything
+) -> dict[str, verify.TrackRow]:
+    sized = by_size(rows)
+
+    def claim(held: dict[str, verify.TrackRow], source: str) -> dict[str, verify.TrackRow]:
+        stem, taken = Path(wanted[source].path).stem, {row.file_path for row in held.values()}
+        shown = (row for row in sized.get(wanted[source].size, ()) if row.file_path not in taken)
+        named = (row for row in shown if matching(stem, PurePosixPath(row.file_path).stem))
+        candidates = sorted(named, key=lambda row: PurePosixPath(row.file_path).stem != stem)
+        match = next((row for row in candidates if fits(row)), None)
+        return {**held, source: match} if match else held
+
+    groups = groupby(sorted(wanted, key=lambda source: wanted[source].size), key=lambda source: wanted[source].size)
+    return {source: row for _, sources in groups for source, row in reduce(claim, sources, {}).items()}
+
+
+def analysis_on_stick(rows: Sequence[verify.TrackRow], files: Mapping[str, Sent], marks: Mapping[str, str]) -> dict[str, Held]:
+    found = claimed([row for row in rows if row.analyze_path], {source: files[source] for source in marks})
+    return {source: Held(row.file_path, marks[source]) for source, row in found.items()}
 
 
 def renamed(place: Destination, sources: Collection[str], before: Mapping[str, Sent], keys: Mapping[str, str]) -> dict[str, Sent]:
@@ -543,6 +611,7 @@ class Written:
     sent: dict[str, Sent]
     keys: dict[str, str]
     files: frozenset[str]
+    analysis: dict[str, Held]
     runs: tuple[baken.Finished, ...] = ()
     converted: int = 0
     failed: tuple[str, ...] = ()
@@ -621,7 +690,7 @@ def summary(place: Destination, plan: Plan, written: Written, backup: Path | Non
         transcoded=sum(found.get("transcoded", 0) for found in every) + written.converted,
         kept=max(counts.get("kept", 0) - sum(found.get("copied", 0) + found.get("transcoded", 0) for found in every[:-1]), 0),
         removed=counts.get("removed", 0),
-        analysed=counts.get("analysed", 0),
+        analysed=sum(found.get("analysed", 0) for found in every),
         warnings=(*plan.layout.skipped, *written.failed, *warnings),
         stick_warnings=place.warnings,
         left_off=max(len(plan.sources) - counts["tracks"], 0),
@@ -640,6 +709,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         if plan.layout.refusals:
             raise ExportError(plan.layout.refusals, plan.layout.dropping)
         shutil.rmtree(cache_folder(place), ignore_errors=True)
+        shutil.rmtree(analysis_folder(place), ignore_errors=True)
         write = xml_writer(config, connection, place, plan.sources)
         backup = backed_up(place)
         _, recorded_before = recorded(place)
@@ -647,13 +717,15 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         moved = renamed(place, plan.sources, recorded_before, earlier)
         before = {**recorded_before, **moved}
         owned = plan.owned | {folded(str(Path(found.path).relative_to(place.root))) for found in moved.values()}
+        reused = analysed(place)
         if moved:
-            remember(place, options.format, before, earlier, owned)
+            remember(place, options.format, before, earlier, owned, reused)
         start = {
             source: moved.get(source, found) if found == recorded_before.get(source) else found
             for source, found in plan.sending.sent.items()
         }
         passes = plan.batches or ((),)
+        root = analysis_folder(place)
 
         def one(state: Written, numbered: tuple[int, tuple[Conversion, ...]]) -> Written:
             number, batch = numbered
@@ -669,24 +741,38 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                     for item in later
                     if held_on(place, before.get(item.source))
                 }
-                xml = write({**state.sent, **waiting, **fallback, **converted})
-                finished = finished_writing(
-                    place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
+                handed = {**state.sent, **waiting, **fallback, **converted}
+                xml = write(handed)
+                marks = reuse.offer(
+                    xml,
+                    handed,
+                    state.analysis,
+                    place.root,
+                    stick_rows(place),
+                    root,
+                    target=options.format,
+                    workers=options.workers,
+                    tick=ticker(f"reading the stick's waveforms{label}", report, stop),
                 )
+                extra = ["--anlz-dir", str(root), *(["--prune"] if final else [])]
+                finished = finished_writing(place, ran(arguments(xml, place, options, extra), f"writing{label}", report, stop))
                 rows = stick_rows(place)
                 held = on_stick(place, rows, converted)
+                found = analysis_on_stick(rows, handed, marks)
             except (ExportError, Stopped):
                 undone = moved if number == 1 else {}
                 restored = renamed_back(undone, recorded_before)
                 files = owned_after(place, state.files, snapshot, ())
                 if undone:
-                    remember(place, options.format, {**before, **{source: recorded_before[source] for source in restored}}, earlier, files)
+                    back = {**before, **{source: recorded_before[source] for source in restored}}
+                    remember(place, options.format, back, earlier, files, state.analysis)
                 else:
                     remember_files(place, files)
                 raise
             finally:
                 for item in batch:
                     shutil.rmtree(item.target.parent, ignore_errors=True)
+                shutil.rmtree(root, ignore_errors=True)
             files = owned_after(place, state.files, snapshot, {folded(row.file_path) for row in rows})
             kept = {
                 item.source: before[item.source] for item in batch if item.source not in held and held_on(place, before.get(item.source))
@@ -698,10 +784,18 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             }
             sent = {**state.sent, **kept, **held}
             failures = tuple(problem_of(kept_copy(place, problem, before.get(source))) for source, problem in failed.items())
-            remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys}, files)
-            return Written(sent, keys, files, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
+            analysis = found if final else {**state.analysis, **found}
+            remember(
+                place,
+                options.format,
+                sent if final else {**before, **sent},
+                keys if final else {**earlier, **keys},
+                files,
+                analysis,
+            )
+            return Written(sent, keys, files, analysis, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
 
-        written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned))
+        written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned, reused))
         return summary(place, plan, written, backup)
 
 

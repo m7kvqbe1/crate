@@ -117,6 +117,10 @@ def plain(path: Path) -> Path:
     return path.with_name(re.sub(r"^[0-9a-f]{8} ", "", path.name))
 
 
+def offered(runs: Path, run: int) -> dict[str, str]:
+    return json.loads((runs / str(run) / "anlz.json").read_text())
+
+
 def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Config, tmp_path: Path, fake: Path) -> None:
     stick = tmp_path / "stick"
     (stick / usb.PDB_PATH).parent.mkdir(parents=True)
@@ -129,7 +133,18 @@ def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Con
         "Lossless": ("Lossless.aiff", "AIFF File"),
     }
     assert location(sent["Track"]) == config.roots[0] / "Track.mp3"
-    assert args(fake)[2:] == ["--device", str(stick), "--device-name", "stick", "--no-settings", "--generate-analysis", "--prune"]
+    root = str(next(config.home.glob("device/*")) / "analysis")
+    assert args(fake)[2:] == [
+        "--device",
+        str(stick),
+        "--device-name",
+        "stick",
+        "--no-settings",
+        "--generate-analysis",
+        "--anlz-dir",
+        root,
+        "--prune",
+    ]
     assert sorted(plain(path).name for path in audio(stick)) == ["Eple.aiff", "Lossless.aiff", "Track.mp3"]
     assert [path.name for path in audio(stick) if path == plain(path)] == ["Track.mp3"]
     assert list(config.home.glob("device/*/aiff/*")) == []
@@ -143,13 +158,19 @@ def test_converts_in_batches_and_prunes_only_on_the_last_pass(
     monkeypatch.setenv(usb.BATCH_BYTES, "1")
     seen: list[Progress] = []
     summary = usb.export(config, tmp_path / "stick", Options(stage=True), seen.append)
-    assert [args(fake, run)[-1] for run in (0, 1)] == ["--generate-analysis", "--prune"]
+    assert [args(fake, run)[-1] for run in (0, 1)] == [str(next(config.home.glob("device/*")) / "analysis"), "--prune"]
+    assert sorted(plain(Path(path)) for path in offered(fake, 1).values()) == [
+        config.roots[0] / "Track.mp3",
+        tmp_path / "stick/Contents/Artist/Album/Eple.aiff",
+    ]
+    assert summary.analysed == 3
     assert sorted(collection(fake)) == ["Eple", "Track"]
     assert plain(location(collection(fake, 1)["Eple"])) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
     assert list(dict.fromkeys(item.step for item in seen))[1:] == [
         "converting batch 1 of 2",
         "writing batch 1 of 2",
         "converting batch 2 of 2",
+        "reading the stick's waveforms batch 2 of 2",
         "writing batch 2 of 2",
     ]
     assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
@@ -184,6 +205,32 @@ def test_keeps_the_sticks_copy_of_a_track_waiting_for_a_later_batch_in_the_libra
     assert location(collection(fake, 2)["Lossless"]) != on_the_stick(stick, old)
     after = record(config)[str(config.roots[0] / "Lossless.m4a")]
     assert (after["stick"], after["key"] == old["key"], len(audio(stick))) == (old["stick"], False, 3)
+
+
+def test_later_writes_hand_baken_the_sticks_analysis_until_a_source_changes(config: Config, tmp_path: Path, fake: Path) -> None:
+    stick = tmp_path / "stick"
+    first = usb.export(config, stick, Options(stage=True))
+    again = usb.export(config, stick, Options(stage=True))
+    sent = collection(fake, 1)
+    assert offered(fake, 0) == {}
+    assert offered(fake, 1) == {location(track).name: str(location(track)) for track in sent.values()}
+    assert {name: (track.get("SampleRate"), track.get("BitRate"), track.get("TotalTime")) for name, track in sent.items()} == {
+        name: ("44100", "1411", "3") for name in ("Eple", "Lossless", "Track")
+    }
+    assert "SampleRate" not in collection(fake, 0)["Track"]
+    assert (first.analysed, again.analysed) == (3, 0)
+    assert not list(config.home.glob("device/*/analysis"))
+    changed = config.roots[0] / "Track.mp3"
+    os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
+    assert usb.export(config, stick, Options(stage=True)).analysed == 1
+    assert sorted(plain(Path(name)).name for name in offered(fake, 2)) == ["Eple.aiff", "Lossless.aiff"]
+    assert usb.export(config, stick, Options(stage=True)).analysed == 0
+
+
+def test_never_hands_baken_analysis_for_mp3_sticks(config: Config, tmp_path: Path, fake: Path) -> None:
+    usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True))
+    assert usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True)).analysed == 3
+    assert offered(fake, 1) == {}
 
 
 def test_carries_on_after_a_failed_batch_without_converting_what_is_on_the_stick(
