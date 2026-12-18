@@ -6,6 +6,7 @@ const BOX = { w: 360, h: 210 };
 const LISTEN = 2.6;
 const SORT = 3200;
 const ROW = 40;
+const DRAW = { from: 0.5, span: 0.3 };
 
 function layout(crates) {
   const columns = innerWidth < 700 ? 1 : 3;
@@ -68,6 +69,7 @@ export function crates(data, library) {
       .join("");
   const rects = [...field.querySelectorAll(".dot")];
   const groups = [...field.querySelectorAll(".crate")];
+  const stagger = (1 - DRAW.from - DRAW.span) / Math.max(1, groups.length - 1);
   const picks = boxes.map((_, b) =>
     base
       .filter((dot) => dot.box === b)
@@ -129,9 +131,10 @@ export function crates(data, library) {
       rect.setAttribute("fill", colour(dot, drift, t, settle > 0.9 && settle < 1));
     });
     groups.forEach((group, b) => {
-      const show = clamp((sort - 0.55 - b * 0.04) / 0.3);
+      const show = clamp((sort - DRAW.from - b * stagger) / DRAW.span);
       group.setAttribute("opacity", show > 0 ? 1 : 0);
       group.firstElementChild.setAttribute("stroke-dashoffset", (1 - show).toFixed(3));
+      group.firstElementChild.setAttribute("stroke-dasharray", show < 1 ? "1" : "none");
       group.querySelectorAll("text").forEach((text) => text.setAttribute("opacity", show > 0.8 ? 1 : 0));
       const typed = clamp((sort - 0.8) / 0.2).toFixed(2);
       const target = group.querySelector(".picks");
