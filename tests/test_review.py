@@ -28,7 +28,7 @@ from scipy.io import wavfile
 from crate import cli, cluster, db, discogs, models, review, roles, runs, settings, setup, sticks
 from crate.cluster import Playlist, Track
 from crate.config import Config
-from crate.device import export
+from crate.device.usb import ExportError, Options
 from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Status
 
@@ -1311,7 +1311,7 @@ def test_lists_the_sticks_plugged_in(tmp_path: Path) -> None:
     assert isinstance(found, dict)
     assert sorted(found) == ["estimates", "job", "last", "playlists", "volumes"]
     assert [(shown["name"], shown["usable"]) for shown in found["volumes"]] == [("TOMDJ", True)]
-    assert found["estimates"]["aiff"] == found["estimates"]["mp3"] > fake_sticks.MP3_BYTES
+    assert found["estimates"]["mp3"] > found["estimates"]["aiff"] > fake_sticks.MP3_BYTES
     assert found["job"]["state"] == "idle"
 
 
@@ -1349,7 +1349,7 @@ def test_forgets_a_check_once_the_library_starts_updating(tmp_path: Path) -> Non
 def test_forgets_how_many_tracks_a_refused_write_would_take_off_once_the_library_starts_updating(tmp_path: Path) -> None:
     config = fake_sticks.library(tmp_path, {})
     (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
-    fake = fake_sticks.FakeExport(failure=export.ExportError(["this would remove 480 of the 4264 tracks on TOMDJ"], dropping=480))
+    fake = fake_sticks.FakeExport(failure=ExportError(["this would remove 480 of the 4264 tracks on TOMDJ"], dropping=480))
     fake.carry_on.set()
     pipeline = fake_steps.pipeline({"scan": printing("Found 2 tracks")})
     usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
@@ -1371,7 +1371,7 @@ def test_takes_tracks_off_a_stick_when_the_page_says_so(tmp_path: Path) -> None:
     with serving(config, review.Jobs(unused), usb=usb) as port:
         assert post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "prune": 480})[0] == 202
         assert fake_sticks.settle(usb).state == "done"
-    assert fake.ran == [(path, export.Options(format="aiff", prune_up_to=480))]
+    assert fake.ran == [(path, Options(format="aiff", prune_up_to=480))]
 
 
 def test_writes_only_the_stick_the_page_picked(tmp_path: Path) -> None:
@@ -1384,7 +1384,7 @@ def test_writes_only_the_stick_the_page_picked(tmp_path: Path) -> None:
         status, job = post_json(port, "/api/usb", {"target": str(path), "format": "aiff", "stick": "6E5F-1A2B"})
         assert fake_sticks.settle(usb).state == "done"
     assert (status, isinstance(job, dict) and job["stick"]) == (202, "6E5F-1A2B")
-    assert fake.ran == [(path, export.Options(format="aiff", stick="6E5F-1A2B"))]
+    assert fake.ran == [(path, Options(format="aiff", stick="6E5F-1A2B"))]
 
 
 def test_writes_one_stick_at_a_time_from_the_page(tmp_path: Path) -> None:

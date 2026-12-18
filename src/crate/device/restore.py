@@ -1,11 +1,12 @@
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
-from pathlib import Path, PurePosixPath
+from dataclasses import dataclass
+from pathlib import Path
 
 from crate.config import Config
-from crate.device import backups, export, manifest, sync, verify, volume
+from crate.device import backups, usb, verify, volume
 from crate.device.backups import Backup
-from crate.device.export import Destination, ExportError, Options
+from crate.device.usb import Destination, ExportError, Options
+from crate.files import staged
 
 
 @dataclass(frozen=True)
@@ -24,13 +25,13 @@ def command(place: Destination) -> str:
 
 
 def row(backup: Backup) -> str:
-    size = export.size_text(backups.size(backup))
+    size = usb.size_text(backups.size(backup))
     return f"  {backup.taken}  {backups.when(backup)}  {size:>9}  {', '.join(backups.holds(backup))}"
 
 
 def listing(config: Config, target: Path, options: Options) -> str:
-    place = export.destination(config, target, options)
-    refusals = [refusal for refusal in place.refusals if refusal != export.RUNNING]
+    place = usb.destination(config, target, options)
+    refusals = [refusal for refusal in place.refusals if refusal != usb.RUNNING]
     if refusals:
         raise ExportError(refusals)
     found = backups.listed(place.backups)
@@ -59,47 +60,45 @@ def chosen(found: Sequence[Backup], wanted: str, label: str) -> Backup:
 
 
 def unreadable(backup: Backup, data: bytes) -> list[str]:
-    found = verify.problems(data) if data else ["it has no export.pdb"]
+    found = verify.problems(data, strict=False) if data else ["it has no export.pdb"]
     return [f"the backup taken {backups.when(backup)} can't be put back: {found[0]}"] if found else []
 
 
-def put_back(place: Destination, files: dict[str, Path]) -> None:
-    library = PurePosixPath(export.PDB_PATH)
+def put(target: Path, data: bytes) -> None:
+    with staged(target, target.suffix) as temporary:
+        temporary.write_bytes(data)
+
+
+def put_back(place: Destination, files: dict[str, Path], data: bytes) -> None:
+    library = place.root / usb.PDB_PATH
+    for name in usb.REKORDBOX_COPY:
+        (place.root / name).unlink(missing_ok=True)
+    put(library, data)
     for name in (name for name in backups.EXTENDED if name in files):
-        sync.copy(files[name], sync.location(place.root, str(library.with_name(name))))
+        put(library.with_name(name), files[name].read_bytes())
 
 
 def missing(place: Destination, data: bytes) -> tuple[int, int]:
     rows = verify.tracks(data)
-    exact = sync.entries(place.root)
-    return len(rows), sum(not exact(row.file_path) for row in rows)
+    return len(rows), sum(not (place.root / row.file_path.lstrip("/")).is_file() for row in rows)
 
 
 def restore(config: Config, target: Path, options: Options, wanted: str = "") -> Restored:
-    place = export.destination(config, target, options)
+    place = usb.destination(config, target, options)
     if place.refusals:
         raise ExportError(place.refusals)
-    with export.locked(place.workspace):
-        found = export.adopted(place)
+    with usb.locked(place.workspace):
         backup = chosen(backups.listed(place.backups), wanted, place.label)
         files = backups.contents(backup)
         data = files[backups.LIBRARY].read_bytes() if backups.LIBRARY in files else b""
         room = volume.space(place.backups)
-        problems = [
-            *export.foreign(place, found),
-            *unreadable(backup, data),
-            *export.cramped(place, export.backup_bytes(place, found, room), room),
-        ]
+        problems = [*unreadable(backup, data), *usb.backup_problems(place, backups.needed(usb.held_library(place), room), room)]
         if problems:
             raise ExportError(problems)
-        target_pdb = sync.location(place.root, export.PDB_PATH)
-        replaced = export.replace_library(place, found, target_pdb, data, export.quiet, spare=(backup.path,))
-        put_back(place, files)
-        record = replace(found, files={**found.files, export.PDB_PATH: export.digest(data)})
-        manifest.save(place.manifest_path, record)
-        unkept = export.onto_stick(place, record)
+        kept = usb.backed_up(place, spare=(backup.path,))
+        put_back(place, files, data)
         tracks, gone = missing(place, data)
-        return Restored(place, backup, replaced.backup, tracks, gone, not files.keys().isdisjoint(backups.ONELIBRARY), tuple(unkept))
+        return Restored(place, backup, kept, tracks, gone, not files.keys().isdisjoint(backups.ONELIBRARY))
 
 
 def lost(restored: Restored) -> list[str]:
