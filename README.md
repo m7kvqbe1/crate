@@ -13,6 +13,8 @@
 
 Crate listens to your library using neural networks and sorts it into crates of tracks that sound alike. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
+See it at **[m7kvqbe1.github.io/crate](https://m7kvqbe1.github.io/crate/)**.
+
 - **Crates**: grouped by sound, style and mood, and yours to edit
 - **Roles**: warm-up, peak-time and closing playlists for each style you own
 - **Mixes**: pick a style, length and energy arc; vocals never clash
