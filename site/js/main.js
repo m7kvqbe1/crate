@@ -85,7 +85,15 @@ function keys(resort) {
   });
 }
 
+function top() {
+  if (!location.hash) {
+    history.scrollRestoration = "manual";
+    scrollTo({ top: 0, behavior: "instant" });
+  }
+}
+
 async function start() {
+  top();
   clock();
   setInterval(clock, 10000);
   spy();
