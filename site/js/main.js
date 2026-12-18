@@ -1,0 +1,86 @@
+import { boot } from "./boot.js";
+import { $ } from "./util.js";
+
+const RELEASE = "https://github.com/m7kvqbe1/crate/releases/latest";
+const SECTIONS = ["boot", "get"];
+const TABBED = { get: "boot" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+async function load(name) {
+  const response = await fetch(`data/${name}.json`);
+  if (!response.ok) {
+    throw new Error(`Couldn't load ${name}: ${response.status}`);
+  }
+  return response.json();
+}
+
+function two(value) {
+  return String(value).padStart(2, "0");
+}
+
+function clock() {
+  const now = new Date();
+  const element = $("clock");
+  element.dateTime = now.toISOString();
+  element.textContent = `${now.getDate()} ${MONTHS[now.getMonth()]} ${two(now.getFullYear() % 100)} ${two(now.getHours())}:${two(now.getMinutes())}`;
+}
+
+function spy() {
+  const tabs = [...document.querySelectorAll(".bar a")];
+  function update() {
+    const current =
+      SECTIONS.filter((id) => $(id).getBoundingClientRect().top < innerHeight * 0.4).pop() ?? "boot";
+    const href = `#${TABBED[current] ?? current}`;
+    tabs.forEach((tab) => {
+      const on = tab.getAttribute("href") === href;
+      tab.classList.toggle("on", on);
+      tab.toggleAttribute("aria-current", on);
+    });
+  }
+  addEventListener("scroll", update, { passive: true });
+  update();
+}
+
+function scroll(id) {
+  return () => $(id).scrollIntoView();
+}
+
+function keys() {
+  const dos = $("dos");
+  const actions = {
+    F1: scroll("boot"),
+    F2: () => location.assign(RELEASE),
+    F10: () => dos.showModal(),
+  };
+  addEventListener("keydown", (event) => {
+    if (dos.open) {
+      event.preventDefault();
+      dos.close();
+      return;
+    }
+    const action = actions[event.key];
+    if (action && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      action();
+    }
+  });
+  dos.addEventListener("pointerdown", () => dos.close());
+  $("k10").addEventListener("click", (event) => {
+    event.preventDefault();
+    dos.showModal();
+  });
+}
+
+async function start() {
+  clock();
+  setInterval(clock, 10000);
+  spy();
+  const library = await load("library").catch((error) => {
+    $("pitch").classList.add("on");
+    throw error;
+  });
+  boot(library);
+  keys();
+}
+
+start();

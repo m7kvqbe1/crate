@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crate: sorts your music into crates, then mixes them</title>
+    <meta
+      name="description"
+      content="A free Mac app that listens to your music, sorts it into crates of tracks that sound alike, and plans real beatmatched DJ mixes. Export to rekordbox or straight onto a USB stick for CDJs."
+    />
+    <meta name="theme-color" content="#0000aa" />
+    <link rel="canonical" href="https://m7kvqbe1.github.io/crate/" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/vga.woff" as="font" type="font/woff" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Crate" />
+    <meta
+      property="og:description"
+      content="Sorts your music into crates of tracks that sound alike. Then it mixes them."
+    />
+    <meta property="og:url" content="https://m7kvqbe1.github.io/crate/" />
+    <meta property="og:image" content="https://m7kvqbe1.github.io/crate/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Crate logo in white pixel blocks on DOS blue" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <div class="screen">
+      <header class="bar">
+        <nav aria-label="Sections">
+          <a href="#boot"><b>C</b>rate</a>
+        </nav>
+        <span>Crate │ <time id="clock"></time></span>
+      </header>
+
+      <main>
+        <fieldset id="boot">
+          <legend>Crate</legend>
+          <h1 class="logo">
+            <svg id="logo" viewBox="0 0 392 80" shape-rendering="crispEdges" role="img" aria-label="Crate">
+              <g class="letter" style="--i: 0">
+                <rect x="8" y="0" width="56" height="8" fill="#ffffff" />
+                <rect x="0" y="8" width="64" height="8" fill="#ffffff" />
+                <rect x="64" y="8" width="8" height="8" fill="#000000" />
+                <rect x="0" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="16" y="16" width="56" height="8" fill="#000000" />
+                <rect x="0" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="16" y="24" width="8" height="8" fill="#000000" />
+                <rect x="0" y="32" width="16" height="8" fill="#55ffff" />
+                <rect x="16" y="32" width="8" height="8" fill="#000000" />
+                <rect x="0" y="40" width="16" height="8" fill="#55ffff" />
+                <rect x="16" y="40" width="8" height="8" fill="#000000" />
+                <rect x="0" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="16" y="48" width="8" height="8" fill="#000000" />
+                <rect x="0" y="56" width="64" height="8" fill="#55ffff" />
+                <rect x="8" y="64" width="56" height="8" fill="#55ffff" />
+                <rect x="64" y="64" width="8" height="8" fill="#000000" />
+                <rect x="16" y="72" width="56" height="8" fill="#000000" />
+              </g>
+              <g class="letter" style="--i: 1">
+                <rect x="80" y="0" width="56" height="8" fill="#ffffff" />
+                <rect x="80" y="8" width="64" height="8" fill="#ffffff" />
+                <rect x="80" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="96" y="16" width="32" height="8" fill="#000000" />
+                <rect x="128" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="144" y="16" width="8" height="8" fill="#000000" />
+                <rect x="80" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="96" y="24" width="8" height="8" fill="#000000" />
+                <rect x="128" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="144" y="24" width="8" height="8" fill="#000000" />
+                <rect x="80" y="32" width="64" height="8" fill="#55ffff" />
+                <rect x="144" y="32" width="8" height="8" fill="#000000" />
+                <rect x="80" y="40" width="56" height="8" fill="#55ffff" />
+                <rect x="136" y="40" width="16" height="8" fill="#000000" />
+                <rect x="80" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="96" y="48" width="24" height="8" fill="#000000" />
+                <rect x="120" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="136" y="48" width="8" height="8" fill="#000000" />
+                <rect x="80" y="56" width="16" height="8" fill="#55ffff" />
+                <rect x="96" y="56" width="8" height="8" fill="#000000" />
+                <rect x="128" y="56" width="16" height="8" fill="#55ffff" />
+                <rect x="80" y="64" width="16" height="8" fill="#55ffff" />
+                <rect x="96" y="64" width="8" height="8" fill="#000000" />
+                <rect x="128" y="64" width="16" height="8" fill="#55ffff" />
+                <rect x="144" y="64" width="8" height="8" fill="#000000" />
+                <rect x="88" y="72" width="16" height="8" fill="#000000" />
+                <rect x="136" y="72" width="16" height="8" fill="#000000" />
+              </g>
+              <g class="letter" style="--i: 2">
+                <rect x="168" y="0" width="48" height="8" fill="#ffffff" />
+                <rect x="160" y="8" width="64" height="8" fill="#ffffff" />
+                <rect x="160" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="176" y="16" width="32" height="8" fill="#000000" />
+                <rect x="208" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="224" y="16" width="8" height="8" fill="#000000" />
+                <rect x="160" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="176" y="24" width="8" height="8" fill="#000000" />
+                <rect x="208" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="224" y="24" width="8" height="8" fill="#000000" />
+                <rect x="160" y="32" width="64" height="8" fill="#55ffff" />
+                <rect x="224" y="32" width="8" height="8" fill="#000000" />
+                <rect x="160" y="40" width="64" height="8" fill="#55ffff" />
+                <rect x="224" y="40" width="8" height="8" fill="#000000" />
+                <rect x="160" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="176" y="48" width="32" height="8" fill="#000000" />
+                <rect x="208" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="224" y="48" width="8" height="8" fill="#000000" />
+                <rect x="160" y="56" width="16" height="8" fill="#55ffff" />
+                <rect x="176" y="56" width="8" height="8" fill="#000000" />
+                <rect x="208" y="56" width="16" height="8" fill="#55ffff" />
+                <rect x="224" y="56" width="8" height="8" fill="#000000" />
+                <rect x="160" y="64" width="16" height="8" fill="#55ffff" />
+                <rect x="176" y="64" width="8" height="8" fill="#000000" />
+                <rect x="208" y="64" width="16" height="8" fill="#55ffff" />
+                <rect x="224" y="64" width="8" height="8" fill="#000000" />
+                <rect x="168" y="72" width="16" height="8" fill="#000000" />
+                <rect x="216" y="72" width="16" height="8" fill="#000000" />
+              </g>
+              <g class="letter" style="--i: 3">
+                <rect x="240" y="0" width="64" height="8" fill="#ffffff" />
+                <rect x="240" y="8" width="64" height="8" fill="#ffffff" />
+                <rect x="304" y="8" width="8" height="8" fill="#000000" />
+                <rect x="248" y="16" width="16" height="8" fill="#000000" />
+                <rect x="264" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="280" y="16" width="32" height="8" fill="#000000" />
+                <rect x="264" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="280" y="24" width="8" height="8" fill="#000000" />
+                <rect x="264" y="32" width="16" height="8" fill="#55ffff" />
+                <rect x="280" y="32" width="8" height="8" fill="#000000" />
+                <rect x="264" y="40" width="16" height="8" fill="#55ffff" />
+                <rect x="280" y="40" width="8" height="8" fill="#000000" />
+                <rect x="264" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="280" y="48" width="8" height="8" fill="#000000" />
+                <rect x="264" y="56" width="16" height="8" fill="#55ffff" />
+                <rect x="280" y="56" width="8" height="8" fill="#000000" />
+                <rect x="264" y="64" width="16" height="8" fill="#55ffff" />
+                <rect x="280" y="64" width="8" height="8" fill="#000000" />
+                <rect x="272" y="72" width="16" height="8" fill="#000000" />
+              </g>
+              <g class="letter" style="--i: 4">
+                <rect x="320" y="0" width="64" height="8" fill="#ffffff" />
+                <rect x="320" y="8" width="64" height="8" fill="#ffffff" />
+                <rect x="384" y="8" width="8" height="8" fill="#000000" />
+                <rect x="320" y="16" width="16" height="8" fill="#ffffff" />
+                <rect x="336" y="16" width="56" height="8" fill="#000000" />
+                <rect x="320" y="24" width="16" height="8" fill="#ffffff" />
+                <rect x="336" y="24" width="8" height="8" fill="#000000" />
+                <rect x="320" y="32" width="48" height="8" fill="#55ffff" />
+                <rect x="320" y="40" width="48" height="8" fill="#55ffff" />
+                <rect x="368" y="40" width="8" height="8" fill="#000000" />
+                <rect x="320" y="48" width="16" height="8" fill="#55ffff" />
+                <rect x="336" y="48" width="40" height="8" fill="#000000" />
+                <rect x="320" y="56" width="64" height="8" fill="#55ffff" />
+                <rect x="320" y="64" width="64" height="8" fill="#55ffff" />
+                <rect x="384" y="64" width="8" height="8" fill="#000000" />
+                <rect x="328" y="72" width="64" height="8" fill="#000000" />
+              </g>
+            </svg>
+          </h1>
+          <pre id="log" class="log" aria-hidden="true"></pre>
+          <div class="pitch" id="pitch">
+            <p class="lead">
+              Crate listens to your music and sorts it into <em>crates</em> of tracks that sound alike. Then
+              it mixes them.
+            </p>
+            <p>
+              Real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight
+              onto a USB stick for your CDJs. Everything runs on your Mac.
+            </p>
+            <div class="btns">
+              <a class="btn" href="https://github.com/m7kvqbe1/crate/releases/latest"
+                ><b>D</b>ownload for Mac</a
+              >
+              <a class="btn alt" href="https://github.com/m7kvqbe1/crate"><b>G</b>itHub</a>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="get">
+          <legend>Install</legend>
+          <h2>Free, open source, and yours.</h2>
+          <p class="sub">
+            For Apple silicon Macs on macOS 15 or later. Everything runs on your Mac: your music never leaves
+            it.
+          </p>
+          <div class="btns">
+            <a class="btn" href="https://github.com/m7kvqbe1/crate/releases/latest"
+              ><b>D</b>ownload for Mac</a
+            >
+            <a class="btn alt" href="https://github.com/m7kvqbe1/crate"><b>G</b>itHub</a>
+          </div>
+        </fieldset>
+      </main>
+
+      <footer>
+        AGPL-3.0 · IBM VGA font by VileR,
+        <a href="fonts/ATTRIBUTION.txt">CC BY-SA 4.0</a>
+      </footer>
+
+      <nav class="keys" aria-label="Function keys">
+        <a href="#boot"><span>1</span>Help</a>
+        <a href="https://github.com/m7kvqbe1/crate/releases/latest"><span>2</span>Install</a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>3</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>4</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>5</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>6</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>7</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>8</span></a>
+        <a class="off" aria-hidden="true" tabindex="-1"><span>9</span></a>
+        <a href="#" id="k10"><span>10</span>Quit</a>
+      </nav>
+    </div>
+
+    <dialog id="dos" aria-label="Quit screen">
+      ~ % exit<br /><br />Saving session...<br />...copying shared history...<br />...saving
+      history...truncating history files...<br />...completed.<br /><br />[Process completed]<br /><br />Press
+      any key to open Crate again. <span class="cursor"></span>
+    </dialog>
+  </body>
+</html>
