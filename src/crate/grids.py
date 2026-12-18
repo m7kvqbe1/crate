@@ -92,8 +92,9 @@ def outcomes(pool: ProcessPool, paths: list[str], window: int, stop: threading.E
     running = scheduled(list(islice(queue, window)))
     while running:
         finished, waiting = wait(running, return_when=FIRST_COMPLETED)
+        results = [(running[future], collected(future)) for future in finished]
         more = scheduled([] if stop.is_set() else list(islice(queue, len(finished))))
-        yield from ((running[future], collected(future)) for future in finished)
+        yield from results
         running = {**{future: running[future] for future in waiting}, **more}
 
 
