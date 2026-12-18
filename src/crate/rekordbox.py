@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from crate import camelot, cluster, db, heads, notes, progress, tree
-from crate.analyse import style_classes
+from crate.analyse import MAX_SECONDS, style_classes
 from crate.cluster import Playlist
 from crate.config import Config
 from crate.device import timeline
@@ -123,7 +123,7 @@ def musical_fields(row: sqlite3.Row, grid: Grid | None) -> dict[str, str]:
     fields = {
         "AverageBpm": f"{bpm:.2f}" if bpm else None,
         "Tonality": camelot.camelot(row["key"], row["scale"]),
-        "TotalTime": str(math.floor(row["duration"])) if row["duration"] else None,
+        "TotalTime": str(math.floor(row["duration"])) if row["duration"] and row["duration"] < MAX_SECONDS else None,
     }
     return {name: value for name, value in fields.items() if value is not None}
 

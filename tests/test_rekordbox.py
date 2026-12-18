@@ -1,5 +1,7 @@
 import math
+import sqlite3
 import xml.etree.ElementTree as ET
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -124,6 +126,14 @@ def test_writes_bpm_key_and_length_from_analysis(tree: ET.Element) -> None:
 def test_leaves_tempo_and_key_out_of_unanalysed_tracks(tree: ET.Element) -> None:
     track = tree.find("COLLECTION/TRACK[@Name='Not Playlisted']")
     assert (track.get("AverageBpm"), track.get("Tonality"), track.get("TotalTime")) == (None, None, None)
+
+
+@pytest.mark.parametrize(("duration", "total"), [(305.4, "305"), (1199.9, "1199"), (1200.0, None), (None, None)])
+def test_leaves_the_length_of_tracks_analysis_cut_short_to_the_stick(duration: float | None, total: str | None) -> None:
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.row_factory = sqlite3.Row
+        row = connection.execute("SELECT 120.0 AS bpm, 'A' AS key, 'minor' AS scale, ? AS duration", (duration,)).fetchone()
+    assert rekordbox.musical_fields(row, None).get("TotalTime") == total
 
 
 def test_writes_the_beat_grid_and_its_bpm_for_gridded_tracks(tree: ET.Element) -> None:
