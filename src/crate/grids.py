@@ -96,16 +96,15 @@ def collected(future: Future) -> Outcome:
 def outcomes(pool: ProcessPool, paths: list[str], window: int, stop: threading.Event) -> Iterator[tuple[str, Outcome]]:
     queue = iter(paths)
 
-    def scheduled(chosen: list[str]) -> dict[Future, str]:
+    def scheduled(count: int) -> dict[Future, str]:
+        chosen = [] if stop.is_set() else list(islice(queue, count))
         return {pool.schedule(examined, args=(path,), timeout=TIMEOUT_SECONDS): path for path in chosen}
 
-    running = scheduled(list(islice(queue, window)))
+    running = scheduled(window)
     while running:
         finished, waiting = wait(running, return_when=FIRST_COMPLETED)
-        results = [(running[future], collected(future)) for future in finished]
-        more = scheduled([] if stop.is_set() else list(islice(queue, len(finished))))
-        yield from results
-        running = {**{future: running[future] for future in waiting}, **more}
+        yield from [(running[future], collected(future)) for future in finished]
+        running = {**{future: running[future] for future in waiting}, **scheduled(len(finished))}
 
 
 def tallied(tally: Tally, outcome: Outcome) -> Tally:
@@ -168,6 +167,7 @@ def analysed(
     fetch: Fetch = fetched,
     clock: Clock = time.monotonic,
 ) -> Tally:
+    halt = stop or threading.Event()
     paths = wanted(config)
     there = [path for path in paths if Path(path).exists()]
     with closing(db.connect(config.database_path)) as connection:
@@ -176,12 +176,14 @@ def analysed(
         if not todo:
             return start
         fetch(config.models_dir)
+        if halt.is_set():
+            return start
         record = recorder(connection, analysis.mtimes(connection, todo), clock, progress.reporter())
         size = workers or default_workers()
         context = multiprocessing.get_context("spawn")
         with ProcessPool(max_workers=size, initializer=load, initargs=(make, config.models_dir), context=context) as pool:
             try:
-                return reduce(record, outcomes(pool, todo, size, stop or threading.Event()), start)
+                return reduce(record, outcomes(pool, todo, size, halt), start)
             except BaseException:
                 pool.stop()
                 raise
