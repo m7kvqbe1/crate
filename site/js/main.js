@@ -1,10 +1,13 @@
 import { boot } from "./boot.js";
 import { crates } from "./crates.js";
+import { mixes } from "./mixes.js";
+import { next } from "./next.js";
+import { usb } from "./usb.js";
 import { $ } from "./util.js";
 
 const RELEASE = "https://github.com/m7kvqbe1/crate/releases/latest";
-const SECTIONS = ["boot", "crates", "get"];
-const TABBED = { get: "crates" };
+const SECTIONS = ["boot", "crates", "mixes", "next", "usb", "get"];
+const TABBED = { get: "usb" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 async function load(name) {
@@ -52,7 +55,10 @@ function keys(resort) {
     F1: scroll("boot"),
     F2: () => location.assign(RELEASE),
     F3: scroll("crates"),
+    F4: scroll("mixes"),
     F5: resort,
+    F6: scroll("next"),
+    F7: scroll("usb"),
     F10: () => dos.showModal(),
   };
   addEventListener("keydown", (event) => {
@@ -83,12 +89,17 @@ async function start() {
   clock();
   setInterval(clock, 10000);
   spy();
-  const [library, crateData] = await Promise.all(["library", "crates"].map(load)).catch((error) => {
+  const [library, crateData, mix, seeds] = await Promise.all(
+    ["library", "crates", "mix", "next"].map(load),
+  ).catch((error) => {
     $("pitch").classList.add("on");
     throw error;
   });
   boot(library);
   keys(crates(crateData, library));
+  mixes(mix);
+  next(seeds);
+  usb(library);
 }
 
 start();

@@ -74,6 +74,15 @@ a {
   }
 }
 
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .skip {
   position: absolute;
   left: 8px;
@@ -267,6 +276,10 @@ h2 {
   color: var(--white);
 }
 
+.y {
+  color: var(--yellow);
+}
+
 svg text {
   font-family: VGA, monospace;
   font-size: 16px;
@@ -311,7 +324,8 @@ svg text {
   }
 }
 
-.log {
+.log,
+.write {
   margin: 0;
   font: inherit;
   white-space: pre-wrap;
@@ -363,6 +377,105 @@ svg text {
 #hover {
   color: var(--white);
   min-height: 1.5em;
+}
+
+.move {
+  min-height: 3em;
+  margin: 8px 0 16px;
+  color: var(--white);
+}
+
+.move .good {
+  color: var(--lgreen);
+}
+
+.move .why {
+  color: var(--grey);
+}
+
+.nextgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.seeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.seeds button {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: var(--grey);
+  cursor: pointer;
+  padding: 4px 8px;
+  min-height: 32px;
+}
+
+.seeds button:hover {
+  color: var(--white);
+}
+
+.seeds button[aria-selected="true"] {
+  color: var(--black);
+  background: var(--cyan);
+}
+
+.after {
+  color: var(--yellow);
+  margin: 0 0 8px;
+  min-height: 1.5em;
+}
+
+.rows .r {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr) 6ch 4ch 16ch 8ch;
+  gap: 12px;
+  padding: 0 4px;
+  white-space: nowrap;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+
+.rows .r:not(.on) {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+
+.rows .r span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows .sc {
+  color: var(--lgreen);
+}
+
+.rows .k {
+  color: var(--lcyan);
+}
+
+.rows .r:hover,
+.rows .r:hover span {
+  background: var(--cyan);
+  color: var(--black);
+}
+
+.usbgrid {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.write {
+  min-height: 14em;
 }
 
 #get .btns {
@@ -427,6 +540,42 @@ footer {
   max-width: none;
   max-height: none;
   font: inherit;
+}
+
+@media (max-width: 800px) {
+  .nextgrid,
+  .usbgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #wheel {
+    max-width: 360px;
+    margin: 0 auto;
+  }
+
+  #stick {
+    max-width: 120px;
+    margin: 0 auto;
+  }
+
+  .rows .r {
+    grid-template-columns: 5ch minmax(0, 1fr) 6ch 4ch;
+  }
+
+  .rows .t,
+  .rows .e {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  #timeline text {
+    font-size: 30px;
+  }
+
+  #decks text {
+    font-size: 24px;
+  }
 }
 
 @media (max-width: 600px) {
