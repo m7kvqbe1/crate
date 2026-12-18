@@ -47,6 +47,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | `crate mix [options]` | Makes a mix (below). Long-running |
 | `crate mixes` | Lists mixes: date, name, length, tracks, quality verdict and id |
 | `crate prepare [--family F] [--limit N]` | Analyses beat grids and structure ahead of mixing; also gives USB exports their beat grids |
+| `crate grids [--workers N]` | Finds the beat grid of every playlisted track that has none, so every track on a stick or in rekordbox.xml gets one. Hours for a few thousand tracks (about 20 s a track per worker; default a third of the cores). Ctrl-C finishes the tracks in progress; run it again to carry on |
 | `crate review [--port N]` | Serves the interface until stopped. Interactive and for the user |
 
 `crate mix` options: `--family F` (one the library has at least 40 tracks of: House, Techno, "Electro & Breaks", "Drum & Bass", Trance, "Hard Dance", "Funk & Soul" or "Hip-Hop & R&B"; default the start track's, else House, else the biggest), `--minutes N` (60), `--arc journey|rise|peak|warm-up|closing|flat`, `--start WORDS…` or `--run NAME` (not both), `--seed N`, `--name NAME`, `--plan-only`, `--preview`, `--no-stems`, `--loudness LUFS` (-14), `--save-run`.

@@ -5,11 +5,12 @@ import signal
 import sys
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, review, roles, scan, sticks, suggest
+from crate import analyse, cluster, db, discogs, ffmpeg, grids, propose, rekordbox, review, roles, scan, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import restore, usb
 from crate.mix import generate, outputs, plan
@@ -344,6 +345,34 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
 
 
+def grids_line(tally: grids.Tally) -> str:
+    tried = tally.analysed + tally.failed + tally.crashed
+    head = f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a steady beat grid" if tried else "No new tracks to analyse"
+    notes = [
+        (tally.failed, f"{tally.failed:,} couldn't be analysed"),
+        (tally.crashed, f"{plural(tally.crashed, 'track')} crashed the analysis and will be tried again"),
+        (tally.missing, f"{plural(tally.missing, 'track')} couldn't be found"),
+        (tally.left, f"stopped with {tally.left:,} to go: run crate grids again to carry on"),
+    ]
+    return "; ".join([head, *(note for count, note in notes if count)])
+
+
+def run_grids(config: Config, args: argparse.Namespace) -> None:
+    if not config.playlists_path.exists():
+        sys.exit("There are no playlists yet: run crate cluster first")
+    try:
+        with interruptible() as stop:
+            tally = grids.analysed(config, args.workers, stop)
+    except BrokenProcessPool:
+        sys.exit("Couldn't load the beat and voice models: see the error above")
+    print(grids_line(tally))
+
+
+def grids_arguments(command: argparse.ArgumentParser) -> None:
+    default = grids.default_workers()
+    command.add_argument("--workers", type=at_least_one, default=default, help=f"Tracks to analyse at once (default: {default})")
+
+
 def run_all(config: Config, _: argparse.Namespace) -> None:
     steps = {
         "scan": lambda: scan_line(scan.scan(config)),
@@ -370,6 +399,11 @@ COMMANDS: dict[str, Command] = {
     "mix": Command("Make a DJ mix from one dance family or a saved run", run_mix, mix_arguments),
     "mixes": Command("List the mixes made so far", run_mixes),
     "prepare": Command("Analyse a crate's beat grids and structure ahead of mixing", run_prepare, prepare_arguments),
+    "grids": Command(
+        "Find the beat grid of every track in your playlists, for the decks; takes hours, and carries on where it stopped",
+        run_grids,
+        grids_arguments,
+    ),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 

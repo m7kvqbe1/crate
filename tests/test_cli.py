@@ -7,6 +7,7 @@ import subprocess
 import sys
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures.process import BrokenProcessPool
 from contextlib import closing
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import fakes
 import pytest
 import seeded
 
-from crate import cli, db, pipeline, review, settings, sticks
+from crate import cli, db, grids, pipeline, review, settings, sticks
 from crate.config import Config
 from crate.device import backups, baken, restore, usb
 from crate.mix import generate, outputs
@@ -528,3 +529,56 @@ def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
         with pytest.raises(KeyboardInterrupt):
             signal.raise_signal(signal.SIGINT)
     assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.mark.parametrize(
+    ("tally", "expected"),
+    [
+        (grids.Tally(wanted=3, ready=3), "No new tracks to analyse"),
+        (grids.Tally(wanted=9, analysed=6, steady=5), "Analysed 6 tracks, 5 with a steady beat grid"),
+        (
+            grids.Tally(wanted=9, analysed=1, steady=1, failed=2, crashed=1, missing=2, left=3),
+            "Analysed 1 track, 1 with a steady beat grid; 2 couldn't be analysed; 1 track crashed the analysis and will be tried again;"
+            " 2 tracks couldn't be found; stopped with 3 to go: run crate grids again to carry on",
+        ),
+    ],
+)
+def test_sums_up_the_beat_grids_it_found(tally: grids.Tally, expected: str) -> None:
+    assert cli.grids_line(tally) == expected
+
+
+@pytest.mark.parametrize(("argv", "workers"), [([], grids.default_workers()), (["--workers", "3"], 3)])
+def test_runs_grids_with_the_workers_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], workers: int
+) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+    asked: list[int] = []
+
+    def analysed(config: Config, size: int, stop: object) -> grids.Tally:
+        asked.append(size)
+        return grids.Tally(wanted=2, ready=2)
+
+    monkeypatch.setattr(grids, "analysed", analysed)
+    (tmp_path / "playlists.json").write_text("{}")
+    cli.main(["grids", *argv])
+    assert (asked, capsys.readouterr().out) == ([workers], "No new tracks to analyse\n")
+
+
+def test_says_when_the_models_will_not_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+
+    def broken(*_: object) -> grids.Tally:
+        raise BrokenProcessPool("All workers expired")
+
+    monkeypatch.setattr(grids, "analysed", broken)
+    (tmp_path / "playlists.json").write_text("{}")
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["grids"])
+    assert str(raised.value) == "Couldn't load the beat and voice models: see the error above"
+
+
+def test_says_to_cluster_before_finding_grids(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["grids"])
+    assert str(raised.value) == "There are no playlists yet: run crate cluster first"
