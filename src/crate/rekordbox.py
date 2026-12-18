@@ -28,6 +28,12 @@ KINDS = {".mp3": "MP3 File", ".flac": "FLAC File", ".wav": "WAV File", ".aiff": 
 
 
 @dataclass(frozen=True)
+class Sent:
+    path: str
+    size: int
+
+
+@dataclass(frozen=True)
 class Timing:
     grid: Grid
     lead: float = 0.0
@@ -128,8 +134,9 @@ def musical_fields(row: sqlite3.Row, grid: Grid | None) -> dict[str, str]:
     return {name: value for name, value in fields.items() if value is not None}
 
 
-def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | None = None) -> ET.Element:
-    path = Path(row["path"])
+def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | None = None, sent: Sent | None = None) -> ET.Element:
+    found = sent or Sent(row["path"], row["size"])
+    path = Path(found.path)
     markers = tempos(timing, row["duration"]) if timing else ()
     attributes = {
         "TrackID": str(track_id),
@@ -138,8 +145,8 @@ def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | N
         "Album": clean(row["album"]),
         "Genre": clean(row["genre"]),
         "Kind": KINDS.get(path.suffix.lower(), "Audio File"),
-        "Size": str(row["size"]),
-        "Location": location(row["path"]),
+        "Size": str(found.size),
+        "Location": location(found.path),
         **musical_fields(row, timing.grid if markers else None),
         **deck_fields(note),
     }
@@ -156,14 +163,17 @@ def document(
     rows: list[sqlite3.Row],
     deck: dict[str, Note],
     timings: Mapping[str, Timing] | None = None,
+    sent: Mapping[str, Sent] | None = None,
 ) -> ET.ElementTree:
     crate = tree.crate(vibes, mixes, sets, saved)
     wanted = set(tree.paths(crate))
     included = [row for row in rows if row["path"] in wanted]
     ids = {row["path"]: index for index, row in enumerate(included, 1)}
     collection = ET.Element("COLLECTION", Entries=str(len(included)))
-    beats = timings or {}
-    collection.extend(track(ids[row["path"]], row, deck.get(row["path"]), beats.get(row["path"])) for row in included)
+    beats, files = timings or {}, sent or {}
+    collection.extend(
+        track(ids[row["path"]], row, deck.get(row["path"]), beats.get(row["path"]), files.get(row["path"])) for row in included
+    )
     playlists = ET.Element("PLAYLISTS")
     playlists.append(folder("ROOT", [element(crate, ids)]))
     root = ET.Element("DJ_PLAYLISTS", Version="1.0.0")

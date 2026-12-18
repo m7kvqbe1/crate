@@ -1,0 +1,262 @@
+import json
+import os
+import shutil
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+from contextlib import closing
+from pathlib import Path
+
+import audio_files
+import fakes
+import pytest
+
+from crate import db
+from crate.config import Config
+from crate.device import baken, usb
+from crate.device.usb import ExportError, Options, Progress, Stopped
+
+SOURCES = {"Eple.flac": "flac44_16.flac", "Track.mp3": "cbr_lavc.mp3", "Lossless.m4a": "alac.m4a"}
+FAKE = f'FAKE_RUNS="$(dirname "$0")/runs" exec "{sys.executable}" "{Path(__file__).parent / "fake_baken.py"}" "$@"\n'
+
+
+@pytest.fixture(scope="module")
+def sounds(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    folder = tmp_path_factory.mktemp("sounds")
+    return {name: audio_files.RECIPES[name](folder / name) for name in set(SOURCES.values())}
+
+
+@pytest.fixture
+def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    found = fakes.tool(tmp_path / "fake", monkeypatch, "baken", FAKE)
+    monkeypatch.setenv(baken.VARIABLE, str(found))
+    return found.parent / "runs"
+
+
+def crate(config: Config, names: list[str]) -> None:
+    tracks = [str(config.roots[0] / name) for name in names]
+    config.playlists_path.write_text(
+        json.dumps({"vibes": [{"name": "Deep", "folder": "House", "tracks": tracks}], "mixes": [], "roles": []})
+    )
+
+
+@pytest.fixture
+def config(tmp_path: Path, sounds: dict[str, Path]) -> Config:
+    music = tmp_path / "music"
+    music.mkdir()
+    found = Config(home=tmp_path / "home", roots=(music,))
+    with closing(db.connect(found.database_path)) as connection:
+        for name, recipe in SOURCES.items():
+            path = shutil.copyfile(sounds[recipe], music / name)
+            row = (str(path), str(music), path.stat().st_size, path.stat().st_mtime, "Artist", path.stem, "Album", "House", str(path))
+            connection.execute("INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+        connection.commit()
+    crate(found, list(SOURCES))
+    return found
+
+
+def collection(runs: Path, run: int = 0) -> dict[str, dict[str, str]]:
+    tracks = ET.parse(runs / str(run) / "collection.xml").getroot().iter("TRACK")
+    return {Path(track.get("Name", "")).name: dict(track.attrib) for track in tracks if track.get("Location")}
+
+
+def args(runs: Path, run: int = 0) -> list[str]:
+    return (runs / str(run) / "args").read_text().splitlines()
+
+
+def location(track: dict[str, str]) -> Path:
+    return Path(track["Location"].removeprefix("file://localhost"))
+
+
+def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Config, tmp_path: Path, fake: Path) -> None:
+    stick = tmp_path / "stick"
+    (stick / usb.PDB_PATH).parent.mkdir(parents=True)
+    (stick / usb.PDB_PATH).write_bytes(b"old library")
+    summary = usb.export(config, stick, Options(stage=True))
+    assert summary.backup is not None and (summary.backup / "export.pdb").read_bytes() == b"old library"
+    sent = collection(fake)
+    assert {name: (location(sent[name]).name, sent[name]["Kind"]) for name in ("Eple", "Lossless")} == {
+        "Eple": ("Eple.aiff", "AIFF File"),
+        "Lossless": ("Lossless.aiff", "AIFF File"),
+    }
+    assert location(sent["Track"]) == config.roots[0] / "Track.mp3"
+    assert args(fake)[2:] == ["--device", str(stick), "--device-name", "stick", "--no-settings", "--generate-analysis", "--prune"]
+    assert sorted(path.name for path in (stick / "Contents").rglob("*.*")) == ["Eple.aiff", "Lossle.aiff", "Track.mp3"]
+    assert list(config.home.glob("device/*/aiff/*")) == []
+    assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
+    assert summary.warnings == ("Skipped Gone: the source file is missing",)
+
+
+def test_converts_in_batches_and_prunes_only_on_the_last_pass(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(usb.BATCH_BYTES, "1")
+    seen: list[Progress] = []
+    summary = usb.export(config, tmp_path / "stick", Options(stage=True), seen.append)
+    assert [args(fake, run)[-1] for run in (0, 1)] == ["--generate-analysis", "--prune"]
+    assert sorted(collection(fake)) == ["Eple", "Track"]
+    assert location(collection(fake, 1)["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert list(dict.fromkeys(item.step for item in seen))[1:] == [
+        "converting batch 1 of 2",
+        "writing batch 1 of 2",
+        "converting batch 2 of 2",
+        "writing batch 2 of 2",
+    ]
+    assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
+    assert list(config.home.glob("device/*/aiff/*")) == []
+
+
+def test_reruns_convert_nothing_until_the_source_or_the_sticks_copy_changes(config: Config, tmp_path: Path, fake: Path) -> None:
+    stick = tmp_path / "stick"
+    usb.export(config, stick, Options(stage=True))
+    again = usb.export(config, stick, Options(stage=True))
+    assert location(collection(fake, 1)["Lossless"]) == stick / "Contents/Artist/Album/Lossle.aiff"
+    assert (again.copied, again.transcoded, again.kept) == (0, 0, 3)
+    changed = config.roots[0] / "Eple.flac"
+    os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
+    (stick / "Contents/Artist/Album/Lossle.aiff").unlink()
+    assert usb.export(config, stick, Options(stage=True)).transcoded == 2
+
+
+def test_carries_on_after_a_failed_batch_without_converting_what_is_on_the_stick(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(usb.BATCH_BYTES, "1")
+    monkeypatch.setenv("FAKE_FAIL_AT", "1")
+    with pytest.raises(ExportError):
+        usb.export(config, tmp_path / "stick", Options(stage=True))
+    monkeypatch.delenv("FAKE_FAIL_AT")
+    summary = usb.export(config, tmp_path / "stick", Options(stage=True))
+    assert summary.transcoded == 1
+    assert location(collection(fake, 2)["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert list(config.home.glob("device/*/aiff/*")) == []
+
+
+def test_refuses_when_the_mac_has_no_room_for_one_converted_file(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fakes.statvfs(monkeypatch, 4096)
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, tmp_path / "stick", Options(stage=True))
+    assert raised.value.problems[0].startswith("converting a FLAC or ALAC file to AIFF needs up to ")
+    assert not fake.exists()
+
+
+@pytest.mark.parametrize(
+    ("stem", "shown", "same"),
+    [("Eple", "Eple", True), ("Lossless", "Lossle", True), ("Lossless", "Lossle-1", True), ("Eple", "Other", False), ("Eple", "-1", False)],
+)
+def test_finds_the_sticks_copy_under_a_shortened_or_numbered_name(stem: str, shown: str, same: bool) -> None:
+    assert usb.matching(stem, shown) == same
+
+
+def test_hands_every_track_to_baken_as_mp3_when_asked(config: Config, tmp_path: Path, fake: Path) -> None:
+    usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True))
+    assert "--cdjsafe" in args(fake)
+    assert collection(fake)["Eple"]["Location"].endswith("/music/Eple.flac")
+
+
+def test_reports_baken_progress(config: Config, tmp_path: Path, fake: Path) -> None:
+    seen: list[Progress] = []
+    usb.export(config, tmp_path / "stick", Options(stage=True), seen.append)
+    assert [(item.step, item.done, item.total) for item in seen if item.step == "writing"] == [("writing", 1, 3), ("writing", 3, 3)]
+    assert [item.done for item in seen if item.step == "converting"] == [1, 2]
+
+
+def test_keeps_tracks_with_a_missing_source_where_they_were(config: Config, tmp_path: Path, fake: Path) -> None:
+    usb.export(config, tmp_path / "stick", Options(stage=True))
+    (config.roots[0] / "Eple.flac").unlink()
+    (config.roots[0] / "Track.mp3").unlink()
+    usb.export(config, tmp_path / "stick", Options(stage=True))
+    after = collection(fake, 1)
+    assert location(after["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert location(after["Track"]) == config.roots[0] / "Track.mp3"
+
+
+@pytest.mark.parametrize(
+    ("options", "refused"),
+    [(Options(stage=True), True), (Options(stage=True, prune_up_to=3), False), (Options(stage=True, prune=True), False)],
+    ids=["refused", "allowed up to the count", "pruning"],
+)
+def test_refuses_to_take_most_tracks_off_the_stick_unless_allowed(
+    config: Config, tmp_path: Path, fake: Path, options: Options, refused: bool
+) -> None:
+    usb.export(config, tmp_path / "stick", Options(stage=True))
+    crate(config, [])
+    if not refused:
+        usb.export(config, tmp_path / "stick", options)
+        assert args(fake, 1)[-1] == "--prune"
+        return
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, tmp_path / "stick", options)
+    assert (raised.value.dropping, len(list(fake.iterdir()))) == (3, 1)
+    assert raised.value.problems[0].startswith(f"this would remove 3 of the 3 tracks on {tmp_path / 'stick'}")
+
+
+def test_says_why_baken_could_not_write(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_FAIL_AT", "0")
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, tmp_path / "stick", Options(stage=True))
+    assert raised.value.problems == (f"baken couldn't write {tmp_path / 'stick'}:", "Error: the stick went away")
+
+
+def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_SLOW", "1")
+    stop = threading.Event()
+
+    def report(progress: Progress) -> None:
+        if progress.step == "writing":
+            stop.set()
+
+    started = time.monotonic()
+    with pytest.raises(Stopped):
+        usb.export(config, tmp_path / "stick", Options(stage=True), report, stop)
+    assert time.monotonic() - started < 15
+    assert not list(config.home.glob("device/*/sent.json"))
+
+
+@pytest.mark.parametrize(("needed", "refusal"), [("1.5 MB", None), ("3.1 GB", "needs 3.1 GB but has 2.0 GB free")])
+def test_previews_with_a_baken_dry_run(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch, needed: str, refusal: str | None
+) -> None:
+    monkeypatch.setenv("FAKE_NEEDED", needed)
+    found = usb.preview(config, tmp_path / "stick", Options(stage=True))
+    assert args(fake)[-1] == "--dry-run"
+    assert collection(fake)["Eple"]["Location"].endswith("/music/Eple.flac")
+    assert (found.layout.tracks, found.layout.converting, found.layout.free) == (3, 2, 2_000_000_000)
+    assert found.layout.skipped == ("3 of them have no beat grid in the XML (no TEMPO)",)
+    assert [text.split(" ", 1)[1] for text in found.refusals] == ([refusal] if refusal else [])
+    assert not list(config.home.glob("device/*/aiff"))
+
+
+@pytest.mark.parametrize(
+    ("variable", "on_path", "expected"),
+    [("set", False, "set"), ("missing", True, None), (None, True, "path"), (None, False, None)],
+    ids=["from CRATE_BAKEN", "CRATE_BAKEN names nothing", "from PATH", "nowhere"],
+)
+def test_finds_baken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str | None, on_path: bool, expected: str | None) -> None:
+    named = {"set": fakes.tool(tmp_path / "named", monkeypatch, "baken", ""), "missing": tmp_path / "nothing"}
+    found = fakes.tool(tmp_path / "path", monkeypatch, "baken", "")
+    monkeypatch.setenv("PATH", str(found.parent) if on_path else str(tmp_path))
+    if variable is None:
+        monkeypatch.delenv(baken.VARIABLE, raising=False)
+    else:
+        monkeypatch.setenv(baken.VARIABLE, str(named[variable]))
+    assert baken.binary() == {"set": str(named["set"]), "path": str(found), None: None}[expected]
+
+
+def test_refuses_without_baken(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "nothing"))
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, tmp_path / "stick", Options(stage=True))
+    assert baken.MISSING in raised.value.problems
+
+
+@pytest.mark.skipif(shutil.which("baken") is None, reason="baken isn't installed")
+def test_plans_with_the_real_baken(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(baken.VARIABLE, raising=False)
+    found = usb.preview(config, tmp_path / "stick", Options(stage=True))
+    assert (found.layout.tracks, found.layout.converting) == (3, 2)
+    assert 0 < found.layout.needed < found.layout.free
+    assert not (tmp_path / "stick" / "PIONEER").exists()
