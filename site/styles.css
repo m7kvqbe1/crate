@@ -374,9 +374,31 @@ svg text {
   touch-action: pan-y;
 }
 
+.sorter {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+
 #hover {
-  color: var(--white);
+  display: flex;
   min-height: 1.5em;
+  color: var(--white);
+  white-space: nowrap;
+}
+
+#hover .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hover .meta {
+  flex: none;
+  color: var(--grey);
+}
+
+#hover .meta:not(:empty)::before {
+  content: " · ";
+  white-space: pre;
 }
 
 .move {
@@ -579,6 +601,26 @@ footer {
 }
 
 @media (max-width: 600px) {
+  .sorter {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  #hover {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: column;
+    min-height: 3em;
+  }
+
+  #hover .meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #hover .meta:not(:empty)::before {
+    content: none;
+  }
+
   .bar > span {
     display: none;
   }
