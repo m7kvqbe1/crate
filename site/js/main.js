@@ -1,6 +1,7 @@
 import { boot } from "./boot.js";
 import { crates } from "./crates.js";
 import { mixes } from "./mixes.js";
+import { mouse } from "./mouse.js";
 import { next } from "./next.js";
 import { usb } from "./usb.js";
 import { $ } from "./util.js";
@@ -103,6 +104,7 @@ function poweredOn() {
 
 async function start() {
   top();
+  mouse();
   clock();
   setInterval(clock, 10000);
   spy();

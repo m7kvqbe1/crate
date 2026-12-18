@@ -253,6 +253,24 @@ h2 {
   color: var(--grey);
 }
 
+.text-mouse,
+.text-mouse * {
+  cursor: none !important;
+}
+
+.mouse {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 16px;
+  background: var(--white);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: 100;
+  transform: translate(-16px, -16px);
+}
+
 .cursor {
   display: inline-block;
   width: 0.6em;
