@@ -96,7 +96,7 @@ def segment_bpms(grid: Grid, starts: np.ndarray) -> np.ndarray:
 
 def tempos(timing: Timing, duration: float | None) -> tuple[ET.Element, ...]:
     grid = timing.grid
-    if not grid.mixable:
+    if not grid.steady:
         return ()
     first = math.ceil(grid.beat(-timing.lead) - 1e-9)
     if not duration:
@@ -120,7 +120,7 @@ def lead(path: str) -> float | None:
 
 def timings(config: Config, paths: list[str]) -> dict[str, Timing]:
     grids = analysis.grids(config, paths)
-    leads = {path: lead(path) for path, grid in grids.items() if grid.mixable}
+    leads = {path: lead(path) for path, grid in grids.items() if grid.steady}
     return {path: Timing(grids[path], start) for path, start in leads.items() if start is not None}
 
 

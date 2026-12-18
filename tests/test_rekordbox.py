@@ -6,20 +6,23 @@ from dataclasses import replace
 from pathlib import Path
 
 import audio_files
+import fake_grids
 import numpy as np
 import pytest
 
 from crate import db, rekordbox
 from crate.cluster import Playlist
+from crate.config import Config
 from crate.device import anlz
+from crate.mix import analysis
 from crate.mix import grid as beat_grid
 from crate.mix.model import Grid
 from crate.notes import Note
 from crate.rekordbox import Timing
 
 
-def grid(bar_zero: float, mixable: bool = True) -> Grid:
-    return Grid(bpm=120.0, bar_zero=bar_zero, steady=mixable, residual_ms=4.0, downbeat_confidence=0.9)
+def grid(bar_zero: float, steady: bool = True, downbeat: float = 0.9, warp: tuple[tuple[float, float], ...] = ()) -> Grid:
+    return Grid(bpm=120.0, bar_zero=bar_zero, steady=steady, residual_ms=4.0, downbeat_confidence=downbeat, warp=warp)
 
 
 @pytest.fixture
@@ -173,7 +176,7 @@ def test_writes_one_marker_when_the_length_is_unknown(duration: float | None) ->
 
 
 def test_writes_no_grid_it_cannot_trust() -> None:
-    assert rekordbox.tempos(Timing(grid(0.2, mixable=False), 0.0), 60.0) == ()
+    assert rekordbox.tempos(Timing(grid(0.2, steady=False), 0.0), 60.0) == ()
 
 
 def baken_count(x: float, step: int | None) -> int:
@@ -250,6 +253,30 @@ def test_a_kick_jump_too_big_for_one_tempo_gets_a_marker_of_its_own(bar_zero: fl
     analysed = [(beat.number, beat.time) for beat in anlz.beats(found, 60.0, 0.0)]
     assert [number for number, _ in expanded] == [number for number, _ in analysed]
     assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
+
+
+@pytest.mark.parametrize("duration", [None, 20.0])
+def test_writes_a_steady_grid_even_when_its_downbeat_is_unclear(duration: float | None) -> None:
+    clear, unclear = (rekordbox.tempos(Timing(grid(0.2, downbeat=downbeat), 0.0), duration) for downbeat in (0.9, 0.1))
+    assert [marker.attrib for marker in unclear] == [marker.attrib for marker in clear] != []
+
+
+def test_lays_the_markers_of_an_unclear_downbeat_along_the_drift_the_stick_analyses() -> None:
+    found = kick_warped(124.0, 0.3, SHIFTS)
+    expanded = baken_beats(rekordbox.tempos(Timing(replace(found, downbeat_confidence=0.1), 0.0), 170.0), 170000.0)
+    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, 170.0, 0.0)]
+    assert [number for number, _ in expanded] == [number for number, _ in analysed]
+    assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
+
+
+def test_times_every_steady_grid_in_the_library(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    grids = {"/m/clear.flac": grid(0.2), "/m/unclear.flac": grid(0.3, downbeat=0.1), "/m/unsteady.flac": grid(0.2, steady=False)}
+    with closing(db.connect(config.database_path)) as connection:
+        connection.executemany("INSERT INTO tracks (path, root, size, mtime, release_key) VALUES (?, '/m', 1, 1, 'x')", [(path,) for path in grids])
+        for path, found in grids.items():
+            analysis.store(connection, path, 1.0, replace(fake_grids.steady(path), grid=found))
+    assert rekordbox.timings(config, list(grids)) == {path: Timing(grids[path]) for path in ("/m/clear.flac", "/m/unclear.flac")}
 
 
 @pytest.fixture(scope="module")
