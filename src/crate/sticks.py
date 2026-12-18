@@ -11,15 +11,15 @@ from typing import Literal
 
 from crate import db, setup, tree
 from crate.config import Config
-from crate.device import export, manifest, media, volume
-from crate.device.manifest import Delivery, Manifest
+from crate.device import media, usb, volume
 from crate.files import staged
 from crate.mix.model import Json, encode
 from crate.pipeline import now
+from crate.rekordbox import Sent
 
 JobState = Literal["idle", "running", "done", "failed", "stopped"]
-Previewer = Callable[[Config, Path, export.Options, export.Report], export.Preview]
-Exporter = Callable[[Config, Path, export.Options, export.Report, threading.Event | None], export.Summary]
+Previewer = Callable[[Config, Path, usb.Options, usb.Report], usb.Preview]
+Exporter = Callable[[Config, Path, usb.Options, usb.Report, threading.Event | None], usb.Summary]
 Inspector = Callable[[Path], volume.Volume | None]
 Change = Callable[["Job"], "Job"]
 
@@ -31,12 +31,8 @@ TYPICAL_CLUSTER = 32 * 1024
 STOPPING = "Stopping after the files in progress"
 STEPS = {
     "planning": "Reading your tracks",
-    "audio": "Copying and converting music",
-    "analysis": "Drawing waveforms",
+    "converting": "Converting FLAC and ALAC to AIFF",
     "writing": "Writing to the stick",
-    "library": "Building the library",
-    "checking": "Checking the library",
-    "tidying": "Tidying up",
 }
 KINDS: dict[str, media.Kind] = {
     ".mp3": "mp3",
@@ -51,11 +47,6 @@ KINDS: dict[str, media.Kind] = {
 NOT_PLUGGED_IN = "that stick isn't plugged in"
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
 TRY_IT = "Try it in the deck before you rely on it."
-REKORDBOX = (
-    "{label} already has a rekordbox library, which Crate won't replace. "
-    "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
-)
-UNREADABLE = "Crate can't look inside {label} ({problem})"
 
 
 @dataclass(frozen=True)
@@ -121,39 +112,23 @@ def source(found: Sized) -> media.Source:
     return media.Source(path, KINDS.get(path.suffix.lower(), "other"), media.OTHER_RATE, media.TARGET_DEPTH, 2, found.duration, found.size)
 
 
-def planned(found: Sized, target: media.Target) -> export.Planned:
-    track = export.Track(found.path, None, None, found.size, found.mtime)
-    return export.Planned(track, "", "copy", plan=media.plan(source(found), target))
+def sent_size(found: Sized, target: media.Target) -> int:
+    plan = media.plan(source(found), target)
+    return media.SIZES["mp3"](plan) if target == "mp3" else media.delivered_size(plan)
 
 
-def kept(delivery: Delivery | None, found: Sized, target: media.Target) -> bool:
-    return (
-        delivery is not None
-        and (delivery.size, delivery.mtime) == (found.size, found.mtime)
-        and delivery.format in ("", target)
-        and delivery.audio.sample_rate in media.COPY_RATES
-    )
+def needed(files: Sequence[Sized], before: tuple[str, dict[str, Sent]], target: media.Target, cluster: int) -> int:
+    used, sent = before
+    fresh = [found for found in files if used != target or found.path not in sent]
+    return sum(volume.Space(0, cluster).footprint(sent_size(found, target)) for found in fresh)
 
 
-def needed(files: Sequence[Sized], previous: Manifest, target: media.Target, cluster: int) -> int:
-    known = previous.tracks
-    fresh = [planned(found, target) for found in files if not kept(known.get(found.path), found, target)]
-    return export.needed_bytes(fresh, volume.Space(0, cluster), export.Options(format=target)) if fresh else 0
+def estimates(files: Sequence[Sized], before: tuple[str, dict[str, Sent]], cluster: int) -> dict[str, Json]:
+    return {name: needed(files, before, target, cluster) for name, target in FORMATS.items()}
 
 
-def estimates(files: Sequence[Sized], previous: Manifest, cluster: int) -> dict[str, Json]:
-    return {name: needed(files, previous, target, cluster) for name, target in FORMATS.items()}
-
-
-def destination_of(config: Config, path: Path, found: volume.Volume) -> export.Destination:
-    return export.Destination(root=path, workspace=export.workspace(config, path, found), label=found.label)
-
-
-def delivered(place: export.Destination) -> Manifest:
-    try:
-        return export.recorded(place)
-    except manifest.ManifestError:
-        return Manifest()
+def destination_of(config: Config, path: Path, found: volume.Volume) -> usb.Destination:
+    return usb.Destination(root=path, workspace=usb.workspace(config, path, found), label=found.label)
 
 
 def partition_advice(found: volume.Volume) -> str:
@@ -172,21 +147,13 @@ def advice(found: volume.Volume) -> list[str]:
     return [text for text in (partition_advice(found), "" if found.partition in (None, 1) else later) if text]
 
 
-def looked_inside(place: export.Destination, before: Manifest) -> list[str]:
-    try:
-        return [REKORDBOX.format(label=place.label)] if export.foreign(place, before) else []
-    except OSError as error:
-        return [UNREADABLE.format(label=place.label, problem=(error.strerror or str(error)).lower())]
-
-
 def described(config: Config, path: Path, found: volume.Volume, files: Sequence[Sized]) -> dict[str, Json] | None:
     try:
         usage = shutil.disk_usage(path)
     except OSError:
         return None
     place = destination_of(config, path, found)
-    before = delivered(place)
-    refused = [*volume.refusals(path, found), *looked_inside(place, before)]
+    refused = volume.refusals(path, found)
     return {
         "id": place.workspace.name,
         "path": str(path),
@@ -197,7 +164,7 @@ def described(config: Config, path: Path, found: volume.Volume, files: Sequence[
         "usable": not refused,
         "reason": "; ".join(refused) or None,
         "warnings": [] if refused else advice(found),
-        "needed": estimates(files, before, found.cluster or TYPICAL_CLUSTER),
+        "needed": estimates(files, usb.recorded(place), found.cluster or TYPICAL_CLUSTER),
     }
 
 
@@ -213,7 +180,7 @@ def last_write(config: Config) -> Json:
     return found if isinstance(found, dict) else None
 
 
-def remember(config: Config, summary: export.Summary, target: media.Target) -> None:
+def remember(config: Config, summary: usb.Summary, target: media.Target) -> None:
     path = last_path(config)
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {"target": str(summary.root), "name": summary.label, "finished": now(), "tracks": summary.tracks, "format": target}
@@ -225,19 +192,19 @@ def playlists(node: tree.Node) -> int:
     return (node.tracks is not None) + sum(playlists(child) for child in node.children)
 
 
-def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str, Json]:
+def plan_of(found: usb.Preview, target: media.Target, count: int) -> dict[str, Json]:
     layout = found.layout
     return {
         "stick": found.destination.workspace.name,
         "format": target,
-        "tracks": len(layout.planned),
+        "tracks": layout.tracks,
         "playlists": count,
-        "copy": len(layout.of("copy")),
-        "transcode": len(layout.of("transcode")),
-        "keep": len(layout.of("keep")),
+        "copy": layout.tracks - layout.converting,
+        "transcode": layout.converting,
+        "keep": 0,
         "remove": len(layout.removed),
-        "renamed": sum(item.renamed for item in layout.planned),
-        "cleared": len(layout.cleared),
+        "renamed": 0,
+        "cleared": 0,
         "backup": layout.backup,
         "bytes_needed": layout.needed,
         "free": layout.free,
@@ -247,11 +214,11 @@ def plan_of(found: export.Preview, target: media.Target, count: int) -> dict[str
     }
 
 
-def check_lines(found: export.Preview) -> tuple[str, ...]:
+def check_lines(found: usb.Preview) -> tuple[str, ...]:
     label = found.destination.label
     if found.refusals:
         return (f"Checked {label}: it can't be written yet", *found.refusals)
-    return (f"Checked {label}: {len(found.layout.planned)} tracks, {export.size_text(found.layout.needed)} to write",)
+    return (f"Checked {label}: {found.layout.tracks} tracks, {usb.size_text(found.layout.needed)} to write",)
 
 
 def noted(log: tuple[str, ...], *lines: str) -> tuple[str, ...]:
@@ -301,8 +268,8 @@ def eject(run: setup.Run, path: Path) -> None:
 class Sticks:
     def __init__(
         self,
-        preview: Previewer = export.preview,
-        write: Exporter = export.export,
+        preview: Previewer = usb.preview,
+        write: Exporter = usb.export,
         inspect: Inspector = volume.inspect,
         mounts: Callable[[], list[Path]] = mounted,
     ) -> None:
@@ -331,7 +298,7 @@ class Sticks:
         files = library_files(config)
         found = [(path, self.inspect(path)) for path in self.mounts()]
         listed: list[Json] = [shown for path, each in found if each is not None for shown in [described(config, path, each, files)] if shown]
-        self.surveyed = (listed, estimates(files, Manifest(), TYPICAL_CLUSTER))
+        self.surveyed = (listed, estimates(files, ("", {}), TYPICAL_CLUSTER))
         return self.surveyed
 
     def status(self, config: Config) -> dict[str, Json]:
@@ -349,7 +316,7 @@ class Sticks:
             self.stopping.clear()
             self.job = Job("running", check, str(target), chosen, stick, started=now())
             started = self.job
-            options = export.Options(format=chosen, prune_up_to=prune, stick=stick)
+            options = usb.Options(format=chosen, prune_up_to=prune, stick=stick)
             self.worker = threading.Thread(target=self.work, args=(config, target, options, check), name="usb-job", daemon=True)
         self.worker.start()
         return started
@@ -357,10 +324,10 @@ class Sticks:
     def outdate(self) -> None:
         self.update(lambda job: job if job.state == "running" else replace(job, plan=None, dropping=0))
 
-    def reporter(self, halting: bool) -> export.Report:
-        def report(progress: export.Progress) -> None:
+    def reporter(self, halting: bool) -> usb.Report:
+        def report(progress: usb.Progress) -> None:
             if halting and self.stopping.is_set():
-                raise export.Stopped(f"stopped after {progress.done} of {progress.total} files ({progress.step})")
+                raise usb.Stopped(f"stopped after {progress.done} of {progress.total} files ({progress.step})")
             label = STOPPING if self.stopping.is_set() else STEPS.get(progress.step, progress.step.capitalize())
             name = PurePosixPath(progress.file).name
             self.update(
@@ -376,31 +343,31 @@ class Sticks:
 
         return report
 
-    def checked(self, config: Config, target: Path, options: export.Options) -> Change:
+    def checked(self, config: Config, target: Path, options: usb.Options) -> Change:
         found = self.preview(config, target, options, self.reporter(halting=True))
         plan = plan_of(found, options.format, playlists(tree.load(config)))
         return lambda job: replace(job, state="done", step=None, plan=plan, log=noted(job.log, *check_lines(found)))
 
-    def written(self, config: Config, target: Path, options: export.Options) -> Change:
+    def written(self, config: Config, target: Path, options: usb.Options) -> Change:
         summary = self.write(config, target, options, self.reporter(halting=False), self.stopping)
         remember(config, summary, options.format)
-        lines = export.summarise(replace(summary, stick_warnings=())).splitlines()
+        lines = usb.summarise(replace(summary, stick_warnings=())).splitlines()
         return lambda job: replace(
             job, state="done", step=None, warnings=summary.warnings, left_off=summary.left_off, log=noted(job.log, *lines)
         )
 
-    def outcome(self, config: Config, target: Path, options: export.Options, check: bool) -> Change:
+    def outcome(self, config: Config, target: Path, options: usb.Options, check: bool) -> Change:
         try:
             return self.checked(config, target, options) if check else self.written(config, target, options)
-        except export.ExportError as error:
+        except usb.ExportError as error:
             return failed(error.problems, error.dropping)
-        except export.Stopped:
+        except usb.Stopped:
             return stopped
         except Exception as error:
             traceback.print_exc()
             return failed([str(error) or type(error).__name__])
 
-    def work(self, config: Config, target: Path, options: export.Options, check: bool) -> None:
+    def work(self, config: Config, target: Path, options: usb.Options, check: bool) -> None:
         change = self.outcome(config, target, options, check)
         self.update(lambda job: replace(change(job), current=None, finished=now()))
 

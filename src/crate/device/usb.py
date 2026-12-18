@@ -20,6 +20,7 @@ from crate.config import Config
 from crate.device import backups, baken, media, verify, volume
 from crate.device.export import (
     DEFAULT_WORKERS,
+    PRUNE_HINT,
     RUNNING,
     Destination,
     ExportError,
@@ -28,6 +29,7 @@ from crate.device.export import (
     Stopped,
     Summary,
     library,
+    listed,
     locked,
     quiet,
     size_text,
@@ -43,7 +45,7 @@ from crate.files import staged
 from crate.rekordbox import Sent
 from crate.tree import Node
 
-__all__ = ["RUNNING", "ExportError", "Progress", "Report", "Stopped", "Summary", "locked", "summarise", "workspace"]
+__all__ = ["PRUNE_HINT", "RUNNING", "ExportError", "Progress", "Report", "Stopped", "Summary", "locked", "summarise", "workspace"]
 
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
@@ -686,3 +688,25 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
 
         written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned))
         return summary(place, plan, written, backup)
+
+
+def describe(found: Preview) -> str:
+    plan, place = found.layout, found.destination
+    kind = f"{place.label}" if place.stick else "a staging folder"
+    head = [
+        f"Export to {place.root} ({kind})",
+        f"  {plan.tracks} tracks, convert {plan.converting} FLAC and ALAC to AIFF, remove {len(plan.removed)}",
+        f"  needs {size_text(plan.needed)}, {size_text(plan.free)} free",
+        *(
+            [f"  converts {size_text(plan.cache)} in {plan.batches} batches, each cleared from your Mac once on the stick"]
+            if plan.cache
+            else []
+        ),
+        *([f"  backs up {size_text(plan.backup)} of the library to your Mac first"] if plan.backup else []),
+    ]
+    sections = {
+        "Remove": list(plan.removed),
+        "Warnings": [*place.warnings, *plan.skipped],
+        "Would refuse": [*found.refusals, *([PRUNE_HINT] if plan.dropping else [])],
+    }
+    return "\n".join([*head, *(line for title, items in sections.items() if items for line in (f"{title}:", *listed(items)))])

@@ -16,7 +16,7 @@ import seeded
 
 from crate import cli, db, pipeline, review, settings, sticks
 from crate.config import Config
-from crate.device import backups, export, restore
+from crate.device import backups, baken, restore, usb
 from crate.mix import generate, outputs
 from crate.mix.model import MixOptions, encode
 
@@ -366,17 +366,13 @@ def test_tallies_what_prepare_found() -> None:
 @pytest.mark.parametrize(
     ("argv", "target", "expected"),
     [
-        (["/Volumes/TOMDJ"], Path("/Volumes/TOMDJ"), export.Options()),
-        (
-            ["/Volumes/TOMDJ", "--format", "mp3", "--no-analysis", "--workers", "2"],
-            Path("/Volumes/TOMDJ"),
-            export.Options(format="mp3", analysis=False, workers=2),
-        ),
-        (["--stage", "stick", "--dry-run"], Path("stick"), export.Options(stage=True)),
-        (["/Volumes/TOMDJ", "--prune"], Path("/Volumes/TOMDJ"), export.Options(prune=True)),
+        (["/Volumes/TOMDJ"], Path("/Volumes/TOMDJ"), usb.Options()),
+        (["/Volumes/TOMDJ", "--format", "mp3", "--workers", "2"], Path("/Volumes/TOMDJ"), usb.Options(format="mp3", workers=2)),
+        (["--stage", "stick", "--dry-run"], Path("stick"), usb.Options(stage=True)),
+        (["/Volumes/TOMDJ", "--prune"], Path("/Volumes/TOMDJ"), usb.Options(prune=True)),
     ],
 )
-def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expected: export.Options) -> None:
+def test_turns_usb_arguments_into_options(argv: list[str], target: Path, expected: usb.Options) -> None:
     args = cli.parser().parse_args(["usb", *argv])
     assert (args.stage or args.target, cli.usb_options(args)) == (target, expected)
 
@@ -411,10 +407,12 @@ def test_previews_a_staged_export_without_writing_it(
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
     (tmp_path / "home" / "playlists.json").write_text(json.dumps({"vibes": [], "mixes": [], "roles": []}))
+    planned = "echo '▸ Tracks: 0 (no rekordbox analysis directory)'\necho '▸ Space: up to 1.0 MB to write, 2.0 GB free'\n"
+    monkeypatch.setenv(baken.VARIABLE, str(fakes.tool(tmp_path, monkeypatch, "baken", planned)))
     cli.main(["usb", "--stage", str(tmp_path / "stick"), "--dry-run"])
-    expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  copy 0, transcode 0, keep 0, remove 0"]
-    assert capsys.readouterr().out.splitlines()[:2] == expected
-    assert not (tmp_path / "stick").exists()
+    expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  0 tracks, convert 0 FLAC and ALAC to AIFF, remove 0"]
+    assert capsys.readouterr().out.splitlines()[:3] == [*expected, "  needs 1.0 MB, 2.0 GB free"]
+    assert list((tmp_path / "stick").iterdir()) == []
 
 
 @pytest.mark.parametrize("argv", [["status"], ["review", "--port", "0"]], ids=["status", "review"])
@@ -460,16 +458,16 @@ def test_restores_a_staged_stick_and_says_what_it_did(
 ) -> None:
     root = tmp_path / "stick"
     taken = tmp_path / "backups" / "20261217-104300-000000"
-    asked: list[tuple[Path, export.Options, str]] = []
+    asked: list[tuple[Path, usb.Options, str]] = []
 
-    def restored(config: Config, target: Path, options: export.Options, wanted: str) -> restore.Restored:
+    def restored(config: Config, target: Path, options: usb.Options, wanted: str) -> restore.Restored:
         asked.append((target, options, wanted))
-        place = export.Destination(target, tmp_path, str(target), stick=False)
+        place = usb.Destination(target, tmp_path, str(target), stick=False)
         return restore.Restored(place, backups.Backup(taken, taken.name, False), None, 7, 0, False)
 
     monkeypatch.setattr(restore, "restore", restored)
     cli.main(["usb", "--stage", str(root), "--restore", "20261217"])
-    assert asked == [(root, export.Options(stage=True), "20261217")]
+    assert asked == [(root, usb.Options(stage=True), "20261217")]
     assert capsys.readouterr().out == f"Restored the library on {root} from the backup taken 17 Dec 2026 10:43:00\n"
 
 
@@ -488,20 +486,20 @@ def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyP
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", str(tmp_path / "nowhere")])
     nowhere = f"  {tmp_path / 'nowhere'} is not the root of a mounted volume"
-    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {export.RUNNING}", nowhere]
+    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {usb.RUNNING}", nowhere]
 
 
 def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     guard = "this would remove 7 of the 7 tracks on TOMDJ, with any cues set on the deck: check the music is reachable"
 
-    def refuse(*_: object) -> export.Summary:
-        raise export.ExportError([guard], dropping=7)
+    def refuse(*_: object) -> usb.Summary:
+        raise usb.ExportError([guard], dropping=7)
 
-    monkeypatch.setattr(export, "export", refuse)
+    monkeypatch.setattr(usb, "export", refuse)
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", str(tmp_path / "stick")])
-    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {guard}", f"  {export.PRUNE_HINT}"]
+    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {guard}", f"  {usb.PRUNE_HINT}"]
 
 
 @pytest.mark.parametrize(("argv", "stick"), [([], True), (["--stage"], False)], ids=["stick", "staged"])
@@ -509,10 +507,10 @@ def test_remembers_a_stick_it_wrote_for_the_app(tmp_path: Path, monkeypatch: pyt
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     target = tmp_path / "TOMDJ"
 
-    def write(config: Config, root: Path, options: export.Options, *_: object) -> export.Summary:
-        return export.Summary(root, root.name, not options.stage, 60, 6, 0, 54, 0, 6, ())
+    def write(config: Config, root: Path, options: usb.Options, *_: object) -> usb.Summary:
+        return usb.Summary(root, root.name, not options.stage, 60, 6, 0, 54, 0, 6, ())
 
-    monkeypatch.setattr(export, "export", write)
+    monkeypatch.setattr(usb, "export", write)
     cli.main(["usb", *argv, str(target), "--format", "mp3"])
     last = sticks.last_write(Config(home=tmp_path / "home", roots=()))
     expected = {"target": str(target), "name": "TOMDJ", "tracks": 60, "format": "mp3"}

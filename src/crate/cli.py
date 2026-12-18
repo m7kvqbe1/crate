@@ -11,7 +11,7 @@ from pathlib import Path
 
 from crate import analyse, cluster, db, discogs, ffmpeg, propose, rekordbox, review, roles, scan, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
-from crate.device import export, restore
+from crate.device import restore, usb
 from crate.mix import generate, outputs, plan
 from crate.mix.model import MixOptions
 
@@ -242,7 +242,7 @@ def prepare_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--limit", type=int, help="Only analyse this many tracks, the most driving first")
 
 
-def usb_progress(progress: export.Progress) -> None:
+def usb_progress(progress: usb.Progress) -> None:
     print(f"{progress.step:>8} {progress.done}/{progress.total}  {progress.file}", file=sys.stderr, flush=True)
 
 
@@ -263,9 +263,9 @@ def interruptible() -> Iterator[threading.Event]:
         signal.signal(signal.SIGINT, previous)
 
 
-def usb_options(args: argparse.Namespace) -> export.Options:
+def usb_options(args: argparse.Namespace) -> usb.Options:
     stage = args.stage is not None
-    return export.Options(format=args.format, analysis=not args.no_analysis, workers=args.workers, stage=stage, prune=args.prune)
+    return usb.Options(format=args.format, workers=args.workers, stage=stage, prune=args.prune)
 
 
 def run_usb(config: Config, args: argparse.Namespace) -> None:
@@ -278,33 +278,33 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
         return
     try:
         if args.dry_run:
-            print(export.describe(export.preview(config, target, options, usb_progress)))
+            print(usb.describe(usb.preview(config, target, options, usb_progress)))
             return
         with interruptible() as stop:
-            summary = export.export(config, target, options, usb_progress, stop)
+            summary = usb.export(config, target, options, usb_progress, stop)
         if summary.stick:
             sticks.remember(config, summary, options.format)
-        print(export.summarise(summary))
-    except export.ExportError as error:
-        reasons = [*error.problems, *([export.PRUNE_HINT] if error.dropping else [])]
+        print(usb.summarise(summary))
+    except usb.ExportError as error:
+        reasons = [*error.problems, *([usb.PRUNE_HINT] if error.dropping else [])]
         sys.exit("\n".join(["Couldn't export:", *(f"  {reason}" for reason in reasons)]))
-    except export.Stopped as error:
+    except usb.Stopped as error:
         sys.exit(f"Export {error}. Run the same command again to carry on.")
     except OSError as error:
         sys.exit(f"Couldn't export: {error}")
 
 
-def run_backups(config: Config, target: Path, options: export.Options) -> None:
+def run_backups(config: Config, target: Path, options: usb.Options) -> None:
     try:
         print(restore.listing(config, target, options))
-    except export.ExportError as error:
+    except usb.ExportError as error:
         sys.exit("\n".join(["Couldn't list the backups:", *(f"  {problem}" for problem in error.problems)]))
 
 
-def run_restore(config: Config, target: Path, options: export.Options, wanted: str) -> None:
+def run_restore(config: Config, target: Path, options: usb.Options, wanted: str) -> None:
     try:
         print(restore.summarise(restore.restore(config, target, options, wanted)))
-    except export.ExportError as error:
+    except usb.ExportError as error:
         sys.exit("\n".join(["Couldn't restore:", *(f"  {problem}" for problem in error.problems)]))
     except OSError as error:
         sys.exit(f"Couldn't restore: {error}")
@@ -327,9 +327,10 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     where = command.add_mutually_exclusive_group(required=True)
     where.add_argument("target", nargs="?", type=Path, help="Root of the mounted stick, for example /Volumes/TOMDJ")
     where.add_argument("--stage", type=Path, metavar="DIR", help="Write the stick's layout into a plain folder instead, for testing")
-    command.add_argument("--format", choices=["aiff", "mp3"], default="aiff", help="Format for files the deck can't play (default: aiff)")
+    formats = "aiff turns FLAC and ALAC into AIFF; mp3 makes every track a 320 kbps MP3 (default: aiff)"
+    command.add_argument("--format", choices=["aiff", "mp3"], default="aiff", help=formats)
     action = command.add_mutually_exclusive_group()
-    action.add_argument("--dry-run", action="store_true", help="Show what would be copied, transcoded, kept and removed; write nothing")
+    action.add_argument("--dry-run", action="store_true", help="Show what would be written, converted and removed; write nothing")
     action.add_argument("--backups", action="store_true", help="List the backups of the stick's library kept on your Mac")
     action.add_argument(
         "--restore",
@@ -339,8 +340,7 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
         metavar="TIME",
         help="Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac",
     )
-    command.add_argument("--no-analysis", action="store_true", help="Leave out waveforms and beat grids")
-    command.add_argument("--workers", type=at_least_one, default=export.DEFAULT_WORKERS, help="Files to work on at once")
+    command.add_argument("--workers", type=at_least_one, default=usb.DEFAULT_WORKERS, help="Files to convert at once")
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
 
 

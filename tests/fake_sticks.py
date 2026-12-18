@@ -7,7 +7,7 @@ from pathlib import Path
 
 from crate import db, sticks
 from crate.config import Config
-from crate.device import export, volume
+from crate.device import usb, volume
 
 MINUTES = 60.0
 FLAC_BYTES = 30_000_000
@@ -40,40 +40,40 @@ def plugged(tmp_path: Path, *names: str) -> list[Path]:
 
 
 class FakeExport:
-    def __init__(self, layout: export.Layout | None = None, failure: Exception | None = None) -> None:
-        self.layout = layout or export.Layout((), (), (), 0, 0, ())
+    def __init__(self, layout: usb.Layout | None = None, failure: Exception | None = None) -> None:
+        self.layout = layout or usb.Layout(0, 0, (), 0, 0, (), ())
         self.failure = failure
         self.reached = threading.Event()
         self.carry_on = threading.Event()
-        self.ran: list[tuple[Path, export.Options]] = []
+        self.ran: list[tuple[Path, usb.Options]] = []
 
     def wait(self, stop: threading.Event | None) -> None:
         deadline = time.monotonic() + 5
         while not self.carry_on.is_set() and not (stop is not None and stop.is_set()) and time.monotonic() < deadline:
             time.sleep(0.01)
 
-    def preview(self, config: Config, target: Path, options: export.Options, report: export.Report) -> export.Preview:
+    def preview(self, config: Config, target: Path, options: usb.Options, report: usb.Report) -> usb.Preview:
         self.ran.append((target, options))
-        report(export.Progress("planning", "/music/a.flac", 1, 2))
+        report(usb.Progress("planning", "/music/a.flac", 1, 2))
         self.reached.set()
         self.carry_on.wait(5)
-        report(export.Progress("planning", "/music/b.flac", 2, 2))
+        report(usb.Progress("planning", "/music/b.flac", 2, 2))
         if self.failure:
             raise self.failure
-        place = export.Destination(target, export.workspace(config, target, stick(target)), target.name, warnings=("a warning",))
-        return export.Preview(place, self.layout)
+        place = usb.Destination(target, usb.workspace(config, target, stick(target)), target.name, warnings=("a warning",))
+        return usb.Preview(place, self.layout)
 
-    def write(self, config: Config, target: Path, options: export.Options, report: export.Report, stop: threading.Event | None) -> export.Summary:
+    def write(self, config: Config, target: Path, options: usb.Options, report: usb.Report, stop: threading.Event | None) -> usb.Summary:
         self.ran.append((target, options))
-        report(export.Progress("audio", "/Contents/Anton Zap/a.aiff", 1, 2))
+        report(usb.Progress("converting", "/music/a.flac", 1, 2))
         self.reached.set()
         self.wait(stop)
         if stop is not None and stop.is_set():
-            raise export.Stopped("stopped after 1 of 2 files (audio)")
+            raise usb.Stopped("stopped after converting 1 of 2 files")
         if self.failure:
             raise self.failure
-        report(export.Progress("writing", "/PIONEER/rekordbox/export.pdb", 1, 1))
-        return export.Summary(target, target.name, True, 2, 1, 1, 0, 0, 2, ())
+        report(usb.Progress("writing", "", 1, 1))
+        return usb.Summary(target, target.name, True, 2, 1, 1, 0, 0, 2, ())
 
 
 def settle(found: sticks.Sticks) -> sticks.Job:

@@ -6,10 +6,9 @@ from fake_sticks import FLAC_BYTES, MINUTES, MP3_BYTES, FakeExport, library, plu
 
 from crate import sticks
 from crate.config import Config
-from crate.device import export, manifest, volume
-from crate.device.manifest import Delivery, Manifest
-from crate.device.model import DeviceAudio
+from crate.device import export, usb, volume
 from crate.mix.model import Json
+from crate.rekordbox import Sent
 
 
 def test_lists_the_mounted_volumes_people_can_see(tmp_path: Path) -> None:
@@ -62,61 +61,14 @@ def test_says_why_a_stick_cannot_be_written(tmp_path: Path, changes: dict[str, o
     assert (shown["usable"], shown["reason"]) == (False, reason)
 
 
-REKORDBOX = (
-    "TOMDJ already has a rekordbox library, which Crate won't replace. "
-    "Use another stick, or move its PIONEER folder to your Mac (the deck then won't show those rekordbox playlists)."
-)
-
-
-@pytest.mark.parametrize(
-    ("names", "ours", "reason"),
-    [
-        (["export.pdb"], False, REKORDBOX),
-        (["export.pdb"], True, None),
-        (["exportLibrary.db"], False, REKORDBOX),
-        (["export.pdb", "exportLibrary.db"], True, None),
-    ],
-    ids=["rekordbox", "crate", "onelibrary", "crate-converted-by-rekordbox"],
-)
-def test_says_up_front_when_a_stick_holds_a_rekordbox_library(tmp_path: Path, names: list[str], ours: bool, reason: str | None) -> None:
+def test_offers_a_stick_that_already_has_a_library_since_its_library_is_backed_up_first(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
     folder = path / "PIONEER" / "rekordbox"
     folder.mkdir(parents=True)
-    for name in names:
-        (folder / name).write_bytes(b"rekordbox")
-    if ours:
-        place = export.Destination(path, export.workspace(config, path, stick(path)), "TOMDJ")
-        manifest.save(place.manifest_path, Manifest(files={export.PDB_PATH: ""}))
+    (folder / "export.pdb").write_bytes(b"rekordbox")
     (shown,) = sticks.Sticks(inspect=stick, mounts=lambda: [path]).status(config)["volumes"]
-    assert (shown["usable"], shown["reason"]) == (ours, reason)
-
-
-@pytest.mark.parametrize(("held", "usable"), [(b"crate", True), (b"changed since", False)], ids=["matching", "changed since"])
-def test_trusts_the_record_on_a_stick_only_while_it_matches_the_library(tmp_path: Path, held: bytes, usable: bool) -> None:
-    config = library(tmp_path, {})
-    (path,) = plugged(tmp_path, "TOMDJ")
-    folder = path / "PIONEER" / "rekordbox"
-    folder.mkdir(parents=True)
-    (folder / "export.pdb").write_bytes(held)
-    manifest.save(path / "PIONEER/.crate/manifest.json", Manifest(files={export.PDB_PATH: export.digest(b"crate")}))
-    (shown,) = sticks.Sticks(inspect=stick, mounts=lambda: [path]).status(config)["volumes"]
-    assert (shown["usable"], shown["reason"]) == (usable, None if usable else REKORDBOX)
-    assert not (config.home / "device").exists()
-
-
-def test_lists_a_stick_it_cannot_look_inside_as_one_it_cannot_write(tmp_path: Path) -> None:
-    config = library(tmp_path, {})
-    paths = plugged(tmp_path, "LOCKED", "TOMDJ")
-    paths[0].chmod(0)
-    try:
-        listed = sticks.Sticks(inspect=stick, mounts=lambda: paths).status(config)["volumes"]
-    finally:
-        paths[0].chmod(0o755)
-    assert [(shown["name"], shown["usable"], shown["reason"]) for shown in listed] == [
-        ("LOCKED", False, "Crate can't look inside LOCKED (permission denied)"),
-        ("TOMDJ", True, None),
-    ]
+    assert (shown["usable"], shown["reason"]) == (True, None)
 
 
 ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
@@ -165,10 +117,10 @@ def test_estimates_converted_tracks_larger_as_aiff_than_as_mp3(tmp_path: Path) -
     assert guessed["aiff"] > 5 * MINUTES * 44_100 * 4 > guessed["mp3"] > 5 * MINUTES * 320_000 / 8
 
 
-def test_counts_tracks_the_deck_plays_at_their_own_size(tmp_path: Path) -> None:
+def test_counts_tracks_the_deck_plays_at_their_own_size_unless_every_track_becomes_mp3(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.mp3": (MP3_BYTES, 4 * MINUTES), "/music/b.wav": (FLAC_BYTES, 3 * MINUTES)})
     guessed = sticks.Sticks(mounts=lambda: []).status(config)["estimates"]
-    assert guessed["aiff"] == guessed["mp3"] > MP3_BYTES + FLAC_BYTES
+    assert guessed["aiff"] > MP3_BYTES + FLAC_BYTES > guessed["mp3"] > 7 * MINUTES * 320_000 / 8
 
 
 def test_estimates_nothing_before_the_crates_are_built(tmp_path: Path) -> None:
@@ -176,70 +128,42 @@ def test_estimates_nothing_before_the_crates_are_built(tmp_path: Path) -> None:
     assert sticks.Sticks(mounts=lambda: []).status(config)["estimates"] == {"aiff": 0, "mp3": 0}
 
 
-def delivery(path: str, size: int, chosen: str) -> Delivery:
-    return Delivery(path, size, 1.0, chosen, DeviceAudio(f"/Contents/{Path(path).stem}.aiff", 12, 44_100, 16, 1411, 300.0, size))
-
-
 def test_needs_only_the_tracks_a_stick_does_not_have_yet(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, 5 * MINUTES), "/music/b.flac": (FLAC_BYTES, 5 * MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")
     found = stick(path)
-    place = export.Destination(root=path, workspace=export.workspace(config, path, found), label="TOMDJ")
+    place = usb.Destination(root=path, workspace=usb.workspace(config, path, found), label="TOMDJ")
     place.workspace.mkdir(parents=True)
-    manifest.save(place.manifest_path, Manifest(deliveries=(delivery("/music/a.flac", FLAC_BYTES, "aiff"),)))
+    usb.remember(place, "aiff", {"/music/a.flac": Sent("/cache/a.aiff", FLAC_BYTES)}, {}, ())
     status = sticks.Sticks(inspect=lambda _: found, mounts=lambda: [path]).status(config)
     (shown,) = status["volumes"]
     assert 0 < shown["needed"]["aiff"] < status["estimates"]["aiff"]
     assert shown["needed"]["mp3"] == status["estimates"]["mp3"]
 
 
-@pytest.mark.parametrize(("rate", "kept"), [(44_100, True), (32_000, False)])
-def test_needs_room_to_convert_an_mp3_copied_at_a_rate_some_players_cannot_play(tmp_path: Path, rate: int, kept: bool) -> None:
-    config = library(tmp_path, {"/music/a.mp3": (MP3_BYTES, 4 * MINUTES)})
-    (path,) = plugged(tmp_path, "TOMDJ")
-    found = stick(path)
-    place = export.Destination(root=path, workspace=export.workspace(config, path, found), label="TOMDJ")
-    place.workspace.mkdir(parents=True)
-    copied = Delivery("/music/a.mp3", MP3_BYTES, 1.0, "", DeviceAudio("/Contents/a.mp3", 1, rate, 16, 320, 240.0, MP3_BYTES))
-    manifest.save(place.manifest_path, Manifest(deliveries=(copied,)))
-    status = sticks.Sticks(inspect=lambda _: found, mounts=lambda: [path]).status(config)
-    (shown,) = status["volumes"]
-    assert status["estimates"]["mp3"] > 0
-    assert shown["needed"]["mp3"] == (0 if kept else status["estimates"]["mp3"])
-
-
-def track(source: str) -> export.Track:
-    return export.Track(source, None, None, 1, 1.0)
-
-
 def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, MINUTES), "/music/b.mp3": (MP3_BYTES, MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")
-    planned = (
-        export.Planned(track("/music/a.flac"), "/Contents/a.aiff", "transcode", renamed=True),
-        export.Planned(track("/music/b.mp3"), "/Contents/b.mp3", "keep"),
-    )
-    cleared = ("/PIONEER/rekordbox/exportLibrary.db", "/PIONEER/rekordbox/exportSyncCore.db")
-    layout = export.Layout(planned, ("/Contents/old.mp3",), ("/music/c.mp3 is missing",), 5_000_000, 9_000_000, ("not enough room",))
-    fake = FakeExport(replace(layout, cleared=cleared, backup=3_200_000))
+    layout = usb.Layout(2, 1, ("/music/old.mp3",), 5_000_000, 9_000_000, ("/music/c.mp3 is missing",), ("not enough room",))
+    fake = FakeExport(replace(layout, backup=3_200_000))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     started = found.start(config, path, "mp3", check=True)
     assert started is not None and (started.state, started.check, started.target, started.format) == ("running", True, str(path), "mp3")
     job = settle(found)
-    assert fake.ran == [(path, export.Options(format="mp3"))]
+    assert fake.ran == [(path, usb.Options(format="mp3"))]
     assert (job.state, job.error, job.step, job.current) == ("done", None, None, None)
     assert job.plan == {
         "stick": "6E5F-1A2B",
         "format": "mp3",
         "tracks": 2,
         "playlists": 1,
-        "copy": 0,
+        "copy": 1,
         "transcode": 1,
-        "keep": 1,
+        "keep": 0,
         "remove": 1,
-        "renamed": 1,
-        "cleared": 2,
+        "renamed": 0,
+        "cleared": 0,
         "backup": 3_200_000,
         "bytes_needed": 5_000_000,
         "free": 9_000_000,
@@ -261,7 +185,7 @@ REFUSED = ("not enough room", "rekordbox is running")
 def test_says_whether_a_checked_stick_can_be_written(tmp_path: Path, refusals: tuple[str, ...], said: tuple[str, ...]) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    fake = FakeExport(export.Layout((), (), (), 5_000_000, 9_000_000, refusals))
+    fake = FakeExport(usb.Layout(0, 0, (), 5_000_000, 9_000_000, (), refusals))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=True)
@@ -271,23 +195,19 @@ def test_says_whether_a_checked_stick_can_be_written(tmp_path: Path, refusals: t
 def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    steps = ("planning", "audio", "analysis", "writing", "library", "checking", "tidying")
+    steps = ("planning", "converting", "writing")
 
-    def write(config: Config, target: Path, options: export.Options, report: export.Report, *_: object) -> export.Summary:
+    def write(config: Config, target: Path, options: usb.Options, report: usb.Report, *_: object) -> usb.Summary:
         for step in steps:
-            report(export.Progress(step, "/Contents/a.aiff", 1, 1))
-        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ())
+            report(usb.Progress(step, "/Contents/a.aiff", 1, 1))
+        return usb.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ())
 
     found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False)
     assert settle(found).log[: len(steps)] == (
         "Reading your tracks",
-        "Copying and converting music",
-        "Drawing waveforms",
+        "Converting FLAC and ALAC to AIFF",
         "Writing to the stick",
-        "Building the library",
-        "Checking the library",
-        "Tidying up",
     )
 
 
@@ -296,8 +216,8 @@ def test_keeps_what_a_write_left_off_on_the_job(tmp_path: Path) -> None:
     (path,) = plugged(tmp_path, "TOMDJ")
     warnings = ("/music/a.flac is missing", "/music/b.flac isn't in the library")
 
-    def write(config: Config, target: Path, *_: object) -> export.Summary:
-        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, warnings, stick_warnings=("TOMDJ is partition 2",), left_off=2)
+    def write(config: Config, target: Path, *_: object) -> usb.Summary:
+        return usb.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, warnings, stick_warnings=("TOMDJ is partition 2",), left_off=2)
 
     found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False)
@@ -311,8 +231,8 @@ def test_keeps_partition_jargon_out_of_a_writes_output(tmp_path: Path) -> None:
     (path,) = plugged(tmp_path, "TOMDJ")
     jargon = "TOMDJ has partition type 0x0B (DOS_FAT_32); only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s"
 
-    def write(config: Config, target: Path, *_: object) -> export.Summary:
-        return export.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ("/music/a.flac is missing",), stick_warnings=(jargon,))
+    def write(config: Config, target: Path, *_: object) -> usb.Summary:
+        return usb.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ("/music/a.flac is missing",), stick_warnings=(jargon,))
 
     found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False)
@@ -329,11 +249,12 @@ def test_writes_the_stick_and_remembers_it(tmp_path: Path) -> None:
     found.start(config, path, "aiff", check=False)
     assert fake.reached.wait(5)
     running = found.current()
-    assert (running.state, running.step, running.done, running.total, running.current) == ("running", "Copying and converting music", 1, 2, "a.aiff")
+    shown = (running.state, running.step, running.done, running.total, running.current)
+    assert shown == ("running", "Converting FLAC and ALAC to AIFF", 1, 2, "a.flac")
     fake.carry_on.set()
     job = settle(found)
     assert (job.state, job.error) == ("done", None)
-    assert job.log[:2] == ("Copying and converting music", "Writing to the stick")
+    assert job.log[:2] == ("Converting FLAC and ALAC to AIFF", "Writing to the stick")
     assert job.log[2].startswith(f"Exported 2 tracks to {path}")
     assert job.log[-1] == "Eject TOMDJ before unplugging it."
     last = sticks.Sticks(mounts=lambda: []).status(config)["last"]
@@ -378,10 +299,10 @@ NOT_THERE = "/Contents/a.mp3 isn't on the stick under exactly that name"
 @pytest.mark.parametrize(
     ("failure", "error"),
     [
-        (export.ExportError(["rekordbox is running", "TOMDJ needs 9 GB but has 2 GB free"]), "rekordbox is running; TOMDJ needs 9 GB but has 2 GB free"),
+        (usb.ExportError(["rekordbox is running", "TOMDJ needs 9 GB but has 2 GB free"]), "rekordbox is running; TOMDJ needs 9 GB but has 2 GB free"),
         (OSError(28, "No space left on device"), "[Errno 28] No space left on device"),
-        (export.ExportError([FAILED_CHECKS, MISCOUNTED]), f"{FAILED_CHECKS} {MISCOUNTED}"),
-        (export.ExportError([FAILED_CHECKS, MISCOUNTED, NOT_THERE, NOT_THERE]), f"{FAILED_CHECKS} {MISCOUNTED} (see Output for 2 more)"),
+        (usb.ExportError([FAILED_CHECKS, MISCOUNTED]), f"{FAILED_CHECKS} {MISCOUNTED}"),
+        (usb.ExportError([FAILED_CHECKS, MISCOUNTED, NOT_THERE, NOT_THERE]), f"{FAILED_CHECKS} {MISCOUNTED} (see Output for 2 more)"),
     ],
 )
 def test_says_why_a_write_failed(tmp_path: Path, failure: Exception, error: str) -> None:
@@ -401,7 +322,7 @@ GUARD = "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on
 def test_says_how_many_tracks_a_check_found_only_pruning_would_take_off(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    fake = FakeExport(export.Layout((), (), (), 0, 0, (GUARD,), dropping=480))
+    fake = FakeExport(usb.Layout(0, 0, (), 0, 0, (), (GUARD,), dropping=480))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=True)
@@ -412,7 +333,7 @@ def test_says_how_many_tracks_a_check_found_only_pruning_would_take_off(tmp_path
 def test_says_how_many_tracks_a_refused_write_would_take_off(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    fake = FakeExport(failure=export.ExportError([GUARD], dropping=480))
+    fake = FakeExport(failure=usb.ExportError([GUARD], dropping=480))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False)
@@ -429,7 +350,7 @@ def test_takes_tracks_off_only_when_asked_to(tmp_path: Path, prune: int) -> None
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=False, prune=prune)
     settle(found)
-    assert fake.ran == [(path, export.Options(format="aiff", prune_up_to=prune))]
+    assert fake.ran == [(path, usb.Options(format="aiff", prune_up_to=prune))]
 
 
 @pytest.mark.parametrize("check", [False, True], ids=["write", "check"])
@@ -441,7 +362,7 @@ def test_hands_the_stick_the_page_picked_to_the_export_and_keeps_it_on_the_job(t
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=check, stick="6E5F-1A2B")
     job = settle(found)
-    assert (job.stick, fake.ran) == ("6E5F-1A2B", [(path, export.Options(format="aiff", stick="6E5F-1A2B"))])
+    assert (job.stick, fake.ran) == ("6E5F-1A2B", [(path, usb.Options(format="aiff", stick="6E5F-1A2B"))])
 
 
 def test_keeps_the_stick_list_still_while_writing(tmp_path: Path) -> None:
