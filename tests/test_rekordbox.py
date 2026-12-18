@@ -1,12 +1,16 @@
+import math
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 from pathlib import Path
 
 import audio_files
+import numpy as np
 import pytest
 
 from crate import db, rekordbox
 from crate.cluster import Playlist
-from crate.device import timeline
+from crate.device import anlz, timeline
+from crate.mix import grid as beat_grid
 from crate.mix.model import Grid
 from crate.notes import Note
 from crate.rekordbox import Timing
@@ -124,8 +128,9 @@ def test_leaves_tempo_and_key_out_of_unanalysed_tracks(tree: ET.Element) -> None
 
 def test_writes_the_beat_grid_and_its_bpm_for_gridded_tracks(tree: ET.Element) -> None:
     track = tree.find("COLLECTION/TRACK[@Name='C#']")
+    markers = track.findall("TEMPO")
     assert track.get("AverageBpm") == "120.00"
-    assert [marker.attrib for marker in track.iterfind("TEMPO")] == [{"Inizio": "0.250", "Bpm": "120.00", "Metro": "4/4", "Battito": "1"}]
+    assert (len(markers), markers[0].attrib) == (37, {"Inizio": "0.250", "Bpm": "120.00", "Metro": "4/4", "Battito": "1"})
 
 
 @pytest.mark.parametrize(
@@ -133,12 +138,108 @@ def test_writes_the_beat_grid_and_its_bpm_for_gridded_tracks(tree: ET.Element) -
     [(0.2, 0.0, "0.200", "1"), (-0.3, 0.0, "0.200", "2"), (0.2, 0.05, "0.250", "1"), (1.9, 0.0, "0.400", "2"), (0.0, 0.0, "0.000", "1")],
 )
 def test_starts_the_grid_on_the_first_beat_of_the_track(bar_zero: float, lead: float, inizio: str, battito: str) -> None:
-    marker = rekordbox.tempo(Timing(grid(bar_zero), lead))
+    marker = rekordbox.tempos(Timing(grid(bar_zero), lead), 60.0)[0]
     assert (marker.get("Inizio"), marker.get("Battito")) == (inizio, battito)
 
 
+@pytest.mark.parametrize(
+    ("bar_zero", "lead", "markers"),
+    [
+        (0.2, 0.05, [("0.250", "120.00", "1"), ("8.250", "120.00", "1"), ("16.250", "120.00", "1")]),
+        (1.9, 0.0, [("0.400", "120.00", "2"), ("1.900", "120.00", "1"), ("9.900", "120.00", "1"), ("17.900", "120.00", "1")]),
+    ],
+)
+def test_starts_a_marker_on_every_kick_block_until_the_track_ends(
+    bar_zero: float, lead: float, markers: list[tuple[str, str, str]]
+) -> None:
+    found = rekordbox.tempos(Timing(grid(bar_zero), lead), 20.0)
+    assert [(marker.get("Inizio"), marker.get("Bpm"), marker.get("Battito")) for marker in found] == markers
+
+
+@pytest.mark.parametrize("duration", [None, 0.0])
+def test_writes_one_marker_when_the_length_is_unknown(duration: float | None) -> None:
+    found = rekordbox.tempos(Timing(replace(grid(0.2), bpm=123.995), 0.0), duration)
+    assert [(marker.get("Inizio"), marker.get("Bpm")) for marker in found] == [("0.200", "124.00")]
+
+
 def test_writes_no_grid_it_cannot_trust() -> None:
-    assert rekordbox.tempo(Timing(grid(0.2, mixable=False), 0.0)) is None
+    assert rekordbox.tempos(Timing(grid(0.2, mixable=False), 0.0), 60.0) == ()
+
+
+def baken_count(x: float, step: int | None) -> int:
+    rounded = max(math.floor(x + 0.5), 1)
+    if step is None:
+        return rounded
+
+    def fits(count: int) -> bool:
+        return abs(x - count) <= count * 0.01
+
+    if fits(rounded) and rounded % 4 == step:
+        return rounded
+    first = 4 if step == 0 else step
+    nearest = first + 4 * max(math.floor((x - first) / 4 + 0.5), 0)
+    return nearest if fits(nearest) else first
+
+
+def baken_beats(markers: tuple[ET.Element, ...], duration: float) -> list[tuple[int, int]]:
+    tempos = [(float(marker.get("Inizio")) * 1000, float(marker.get("Bpm")), int(marker.get("Battito"))) for marker in markers]
+    battitos = [battito for _, _, battito in tempos]
+    bar_steps = all(1 <= battito <= 4 for battito in battitos) and len(set(battitos)) > 1
+
+    def count(index: int) -> int:
+        start, bpm, battito = tempos[index]
+        period = 60000.0 / bpm
+        most = max(math.ceil(duration / period), 0) + 4
+        if index + 1 == len(tempos):
+            return min(most, max(math.ceil((duration - start) / period), 0))
+        following, _, next_battito = tempos[index + 1]
+        return min(baken_count((following - start) / period, (next_battito + 4 - battito) % 4 if bar_steps else None), most)
+
+    return [
+        ((battito - 1 + step) % 4 + 1, math.floor(start + step * 60000.0 / bpm + 0.5))
+        for index, (start, bpm, battito) in enumerate(tempos)
+        for step in range(count(index))
+    ]
+
+
+def kick_warped(bpm: float, bar_zero: float, shifts: tuple[float, ...]) -> Grid:
+    steady = Grid(bpm=bpm, bar_zero=bar_zero, steady=True, residual_ms=4.0, downbeat_confidence=0.9)
+    knots = beat_grid.simplified(beat_grid.warp_knots(steady, np.arange(len(shifts)), np.array(shifts)), beat_grid.WARP_TOLERANCE)
+    return replace(steady, warp=tuple((float(time), float(shift)) for time, shift in knots))
+
+
+SHIFTS = (0.0, 0.001, 0.002, 0.012, 0.011, 0.013, -0.009, -0.01, -0.008, -0.007, 0.004, 0.005, 0.0, -0.001, 0.02, 0.019, -0.003, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("found", "lead", "duration"),
+    [
+        (Grid(124.0, 0.3, True, 4.0, 0.9, warp=((10.0, 0.012), (200.0, -0.004))), 0.0, 300.0),
+        (Grid(124.0, 0.3, True, 4.0, 0.9, warp=((10.0, -0.02), (100.0, 0.0), (250.0, 0.006))), 0.05, 300.0),
+        (Grid(123.995, 0.1, True, 4.0, 0.9), 0.0, 420.0),
+        (Grid(128.0049, 0.1, True, 4.0, 0.9), 0.026, 480.0),
+        (Grid(174.005, 0.1, True, 4.0, 0.9), 0.0, 420.0),
+        (Grid(72.003, 0.4, True, 4.0, 0.9), 0.0, 420.0),
+        (kick_warped(124.0, 0.3, SHIFTS), 0.0, 170.0),
+        (kick_warped(124.0, 1.9, SHIFTS), 0.0, 170.0),
+        (kick_warped(174.0, 0.75, SHIFTS), 0.026, 120.0),
+        (kick_warped(98.5, 0.2, SHIFTS), 0.05, 230.0),
+    ],
+)
+def test_the_stick_expands_the_markers_onto_every_analysed_beat(found: Grid, lead: float, duration: float) -> None:
+    expanded = baken_beats(rekordbox.tempos(Timing(found, lead), duration), duration * 1000)
+    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, duration, lead)]
+    assert [number for number, _ in expanded] == [number for number, _ in analysed]
+    assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
+
+
+@pytest.mark.parametrize("bar_zero", [0.75, 1.9])
+def test_a_kick_jump_too_big_for_one_tempo_gets_a_marker_of_its_own(bar_zero: float) -> None:
+    found = kick_warped(174.0, bar_zero, (0.0, 0.03, -0.03, 0.03, -0.03, 0.0))
+    expanded = baken_beats(rekordbox.tempos(Timing(found, 0.0), 60.0), 60000.0)
+    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, 60.0, 0.0)]
+    assert [number for number, _ in expanded] == [number for number, _ in analysed]
+    assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
 
 
 @pytest.fixture(scope="module")
