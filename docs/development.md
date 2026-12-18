@@ -29,3 +29,7 @@ npm --prefix ui run lint && npm --prefix ui test
 ## Releases
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Every merge to `main` runs CI, then [semantic-release](https://semantic-release.gitbook.io/) works out the next version from the commits (`fix:` and `perf:` bump the patch, `feat:` the minor, `!` the major) and, when there is one, builds the DMG and publishes a GitHub release with it attached, along with the FFmpeg and LAME source the app's ffmpeg was built from.
+
+## Website
+
+The website lives in `site/` and deploys to GitHub Pages whenever it changes on `main`. Preview it with `python3 -m http.server --directory site`. Its tracks, crates, mix and suggestions come from a real library: `uv run python scripts/site-data.py` rewrites `site/data/` from the library at `~/.crate`, or at `CRATE_HOME` if set.
