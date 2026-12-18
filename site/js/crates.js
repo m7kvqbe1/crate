@@ -6,6 +6,7 @@ const BOX = { w: 360, h: 210 };
 const LISTEN = 2.6;
 const SORT = 3200;
 const ROW = 40;
+const POINT = matchMedia("(hover: hover)").matches ? "hover" : "tap";
 const DRAW = { from: 0.5, span: 0.3 };
 
 function layout(crates) {
@@ -33,8 +34,10 @@ function slots(boxes) {
   });
 }
 
-function described(track) {
-  return `${track.artist} — ${track.title} · ${track.bpm} BPM · ${track.key} · ${track.crate}`;
+function show(track) {
+  const hover = $("hover");
+  hover.querySelector(".name").textContent = track ? `${track.artist} — ${track.title}` : "";
+  hover.querySelector(".meta").textContent = track ? `${track.bpm} BPM · ${track.key} · ${track.crate}` : "";
 }
 
 function row(track) {
@@ -152,7 +155,7 @@ export function crates(data, library) {
     const counts = {
       idle: `Listening… ${thousands(heard)} of ${thousands(library.tracks)} tracks`,
       sorting: "Sorting into crates…",
-      sorted: `${boxes.length} of ${library.crates} crates · hover a track`,
+      sorted: `${boxes.length} of ${library.crates} crates · ${POINT} a track`,
     };
     const count = $("count");
     if (count.textContent !== counts[state.phase]) {
@@ -189,14 +192,13 @@ export function crates(data, library) {
   }
 
   function clear() {
-    $("hover").textContent = "";
+    show(null);
     rects.forEach((rect) => rect.setAttribute("stroke", "none"));
   }
 
   field.addEventListener("pointermove", (event) => {
     const hit = event.target.closest(".dot");
-    $("hover").textContent =
-      hit && state.phase === "sorted" ? described(state.dots[Number(hit.dataset.i)].track) : "";
+    show(hit && state.phase === "sorted" ? state.dots[Number(hit.dataset.i)].track : null);
     rects.forEach((rect) => rect.setAttribute("stroke", rect === hit ? "#ffffff" : "none"));
   });
   field.addEventListener("pointerleave", clear);
