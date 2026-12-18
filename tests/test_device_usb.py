@@ -227,6 +227,36 @@ def test_later_writes_hand_baken_the_sticks_analysis_until_a_source_changes(conf
     assert usb.export(config, stick, Options(stage=True)).analysed == 0
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "analysed"),
+    [("baken 4.20.0", "baken 4.20.0", 0), ("baken 4.20.0", "baken 4.21.0", 3), ("", "", 3)],
+    ids=["same baken", "upgraded baken", "unknown version"],
+)
+def test_reuses_the_sticks_analysis_only_from_the_same_baken(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch, before: str, after: str, analysed: int
+) -> None:
+    monkeypatch.setenv("FAKE_BAKEN_VERSION", before)
+    usb.export(config, tmp_path / "stick", Options(stage=True))
+    monkeypatch.setenv("FAKE_BAKEN_VERSION", after)
+    assert usb.export(config, tmp_path / "stick", Options(stage=True)).analysed == analysed
+    assert len(offered(fake, 1)) == 3 - analysed
+
+
+@pytest.mark.parametrize(
+    ("script", "expected"),
+    [('echo "baken 4.20.0"', "baken 4.20.0"), ('echo "baken 4.20.0"; exit 1', ""), ("exit 0", "")],
+    ids=["answers", "fails", "says nothing"],
+)
+def test_reads_the_baken_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str, expected: str) -> None:
+    monkeypatch.setenv(baken.VARIABLE, str(fakes.tool(tmp_path, monkeypatch, "baken", script + "\n")))
+    assert baken.version() == expected
+
+
+def test_reads_no_version_without_baken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "nothing"))
+    assert baken.version() == ""
+
+
 def test_never_hands_baken_analysis_for_mp3_sticks(config: Config, tmp_path: Path, fake: Path) -> None:
     usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True))
     assert usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True)).analysed == 3

@@ -112,6 +112,9 @@ def analyse(device: Path, path: Path, location: str, found: dict[str, Path], cou
 
 
 def main(args: list[str]) -> int:
+    if args == ["--version"]:
+        print(os.environ.get("FAKE_BAKEN_VERSION", "baken 4.20.0"))
+        return 0
     run = numbered(Path(os.environ["FAKE_RUNS"]))
     (run / "args").write_text("\n".join(args) + "\n")
     shutil.copyfile(args[1], run / "collection.xml")

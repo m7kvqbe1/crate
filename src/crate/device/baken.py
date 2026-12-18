@@ -17,6 +17,7 @@ BAR = re.compile(r"(\d+)/(\d+)")
 ESCAPES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 POLL_SECONDS = 0.1
 STOP_SECONDS = 10
+VERSION_SECONDS = 10
 
 
 class BakenError(Exception):
@@ -46,6 +47,19 @@ def needed() -> str:
     if found is None:
         raise BakenError(MISSING)
     return found
+
+
+def version() -> str:
+    found = binary()
+    if found is None:
+        return ""
+    try:
+        answered = subprocess.run(
+            [found, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_SECONDS, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return answered.stdout.strip() if answered.returncode == 0 else ""
 
 
 def readable(text: str) -> tuple[str, ...]:

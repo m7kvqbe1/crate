@@ -43,30 +43,32 @@ def track(total: str | None = "300", bpm: str | None = "124.00") -> ET.Element:
 
 
 @pytest.mark.parametrize(
-    ("changed", "target", "same"),
+    ("changed", "target", "version", "same"),
     [
-        (track(), "aiff", True),
-        (track(bpm="125.00"), "aiff", False),
-        (track(bpm=None), "aiff", False),
-        (track(total="301"), "aiff", False),
-        (track(), "mp3", False),
+        (track(), "aiff", "baken 4.20.0", True),
+        (track(bpm="125.00"), "aiff", "baken 4.20.0", False),
+        (track(bpm=None), "aiff", "baken 4.20.0", False),
+        (track(total="301"), "aiff", "baken 4.20.0", False),
+        (track(), "mp3", "baken 4.20.0", False),
+        (track(), "aiff", "baken 4.21.0", False),
     ],
-    ids=["unchanged", "new tempo", "grid gone", "new length", "other format"],
+    ids=["unchanged", "new tempo", "grid gone", "new length", "other format", "other baken version"],
 )
-def test_fingerprints_the_source_and_the_xml_timing(tmp_path: Path, changed: ET.Element, target: str, same: bool) -> None:
+def test_fingerprints_the_source_and_the_xml_timing(tmp_path: Path, changed: ET.Element, target: str, version: str, same: bool) -> None:
     source = tmp_path / "Song.mp3"
     source.write_bytes(b"x")
-    assert (reuse.fingerprint(str(source), track(), "aiff") == reuse.fingerprint(str(source), changed, target)) == same
+    before = reuse.fingerprint(str(source), track(), "aiff", "baken 4.20.0")
+    assert (before == reuse.fingerprint(str(source), changed, target, version)) == same
 
 
 def test_fingerprint_follows_the_source_file(tmp_path: Path) -> None:
     source = tmp_path / "Song.mp3"
     source.write_bytes(b"x")
-    before = reuse.fingerprint(str(source), track(), "aiff")
+    before = reuse.fingerprint(str(source), track(), "aiff", "baken 4.20.0")
     os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
-    assert reuse.fingerprint(str(source), track(), "aiff") not in (before, None)
+    assert reuse.fingerprint(str(source), track(), "aiff", "baken 4.20.0") not in (before, None)
     source.unlink()
-    assert reuse.fingerprint(str(source), track(), "aiff") is None
+    assert reuse.fingerprint(str(source), track(), "aiff", "baken 4.20.0") is None
 
 
 FILES = {"/m/Song.mp3": Sent("/m/Song.mp3", 100), "/m/Other.mp3": Sent("/m/Other.mp3", 50)}
