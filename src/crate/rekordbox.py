@@ -15,7 +15,7 @@ from crate.cluster import Playlist
 from crate.config import Config
 from crate.device import timeline
 from crate.mix import analysis
-from crate.mix.model import BEATS_PER_BAR, Grid
+from crate.mix.model import BEATS_PER_BAR, KICK_BLOCK_BEATS, Grid
 from crate.notes import Note
 from crate.tree import Node, clean
 
@@ -23,6 +23,7 @@ TRACK_QUERY = (
     "SELECT tracks.*, analysis.bpm, analysis.key, analysis.scale, analysis.duration"
     " FROM tracks LEFT JOIN analysis USING (path) ORDER BY path"
 )
+SEGMENT_FIT = 0.009
 KINDS = {".mp3": "MP3 File", ".flac": "FLAC File", ".wav": "WAV File", ".aiff": "AIFF File", ".aif": "AIFF File", ".m4a": "M4A File"}
 
 
@@ -59,14 +60,45 @@ def deck_fields(note: Note | None) -> dict[str, str]:
     return {"Colour": note.colour, "Comments": clean(note.comment), "Grouping": clean(note.vibe)}
 
 
-def tempo(timing: Timing) -> ET.Element | None:
+def marker(start: float, bpm: float, beat: int) -> ET.Element:
+    return ET.Element("TEMPO", Inizio=f"{start:.3f}", Bpm=f"{bpm:.2f}", Metro=f"{BEATS_PER_BAR}/4", Battito=str(beat % BEATS_PER_BAR + 1))
+
+
+def chords(grid: Grid, starts: np.ndarray, ends: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    last = np.maximum(ends - 1, starts + 1)
+    own = 60.0 * (last - starts) / (grid.times(last) - grid.times(starts))
+    spanned = 60.0 * (ends - starts) / (grid.times(ends) - grid.times(starts))
+    return own, spanned
+
+
+def block_ends(starts: np.ndarray) -> np.ndarray:
+    return (starts // KICK_BLOCK_BEATS + 1) * KICK_BLOCK_BEATS
+
+
+def segment_starts(grid: Grid, first: int, lead: float, duration: float) -> np.ndarray:
+    beats = np.arange(first, math.ceil(grid.beat(duration - lead)) + KICK_BLOCK_BEATS)
+    blocks = beats[(beats == first) | (beats % KICK_BLOCK_BEATS == 0)]
+    own, spanned = chords(grid, blocks, block_ends(blocks))
+    starts = np.union1d(blocks, block_ends(blocks)[np.abs(own / spanned - 1.0) > SEGMENT_FIT] - 1)
+    return starts[(grid.times(starts) + lead < duration) | (starts == first)]
+
+
+def segment_bpms(grid: Grid, starts: np.ndarray) -> np.ndarray:
+    own, _ = chords(grid, starts, np.append(starts[1:], block_ends(starts[-1:])))
+    return own
+
+
+def tempos(timing: Timing, duration: float | None) -> tuple[ET.Element, ...]:
     grid = timing.grid
     if not grid.mixable:
-        return None
+        return ()
     first = math.ceil(grid.beat(-timing.lead) - 1e-9)
-    start = float(grid.times(np.array([first]))[0]) + timing.lead
-    return ET.Element(
-        "TEMPO", Inizio=f"{start:.3f}", Bpm=f"{grid.bpm:.2f}", Metro=f"{BEATS_PER_BAR}/4", Battito=str(first % BEATS_PER_BAR + 1)
+    if not duration:
+        return (marker(grid.time(first) + timing.lead, grid.bpm, first),)
+    starts = segment_starts(grid, first, timing.lead, duration)
+    return tuple(
+        marker(float(start), float(bpm), int(beat))
+        for beat, start, bpm in zip(starts, grid.times(starts) + timing.lead, segment_bpms(grid, starts))
     )
 
 
@@ -86,10 +118,10 @@ def timings(config: Config, paths: list[str]) -> dict[str, Timing]:
     return {path: Timing(grids[path], start) for path, start in leads.items() if start is not None}
 
 
-def musical_fields(row: sqlite3.Row, marker: ET.Element | None) -> dict[str, str]:
-    bpm = marker.get("Bpm") if marker is not None else (f"{row['bpm']:.2f}" if row["bpm"] else None)
+def musical_fields(row: sqlite3.Row, grid: Grid | None) -> dict[str, str]:
+    bpm = grid.bpm if grid else row["bpm"]
     fields = {
-        "AverageBpm": bpm,
+        "AverageBpm": f"{bpm:.2f}" if bpm else None,
         "Tonality": camelot.camelot(row["key"], row["scale"]),
         "TotalTime": str(math.floor(row["duration"])) if row["duration"] else None,
     }
@@ -98,7 +130,7 @@ def musical_fields(row: sqlite3.Row, marker: ET.Element | None) -> dict[str, str
 
 def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | None = None) -> ET.Element:
     path = Path(row["path"])
-    marker = tempo(timing) if timing else None
+    markers = tempos(timing, row["duration"]) if timing else ()
     attributes = {
         "TrackID": str(track_id),
         "Name": clean(row["title"] or path.stem),
@@ -108,12 +140,11 @@ def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | N
         "Kind": KINDS.get(path.suffix.lower(), "Audio File"),
         "Size": str(row["size"]),
         "Location": location(row["path"]),
-        **musical_fields(row, marker),
+        **musical_fields(row, timing.grid if markers else None),
         **deck_fields(note),
     }
     element = ET.Element("TRACK", attributes)
-    if marker is not None:
-        element.append(marker)
+    element.extend(markers)
     return element
 
 
