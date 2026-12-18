@@ -726,6 +726,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         }
         passes = plan.batches or ((),)
         root = analysis_folder(place)
+        version = baken.version()
 
         def one(state: Written, numbered: tuple[int, tuple[Conversion, ...]]) -> Written:
             number, batch = numbered
@@ -751,6 +752,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                     stick_rows(place),
                     root,
                     target=options.format,
+                    version=version,
                     workers=options.workers,
                     tick=ticker(f"reading the stick's waveforms{label}", report, stop),
                 )

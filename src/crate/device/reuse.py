@@ -66,13 +66,13 @@ def renamed(data: bytes, path: str) -> bytes:
     return data[:8] + struct.pack(">I", head + sum(map(len, kept))) + data[12:head] + b"".join(kept)
 
 
-def fingerprint(source: str, track: ET.Element, target: str) -> str | None:
+def fingerprint(source: str, track: ET.Element, target: str, version: str) -> str | None:
     try:
         found = os.stat(source)
     except OSError:
         return None
     tempos = [sorted(tempo.attrib.items()) for tempo in track.iter("TEMPO")]
-    text = json.dumps([target, found.st_size, found.st_mtime, track.get("TotalTime"), tempos])
+    text = json.dumps([target, version, found.st_size, found.st_mtime, track.get("TotalTime"), tempos])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
@@ -81,8 +81,8 @@ def tracks(tree: ET.ElementTree, files: Mapping[str, Sent]) -> dict[str, ET.Elem
     return {sources[found]: track for track in tree.iter("TRACK") for found in [track.get("Location")] if found in sources}
 
 
-def prints(found: Mapping[str, ET.Element], target: str) -> dict[str, str]:
-    marked = {source: fingerprint(source, track, target) for source, track in found.items()}
+def prints(found: Mapping[str, ET.Element], target: str, version: str) -> dict[str, str]:
+    marked = {source: fingerprint(source, track, target, version) for source, track in found.items()}
     return {source: mark for source, mark in marked.items() if mark is not None}
 
 
@@ -152,13 +152,15 @@ def offer(
     root: Path,
     *,
     target: str,
+    version: str,
     workers: int,
     tick: Callable[[int, int], None],
 ) -> dict[str, str]:
     tree = ET.parse(xml)
     found = tracks(tree, files)
-    marks = prints(found, target)
-    offered = offers(list(found), files, held, {row.file_path: row for row in rows}, marks) if target == "aiff" else {}
+    marks = prints(found, target, version)
+    reusable = target == "aiff" and bool(version)
+    offered = offers(list(found), files, held, {row.file_path: row for row in rows}, marks) if reusable else {}
     root.mkdir(parents=True, exist_ok=True)
     laid = laid_out(stick, root, offered, workers, tick)
     for source, item in laid.items():
