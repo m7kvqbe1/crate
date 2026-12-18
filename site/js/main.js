@@ -1,9 +1,10 @@
 import { boot } from "./boot.js";
+import { crates } from "./crates.js";
 import { $ } from "./util.js";
 
 const RELEASE = "https://github.com/m7kvqbe1/crate/releases/latest";
-const SECTIONS = ["boot", "get"];
-const TABBED = { get: "boot" };
+const SECTIONS = ["boot", "crates", "get"];
+const TABBED = { get: "crates" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 async function load(name) {
@@ -45,11 +46,13 @@ function scroll(id) {
   return () => $(id).scrollIntoView();
 }
 
-function keys() {
+function keys(resort) {
   const dos = $("dos");
   const actions = {
     F1: scroll("boot"),
     F2: () => location.assign(RELEASE),
+    F3: scroll("crates"),
+    F5: resort,
     F10: () => dos.showModal(),
   };
   addEventListener("keydown", (event) => {
@@ -65,6 +68,11 @@ function keys() {
     }
   });
   dos.addEventListener("pointerdown", () => dos.close());
+  $("k5").addEventListener("click", (event) => {
+    event.preventDefault();
+    resort();
+  });
+  $("again").addEventListener("click", resort);
   $("k10").addEventListener("click", (event) => {
     event.preventDefault();
     dos.showModal();
@@ -75,12 +83,12 @@ async function start() {
   clock();
   setInterval(clock, 10000);
   spy();
-  const library = await load("library").catch((error) => {
+  const [library, crateData] = await Promise.all(["library", "crates"].map(load)).catch((error) => {
     $("pitch").classList.add("on");
     throw error;
   });
   boot(library);
-  keys();
+  keys(crates(crateData, library));
 }
 
 start();

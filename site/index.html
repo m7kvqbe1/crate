@@ -32,9 +32,10 @@
   </head>
   <body>
     <div class="screen">
+      <a class="skip" href="#crates">Skip to the tour</a>
       <header class="bar">
         <nav aria-label="Sections">
-          <a href="#boot"><b>C</b>rate</a>
+          <a href="#boot"><b>C</b>rate</a><a href="#crates">Cr<b>a</b>tes</a>
         </nav>
         <span>Crate │ <time id="clock"></time></span>
       </header>
@@ -177,8 +178,29 @@
               <a class="btn" href="https://github.com/m7kvqbe1/crate/releases/latest"
                 ><b>D</b>ownload for Mac</a
               >
-              <a class="btn alt" href="https://github.com/m7kvqbe1/crate"><b>G</b>itHub</a>
+              <a class="btn alt" href="#crates"><b>S</b>ee it sort</a>
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="crates">
+          <legend>Crates</legend>
+          <h2>Every track, listened to. Then sorted.</h2>
+          <p class="sub">
+            Neural networks hear each track's style, mood and energy. Tracks that sound alike find each other,
+            and each group becomes a crate named after its styles.
+          </p>
+          <svg
+            id="field"
+            class="art"
+            viewBox="0 0 1200 760"
+            role="img"
+            aria-label="Dots for tracks drifting at random, then gathering into six labelled crates"
+          ></svg>
+          <div class="status">
+            <span id="count"></span>
+            <span id="hover"></span>
+            <button class="btn alt" id="again" type="button"><b>F5</b>&nbsp;Sort again</button>
           </div>
         </fieldset>
 
@@ -199,16 +221,16 @@
       </main>
 
       <footer>
-        AGPL-3.0 · IBM VGA font by VileR,
+        Tracks and crates are from a real Crate library · AGPL-3.0 · IBM VGA font by VileR,
         <a href="fonts/ATTRIBUTION.txt">CC BY-SA 4.0</a>
       </footer>
 
       <nav class="keys" aria-label="Function keys">
         <a href="#boot"><span>1</span>Help</a>
         <a href="https://github.com/m7kvqbe1/crate/releases/latest"><span>2</span>Install</a>
-        <a class="off" aria-hidden="true" tabindex="-1"><span>3</span></a>
+        <a href="#crates"><span>3</span>Crates</a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>4</span></a>
-        <a class="off" aria-hidden="true" tabindex="-1"><span>5</span></a>
+        <a href="#crates" id="k5"><span>5</span>Sort</a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>6</span></a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>7</span></a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>8</span></a>
