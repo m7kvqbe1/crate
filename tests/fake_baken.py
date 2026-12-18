@@ -1,7 +1,9 @@
 import os
+import re
 import shutil
 import sys
 import time
+import unicodedata
 import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -9,7 +11,8 @@ from pathlib import Path
 from crate.device import pdb
 from crate.device.model import DeviceAudio, DeviceTrack, Library
 
-KEPT_LETTERS = 6
+MAX_NAME = 48
+FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TYPES = {".mp3": "MP3", ".wav": "WAV", ".aiff": "AIFF"}
 
 
@@ -20,25 +23,71 @@ def numbered(runs: Path) -> Path:
     return run
 
 
-def free_name(folder: Path, source: Path) -> Path:
-    stem = source.stem[:KEPT_LETTERS]
-    names = (folder / f"{stem}{suffix}{source.suffix}" for suffix in ("", *(f"-{n}" for n in range(1, 99))))
-    return next(path for path in names if not path.exists() or path.stat().st_size == source.stat().st_size)
+def directory(name: str, fallback: str) -> str:
+    safe = FORBIDDEN.sub("_", unicodedata.normalize("NFC", name).strip())
+    if not safe:
+        return fallback
+    cut = safe[:MAX_NAME].rstrip()
+    kept = cut.rstrip(".")
+    return kept + "_" * (len(cut) - len(kept))
 
 
-def placed(device: Path, location: str, counts: dict[str, int]) -> Path | None:
-    source = Path(urllib.parse.unquote(location.removeprefix("file://localhost")))
-    if source.is_relative_to(device):
-        counts["kept"] += source.is_file()
-        return source if source.is_file() else None
+def file_name(name: str, suffix: str) -> str:
+    found = unicodedata.normalize("NFC", name)
+    dot = found.rfind(".")
+    stem, ext = (found[:dot], found[dot:]) if dot > 0 else (found, "")
+    safe = FORBIDDEN.sub("_", ext)
+    return FORBIDDEN.sub("_", stem if stem.strip() else "track")[: MAX_NAME - len(safe) - len(suffix)] + suffix + safe
+
+
+def stick_path(track: ET.Element, name: str, suffix: str) -> str:
+    folders = (directory(track.get("Artist", ""), "UnknownArtist"), directory(track.get("Album", ""), "UnknownAlbum"))
+    return "/".join(("Contents", *folders, file_name(name, suffix)))
+
+
+def assign(track: ET.Element, name: str, used: set[str]) -> str:
+    candidates = (stick_path(track, name, suffix) for suffix in ("", *(f"-{n}" for n in range(1, 999))))
+    chosen = next(path for path in candidates if path.lower() not in used)
+    used.add(chosen.lower())
+    return chosen
+
+
+def ordered(root: ET.Element) -> list[ET.Element]:
+    tracks = {track.get("TrackID"): track for track in root.iter("TRACK") if track.get("Location")}
+    keys = (entry.get("Key") for node in root.iter("NODE") if node.get("Type") == "1" for entry in node.iter("TRACK"))
+    return [tracks[key] for key in dict.fromkeys(keys) if key in tracks]
+
+
+def source_of(track: ET.Element) -> Path:
+    return Path(urllib.parse.unquote(track.get("Location", "").removeprefix("file://localhost")))
+
+
+def same(source: Path, target: Path) -> bool:
+    return target.is_file() and (source == target or source.read_bytes() == target.read_bytes())
+
+
+def placed(device: Path, track: ET.Element, used: set[str], counts: dict[str, int]) -> Path | None:
+    source = source_of(track)
+    target = device / assign(track, source.name, used)
     if not source.is_file():
-        return None
-    folder = device / "Contents" / "Artist" / "Album"
-    folder.mkdir(parents=True, exist_ok=True)
-    target = free_name(folder, source)
-    counts["kept" if target.exists() else "copied"] += 1
+        offline = target.is_file() and target.stat().st_size == int(track.get("Size", "0"))
+        counts["missing"] += not offline
+        counts["kept"] += offline
+        return target if offline else None
+    if same(source, target):
+        counts["kept"] += 1
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
+    counts["copied"] += 1
     return target
+
+
+def pruned(device: Path, wanted: set[Path]) -> int:
+    stale = [path for path in (device / "Contents").rglob("*") if path.is_file() and not path.name.startswith("._") and path not in wanted]
+    for path in stale:
+        path.unlink()
+    return len(stale)
 
 
 def main(args: list[str]) -> int:
@@ -58,9 +107,10 @@ def main(args: list[str]) -> int:
     if os.environ.get("FAKE_FAIL_AT", "-1") == run.name:
         sys.stderr.write("\r\x1b[2KError: the stick went away\n")
         return 1
-    counts = {"copied": 0, "kept": 0}
-    tracks = [track for track in ET.parse(args[1]).getroot().iter("TRACK") if track.get("Location")]
-    paths = [found for track in tracks for found in [placed(device, track.get("Location", ""), counts)] if found]
+    counts = {"copied": 0, "kept": 0, "missing": 0}
+    used: set[str] = set()
+    paths = [found for track in ordered(ET.parse(args[1]).getroot()) for found in [placed(device, track, used, counts)] if found]
+    removed = pruned(device, set(paths)) if "--prune" in args and not counts["missing"] else 0
     audio = [
         DeviceAudio(f"/{path.relative_to(device)}", TYPES.get(path.suffix, "MP3"), 44100, 16, 1411, 3.0, path.stat().st_size)
         for path in paths
@@ -72,6 +122,8 @@ def main(args: list[str]) -> int:
     print("⚠ Skipped Gone: the source file is missing")
     print(f"\n✓ Done! {len(paths)} tracks in the device library.")
     print(f"  • {counts['copied']} audio files copied\n  • {counts['kept']} audio files already on the stick")
+    if removed:
+        print(f"  • {removed} stale files removed")
     return 0
 
 

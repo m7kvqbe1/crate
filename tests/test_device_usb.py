@@ -82,7 +82,7 @@ def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Con
     }
     assert location(sent["Track"]) == config.roots[0] / "Track.mp3"
     assert args(fake)[2:] == ["--device", str(stick), "--device-name", "stick", "--no-settings", "--generate-analysis", "--prune"]
-    assert sorted(path.name for path in (stick / "Contents").rglob("*.*")) == ["Eple.aiff", "Lossle.aiff", "Track.mp3"]
+    assert sorted(path.name for path in (stick / "Contents").rglob("*.*")) == ["Eple.aiff", "Lossless.aiff", "Track.mp3"]
     assert list(config.home.glob("device/*/aiff/*")) == []
     assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
     assert summary.warnings == ("Skipped Gone: the source file is missing",)
@@ -111,11 +111,11 @@ def test_reruns_convert_nothing_until_the_source_or_the_sticks_copy_changes(conf
     stick = tmp_path / "stick"
     usb.export(config, stick, Options(stage=True))
     again = usb.export(config, stick, Options(stage=True))
-    assert location(collection(fake, 1)["Lossless"]) == stick / "Contents/Artist/Album/Lossle.aiff"
+    assert location(collection(fake, 1)["Lossless"]) == stick / "Contents/Artist/Album/Lossless.aiff"
     assert (again.copied, again.transcoded, again.kept) == (0, 0, 3)
     changed = config.roots[0] / "Eple.flac"
     os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
-    (stick / "Contents/Artist/Album/Lossle.aiff").unlink()
+    (stick / "Contents/Artist/Album/Lossless.aiff").unlink()
     assert usb.export(config, stick, Options(stage=True)).transcoded == 2
 
 
