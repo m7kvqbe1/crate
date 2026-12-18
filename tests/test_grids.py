@@ -77,11 +77,27 @@ def test_leaves_a_track_that_crashed_its_worker_for_next_time(tmp_path: Path) ->
 
 
 def test_stops_after_the_tracks_in_progress(tmp_path: Path) -> None:
-    config, paths = library(tmp_path, ["a", "b", "c", "d", "e"])
+    config, _ = library(tmp_path, ["a", "b", "c", "d", "e"])
+    stop = threading.Event()
+    calls = iter(range(100))
+
+    def clock() -> float:
+        if next(calls):
+            stop.set()
+        return 0.0
+
+    tally = grids.analysed(config, 2, stop, make=fake_grids.made, fetch=nothing, clock=clock)
+    assert tally == grids.Tally(wanted=5, analysed=2, steady=2, left=3)
+    assert run(config, workers=2) == grids.Tally(wanted=5, ready=2, analysed=3, steady=3)
+
+
+def test_starts_nothing_when_stopped_before_the_first_track(tmp_path: Path) -> None:
+    config, _ = library(tmp_path, ["a", "b", "c", "d", "e"])
     stop = threading.Event()
     stop.set()
-    assert run(config, workers=2, stop=stop) == grids.Tally(wanted=5, analysed=2, steady=2, left=3)
-    assert run(config, workers=2) == grids.Tally(wanted=5, ready=2, analysed=3, steady=3)
+    assert run(config, workers=2, stop=stop, make=fake_grids.unloadable) == grids.Tally(wanted=5, left=5)
+    assert stored(config) == {}
+    assert run(config, workers=2) == grids.Tally(wanted=5, analysed=5, steady=5)
 
 
 def test_needs_no_models_when_there_is_nothing_to_do(tmp_path: Path) -> None:
