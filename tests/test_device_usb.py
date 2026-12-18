@@ -704,6 +704,30 @@ def test_refuses_without_baken(config: Config, tmp_path: Path, monkeypatch: pyte
     assert expected in raised.value.problems
 
 
+@pytest.mark.parametrize(
+    ("libraries", "inherited", "expected"),
+    [
+        ("/app/engine/lib", None, "/app/engine/lib:/usr/local/lib:/usr/lib"),
+        ("/app/engine/lib", "/elsewhere", "/app/engine/lib:/elsewhere"),
+        (None, None, ""),
+    ],
+    ids=["in the app", "in the app with a fallback already set", "on the command line"],
+)
+def test_lets_baken_load_the_lame_crate_comes_with(
+    monkeypatch: pytest.MonkeyPatch, libraries: str | None, inherited: str | None, expected: str
+) -> None:
+    monkeypatch.setenv(baken.VARIABLE, sys.executable)
+    for name, value in {"CRATE_LIBRARIES": libraries, "DYLD_FALLBACK_LIBRARY_PATH": inherited}.items():
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    shown = "import os; print(os.environ.get('DYLD_FALLBACK_LIBRARY_PATH', ''))"
+    finished = baken.run(["-c", shown], lambda done, total: None, lambda: False)
+    assert finished is not None
+    assert finished.lines == (expected,)
+
+
 @pytest.mark.skipif(shutil.which("baken") is None, reason="baken isn't installed")
 def test_plans_with_the_real_baken(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(baken.VARIABLE, raising=False)

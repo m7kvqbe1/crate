@@ -6,7 +6,7 @@ support="$HOME/Library/Application Support/Crate"
 engine="$support/engine/$(cat "$here/stamp")"
 
 export PATH="$here/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-export DYLD_FALLBACK_LIBRARY_PATH="$here/lib:/usr/local/lib:/usr/lib"
+export CRATE_LIBRARIES="$here/lib"
 export CRATE_BUNDLED_FFMPEG=1
 export UV_CACHE_DIR="$support/cache"
 export UV_PYTHON_INSTALL_DIR="$support/python"
