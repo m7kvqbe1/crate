@@ -35,7 +35,8 @@
       <a class="skip" href="#crates">Skip to the tour</a>
       <header class="bar">
         <nav aria-label="Sections">
-          <a href="#boot"><b>C</b>rate</a><a href="#crates">Cr<b>a</b>tes</a>
+          <a href="#boot"><b>C</b>rate</a><a href="#crates">Cr<b>a</b>tes</a><a href="#mixes">Mi<b>x</b>es</a
+          ><a href="#next"><b>N</b>ext</a><a href="#usb"><b>D</b>ecks</a>
         </nav>
         <span>Crate │ <time id="clock"></time></span>
       </header>
@@ -204,6 +205,76 @@
           </div>
         </fieldset>
 
+        <fieldset id="mixes">
+          <legend>Mixes</legend>
+          <h2>Real DJ mixes. Planned, beatmatched, mastered.</h2>
+          <p class="sub">
+            Pick a style, a length and an energy arc. Crate chooses the tracks, locks every beat, swaps the
+            basslines so they never fight, and levels the whole mix.
+          </p>
+          <svg
+            id="decks"
+            class="art"
+            viewBox="0 0 1200 360"
+            role="img"
+            aria-label="Two decks: the incoming track's beat grid slides until it locks to the playing track, then the mix moves across"
+          ></svg>
+          <p id="move" class="move"></p>
+          <svg
+            id="timeline"
+            class="art"
+            viewBox="0 0 1200 120"
+            role="img"
+            aria-label="The whole mix as a timeline, with its energy building across the hour"
+          ></svg>
+          <div class="status">
+            <span id="mixinfo"></span><span class="note">A real Crate mix of a real library</span>
+          </div>
+        </fieldset>
+
+        <fieldset id="next">
+          <legend>What goes next</legend>
+          <h2>Always know what goes next.</h2>
+          <p class="sub">
+            Pick any track and Crate lists what mixes well after it: within 6% of its tempo, in a compatible
+            key, ranked by how alike they sound.
+          </p>
+          <div class="nextgrid">
+            <svg
+              id="wheel"
+              class="art"
+              viewBox="0 0 400 400"
+              role="img"
+              aria-label="Camelot key wheel with the playing key and its compatible keys lit"
+            ></svg>
+            <div>
+              <div class="seeds" id="seeds" role="tablist" aria-label="Tracks"></div>
+              <p id="after" class="after"></p>
+              <div id="nextrows" class="rows" role="tabpanel"></div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="usb">
+          <legend>Decks</legend>
+          <h2>Straight onto a USB stick for your CDJs.</h2>
+          <p class="sub">
+            Crate writes a real rekordbox library onto the stick, with playlists, beat grids and waveforms, so
+            CDJs and XDJs read it directly. Or import the XML into rekordbox.
+          </p>
+          <div class="usbgrid">
+            <svg
+              id="stick"
+              class="art"
+              viewBox="0 0 220 420"
+              role="img"
+              aria-label="A USB stick being written"
+            ></svg>
+            <pre id="write" class="write" aria-hidden="true"></pre>
+            <p class="sr" id="written"></p>
+          </div>
+        </fieldset>
+
         <fieldset id="get">
           <legend>Install</legend>
           <h2>Free, open source, and yours.</h2>
@@ -221,7 +292,7 @@
       </main>
 
       <footer>
-        Tracks and crates are from a real Crate library · AGPL-3.0 · IBM VGA font by VileR,
+        Tracks, crates and the mix are from a real Crate library · AGPL-3.0 · IBM VGA font by VileR,
         <a href="fonts/ATTRIBUTION.txt">CC BY-SA 4.0</a>
       </footer>
 
@@ -229,10 +300,10 @@
         <a href="#boot"><span>1</span>Help</a>
         <a href="https://github.com/m7kvqbe1/crate/releases/latest"><span>2</span>Install</a>
         <a href="#crates"><span>3</span>Crates</a>
-        <a class="off" aria-hidden="true" tabindex="-1"><span>4</span></a>
+        <a href="#mixes"><span>4</span>Mixes</a>
         <a href="#crates" id="k5"><span>5</span>Sort</a>
-        <a class="off" aria-hidden="true" tabindex="-1"><span>6</span></a>
-        <a class="off" aria-hidden="true" tabindex="-1"><span>7</span></a>
+        <a href="#next"><span>6</span>Next</a>
+        <a href="#usb"><span>7</span>Decks</a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>8</span></a>
         <a class="off" aria-hidden="true" tabindex="-1"><span>9</span></a>
         <a href="#" id="k10"><span>10</span>Quit</a>

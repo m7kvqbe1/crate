@@ -16,6 +16,10 @@ export function seeded(start) {
   };
 }
 
+export function hash(text) {
+  return [...text].reduce((total, char) => (total * 31 + char.charCodeAt(0)) % 2147483646, 7) + 1;
+}
+
 export function ease(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
