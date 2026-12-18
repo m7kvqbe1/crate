@@ -61,7 +61,7 @@ export function whenSeen(element, start) {
         start();
       }
     },
-    { rootMargin: "0px 0px -30% 0px" },
+    { rootMargin: "-35% 0px -35% 0px" },
   );
   seen.observe(element);
 }

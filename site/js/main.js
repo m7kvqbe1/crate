@@ -92,6 +92,15 @@ function top() {
   }
 }
 
+function poweredOn() {
+  return Promise.all(
+    document
+      .querySelector(".screen")
+      .getAnimations()
+      .map((animation) => animation.finished),
+  );
+}
+
 async function start() {
   top();
   clock();
@@ -104,6 +113,7 @@ async function start() {
     throw error;
   });
   boot(library);
+  await poweredOn();
   keys(crates(crateData, library));
   mixes(mix);
   next(seeds);
