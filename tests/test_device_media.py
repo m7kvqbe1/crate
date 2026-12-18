@@ -304,3 +304,8 @@ def test_estimate_matches_a_real_export(files: dict[str, Path], tmp_path: Path, 
     assert (estimate.copies, estimate.transcodes) == (sum(plan.copy for plan in plans), sum(not plan.copy for plan in plans))
     assert estimate.reasons["FLAC"] == sum(path.suffix == ".flac" for path in files.values())
     assert sum(estimate.reasons.values()) == estimate.transcodes
+
+
+@pytest.mark.parametrize(("value", "expected"), [("44100", 44100), (2, 2), (None, 0), ("", 0), ("N/A", 0)])
+def test_reads_whole_numbers_whether_ffprobe_gives_text_or_numbers(value: str | int | None, expected: int) -> None:
+    assert media.whole(value) == expected

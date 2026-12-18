@@ -163,8 +163,8 @@ def ffprobe(path: Path) -> dict[str, dict[str, str]]:
     return {"stream": found["streams"][0], "format": found.get("format", {})}
 
 
-def whole(value: str | None) -> int:
-    return int(value) if value and value.isdigit() else 0
+def whole(value: str | int | None) -> int:
+    return int(value) if str(value).isdigit() else 0
 
 
 def probed_source(path: Path, _: Opened, size: int) -> Source:
