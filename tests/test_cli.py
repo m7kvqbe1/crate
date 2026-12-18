@@ -541,6 +541,10 @@ def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
             "Analysed 1 track, 1 with a steady beat grid; 2 couldn't be analysed; 1 track crashed the analysis and will be tried again;"
             " 2 tracks couldn't be found; stopped with 3 to go: run crate grids again to carry on",
         ),
+        (
+            grids.Tally(wanted=4, ready=1, analysed=1, steady=1, timedout=2),
+            "Analysed 1 track, 1 with a steady beat grid; 2 tracks took longer than 10 minutes and will be tried again",
+        ),
     ],
 )
 def test_sums_up_the_beat_grids_it_found(tally: grids.Tally, expected: str) -> None:

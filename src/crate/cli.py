@@ -346,11 +346,15 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def grids_line(tally: grids.Tally) -> str:
-    tried = tally.analysed + tally.failed + tally.crashed
+    tried = tally.analysed + tally.failed + tally.crashed + tally.timedout
     head = f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a steady beat grid" if tried else "No new tracks to analyse"
     notes = [
         (tally.failed, f"{tally.failed:,} couldn't be analysed"),
         (tally.crashed, f"{plural(tally.crashed, 'track')} crashed the analysis and will be tried again"),
+        (
+            tally.timedout,
+            f"{plural(tally.timedout, 'track')} took longer than {grids.TIMEOUT_SECONDS // 60} minutes and will be tried again",
+        ),
         (tally.missing, f"{plural(tally.missing, 'track')} couldn't be found"),
         (tally.left, f"stopped with {tally.left:,} to go: run crate grids again to carry on"),
     ]

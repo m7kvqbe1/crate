@@ -10,7 +10,6 @@ import pytest
 from crate import db, grids
 from crate.config import Config
 from crate.mix import analysis
-from crate.mix.model import Analysis
 
 
 def nothing(models_dir: Path) -> None:
@@ -97,6 +96,24 @@ def test_gives_up_when_the_models_will_not_load(tmp_path: Path, names: list[str]
         run(config, workers=1, make=fake_grids.unloadable)
 
 
+@pytest.mark.parametrize(
+    ("name", "first", "second"),
+    [
+        ("slow-a", grids.Tally(wanted=1, timedout=1), grids.Tally(wanted=1, analysed=1, steady=1)),
+        ("vanish-a", grids.Tally(wanted=1, missing=1), grids.Tally(wanted=1, missing=1)),
+    ],
+)
+def test_stores_nothing_for_a_track_that_may_work_next_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, first: grids.Tally, second: grids.Tally
+) -> None:
+    config, _ = library(tmp_path, [name])
+    with monkeypatch.context() as patched:
+        patched.setattr(grids, "TIMEOUT_SECONDS", 1)
+        assert run(config, workers=1) == first
+    assert stored(config) == {}
+    assert run(config, workers=1) == second
+
+
 def test_prints_its_pace_every_few_tracks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     config, _ = library(tmp_path, [f"t{number:02}" for number in range(12)])
     ticks = iter(range(100))
@@ -129,10 +146,12 @@ def test_defaults_to_a_third_of_the_cores(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_counts_what_each_outcome_adds() -> None:
     path = "/music/a.flac"
-    outcomes: list[Analysis | str | None] = [fake_grids.steady(path), fake_grids.unsteady(path), "ValueError: no grid", None]
-    assert [grids.tallied(grids.Tally(wanted=4, left=4), outcome) for outcome in outcomes] == [
-        grids.Tally(wanted=4, analysed=1, steady=1, left=3),
-        grids.Tally(wanted=4, analysed=1, left=3),
-        grids.Tally(wanted=4, failed=1, left=3),
-        grids.Tally(wanted=4, crashed=1, left=3),
+    outcomes: list[grids.Outcome] = [fake_grids.steady(path), fake_grids.unsteady(path), "ValueError: no grid", *grids.Retry]
+    assert [grids.tallied(grids.Tally(wanted=6, left=6), outcome) for outcome in outcomes] == [
+        grids.Tally(wanted=6, analysed=1, steady=1, left=5),
+        grids.Tally(wanted=6, analysed=1, left=5),
+        grids.Tally(wanted=6, failed=1, left=5),
+        grids.Tally(wanted=6, crashed=1, left=5),
+        grids.Tally(wanted=6, timedout=1, left=5),
+        grids.Tally(wanted=6, missing=1, left=5),
     ]

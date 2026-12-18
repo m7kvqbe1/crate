@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, TimeoutError, wait
 from contextlib import closing
 from dataclasses import dataclass, replace
+from enum import Enum
 from functools import reduce
 from itertools import islice
 from pathlib import Path
@@ -25,7 +26,15 @@ EVERY = 10
 Make = Callable[[Path], analysis.Analyser]
 Fetch = Callable[[Path], None]
 Clock = Callable[[], float]
-Outcome = Analysis | str | None
+
+
+class Retry(Enum):
+    CRASHED = "crashed"
+    TIMEDOUT = "timedout"
+    MISSING = "missing"
+
+
+Outcome = Analysis | str | Retry
 
 
 @dataclass(frozen=True)
@@ -37,6 +46,7 @@ class Tally:
     steady: int = 0
     failed: int = 0
     crashed: int = 0
+    timedout: int = 0
     left: int = 0
 
 
@@ -78,9 +88,9 @@ def collected(future: Future) -> Outcome:
     try:
         return future.result()
     except ProcessExpired:
-        return None
+        return Retry.CRASHED
     except TimeoutError:
-        return f"took longer than {TIMEOUT_SECONDS} seconds"
+        return Retry.TIMEDOUT
 
 
 def outcomes(pool: ProcessPool, paths: list[str], window: int, stop: threading.Event) -> Iterator[tuple[str, Outcome]]:
@@ -102,10 +112,12 @@ def tallied(tally: Tally, outcome: Outcome) -> Tally:
     steady = isinstance(outcome, Analysis) and outcome.grid.steady
     return replace(
         tally,
+        missing=tally.missing + (outcome is Retry.MISSING),
         analysed=tally.analysed + isinstance(outcome, Analysis),
         steady=tally.steady + steady,
         failed=tally.failed + isinstance(outcome, str),
-        crashed=tally.crashed + (outcome is None),
+        crashed=tally.crashed + (outcome is Retry.CRASHED),
+        timedout=tally.timedout + (outcome is Retry.TIMEDOUT),
         left=tally.left - 1,
     )
 
@@ -124,14 +136,18 @@ def pace(done: int, total: int, elapsed: float) -> str:
     return f"{done:,}/{total:,} tracks, {rate:.2f} a second{left}"
 
 
+def settled(path: str, outcome: Outcome) -> Outcome:
+    return outcome if isinstance(outcome, Analysis) or Path(path).exists() else Retry.MISSING
+
+
 def recorder(
     connection: sqlite3.Connection, mtimes: dict[str, float], clock: Clock, report: progress.Report
 ) -> Callable[[Tally, tuple[str, Outcome]], Tally]:
     started, total = clock(), len(mtimes)
 
     def record(tally: Tally, result: tuple[str, Outcome]) -> Tally:
-        path, outcome = result
-        if outcome is not None:
+        path, outcome = result[0], settled(*result)
+        if not isinstance(outcome, Retry):
             analysis.store(connection, path, mtimes[path], outcome)
         counted = tallied(tally, outcome)
         done = total - counted.left

@@ -1,4 +1,5 @@
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -23,7 +24,23 @@ def crashing(path: str) -> Analysis:
     os._exit(1)
 
 
-KINDS: dict[str, Callable[[str], Analysis]] = {"unsteady": unsteady, "broken": broken, "crash": crashing}
+def slow(path: str) -> Analysis:
+    time.sleep(3)
+    return steady(path)
+
+
+def vanishing(path: str) -> Analysis:
+    Path(path).unlink()
+    raise FileNotFoundError(path)
+
+
+KINDS: dict[str, Callable[[str], Analysis]] = {
+    "unsteady": unsteady,
+    "broken": broken,
+    "crash": crashing,
+    "slow": slow,
+    "vanish": vanishing,
+}
 
 
 def analyse(path: str) -> Analysis:
