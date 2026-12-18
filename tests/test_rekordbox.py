@@ -11,7 +11,7 @@ import pytest
 
 from crate import db, rekordbox
 from crate.cluster import Playlist
-from crate.device import anlz, timeline
+from crate.device import anlz
 from crate.mix import grid as beat_grid
 from crate.mix.model import Grid
 from crate.notes import Note
@@ -257,10 +257,9 @@ def files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     return audio_files.build(tmp_path_factory.mktemp("leads"))
 
 
-def test_mp3_grids_start_where_the_deck_starts_the_audio(files: dict[str, Path]) -> None:
-    path = files["cbr_lame.mp3"]
-    header = timeline.parse(path)
-    assert rekordbox.lead(str(path)) == timeline.offset(header).samples / header.sample_rate
+@pytest.mark.parametrize(("name", "samples"), [("cbr_lame.mp3", 529 + 576 + 1152), ("cbr_lavc.mp3", 529 + 576), ("noxing.mp3", 0)])
+def test_mp3_grids_start_where_the_deck_starts_the_audio(files: dict[str, Path], name: str, samples: int) -> None:
+    assert rekordbox.lead(str(files[name])) == samples / 44100
 
 
 def test_other_formats_start_at_zero(tmp_path: Path) -> None:
