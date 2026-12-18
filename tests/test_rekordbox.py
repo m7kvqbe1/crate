@@ -1,11 +1,19 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import audio_files
 import pytest
 
 from crate import db, rekordbox
 from crate.cluster import Playlist
+from crate.device import timeline
+from crate.mix.model import Grid
 from crate.notes import Note
+from crate.rekordbox import Timing
+
+
+def grid(bar_zero: float, mixable: bool = True) -> Grid:
+    return Grid(bpm=120.0, bar_zero=bar_zero, steady=mixable, residual_ms=4.0, downbeat_confidence=0.9)
 
 
 @pytest.fixture
@@ -24,8 +32,15 @@ def tree(tmp_path: Path) -> ET.Element:
         {"name": "Deep · 118–122", "folder": "Deep House", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac", "/gone.mp3"]},
         {"name": "Acid", "folder": "Acid", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
     ]
+    connection.executemany(
+        "INSERT INTO analysis (path, mtime, duration, bpm, key, scale) VALUES (?, 0, ?, ?, ?, ?)",
+        [
+            ("/Music/Tunes/Röyksopp - Eple.flac", 305.4, 121.996, "A", "minor"),
+            ("/Music/Tunes/A & B - C#.mp3", 290.0, 119.7, "F#", "major"),
+        ],
+    )
     mixes: list[Playlist] = [{"name": "120–123 BPM", "folder": "Mix", "tracks": ["/Music/Tunes/A & B - C#.mp3", "/Music/Tunes/Röyksopp - Eple.flac"]}]
-    rows = connection.execute("SELECT * FROM tracks ORDER BY path").fetchall()
+    rows = connection.execute(rekordbox.TRACK_QUERY).fetchall()
     deck = {"/Music/Tunes/Röyksopp - Eple.flac": Note(energy=8, vocal=True, styles=("Downtempo", "Synth-pop", "Ambient"), vibe="Deep · 118–122")}
     saved: list[Playlist] = [{"name": "Friday", "tracks": ["/Music/Tunes/Röyksopp - Eple.flac", "/Music/Tunes/Not Playlisted.wav"]}]
     sets: list[Playlist] = [
@@ -33,7 +48,8 @@ def tree(tmp_path: Path) -> ET.Element:
         {"name": "Peak time", "folder": "House", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
         {"name": "Peak time", "folder": "Techno", "tracks": ["/Music/Tunes/A & B - C#.mp3"]},
     ]
-    return rekordbox.document(vibes, mixes, sets, saved, rows, deck).getroot()
+    timings = {"/Music/Tunes/A & B - C#.mp3": Timing(grid(0.2), 0.05)}
+    return rekordbox.document(vibes, mixes, sets, saved, rows, deck, timings).getroot()
 
 
 def test_only_includes_playlisted_tracks_in_the_collection(tree: ET.Element) -> None:
@@ -93,3 +109,54 @@ def test_files_role_playlists_by_family(tree: ET.Element) -> None:
         ("House", ["Warm-up", "Peak time"]),
         ("Techno", ["Peak time"]),
     ]
+
+
+def test_writes_bpm_key_and_length_from_analysis(tree: ET.Element) -> None:
+    eple = tree.find("COLLECTION/TRACK[@Name='Eple']")
+    assert (eple.get("AverageBpm"), eple.get("Tonality"), eple.get("TotalTime")) == ("122.00", "8A", "305")
+    assert eple.find("TEMPO") is None
+
+
+def test_leaves_tempo_and_key_out_of_unanalysed_tracks(tree: ET.Element) -> None:
+    track = tree.find("COLLECTION/TRACK[@Name='Not Playlisted']")
+    assert (track.get("AverageBpm"), track.get("Tonality"), track.get("TotalTime")) == (None, None, None)
+
+
+def test_writes_the_beat_grid_and_its_bpm_for_gridded_tracks(tree: ET.Element) -> None:
+    track = tree.find("COLLECTION/TRACK[@Name='C#']")
+    assert track.get("AverageBpm") == "120.00"
+    assert [marker.attrib for marker in track.iterfind("TEMPO")] == [{"Inizio": "0.250", "Bpm": "120.00", "Metro": "4/4", "Battito": "1"}]
+
+
+@pytest.mark.parametrize(
+    ("bar_zero", "lead", "inizio", "battito"),
+    [(0.2, 0.0, "0.200", "1"), (-0.3, 0.0, "0.200", "2"), (0.2, 0.05, "0.250", "1"), (1.9, 0.0, "0.400", "2"), (0.0, 0.0, "0.000", "1")],
+)
+def test_starts_the_grid_on_the_first_beat_of_the_track(bar_zero: float, lead: float, inizio: str, battito: str) -> None:
+    marker = rekordbox.tempo(Timing(grid(bar_zero), lead))
+    assert (marker.get("Inizio"), marker.get("Battito")) == (inizio, battito)
+
+
+def test_writes_no_grid_it_cannot_trust() -> None:
+    assert rekordbox.tempo(Timing(grid(0.2, mixable=False), 0.0)) is None
+
+
+@pytest.fixture(scope="module")
+def files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    return audio_files.build(tmp_path_factory.mktemp("leads"))
+
+
+def test_mp3_grids_start_where_the_deck_starts_the_audio(files: dict[str, Path]) -> None:
+    path = files["cbr_lame.mp3"]
+    header = timeline.parse(path)
+    assert rekordbox.lead(str(path)) == timeline.offset(header).samples / header.sample_rate
+
+
+def test_other_formats_start_at_zero(tmp_path: Path) -> None:
+    assert rekordbox.lead(str(tmp_path / "track.aiff")) == 0.0
+
+
+def test_an_unreadable_mp3_gets_no_grid(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.mp3"
+    broken.write_bytes(b"not audio")
+    assert rekordbox.lead(str(broken)) is None
