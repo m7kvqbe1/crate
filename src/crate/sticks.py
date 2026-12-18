@@ -32,6 +32,7 @@ STOPPING = "Stopping"
 STEPS = {
     "planning": "Reading your tracks",
     "converting": "Converting FLAC and ALAC to AIFF",
+    "reading the stick's waveforms": "Reusing the waveforms already on the stick",
     "writing": "Writing to the stick",
 }
 KINDS: dict[str, media.Kind] = {
