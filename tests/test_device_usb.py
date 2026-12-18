@@ -688,11 +688,20 @@ def test_finds_baken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: 
     assert baken.binary() == {"set": str(named["set"]), "path": str(found), None: None}[expected]
 
 
-def test_refuses_without_baken(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("bundled", "expected"),
+    [
+        ("1", "Crate can't find the baken it comes with. Reinstall Crate from the latest release"),
+        ("", "Crate needs baken to write USB sticks. Install it with Homebrew: brew install M-Igashi/tap/baken"),
+    ],
+    ids=["in the app", "on the command line"],
+)
+def test_refuses_without_baken(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str, expected: str) -> None:
     monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "nothing"))
+    monkeypatch.setenv("CRATE_BUNDLED_FFMPEG", bundled)
     with pytest.raises(ExportError) as raised:
         usb.export(config, tmp_path / "stick", Options(stage=True))
-    assert baken.MISSING in raised.value.problems
+    assert expected in raised.value.problems
 
 
 @pytest.mark.skipif(shutil.which("baken") is None, reason="baken isn't installed")

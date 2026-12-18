@@ -11,8 +11,13 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from crate.ffmpeg import BUNDLED
+
 VARIABLE = "CRATE_BAKEN"
-MISSING = "Crate needs baken to write USB sticks. Install it with Homebrew: brew install M-Igashi/tap/baken"
+MESSAGES = {
+    True: "Crate can't find the baken it comes with. Reinstall Crate from the latest release",
+    False: "Crate needs baken to write USB sticks. Install it with Homebrew: brew install M-Igashi/tap/baken",
+}
 BAR = re.compile(r"(\d+)/(\d+)")
 ESCAPES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 POLL_SECONDS = 0.1
@@ -42,10 +47,14 @@ def binary() -> str | None:
     return shutil.which("baken")
 
 
+def message() -> str:
+    return MESSAGES[os.environ.get(BUNDLED) == "1"]
+
+
 def needed() -> str:
     found = binary()
     if found is None:
-        raise BakenError(MISSING)
+        raise BakenError(message())
     return found
 
 

@@ -1,6 +1,6 @@
 # Install and your library
 
-Download the Crate DMG from the [latest release](https://github.com/m7kvqbe1/crate/releases/latest), open it and drag Crate into Applications. You need a Mac with Apple silicon and macOS 15 or later. Crate comes with its own ffmpeg, so there's nothing else to install.
+Download the Crate DMG from the [latest release](https://github.com/m7kvqbe1/crate/releases/latest), open it and drag Crate into Applications. You need a Mac with Apple silicon and macOS 15 or later. Crate comes with its own ffmpeg and baken, so there's nothing else to install.
 
 Crate isn't notarised by Apple, so macOS won't open it the first time: click **Open Anyway** in System Settings › Privacy & Security, then open Crate again. If macOS still refuses, or blocks part of Crate while it sets up, run `xattr -dr com.apple.quarantine "/Applications/Crate.app"` in Terminal and try again.
 
