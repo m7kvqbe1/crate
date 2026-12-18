@@ -60,13 +60,14 @@ def prune(folder: Path, spare: Collection[Path] = ()) -> None:
             discard(path)
 
 
-def take(folder: Path, files: Iterable[Path], record: Manifest, spare: Collection[Path] = ()) -> Path:
+def take(folder: Path, files: Iterable[Path], record: Manifest | None = None, spare: Collection[Path] = ()) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     building = Path(tempfile.mkdtemp(dir=folder, prefix=TEMP_PREFIX))
     try:
         for file in files:
             sync.copy(file, building / file.name)
-        manifest.save(building / RECORD, record)
+        if record is not None:
+            manifest.save(building / RECORD, record)
         taken = building.rename(folder / datetime.now().strftime(STAMP))
     finally:
         shutil.rmtree(building, ignore_errors=True)

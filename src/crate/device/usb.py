@@ -1,0 +1,509 @@
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import struct
+import threading
+from collections.abc import Callable, Collection, Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import dataclass, replace
+from functools import reduce
+from pathlib import Path
+
+from crate import db, rekordbox, tree
+from crate.config import Config
+from crate.device import backups, baken, media, verify, volume
+from crate.device.export import (
+    DEFAULT_WORKERS,
+    RUNNING,
+    Destination,
+    ExportError,
+    Progress,
+    Report,
+    Stopped,
+    Summary,
+    library,
+    locked,
+    quiet,
+    size_text,
+    summarise,
+    too_many,
+    workspace,
+)
+from crate.device.export import Options as Where
+from crate.device.export import destination as place_of
+from crate.files import staged
+from crate.rekordbox import Sent
+from crate.tree import Node
+
+__all__ = ["RUNNING", "ExportError", "Progress", "Report", "Stopped", "Summary", "locked", "summarise", "workspace"]
+
+PDB_PATH = "PIONEER/rekordbox/export.pdb"
+REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
+NOT_ROOT = "is not the root of a mounted volume"
+SCALES = {"MB": 1e6, "GB": 1e9}
+MARGIN = 10 * 1000**3
+BATCH_BYTES = "CRATE_BATCH_BYTES"
+CONVERTED: frozenset[media.Kind] = frozenset({"flac", "alac"})
+PROBED = frozenset({".flac", ".m4a", ".mp4"})
+FLAGS: dict[media.Target, tuple[str, ...]] = {"aiff": (), "mp3": ("--cdjsafe",)}
+COUNTS = {
+    "audio files copied": "copied",
+    "audio files transcoded": "transcoded",
+    "audio files already on the stick": "kept",
+    "stale files removed": "removed",
+    "tracks with analysis computed from the audio": "analysed",
+    "files of rekordbox's old library removed": "cleared",
+}
+
+
+@dataclass(frozen=True)
+class Options:
+    format: media.Target = "aiff"
+    workers: int = DEFAULT_WORKERS
+    stage: bool = False
+    prune: bool = False
+    prune_up_to: int = 0
+    stick: str | None = None
+
+
+@dataclass(frozen=True)
+class Conversion:
+    source: str
+    plan: media.Plan
+    target: Path
+    key: str
+
+
+@dataclass(frozen=True)
+class Layout:
+    tracks: int
+    converting: int
+    removed: tuple[str, ...]
+    needed: int
+    free: int
+    skipped: tuple[str, ...]
+    refusals: tuple[str, ...]
+    dropping: int = 0
+    backup: int = 0
+    cache: int = 0
+    batches: int = 0
+
+
+@dataclass(frozen=True)
+class Preview:
+    destination: Destination
+    layout: Layout
+
+    @property
+    def refusals(self) -> tuple[str, ...]:
+        return (*self.destination.refusals, *self.layout.refusals)
+
+
+@dataclass(frozen=True)
+class Sending:
+    sent: dict[str, Sent]
+    pending: tuple[Conversion, ...]
+    problems: tuple[str, ...]
+    keys: dict[str, str]
+
+
+def destination(config: Config, target: Path, options: Options) -> Destination:
+    place = place_of(config, target, Where(stage=options.stage, stick=options.stick))
+    return replace(place, refusals=(*place.refusals, *([baken.MISSING] if baken.binary() is None else [])))
+
+
+def record_path(place: Destination) -> Path:
+    return place.workspace / "sent.json"
+
+
+def cache_folder(place: Destination) -> Path:
+    return place.workspace / "aiff"
+
+
+def record(place: Destination) -> tuple[str, dict[str, dict[str, str | int]]]:
+    try:
+        found = json.loads(record_path(place).read_text())
+        return str(found["format"]), {source: item for source, item in found["tracks"].items() if isinstance(item, dict)}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "", {}
+
+
+def entry(place: Destination, item: Mapping[str, str | int]) -> Sent:
+    path = str(place.root / str(item["stick"]).lstrip("/")) if "stick" in item else str(item["path"])
+    return Sent(path, int(item["size"]))
+
+
+def recorded(place: Destination) -> tuple[str, dict[str, Sent]]:
+    target, tracks = record(place)
+    try:
+        return target, {source: entry(place, item) for source, item in tracks.items()}
+    except (KeyError, TypeError, ValueError):
+        return "", {}
+
+
+def converted_keys(place: Destination) -> dict[str, str]:
+    return {source: str(item["key"]) for source, item in record(place)[1].items() if "key" in item}
+
+
+def remember(place: Destination, target: media.Target, sent: Mapping[str, Sent], keys: Mapping[str, str] | None = None) -> None:
+    def item(source: str, found: Sent) -> dict[str, str | int]:
+        path = Path(found.path)
+        if keys and source in keys and path.is_relative_to(place.root):
+            return {"stick": f"/{path.relative_to(place.root)}", "size": found.size, "key": keys[source]}
+        return {"path": found.path, "size": found.size}
+
+    tracks = {source: item(source, found) for source, found in sent.items()}
+    with staged(record_path(place), ".json") as temporary:
+        temporary.write_text(json.dumps({"format": target, "tracks": tracks}))
+
+
+def source_key(source: str, found: os.stat_result) -> str:
+    return hashlib.sha256(f"{source}\0{found.st_size}\0{found.st_mtime}".encode()).hexdigest()[:16]
+
+
+def still_there(found: Sent | None) -> bool:
+    return found is not None and Path(found.path).is_file() and Path(found.path).stat().st_size == found.size
+
+
+def conversion(
+    place: Destination, source: str, found: os.stat_result, before: Mapping[str, Sent], keys: Mapping[str, str]
+) -> Sent | Conversion | str:
+    key = source_key(source, found)
+    if keys.get(source) == key and still_there(before.get(source)):
+        return before[source]
+    try:
+        probed = media.source(Path(source))
+    except (media.MediaError, OSError) as error:
+        return f"can't read {source}: {error}"
+    target = cache_folder(place) / key / f"{Path(source).stem}.aiff"
+    return Conversion(source, media.plan(probed, "aiff"), target, key) if probed.kind in CONVERTED else Sent(source, found.st_size)
+
+
+def sending(place: Destination, sources: Sequence[str], options: Options, before: Mapping[str, Sent]) -> Sending:
+    keys = converted_keys(place)
+
+    def one(source: str) -> Sent | Conversion | str:
+        try:
+            found = os.stat(source)
+        except OSError:
+            return before.get(source, Sent(source, 0))
+        if options.format == "mp3" or Path(source).suffix.lower() not in PROBED:
+            return Sent(source, found.st_size)
+        return conversion(place, source, found, before, keys)
+
+    planned = {source: one(source) for source in sources}
+    sent = {source: item for source, item in planned.items() if isinstance(item, Sent)}
+    return Sending(
+        sent,
+        tuple(item for item in planned.values() if isinstance(item, Conversion)),
+        tuple(item for item in planned.values() if isinstance(item, str)),
+        {source: key for source, key in keys.items() if source in sent and sent[source] == before.get(source)},
+    )
+
+
+def convert(item: Conversion) -> Sent | str:
+    item.target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        media.transcode(item.plan, item.target)
+    except media.MediaError as error:
+        return str(error)
+    return Sent(str(item.target), item.target.stat().st_size)
+
+
+def convert_all(
+    pending: Sequence[Conversion], options: Options, step: str, report: Report, stop: threading.Event | None
+) -> tuple[dict[str, Sent], list[str]]:
+    def collected(done: int, item: Conversion, future: Future[Sent | str | None]) -> tuple[str, Sent | str | None]:
+        found = future.result()
+        report(Progress(step, item.source, done, len(pending)))
+        return item.source, found
+
+    with ThreadPoolExecutor(max_workers=max(options.workers, 1)) as pool:
+        futures = [(item, pool.submit(lambda item: None if halted(stop) else convert(item), item)) for item in pending]
+        outcomes = [collected(done, item, future) for done, (item, future) in enumerate(futures, 1)]
+    if halted(stop):
+        raise Stopped(f"stopped after converting {sum(isinstance(found, Sent) for _, found in outcomes)} of {len(pending)} files")
+    return {source: found for source, found in outcomes if isinstance(found, Sent)}, [
+        found for _, found in outcomes if isinstance(found, str)
+    ]
+
+
+def halted(stop: threading.Event | None) -> bool:
+    return stop is not None and stop.is_set()
+
+
+def size_of(item: Conversion) -> int:
+    return media.delivered_size(item.plan)
+
+
+def batched(pending: Sequence[Conversion], room: int) -> list[tuple[Conversion, ...]]:
+    def add(groups: list[tuple[Conversion, ...]], item: Conversion) -> list[tuple[Conversion, ...]]:
+        if groups and sum(map(size_of, groups[-1])) + size_of(item) <= room:
+            return [*groups[:-1], (*groups[-1], item)]
+        return [*groups, (item,)]
+
+    return reduce(add, pending, [])
+
+
+def batch_room(free: int, backup: int) -> int:
+    chosen = os.environ.get(BATCH_BYTES, "")
+    return int(chosen) if chosen.isdigit() else free - backup - MARGIN
+
+
+def matching(stem: str, shown: str) -> bool:
+    base = re.sub(r"-\d+$", "", shown)
+    return stem == shown or (bool(base) and stem.startswith(base))
+
+
+def on_stick(place: Destination, converted: Mapping[str, Sent]) -> dict[str, Sent]:
+    try:
+        rows = verify.tracks((place.root / PDB_PATH).read_bytes())
+    except (OSError, ValueError, IndexError, KeyError, struct.error):
+        return {}
+    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows if row.file_path.lower().endswith(".aiff")]
+
+    def claim(held: dict[str, Sent], source: str) -> dict[str, Sent]:
+        wanted, taken = converted[source], {item.path for item in held.values()}
+        candidates = (item for item in found if item.size == wanted.size and item.path not in taken)
+        match = next((item for item in candidates if matching(Path(wanted.path).stem, Path(item.path).stem) and still_there(item)), None)
+        return {**held, source: match} if match else held
+
+    return reduce(claim, converted, {})
+
+
+def xml_writer(
+    config: Config, connection: sqlite3.Connection, place: Destination, everything: Collection[str]
+) -> Callable[[Mapping[str, Sent]], Path]:
+    playlists = json.loads(config.playlists_path.read_text())
+    rows = [row for row in connection.execute(rekordbox.TRACK_QUERY).fetchall() if row["path"] in everything]
+    deck = rekordbox.deck_notes(config, connection, playlists["vibes"])
+    saved = tree.saved_runs(config.runs_path, config.backups_dir)
+    beats = rekordbox.timings(config, [row["path"] for row in rows])
+
+    def write(sent: Mapping[str, Sent]) -> Path:
+        chosen = [row for row in rows if row["path"] in sent]
+        xml = rekordbox.document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, chosen, deck, beats, sent)
+        path = place.workspace / "collection.xml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        xml.write(path, encoding="UTF-8", xml_declaration=True)
+        return path
+
+    return write
+
+
+def held_library(place: Destination) -> list[Path]:
+    return [place.root / path for path in (PDB_PATH, *REKORDBOX_COPY) if (place.root / path).is_file()]
+
+
+def backup_problems(place: Destination, needed: int, room: volume.Space) -> list[str]:
+    if needed <= room.free:
+        return []
+    return [f"backing up the library on {place.label} needs {size_text(needed)} on your Mac, but it has {size_text(room.free)} free"]
+
+
+def backed_up(place: Destination, spare: Collection[Path] = ()) -> Path | None:
+    held = held_library(place)
+    if not held:
+        return None
+    try:
+        return backups.take(place.backups, held, spare=spare)
+    except OSError as error:
+        problem = f"couldn't back up the library on {place.label} to your Mac ({(error.strerror or str(error)).lower()}), so it was left as it was"
+        raise ExportError([problem]) from error
+
+
+def pruning(place: Destination, gone: Sequence[str], total: int, options: Options) -> tuple[int, list[str]]:
+    if options.prune or len(gone) <= options.prune_up_to or not too_many(len(gone), total):
+        return 0, []
+    check = "check the music is reachable and the playlists are the ones you meant"
+    return len(gone), [f"this would remove {len(gone)} of the {total} tracks on {place.label}, with any cues set on the deck: {check}"]
+
+
+def arguments(xml: Path, place: Destination, options: Options, extra: Sequence[str]) -> list[str]:
+    device = [
+        "expressport",
+        str(xml),
+        "--device",
+        str(place.root),
+        "--device-name",
+        place.label if place.stick else place.root.name,
+        "--no-settings",
+        "--generate-analysis",
+    ]
+    return [*device, *FLAGS[options.format], *extra]
+
+
+def bytes_of(text: str) -> int:
+    number, unit = text.split()
+    return round(float(number) * SCALES.get(unit, 1))
+
+
+def said(lines: Sequence[str], mark: str) -> list[str]:
+    return [
+        line.removeprefix(mark).strip()
+        for line in lines
+        if line.startswith(mark) and NOT_ROOT not in line and "rekordbox is running" not in line
+    ]
+
+
+def planned(lines: Sequence[str]) -> dict[str, int]:
+    notes = said(lines, "▸")
+    space = next(
+        (note.removeprefix("Space: up to ").split(" to write, ") for note in notes if note.startswith("Space:")), ["0 MB", "0 MB free"]
+    )
+    return {"needed": bytes_of(space[0]), "free": bytes_of(space[-1].removesuffix(" free"))}
+
+
+def counted(lines: Sequence[str]) -> dict[str, int]:
+    pairs = (line.strip().removeprefix("•").strip().split(" ", 1) for line in lines if line.strip().startswith("•"))
+    found = {COUNTS[label]: int(number) for number, label in (pair for pair in pairs if len(pair) == 2) if label in COUNTS}
+    done = next((line for line in lines if "Done!" in line), "")
+    return {**found, "tracks": int(done.split("Done!")[1].split()[0]) if done else -1}
+
+
+def ran(arguments: list[str], step: str, report: Report, stop: threading.Event | None) -> baken.Finished:
+    try:
+        finished = baken.run(arguments, lambda done, total: report(Progress(step, "", done, total)), lambda: halted(stop))
+    except (baken.BakenError, OSError) as error:
+        raise ExportError([str(error)]) from error
+    if finished is None:
+        raise Stopped(f"stopped while {step}")
+    return finished
+
+
+@dataclass(frozen=True)
+class Plan:
+    place: Destination
+    sources: tuple[str, ...]
+    sending: Sending
+    layout: Layout
+    batches: tuple[tuple[Conversion, ...], ...]
+
+
+@dataclass(frozen=True)
+class Written:
+    sent: dict[str, Sent]
+    keys: dict[str, str]
+    runs: tuple[baken.Finished, ...] = ()
+    converted: int = 0
+    failed: tuple[str, ...] = ()
+
+
+def layout(place: Destination, options: Options, connection: sqlite3.Connection, root: Node, report: Report) -> Plan:
+    known = {row[0] for row in connection.execute("SELECT path FROM tracks")}
+    sources = tuple(path for path in dict.fromkeys(tree.paths(root)) if path in known)
+    _, before = recorded(place)
+    report(Progress("planning", "", 0, len(sources)))
+    found = sending(place, sources, options, before)
+    gone = tuple(sorted(set(before) - set(sources)))
+    dropping, guarded = pruning(place, gone, len(before), options)
+    mac = volume.space(place.workspace)
+    backup = backups.needed(held_library(place), mac)
+    largest = max(map(size_of, found.pending), default=0)
+    groups = tuple(batched(found.pending, max(batch_room(mac.free, backup), largest)))
+    short = f"converting a FLAC or ALAC file to AIFF needs up to {size_text(largest)} on your Mac, but it has {size_text(mac.free)} free"
+    refusals = (*([short] if largest and largest + backup > mac.free else []), *backup_problems(place, backup, mac), *guarded)
+    unknown = tuple(f"{path} isn't in the library" for path in dict.fromkeys(tree.paths(root)) if path not in known)
+    cache = sum(map(size_of, found.pending))
+    plan = Layout(len(sources), len(found.pending), gone, 0, 0, (*unknown, *found.problems), refusals, dropping, backup, cache, len(groups))
+    return Plan(place, sources, found, plan, groups)
+
+
+def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
+    place = destination(config, target, options)
+    with closing(db.connect(config.database_path)) as connection:
+        plan = layout(place, options, connection, library(config), report)
+        if place.refusals:
+            return Preview(place, plan.layout)
+        place.root.mkdir(parents=True, exist_ok=True)
+        originals = {item.source: Sent(item.source, item.plan.source.size) for item in plan.sending.pending}
+        xml = xml_writer(config, connection, place, plan.sources)({**plan.sending.sent, **originals})
+    finished = ran(arguments(xml, place, options, ["--dry-run"]), "planning", report, None)
+    if finished.code != 0:
+        raise ExportError(["baken couldn't plan the export:", *finished.errors])
+    shown = planned(finished.lines)
+    short = (
+        [f"{place.label} needs {size_text(shown['needed'])} but has {size_text(shown['free'])} free"]
+        if shown["needed"] > shown["free"]
+        else []
+    )
+    found = replace(
+        plan.layout,
+        needed=shown["needed"],
+        free=shown["free"],
+        skipped=(*plan.layout.skipped, *said(finished.lines, "⚠")),
+        refusals=(*plan.layout.refusals, *short),
+    )
+    return Preview(place, found)
+
+
+def finished_writing(place: Destination, finished: baken.Finished) -> baken.Finished:
+    if counted(finished.lines)["tracks"] < 0:
+        raise ExportError([f"baken couldn't write {place.label}:", *finished.errors, *said(finished.lines, "⚠")])
+    return finished
+
+
+def summary(place: Destination, plan: Plan, written: Written, backup: Path | None) -> Summary:
+    every = [counted(finished.lines) for finished in written.runs]
+    counts = every[-1]
+    errors = (line for finished in written.runs if finished.code for line in finished.errors)
+    warnings = dict.fromkeys((*said(written.runs[-1].lines, "⚠"), *errors))
+    return Summary(
+        root=place.root,
+        label=place.label,
+        stick=place.stick,
+        tracks=counts["tracks"],
+        copied=sum(found.get("copied", 0) for found in every),
+        transcoded=sum(found.get("transcoded", 0) for found in every) + written.converted,
+        kept=max(counts.get("kept", 0) - sum(found.get("copied", 0) + found.get("transcoded", 0) for found in every[:-1]), 0),
+        removed=counts.get("removed", 0),
+        analysed=counts.get("analysed", 0),
+        warnings=(*plan.layout.skipped, *written.failed, *warnings),
+        stick_warnings=place.warnings,
+        left_off=max(len(plan.sources) - counts["tracks"], 0),
+        cleared=counts.get("cleared", 0),
+        backup=backup,
+    )
+
+
+def export(config: Config, target: Path, options: Options, report: Report = quiet, stop: threading.Event | None = None) -> Summary:
+    place = destination(config, target, options)
+    if place.refusals:
+        raise ExportError(place.refusals)
+    with locked(place.workspace), closing(db.connect(config.database_path)) as connection:
+        place.root.mkdir(parents=True, exist_ok=True)
+        plan = layout(place, options, connection, library(config), report)
+        if plan.layout.refusals:
+            raise ExportError(plan.layout.refusals, plan.layout.dropping)
+        shutil.rmtree(cache_folder(place), ignore_errors=True)
+        write = xml_writer(config, connection, place, plan.sources)
+        backup = backed_up(place)
+        _, before = recorded(place)
+        earlier = converted_keys(place)
+        passes = plan.batches or ((),)
+
+        def one(state: Written, numbered: tuple[int, tuple[Conversion, ...]]) -> Written:
+            number, batch = numbered
+            final = number == len(passes)
+            label = f" batch {number} of {len(passes)}" if len(passes) > 1 else ""
+            try:
+                converted, failed = convert_all(batch, options, f"converting{label}", report, stop)
+                xml = write({**state.sent, **converted})
+                finished = finished_writing(
+                    place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
+                )
+                held = on_stick(place, converted)
+            finally:
+                for item in batch:
+                    shutil.rmtree(item.target.parent, ignore_errors=True)
+            keys = {**state.keys, **{item.source: item.key for item in batch if item.source in held}}
+            sent = {**state.sent, **held}
+            remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys})
+            return Written(sent, keys, (*state.runs, finished), state.converted + len(held), (*state.failed, *failed))
+
+        written = reduce(one, enumerate(passes, 1), Written(plan.sending.sent, plan.sending.keys))
+        return summary(place, plan, written, backup)
