@@ -14,6 +14,9 @@ from pathlib import Path
 from crate.ffmpeg import BUNDLED
 
 VARIABLE = "CRATE_BAKEN"
+LIBRARIES = "CRATE_LIBRARIES"
+FALLBACK = "DYLD_FALLBACK_LIBRARY_PATH"
+DEFAULT_FALLBACK = "/usr/local/lib:/usr/lib"
 MESSAGES = {
     True: "Crate can't find the baken it comes with. Reinstall Crate from the latest release",
     False: "Crate needs baken to write USB sticks. Install it with Homebrew: brew install M-Igashi/tap/baken",
@@ -56,6 +59,13 @@ def needed() -> str:
     if found is None:
         raise BakenError(message())
     return found
+
+
+def environment() -> dict[str, str]:
+    folder = os.environ.get(LIBRARIES)
+    if not folder:
+        return dict(os.environ)
+    return {**os.environ, FALLBACK: f"{folder}:{os.environ.get(FALLBACK) or DEFAULT_FALLBACK}"}
 
 
 def version() -> str:
@@ -113,7 +123,13 @@ def run(arguments: list[str], tick: Tick, halted: Halted) -> Finished | None:
     said: list[str] = []
     try:
         process = subprocess.Popen(
-            [needed(), *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=slave, text=True, start_new_session=True
+            [needed(), *arguments],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=slave,
+            text=True,
+            start_new_session=True,
+            env=environment(),
         )
     finally:
         os.close(slave)
