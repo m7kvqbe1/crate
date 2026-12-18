@@ -105,11 +105,11 @@ def offers(
 
 def lay_out(stick: Path, root: Path, offer: Offer) -> bool:
     dat = stick / offer.row.analyze_path.lstrip("/")
-    folder = root / dat.parent.parent.name / dat.parent.name
+    folder = root / dat.parent.parent.name / f"{dat.parent.name}-{dat.stem}"
     try:
         wanted = (suffix for suffix in SUFFIXES if suffix not in OPTIONAL or dat.with_suffix(suffix).is_file())
         held = {suffix: dat.with_suffix(suffix).read_bytes() for suffix in wanted}
-        if path_in(held[".DAT"]) != offer.row.file_path:
+        if any(path_in(data) != offer.row.file_path for data in held.values()):
             return False
         copies = {suffix: renamed(data, offer.path) for suffix, data in held.items()}
         folder.mkdir(parents=True, exist_ok=True)
