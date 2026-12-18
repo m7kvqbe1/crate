@@ -291,8 +291,8 @@ svg text {
   display: block;
 }
 
-#boot {
-  min-height: calc(100svh - 120px);
+.boot {
+  min-height: calc(100svh - 206px);
   display: grid;
   align-content: center;
   gap: 24px;
