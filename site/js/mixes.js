@@ -1,4 +1,4 @@
-import { $, clamp, ease, esc, hash, range, seeded, still } from "./util.js";
+import { $, clamp, ease, esc, hash, range, seeded, still, whenSeen } from "./util.js";
 
 const BEAT = 24;
 const STEP = 6;
@@ -232,5 +232,5 @@ export function mixes(mix) {
       state.pausedAt = now;
     }
   });
-  visible.observe(decks);
+  whenSeen(decks, () => visible.observe(decks));
 }

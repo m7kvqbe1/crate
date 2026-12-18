@@ -82,5 +82,5 @@ export function usb(library) {
 
   $("written").textContent =
     `Crate writes ${total} tracks and ${library.stick_playlists} playlists onto the stick, ready for CDJs and XDJs.`;
-  whenSeen($("usb"), run);
+  whenSeen($("usb").querySelector(".usbgrid"), run);
 }

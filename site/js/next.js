@@ -146,7 +146,7 @@ export function next(seeds) {
   });
 
   show(0);
-  whenSeen($("next"), () => {
+  whenSeen($("next").querySelector(".nextgrid"), () => {
     const visible = new IntersectionObserver((entries) => {
       clearInterval(state.timer);
       if (state.cycling && entries.some((entry) => entry.isIntersecting)) {
