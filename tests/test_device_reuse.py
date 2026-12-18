@@ -121,6 +121,50 @@ def test_lays_out_the_sticks_analysis_under_the_tracks_own_path(
     assert reuse.lay_out(stick_with(tmp_path, suffixes, named), root, Offer(ROW, "/m/Song.mp3")) == bool(laid)
     found = sorted(root.glob("*/*/*"))
     assert [path.name for path in found] == laid
-    assert all(path.parent.relative_to(root) == Path("P001/00000001") for path in found)
+    assert all(path.parent.relative_to(root) == Path("P001/00000001-ANLZ0000") for path in found)
     assert {reuse.path_in(path.read_bytes()) for path in found} <= {"/m/Song.mp3"}
     assert all(reuse.sections(path.read_bytes())[1] == WAVES for path in found)
+
+
+NEIGHBOUR = replace(ROW, id=2, file_path="/Contents/A/B/Next.mp3", analyze_path="/PIONEER/USBANLZ/P001/00000001/ANLZ0001.DAT")
+
+
+def write_analysis(stick: Path, row: TrackRow, named: dict[str, str]) -> None:
+    dat = stick / row.analyze_path.lstrip("/")
+    dat.parent.mkdir(parents=True, exist_ok=True)
+    for suffix, path in named.items():
+        dat.with_suffix(suffix).write_bytes(analysis(path, suffix.encode()))
+
+
+def test_keeps_tracks_that_share_a_hash_folder_apart(tmp_path: Path) -> None:
+    stick, root = tmp_path / "stick", tmp_path / "root"
+    write_analysis(stick, ROW, {suffix: ROW.file_path for suffix in (".DAT", ".EXT", ".2EX")})
+    write_analysis(stick, NEIGHBOUR, {suffix: NEIGHBOUR.file_path for suffix in (".DAT", ".EXT")})
+    assert reuse.lay_out(stick, root, Offer(ROW, "/m/Song.mp3"))
+    assert reuse.lay_out(stick, root, Offer(NEIGHBOUR, "/m/Next.mp3"))
+    found = {
+        str(folder.relative_to(root)): {path.name: reuse.path_in(path.read_bytes()) for path in sorted(folder.iterdir())}
+        for folder in sorted(root.glob("*/*"))
+    }
+    assert len(found) == 2
+    assert sorted(found.values(), key=len) == [
+        {"ANLZ0000.DAT": "/m/Next.mp3", "ANLZ0000.EXT": "/m/Next.mp3"},
+        {"ANLZ0000.2EX": "/m/Song.mp3", "ANLZ0000.DAT": "/m/Song.mp3", "ANLZ0000.EXT": "/m/Song.mp3"},
+    ]
+
+
+@pytest.mark.parametrize("suffix", [".EXT", ".2EX"], ids=["EXT", "2EX"])
+def test_refuses_analysis_whose_siblings_name_another_track(tmp_path: Path, suffix: str) -> None:
+    stick, root = tmp_path / "stick", tmp_path / "root"
+    write_analysis(stick, ROW, {**{name: ROW.file_path for name in (".DAT", ".EXT", ".2EX")}, suffix: NEIGHBOUR.file_path})
+    assert not reuse.lay_out(stick, root, Offer(ROW, "/m/Song.mp3"))
+    assert list(root.glob("*/*/*")) == []
+
+
+def test_a_refused_track_leaves_its_neighbours_folder_alone(tmp_path: Path) -> None:
+    stick, root = tmp_path / "stick", tmp_path / "root"
+    write_analysis(stick, ROW, {suffix: ROW.file_path for suffix in (".DAT", ".EXT")})
+    write_analysis(stick, NEIGHBOUR, {".DAT": NEIGHBOUR.file_path, ".EXT": ROW.file_path})
+    assert reuse.lay_out(stick, root, Offer(ROW, "/m/Song.mp3"))
+    assert not reuse.lay_out(stick, root, Offer(NEIGHBOUR, "/m/Next.mp3"))
+    assert sorted(path.name for path in root.glob("*/*/*")) == ["ANLZ0000.DAT", "ANLZ0000.EXT"]
