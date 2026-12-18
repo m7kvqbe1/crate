@@ -90,8 +90,9 @@ def test_needs_no_models_when_there_is_nothing_to_do(tmp_path: Path) -> None:
     assert grids.analysed(config, 1, make=fake_grids.unloadable, fetch=pytest.fail) == grids.Tally(wanted=0)
 
 
-def test_gives_up_when_the_models_will_not_load(tmp_path: Path) -> None:
-    config, _ = library(tmp_path, ["a"])
+@pytest.mark.parametrize("names", [["a"], ["a", "b", "c"]])
+def test_gives_up_when_the_models_will_not_load(tmp_path: Path, names: list[str]) -> None:
+    config, _ = library(tmp_path, names)
     with pytest.raises(BrokenProcessPool):
         run(config, workers=1, make=fake_grids.unloadable)
 
