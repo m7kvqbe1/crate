@@ -195,7 +195,7 @@ def test_says_whether_a_checked_stick_can_be_written(tmp_path: Path, refusals: t
 def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    steps = ("planning", "converting", "writing")
+    steps = ("planning", "converting", "reading the stick's waveforms", "writing")
 
     def write(config: Config, target: Path, options: usb.Options, report: usb.Report, *_: object) -> usb.Summary:
         for step in steps:
@@ -207,6 +207,7 @@ def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
     assert settle(found).log[: len(steps)] == (
         "Reading your tracks",
         "Converting FLAC and ALAC to AIFF",
+        "Reusing the waveforms already on the stick",
         "Writing to the stick",
     )
 
