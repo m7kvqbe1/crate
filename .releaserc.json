@@ -19,7 +19,7 @@
           },
           {
             "path": "desktop/build/ffmpeg/lame-*.tar.gz",
-            "label": "Source of the LAME the app's FFmpeg includes (LGPL-2.0-or-later)"
+            "label": "Source of the LAME the app includes (LGPL-2.0-or-later)"
           }
         ],
         "successComment": false,

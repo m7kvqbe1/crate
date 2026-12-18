@@ -36,9 +36,12 @@ fetch "$lame_source" "https://downloads.sourceforge.net/project/lame/lame/$lame_
 fetch "$ffmpeg_source" "https://ffmpeg.org/releases/$ffmpeg_source" "$ffmpeg_sha256"
 
 cd "$work/lame-$lame_version"
-./configure --quiet --prefix="$work/lame" --disable-shared --enable-static --disable-frontend --disable-decoder \
+sed -i '' -e '/lame_init_old/d' -e '/^hip_/d' -e '/^lame_decode/d' include/libmp3lame.sym
+./configure --quiet --prefix="$work/lame" --enable-shared --enable-static --disable-frontend --disable-decoder \
   --disable-dependency-tracking --disable-gtktest
 make --silent -j"$jobs" install
+mv "$work/lame/lib/libmp3lame.0.dylib" "$work/"
+rm -f "$work/lame/lib/libmp3lame.dylib"
 
 cd "$work/ffmpeg-$ffmpeg_version"
 ./configure \
@@ -69,6 +72,6 @@ make -j"$jobs"
 
 rm -rf "$out"
 mkdir -p "$out"
-install -m 0755 ffmpeg ffprobe "$out/"
+install -m 0755 ffmpeg ffprobe "$work/libmp3lame.0.dylib" "$out/"
 install -m 0644 "$work/$ffmpeg_source" "$work/$lame_source" "$out/"
 echo "$key" > "$out/key"

@@ -142,7 +142,7 @@ def located(config: Config, target: Path, options: Options) -> Destination:
 
 def destination(config: Config, target: Path, options: Options) -> Destination:
     place = located(config, target, options)
-    return replace(place, refusals=(*place.refusals, *([baken.MISSING] if baken.binary() is None else [])))
+    return replace(place, refusals=(*place.refusals, *([baken.message()] if baken.binary() is None else [])))
 
 
 def record_path(place: Destination) -> Path:

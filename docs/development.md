@@ -8,7 +8,7 @@ The `crate` command runs from a checkout with [uv](https://docs.astral.sh/uv/). 
 
 ## Development
 
-`src/crate` holds the engine and the `crate` command (Python 3.12), `ui` the interface (Svelte 5 and TypeScript) and `desktop` the Mac app shell (Tauri 2). You need uv, Node 24.15 or later and ffmpeg (`brew install uv node ffmpeg`), and Rust from [rustup](https://rustup.rs). The `crate` command and the tests use the ffmpeg on your PATH. The Mac app comes with its own: `desktop/scripts/build-ffmpeg.sh` builds an audio-only, LGPL ffmpeg and ffprobe from pinned FFmpeg and LAME source (about a minute, with Xcode's command line tools), and `install.sh` and releases reuse that build from `desktop/build/ffmpeg` until the script changes.
+`src/crate` holds the engine and the `crate` command (Python 3.12), `ui` the interface (Svelte 5 and TypeScript) and `desktop` the Mac app shell (Tauri 2). You need uv, Node 24.15 or later and ffmpeg (`brew install uv node ffmpeg`), and Rust from [rustup](https://rustup.rs). The `crate` command and the tests use the ffmpeg on your PATH. The Mac app comes with its own: `desktop/scripts/build-ffmpeg.sh` builds an audio-only, LGPL ffmpeg and ffprobe from pinned FFmpeg and LAME source (about a minute, with Xcode's command line tools), and `install.sh` and releases reuse that build from `desktop/build/ffmpeg` until the script changes. `desktop/scripts/fetch-baken.sh` downloads a pinned baken release, checks it against its SHA-256 and keeps it in `desktop/build/baken`; the `crate` command uses the baken on your PATH (`brew install M-Igashi/tap/baken`).
 
 ```sh
 npm --prefix ui ci && npm --prefix ui run build           # build the interface into src/crate/web

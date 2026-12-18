@@ -76,15 +76,16 @@ The Mac app downloads these into `~/Library/Application Support/Crate` on its fi
 
 - [uv](https://github.com/astral-sh/uv) (MIT OR Apache-2.0), which the Mac app installs on its first launch, and the Python 3.12 it installs (PSF-2.0).
 - [ffmpeg](https://ffmpeg.org/legal.html) for the command line, which you install yourself (`brew install ffmpeg`). Crate runs it as a separate program.
+- [baken](https://github.com/M-Igashi/baken) for the command line, which you install yourself (`brew install M-Igashi/tap/baken`). Crate runs it as a separate program.
 
 ## FFmpeg in the Mac app
 
-The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8.1.4, built with [LAME](https://lame.sourceforge.io/) 3.100 linked in for MP3 encoding. Crate runs them as separate programs; it doesn't link to them.
+The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8.1.4, built with [LAME](https://lame.sourceforge.io/) 3.100 linked in for MP3 encoding, and LAME 3.100's own library (`engine/lib/libmp3lame.0.dylib`), which baken loads to write MP3s. Crate runs them as separate programs; it doesn't link to them.
 
 - FFmpeg is under the [GNU Lesser General Public License v2.1 or later](https://ffmpeg.org/legal.html). The app's build leaves out every GPL and non-free part, so the binaries are LGPL-2.1-or-later.
 - LAME is under the [GNU Library General Public License v2 or later](https://lame.sourceforge.io/license.txt).
 - Source: every release on GitHub carries the exact FFmpeg and LAME source tarballs the app was built from, next to the DMG. They're also at [ffmpeg.org/releases](https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz) and [SourceForge](https://sourceforge.net/projects/lame/files/lame/3.100/lame-3.100.tar.gz).
-- How it's built: [`desktop/scripts/build-ffmpeg.sh`](desktop/scripts/build-ffmpeg.sh) downloads both, checks them against pinned SHA-256 checksums and builds static arm64 binaries for macOS 15 or later. LAME is configured with `--disable-shared --enable-static --disable-frontend --disable-decoder`. FFmpeg is configured with:
+- How it's built: [`desktop/scripts/build-ffmpeg.sh`](desktop/scripts/build-ffmpeg.sh) downloads both, checks them against pinned SHA-256 checksums and builds static arm64 binaries for macOS 15 or later. LAME is configured with `--enable-shared --enable-static --disable-frontend --disable-decoder`, with the symbols it doesn't build taken out of `include/libmp3lame.sym`. FFmpeg is configured with:
 
   ```
   --cc=clang --disable-gpl --disable-nonfree --disable-version3 --disable-shared --enable-static
@@ -98,7 +99,35 @@ The Mac app includes `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/) 8
   --enable-filter=aevalsrc,aformat,anull,anullsrc,aresample,atrim,color,format,null,scale,trim
   ```
 
-- Using your own: the binaries live in `Crate.app/Contents/Resources/engine/bin`. Replace `ffmpeg` and `ffprobe` there with your own build (or a modified one built with the script), then re-sign the app with `codesign --force --deep --sign - "/Applications/Crate.app"`. The engine uses whatever it finds there first.
+- Using your own: the binaries live in `Crate.app/Contents/Resources/engine/bin` and the library in `engine/lib`. Replace `ffmpeg`, `ffprobe` or `libmp3lame.0.dylib` there with your own build (or a modified one built with the script), then re-sign the app with `codesign --force --deep --sign - "/Applications/Crate.app"`. The engine uses whatever it finds there first.
+
+## baken in the Mac app
+
+The Mac app includes the `baken` 4.20.0 binary from [baken's GitHub release](https://github.com/M-Igashi/baken/releases/tag/v4.20.0), unchanged but for keeping only its Apple silicon half. Crate runs it as a separate program to write USB sticks. [`desktop/scripts/fetch-baken.sh`](desktop/scripts/fetch-baken.sh) downloads it and checks it against a pinned SHA-256 checksum. The licences of the code built into it are in `Crate.app/Contents/Resources/engine/licences/baken/THIRD_PARTY_LICENSES.md`. baken itself is under the MIT licence:
+
+```
+MIT License
+
+Copyright (c) 2025 Jesse Pinkman (JPHFA)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## The Mac app
 
