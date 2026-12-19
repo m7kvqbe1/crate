@@ -1,0 +1,118 @@
+---
+title: Upgrading
+summary: What a new version does to your library, what Crate backs up by itself, how to move to another Mac, and why you can't go back a version once the database has changed.
+---
+
+## Getting a new version
+
+Crate doesn't update itself and doesn't tell you when a new version is out. [What's new](whats-new.md) lists the releases, and [Install](../start/install.md) has the steps for replacing the app.
+
+To see which version you have, look in [the log](troubleshooting.md#the-log) for the newest line that reads `Crate 1.11.1 is starting`, with your own version number.
+
+## What a new version changes
+
+Replacing the app leaves your library alone. Your music folders, crates, runs, mixes and settings live in `~/.crate`, not in the app.
+
+Two things happen the first time you open a new version.
+
+- **The engine is set up again.** The window shows the same `Setting up Crate for the first time` line as a first launch. Crate reuses what it already downloaded, then removes the old engine.
+- **The database may be upgraded.** Crate keeps what it knows about your tracks in `~/.crate/state.db`. When a new version needs to change how that file is laid out, it changes it the first time it opens it.
+
+### The copy made before a database upgrade
+
+Before Crate changes the database, it saves a complete copy beside it. The copy is named for the database version it came from, so the first one is `~/.crate/state.db.bak-v1`.
+
+The upgrade either finishes or changes nothing. If it fails part way, Crate undoes it and your database is as it was.
+
+So far no version of Crate has changed the database, so you won't find a `.bak` file yet.
+
+### If you used Crate Sort
+
+Crate used to be called Crate Sort and kept its library in `~/.crate-sort`. The first time Crate starts and finds that folder but no `~/.crate`, it renames it to `~/.crate`. The log notes `Moved the library from ~/.crate-sort to …`, and the `crate` command prints `Moved your library from ~/.crate-sort to …`.
+
+If both folders exist, Crate uses `~/.crate` and leaves the old one where it is.
+
+## What Crate backs up by itself
+
+| What | Where the copies go | How many are kept |
+| --- | --- | --- |
+| Your crate edits, `curated.json` | `~/.crate/backups/curated` | The last 10 saves |
+| Your runs, `runs.json` | `~/.crate/backups/runs` | The last 10 saves |
+| The database, before an upgrade | `~/.crate/state.db.bak-v1` and so on | One each time it's upgraded |
+| The library on a USB stick, before each write | `~/.crate/device` | See [Backups](../decks/backups.md) |
+
+Crate adds a copy each time you save something different from the last copy. The files are numbered in order and carry the date and time of the save, in UTC, such as `12-20261219-140233-512345.json`.
+
+Nothing else is backed up. Crate keeps no copies of your mixes, your settings, the database between upgrades, or your music. Include `~/.crate` in whatever backs up your Mac.
+
+### When a file is damaged
+
+If Crate can't read `curated.json` or `runs.json`, it moves the damaged file aside as `curated.json.broken-` or `runs.json.broken-` followed by the date and time, and puts the newest good backup in its place. If there's no good backup, it starts with none and leaves the damaged file beside it. Either way the log says so, in a line that starts `Couldn't read`.
+
+### Putting an older save back
+
+1. Quit Crate.
+2. Open `~/.crate/backups/runs` or `~/.crate/backups/curated` and find the save you want. The highest number is the newest.
+3. Copy it over `~/.crate/runs.json` or `~/.crate/curated.json`.
+4. Open Crate.
+
+Runs come back straight away. Crate edits come back the next time the Cluster step runs, so update the library from the **Library** tab.
+
+> [!NOTE]
+> What you replace isn't lost. It's the highest-numbered save in the same folder, until 10 newer saves push it out.
+
+## Moving to another Mac
+
+Crate records every track by its full path, such as `/Volumes/Music/House/track.flac`. Everything it knows, and everything you've made, points at those paths. A move goes cleanly when the music ends up at the same paths on the new Mac: the same drive names, and the same home folder name if the music is in your home folder.
+
+1. On the old Mac, quit Crate.
+2. Copy the whole `~/.crate` folder to the same place on the new Mac. The folder is hidden: in Finder, press <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and paste the path.
+3. Copy `~/.config/discogs/token` too, if you use Discogs. Or paste the token again on the new Mac.
+4. Put your music at the same paths.
+5. [Install](../start/install.md) Crate on the new Mac and open it.
+
+You don't need to copy `~/Library/Application Support/Crate`. The new Mac downloads its own engine.
+
+| In `~/.crate` | Worth copying? |
+| --- | --- |
+| `state.db`, `curated.json`, `runs.json`, `playlists.json`, `settings.json`, `deck.json`, `rekordbox.xml`, `backups`, `mixes` | Yes. This is your library and your work |
+| `device` | Yes, if you want the stick backups and want Crate to remember what's already on each stick |
+| `models` | Optional. Crate downloads them again |
+| `snippets` | No. Crate remakes clips as you play |
+| `app.log`, `app.log.1` | No |
+
+If the paths change, add the new folders on the **Library** tab and update. Crate treats the tracks as new and analyses them again, and your crate edits, runs and mixes still name the old paths.
+
+## Going back a version
+
+Once a newer Crate has upgraded the database, older versions refuse to open it. In the app the start screen shows `The review server stopped before it was ready (exit code 1).` with this among the last lines of the log, and the `crate` command prints the same line:
+
+```text
+This library was made by a newer Crate. Update Crate to open it.
+```
+
+An older version doesn't know the new layout. It stops instead of reading or writing a database it can't understand. The fix is to install the [latest release](https://github.com/m7kvqbe1/crate/releases/latest).
+
+Between versions that share a database layout you can go back freely. Nothing is upgraded, so nothing blocks you.
+
+### If you must go back
+
+The copy made before the upgrade is your database as the older version left it. Putting it back loses everything Crate has scanned, looked up and analysed since.
+
+> [!WARNING]
+> This throws away the newer database. Keep the files you move aside until you're sure.
+
+1. Quit Crate.
+2. In `~/.crate`, move `state.db` somewhere safe, along with `state.db-wal` and `state.db-shm` if they're there.
+3. Copy `state.db.bak-v1`, or whichever copy matches the version you're going back to, and name the copy `state.db`.
+4. Install the older version and open it.
+
+Your crate edits, runs and mixes are in other files and stay as they are.
+
+## See also
+
+- [Install](../start/install.md)
+- [What's new](whats-new.md)
+- [Files](../reference/files.md)
+- [Backups](../decks/backups.md)
+- [Uninstalling](uninstalling.md)
