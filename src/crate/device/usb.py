@@ -382,7 +382,7 @@ def renamed(place: Destination, sources: Collection[str], before: Mapping[str, S
 
 
 def xml_writer(
-    config: Config, connection: sqlite3.Connection, place: Destination, everything: Collection[str]
+    config: Config, connection: sqlite3.Connection, place: Destination, everything: Collection[str], name: str = "collection.xml"
 ) -> Callable[[Mapping[str, Sent]], Path]:
     playlists = json.loads(config.playlists_path.read_text())
     rows = [row for row in connection.execute(rekordbox.TRACK_QUERY).fetchall() if row["path"] in everything]
@@ -393,7 +393,7 @@ def xml_writer(
     def write(sent: Mapping[str, Sent]) -> Path:
         chosen = [row for row in rows if row["path"] in sent]
         xml = rekordbox.document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, chosen, deck, beats, sent)
-        path = place.workspace / "collection.xml"
+        path = place.workspace / name
         path.parent.mkdir(parents=True, exist_ok=True)
         xml.write(path, encoding="UTF-8", xml_declaration=True)
         return path
@@ -547,7 +547,7 @@ def preview(config: Config, target: Path, options: Options, report: Report = qui
             return Preview(place, plan.layout)
         place.root.mkdir(parents=True, exist_ok=True)
         originals = {item.source: Sent(item.source, item.plan.source.size) for item in plan.sending.pending}
-        xml = xml_writer(config, connection, place, plan.sources)({**plan.sending.sent, **originals})
+        xml = xml_writer(config, connection, place, plan.sources, "preview.xml")({**plan.sending.sent, **originals})
     finished = ran(arguments(xml, place, options, ["--dry-run"]), "planning", report, None)
     if finished.code != 0:
         raise ExportError(["baken couldn't plan the export:", *finished.errors])
