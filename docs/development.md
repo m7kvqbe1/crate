@@ -21,7 +21,7 @@ sh desktop/scripts/install.sh                             # build the app and re
 Tests and lint:
 
 ```sh
-uv run pytest && uvx ruff check --select F,I --line-length 140 src tests
+uv run pytest && uvx ruff check --select F,I --line-length 140 src tests scripts
 npm --prefix ui run lint && npm --prefix ui test
 (cd desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
 ```
@@ -30,6 +30,19 @@ npm --prefix ui run lint && npm --prefix ui test
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Every merge to `main` runs CI, then [semantic-release](https://semantic-release.gitbook.io/) works out the next version from the commits (`fix:` and `perf:` bump the patch, `feat:` the minor, `!` the major) and, when there is one, builds the DMG and publishes a GitHub release with it attached, along with the FFmpeg and LAME source the app's ffmpeg was built from.
 
-## Website
+## Website and docs
 
-The website lives in `site/` and deploys to GitHub Pages whenever it changes on `main`. Preview it with `python3 -m http.server --directory site`. Its tracks, crates, mix and suggestions come from a real library: `uv run python scripts/site-data.py` rewrites `site/data/` from the library at `~/.crate`, or at `CRATE_HOME` if set.
+The website lives in `site/` and the docs in `docs/`: one Markdown file a page, in the order `docs/nav.json` gives. `scripts/site-docs.py` copies the site into `_site/` and renders the docs into `_site/docs/`, and stops with a list of what's wrong if a link, heading or picture is missing. The site deploys to GitHub Pages whenever either folder changes on `main`, and again after each release, so the What's new page keeps up. [docs/_writing.md](_writing.md) says how a page is written.
+
+```sh
+uv run scripts/site-docs.py --check                                # check the docs without building
+uv run scripts/site-docs.py && python3 -m http.server --directory _site   # build, then read it at http://localhost:8000
+npx --yes pagefind@1.5.2 --site _site --glob "docs/**/*.html"      # add the search index (without it, search matches page titles)
+uv run python scripts/docs-data.py                                 # after a command, an option or an energy arc changes
+```
+
+The command pages take their usage and options from `docs/_data/commands.json`, and the energy arc pictures come from the arcs themselves; `scripts/docs-data.py` writes both from the code, and a test fails when they fall behind. The Keys page and the app's Help window share one list, `ui/src/lib/help.json`.
+
+The pictures in the docs are captures of the real interface. `uv run scripts/docs-shots.py /tmp/crate-shots --channel chrome` retakes them all from a copy of a library (make one with `cp -cR ~/.crate /tmp/crate-shots`), with folder paths and the Discogs token replaced by made-up ones; name one or more captures after the folder to retake only those.
+
+The landing page's tracks, crates, mix and suggestions come from a real library: `uv run python scripts/site-data.py` rewrites `site/data/` from the library at `~/.crate`, or at `CRATE_HOME` if set.
