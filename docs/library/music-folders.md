@@ -56,8 +56,11 @@ Plug the drive in and update again, and everything carries on as before.
 
 Crate can't tell an unplugged drive from a folder you've deleted or renamed, so it keeps those tracks too. To clear them, remove the folder from the list and update.
 
+> [!WARNING]
+> A folder that's there but empty is different: Crate reads it as every file deleted, and the next update removes its tracks and their analysis. This can happen when a drive comes back under another name, such as `MUSIC 1`, and leaves an empty `/Volumes/MUSIC` behind. Check the folder shows your music in Finder before you update.
+
 > [!NOTE]
-> While a folder is missing, Crate won't save a list that still includes it. Adding a folder, or removing a different one, gives `Can't find the folder` and the missing folder's path. Plug the drive in first, or remove the missing folder. If two folders are missing, neither can be removed until one of them is back.
+> While a folder is missing, Crate won't save a list that still includes it. Adding a folder, or removing a different one, gives `Can't find the folder` and the missing folder's path. Plug the drive in first, or remove the missing folder. If two folders are missing, neither can be removed until one of them is back. If the missing folder is the only one in the list, the **✕** is greyed out as well: bring the folder back, or quit Crate and change `roots` in `~/.crate/settings.json` (see [Settings](../reference/settings.md)).
 
 ## Files that change, move or go
 

@@ -60,7 +60,7 @@ If you set `CRATE_HOME`, your library is in that folder instead. Delete that fol
 
 You can delete these while keeping the rest. Quit Crate first.
 
-- `~/.crate/models`: Crate downloads the models again when it next needs them.
+- `~/.crate/models`: afterwards, choose **Download the models** on the **Library** tab before anything else: until they're back Crate can't show your crates, sort, export or make a mix.
 - `~/.crate/snippets`: Crate remakes a clip the next time you play that track.
 - `~/Library/Application Support/Crate`: the app sets its engine up again the next time it opens, which downloads about 1 GB.
 
