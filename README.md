@@ -24,7 +24,7 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Ev
 ## How it works
 
 1. **Listen**: [Essentia](https://essentia.upf.edu/) models tag every track's styles, mood, energy and danceability
-2. **Look up**: Discogs adds each release's styles and label (optional, but it sharpens the crates)
+2. **Look up**: Discogs adds each release's styles (optional, but it sharpens the crates)
 3. **Sort**: tracks that sound alike are clustered into crates and named from their styles
 4. **Mix**: [beat_this](https://github.com/CPJKU/beat_this) finds every beat and bar, [Demucs](https://github.com/adefossez/demucs) finds the vocals, and tracks are ordered by key, tempo and energy, then beatmatched, gain-matched and limited
 
@@ -37,23 +37,26 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Ev
 | Shift+S | Shuffle |
 | F3 | What goes next |
 | F5 | Make a mix, from the Mixes tab |
-| Highlighted letter | Switch tab |
+| Alt+letter | Switch tab |
 | ? | All the keys |
 
 ## Install
 
 Download the DMG from the [latest release](https://github.com/m7kvqbe1/crate/releases/latest) and drag Crate into Applications. You need an Apple silicon Mac on macOS 15+. The app comes with its own ffmpeg and baken.
 
-It isn't notarised yet, so the first time click **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [docs/install.md](docs/install.md).
+It isn't notarised yet, so the first time click **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [Install](https://m7kvqbe1.github.io/crate/docs/start/install.html).
 
 ## Docs
 
-- [Install and your library](docs/install.md): first launch, where things live, backups, upgrades
-- [rekordbox](docs/rekordbox.md): importing your crates
-- [USB sticks](docs/usb.md): supported players, writing, backups and restoring
-- [Development](docs/development.md): building, testing, the command line and releases
+The manual is at **[m7kvqbe1.github.io/crate/docs](https://m7kvqbe1.github.io/crate/docs/)**. It covers everything Crate does:
 
-`uv run crate --help` lists the commands. Agents can use [.claude/skills/crate/SKILL.md](.claude/skills/crate/SKILL.md).
+- [Start here](https://m7kvqbe1.github.io/crate/docs/start/install.html): installing, the first launch and a tour of the screen
+- [Crates](https://m7kvqbe1.github.io/crate/docs/crates/how-crates-are-made.html) and [mixes](https://m7kvqbe1.github.io/crate/docs/mixes/make-a-mix.html): sorting, editing, what goes next and making a mix
+- [To the decks](https://m7kvqbe1.github.io/crate/docs/decks/rekordbox.html): rekordbox and USB sticks for CDJs and XDJs
+- [Command line](https://m7kvqbe1.github.io/crate/docs/commands/getting-the-command.html): every `crate` command and its options
+- [Help](https://m7kvqbe1.github.io/crate/docs/help/troubleshooting.html): troubleshooting, upgrading and what's new
+
+The pages live in [docs/](docs) as Markdown. [Development](docs/development.md) covers building, testing, releases and the website. Agents can use [.claude/skills/crate/SKILL.md](.claude/skills/crate/SKILL.md).
 
 ## Licence
 

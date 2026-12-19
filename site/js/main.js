@@ -7,6 +7,7 @@ import { usb } from "./usb.js";
 import { $ } from "./util.js";
 
 const RELEASE = "https://github.com/m7kvqbe1/crate/releases/latest";
+const DOCS = "docs/";
 const SECTIONS = ["boot", "crates", "mixes", "next", "usb", "get"];
 const TABBED = { get: "usb" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -60,6 +61,7 @@ function keys(resort) {
     F5: resort,
     F6: scroll("next"),
     F7: scroll("usb"),
+    F8: () => location.assign(DOCS),
     F10: () => dos.showModal(),
   };
   addEventListener("keydown", (event) => {
