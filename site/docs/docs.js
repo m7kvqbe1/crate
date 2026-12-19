@@ -12,7 +12,7 @@ const results = document.getElementById("results");
 const tocTitle = document.getElementById("toc-title");
 const tocToggle = document.getElementById("toc-toggle");
 const fontKey = document.getElementById("fontkey");
-const state = { engine: null, asked: 0 };
+const state = { engine: null, asked: 0, finding: Promise.resolve() };
 
 function escaped(text) {
   const holder = document.createElement("span");
@@ -23,7 +23,6 @@ function escaped(text) {
 function setPlain(plain) {
   root.classList.toggle("plain", plain);
   fontKey.setAttribute("aria-pressed", String(plain));
-  fontKey.lastChild.textContent = plain ? "DOS font" : "Plain font";
   try {
     localStorage.setItem(PLAIN, plain ? "1" : "0");
   } catch {
@@ -127,15 +126,24 @@ async function find() {
   }
 }
 
+function ask() {
+  state.finding = find();
+}
+
+function leaveSearch() {
+  search.value = "";
+  state.asked += 1;
+  clearResults();
+  showContents(false);
+}
+
 function searchKeys(event) {
   const handlers = {
     Escape: () => {
-      search.value = "";
-      state.asked += 1;
-      clearResults();
+      leaveSearch();
       search.blur();
     },
-    Enter: () => results.querySelector("a")?.click(),
+    Enter: () => void state.finding.then(() => results.querySelector("a")?.click()),
     ArrowDown: () => results.querySelector("a")?.focus(),
   };
   const handler = handlers[event.key];
@@ -195,6 +203,7 @@ const ACTIONS = {
   font: () => setPlain(!root.classList.contains("plain")),
   top: () => scrollTo(0, 0),
   contents: () => {
+    leaveSearch();
     showContents(true);
     (toc.querySelector("a.on") ?? toc.querySelector("summary")).focus();
   },
@@ -216,7 +225,7 @@ document.querySelectorAll(".copy").forEach((button) => {
 });
 tocToggle.addEventListener("click", () => showContents(!document.body.classList.contains("toc-open")));
 search.addEventListener("focus", () => void engine(), { once: true });
-search.addEventListener("input", () => void find());
+search.addEventListener("input", ask);
 search.addEventListener("keydown", searchKeys);
 results.addEventListener("keydown", resultKeys);
 addEventListener("keydown", (event) => {
@@ -233,7 +242,7 @@ function askedInAddress() {
   const asked = new URLSearchParams(location.search).get("q");
   if (asked) {
     search.value = asked;
-    void find();
+    ask();
   }
 }
 
