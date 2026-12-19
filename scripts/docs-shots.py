@@ -26,6 +26,7 @@ SCALE = 2
 COLOURS = 16
 SETTLE_MS = 350
 SOMEONE = "/Users/you"
+FOLDERS = ("Digital", "Promos", "Edits")
 TOKEN_END = "x4Kq"
 APP_WINDOW = "window.__TAURI__ = { core: { invoke: async (command) => (command === 'zoom' ? 1 : null) } }"
 LIST = ".list-scroll"
@@ -122,9 +123,12 @@ UPDATING = running("Found 6,087 tracks", (0.33, "analysing 8/24, ~4 min left"), 
 FIRST_BUILD = running("Found 6,063 tracks", (0.12, "analysing 728/6063, ~94 min left"), 754)
 
 
+def made_up(index: int) -> str:
+    return f"{SOMEONE}/Music/{FOLDERS[index] if index < len(FOLDERS) else f'Music {index + 1}'}"
+
+
 def anonymous(setup: dict) -> dict:
-    home = str(Path.home())
-    roots = [{**root, "path": root["path"].replace(home, SOMEONE)} for root in setup["roots"]]
+    roots = [{**root, "path": made_up(index)} for index, root in enumerate(setup["roots"])]
     hidden = setup["discogs"]["masked"]
     discogs = {**setup["discogs"], "masked": hidden[: -len(TOKEN_END)] + TOKEN_END if hidden else hidden}
     return {**setup, "roots": roots, "discogs": discogs}
