@@ -345,9 +345,13 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
 
 
+def grids_head(tally: grids.Tally) -> str:
+    if tally.analysed + tally.failed + tally.crashed + tally.timedout:
+        return f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a steady beat grid"
+    return "Analysed no tracks" if tally.left else "No new tracks to analyse"
+
+
 def grids_line(tally: grids.Tally) -> str:
-    tried = tally.analysed + tally.failed + tally.crashed + tally.timedout
-    head = f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a steady beat grid" if tried else "No new tracks to analyse"
     notes = [
         (tally.failed, f"{tally.failed:,} couldn't be analysed"),
         (tally.crashed, f"{plural(tally.crashed, 'track')} crashed the analysis and will be tried again"),
@@ -358,7 +362,7 @@ def grids_line(tally: grids.Tally) -> str:
         (tally.missing, f"{plural(tally.missing, 'track')} couldn't be found"),
         (tally.left, f"stopped with {tally.left:,} to go: run crate grids again to carry on"),
     ]
-    return "; ".join([head, *(note for count, note in notes if count)])
+    return "; ".join([grids_head(tally), *(note for count, note in notes if count)])
 
 
 def run_grids(config: Config, args: argparse.Namespace) -> None:
