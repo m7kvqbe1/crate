@@ -405,7 +405,7 @@ def test_says_why_baken_could_not_write(config: Config, tmp_path: Path, fake: Pa
     monkeypatch.setenv("FAKE_FAIL_AT", "0")
     with pytest.raises(ExportError) as raised:
         usb.export(config, tmp_path / "stick", Options(stage=True))
-    assert raised.value.problems == (f"baken couldn't write {tmp_path / 'stick'}:", "Error: the stick went away")
+    assert raised.value.problems == (f"baken couldn't write {tmp_path / 'stick'}:", "Error: the stick went away", usb.AGAIN.capitalize())
 
 
 def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -417,9 +417,10 @@ def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monk
             stop.set()
 
     started = time.monotonic()
-    with pytest.raises(Stopped):
+    with pytest.raises(Stopped) as raised:
         usb.export(config, tmp_path / "stick", Options(stage=True), report, stop)
     assert time.monotonic() - started < 15
+    assert str(raised.value) == f"stopped while writing, so {usb.AGAIN}"
     assert record(config) == {}
 
 

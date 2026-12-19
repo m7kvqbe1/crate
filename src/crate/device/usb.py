@@ -47,6 +47,7 @@ __all__ = ["RUNNING", "ExportError", "Progress", "Report", "Stopped", "Summary",
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
 NOT_ROOT = "is not the root of a mounted volume"
+AGAIN = "the stick may hold a half-written track: write it again before you play from it"
 MAX_NAME = 48
 PREFIX = 8
 FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -492,7 +493,7 @@ def ran(arguments: list[str], step: str, report: Report, stop: threading.Event |
     except (baken.BakenError, OSError) as error:
         raise ExportError([str(error)]) from error
     if finished is None:
-        raise Stopped(f"stopped while {step}")
+        raise Stopped(f"stopped while {step}, so {AGAIN}")
     return finished
 
 
@@ -566,7 +567,7 @@ def preview(config: Config, target: Path, options: Options, report: Report = qui
 
 def finished_writing(place: Destination, finished: baken.Finished) -> baken.Finished:
     if counted(finished.lines)["tracks"] < 0:
-        raise ExportError([f"baken couldn't write {place.label}:", *finished.errors, *said(finished.lines, "⚠")])
+        raise ExportError([f"baken couldn't write {place.label}:", *finished.errors, *said(finished.lines, "⚠"), AGAIN.capitalize()])
     return finished
 
 
