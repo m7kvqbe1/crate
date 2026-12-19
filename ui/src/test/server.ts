@@ -61,9 +61,7 @@ export const handlers = [
     const body = (await request.json()) as { target: string; format: UsbFormat; check: boolean };
     return HttpResponse.json(usbJob({ state: "running", ...body }), { status: 202 });
   }),
-  http.post("/api/usb/stop", () =>
-    HttpResponse.json(usbJob({ state: "running", step: "Stopping after the files in progress" })),
-  ),
+  http.post("/api/usb/stop", () => HttpResponse.json(usbJob({ state: "running", step: "Stopping" }))),
   http.post("/api/usb/eject", async ({ request }) => {
     const body = (await request.json()) as { target: string };
     return HttpResponse.json({ ejected: body.target });

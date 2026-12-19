@@ -254,7 +254,7 @@ def interruptible() -> Iterator[threading.Event]:
         if stop.is_set():
             raise KeyboardInterrupt
         stop.set()
-        print("Stopping after the files in progress; press Ctrl-C again to stop at once", file=sys.stderr, flush=True)
+        print("Stopping once the tracks already converting finish; press Ctrl-C again to stop at once", file=sys.stderr, flush=True)
 
     previous = signal.signal(signal.SIGINT, interrupted)
     try:

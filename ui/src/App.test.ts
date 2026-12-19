@@ -3957,9 +3957,7 @@ group("usb sticks", () => {
   });
 
   it("stops the stick being written with F8, and leaves the library update alone", async () => {
-    const stopped = capture<object>("post", "/api/usb/stop", () =>
-      usbJob({ ...WRITING, step: "Stopping after the files in progress" }),
-    );
+    const stopped = capture<object>("post", "/api/usb/stop", () => usbJob({ ...WRITING, step: "Stopping" }));
     const updateStopped = capture<object>("post", "/api/pipeline/stop", () =>
       pipelineStatus({ state: "stopped" }),
     );
@@ -3988,7 +3986,7 @@ group("usb sticks", () => {
     const help = screen.getByRole("dialog", { name: "Help" });
     expect(help).toHaveTextContent("USB sticks");
     expect(help).toHaveTextContent("Write your crates to the stick");
-    expect(help).toHaveTextContent("Stop writing, after the files in progress");
+    expect(help).toHaveTextContent("Stop writing the stick");
     expect(within(help).getByText("F6 K")).toBeInTheDocument();
   });
 

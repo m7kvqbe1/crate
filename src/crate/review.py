@@ -704,7 +704,7 @@ def wind_down(jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks) -> None:
         tell("Stopping the mix being made…")
     jobs.stop()
     if usb.current().state == "running":
-        tell("Stopping the stick being written, after the files in progress…")
+        tell("Stopping the stick being written, once the tracks already converting finish…")
     usb.stop()
 
 

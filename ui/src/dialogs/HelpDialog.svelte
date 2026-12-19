@@ -80,7 +80,7 @@
         ["F5  W", "Write your crates to the stick"],
         ["F6  K", "Check what a write would do first"],
         ["F7  E", "Eject the stick"],
-        ["F8", "Stop writing, after the files in progress"],
+        ["F8", "Stop writing the stick"],
         ["R", "Look for sticks again"],
       ],
     ],

@@ -1515,4 +1515,5 @@ def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pyte
     usb.start(config, path, "aiff", check=False)
     assert fake.reached.wait(5)
     review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb)
-    assert (usb.current().state, capsys.readouterr().out) == ("stopped", "Stopping the stick being written, after the files in progress…\n")
+    told = "Stopping the stick being written, once the tracks already converting finish…\n"
+    assert (usb.current().state, capsys.readouterr().out) == ("stopped", told)
