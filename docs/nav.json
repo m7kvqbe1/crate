@@ -1,0 +1,99 @@
+[
+  {
+    "title": "Start here",
+    "pages": [
+      "start/what-crate-is",
+      "start/install",
+      "start/first-launch",
+      "start/the-screen"
+    ]
+  },
+  {
+    "title": "Your library",
+    "pages": [
+      "library/music-folders",
+      "library/updating",
+      "library/discogs",
+      "library/listening",
+      "library/formats"
+    ]
+  },
+  {
+    "title": "Crates",
+    "pages": [
+      "crates/how-crates-are-made",
+      "crates/browsing",
+      "crates/editing",
+      "crates/tempo-and-roles"
+    ]
+  },
+  {
+    "title": "Playing",
+    "pages": ["playing/what-goes-next", "playing/runs"]
+  },
+  {
+    "title": "Mixes",
+    "pages": [
+      "mixes/make-a-mix",
+      "mixes/energy-arcs",
+      "mixes/reading-a-mix",
+      "mixes/how-mixing-works",
+      "mixes/preparing"
+    ]
+  },
+  {
+    "title": "To the decks",
+    "pages": [
+      "decks/rekordbox",
+      "decks/players",
+      "decks/writing-a-stick",
+      "decks/aiff-or-mp3",
+      "decks/backups",
+      "decks/beat-grids",
+      "decks/on-the-deck"
+    ]
+  },
+  {
+    "title": "Command line",
+    "pages": [
+      "commands/getting-the-command",
+      "commands/all",
+      "commands/scan",
+      "commands/discogs",
+      "commands/analyse",
+      "commands/cluster",
+      "commands/review",
+      "commands/export",
+      "commands/usb",
+      "commands/next",
+      "commands/mix",
+      "commands/mixes",
+      "commands/prepare",
+      "commands/grids",
+      "commands/status",
+      "commands/recipes",
+      "commands/agents"
+    ]
+  },
+  {
+    "title": "Reference",
+    "pages": [
+      "reference/keys",
+      "reference/settings",
+      "reference/files",
+      "reference/environment",
+      "reference/glossary"
+    ]
+  },
+  {
+    "title": "Help",
+    "pages": [
+      "help/troubleshooting",
+      "help/faq",
+      "help/upgrading",
+      "help/uninstalling",
+      "help/whats-new",
+      "help/licence"
+    ]
+  }
+]

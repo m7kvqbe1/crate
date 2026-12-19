@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en-GB" data-root="{{root}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{tab}}</title>
+    <meta name="description" content="{{description}}" />
+    <meta name="theme-color" content="#0000aa" />
+    <link rel="canonical" href="{{canonical}}" />
+    <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="{{root}}fonts/vga.woff" as="font" type="font/woff" crossorigin />
+    <link rel="stylesheet" href="{{root}}docs/docs.css" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="{{tab}}" />
+    <meta property="og:description" content="{{description}}" />
+    <meta property="og:url" content="{{canonical}}" />
+    <meta property="og:image" content="https://m7kvqbe1.github.io/crate/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      try {
+        document.documentElement.classList.toggle("plain", localStorage.getItem("crate-docs:plain") === "1");
+      } catch {}
+    </script>
+    <script type="module" src="{{root}}docs/docs.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <nav aria-label="Site">
+        <a href="{{root}}"><b>C</b>rate</a>
+        <a href="{{docs}}index.html" class="on"><b>D</b>ocs</a>
+        <a class="away" href="https://github.com/m7kvqbe1/crate/releases/latest">Do<b>w</b>nload</a>
+        <a class="away" href="https://github.com/m7kvqbe1/crate"><b>G</b>itHub</a>
+      </nav>
+      <button class="toc-toggle" type="button" id="toc-toggle" aria-controls="contents" aria-expanded="false">
+        Contents
+      </button>
+      <div class="find" role="search">
+        <label for="q">Search:</label>
+        <input id="q" type="search" placeholder="press /" autocomplete="off" spellcheck="false" />
+      </div>
+      <span class="away clock" aria-hidden="true">│ <time id="clock"></time></span>
+    </header>
+
+    <div class="desk">
+      <aside class="win toc" id="contents" aria-label="Contents">
+        <div class="title"><span id="toc-title">Contents</span></div>
+        <div class="inner">
+          <nav id="toc" aria-label="Pages">{{toc}}</nav>
+          <div id="results" role="region" aria-live="polite" aria-label="Search results" hidden></div>
+        </div>
+      </aside>
+
+      <main class="win" id="page">
+        <div class="title"><span>{{window}}</span></div>
+        <div class="page">
+          <article data-pagefind-body>
+            <div class="crumbs">
+              <span>{{crumbs}}</span>
+              <span class="ver" data-pagefind-ignore>{{version}}</span>
+            </div>
+            <h1>{{title}}</h1>
+            <p class="lead">{{lead}}</p>
+            {{jumps}} {{content}}
+          </article>
+          <nav class="pager" aria-label="Previous and next page">{{previous}}{{next}}</nav>
+          <p class="edit"><a href="{{edit}}">Edit this page on GitHub</a></p>
+        </div>
+      </main>
+    </div>
+
+    <div class="keys" role="toolbar" aria-label="Keys">
+      <button type="button" data-do="search"><span>/</span>Search</button>
+      <button type="button" data-do="prev"><span>P</span>Previous</button>
+      <button type="button" data-do="next"><span>N</span>Next</button>
+      <button type="button" data-do="font" id="fontkey" aria-pressed="false"><span>F</span>Plain font</button>
+      <button type="button" data-do="top"><span>T</span>Top</button>
+      <button type="button" data-do="contents"><span>C</span>Contents</button>
+    </div>
+  </body>
+</html>
