@@ -8,6 +8,7 @@ import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
@@ -17,7 +18,7 @@ import pytest
 
 from crate import db
 from crate.config import Config
-from crate.device import baken, usb
+from crate.device import baken, media, usb
 from crate.device.usb import ExportError, Options, Progress, Stopped
 
 SOURCES = {"Eple.flac": "flac44_16.flac", "Track.mp3": "cbr_lavc.mp3", "Lossless.m4a": "alac.m4a"}
@@ -224,6 +225,34 @@ def test_renames_a_converted_track_an_earlier_write_named_without_its_key(config
     assert (after.name, digest(after)) == (f"{str(item['key'])[:8]} Song.aiff", kept)
     assert digest(on_the_stick(stick, record(config)[second])) != kept
     assert len(audio(stick)) == 3
+
+
+def unreadable(source: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source.write_bytes(source.read_bytes()[:200])
+
+
+def unconvertible(source: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def failing(plan: media.Plan, target: Path) -> None:
+        raise media.MediaError(f"ffmpeg couldn't convert {plan.source.path}")
+
+    os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
+    monkeypatch.setattr(usb.media, "transcode", failing)
+
+
+@pytest.mark.parametrize("broken", [unreadable, unconvertible])
+def test_keeps_the_sticks_copy_when_a_changed_source_cant_be_converted(
+    config: Config, tmp_path: Path, writer: str, monkeypatch: pytest.MonkeyPatch, broken: Callable[[Path, pytest.MonkeyPatch], None]
+) -> None:
+    stick = tmp_path / "stick"
+    usb.export(config, stick, Options(stage=True))
+    source = config.roots[0] / "Eple.flac"
+    item = record(config)[str(source)]
+    kept = digest(on_the_stick(stick, item))
+    broken(source, monkeypatch)
+    summary = usb.export(config, stick, Options(stage=True))
+    assert record(config)[str(source)] == item
+    assert digest(on_the_stick(stick, item)) == kept
+    assert [warning for warning in summary.warnings if "Eple" in warning]
 
 
 @pytest.mark.parametrize(
