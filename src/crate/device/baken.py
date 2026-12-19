@@ -74,7 +74,13 @@ def version() -> str:
         return ""
     try:
         answered = subprocess.run(
-            [found, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_SECONDS, check=False
+            [found, "--version"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=VERSION_SECONDS,
+            check=False,
+            env=environment(),
         )
     except (OSError, subprocess.SubprocessError):
         return ""
