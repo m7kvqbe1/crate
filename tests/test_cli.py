@@ -569,6 +569,21 @@ def test_runs_grids_with_the_workers_asked_for(
     assert (asked, capsys.readouterr().out) == ([workers], "No new tracks to analyse\n")
 
 
+def test_says_crate_grids_stops_after_the_tracks_in_progress(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path))
+
+    def analysed(config: Config, size: int, stop: object) -> grids.Tally:
+        signal.raise_signal(signal.SIGINT)
+        return grids.Tally(wanted=2, analysed=1, steady=1, left=1)
+
+    monkeypatch.setattr(grids, "analysed", analysed)
+    (tmp_path / "playlists.json").write_text("{}")
+    cli.main(["grids"])
+    assert capsys.readouterr().err == "Stopping after the tracks in progress; press Ctrl-C again to stop at once\n"
+
+
 def test_says_when_the_models_will_not_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path))
 
