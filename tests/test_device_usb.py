@@ -297,6 +297,37 @@ def test_puts_a_renamed_track_back_when_the_write_after_renaming_it_fails(
     assert (old.is_file(), on_the_stick(stick, record(config)[first])) == (True, old)
 
 
+def unchanged(source: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    return None
+
+
+@pytest.mark.parametrize("broken", [unchanged, unreadable])
+def test_keeps_a_renamed_track_it_couldnt_put_back_when_the_write_after_renaming_it_fails(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch, broken: Callable[[Path, pytest.MonkeyPatch], None]
+) -> None:
+    stick = tmp_path / "stick"
+    first = add(config, "a/Song.flac", "flac44_16.flac")
+    crate(config, ["a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    old, _ = named_without_its_key(config, stick, first)
+    moved = old.with_name(usb.converted_name(first))
+    rename = Path.rename
+
+    def stuck(path: Path, target: str | Path) -> Path:
+        if Path(target) == old:
+            raise OSError(30, "Read-only file system")
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", stuck)
+    monkeypatch.setenv("FAKE_FAIL_AT", "1")
+    with pytest.raises(ExportError):
+        usb.export(config, stick, Options(stage=True))
+    monkeypatch.delenv("FAKE_FAIL_AT")
+    broken(Path(first), monkeypatch)
+    summary = usb.export(config, stick, Options(stage=True))
+    assert (moved.is_file(), record(config).get(first, {}).get("stick"), summary.transcoded) == (True, f"/{moved.relative_to(stick)}", 0)
+
+
 @pytest.mark.parametrize("broken", [unreadable, unconvertible])
 def test_keeps_the_sticks_copy_when_a_changed_source_cant_be_converted(
     config: Config, tmp_path: Path, writer: str, monkeypatch: pytest.MonkeyPatch, broken: Callable[[Path, pytest.MonkeyPatch], None]

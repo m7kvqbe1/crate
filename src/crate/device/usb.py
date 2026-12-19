@@ -9,7 +9,7 @@ import threading
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import closing, suppress
+from contextlib import closing
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
@@ -384,10 +384,16 @@ def renamed(place: Destination, sources: Collection[str], before: Mapping[str, S
     return {source: moved(source) for source in old if not named_for(source, before[source])}
 
 
-def renamed_back(moved: Mapping[str, Sent], before: Mapping[str, Sent]) -> None:
-    for source, found in moved.items():
-        with suppress(OSError):
-            Path(found.path).rename(before[source].path)
+def moved_back(found: Sent, original: Sent) -> bool:
+    try:
+        Path(found.path).rename(original.path)
+    except OSError:
+        return False
+    return True
+
+
+def renamed_back(moved: Mapping[str, Sent], before: Mapping[str, Sent]) -> frozenset[str]:
+    return frozenset(source for source, found in moved.items() if moved_back(found, before[source]))
 
 
 def xml_writer(
@@ -649,10 +655,10 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 held = on_stick(place, rows, converted)
             except (ExportError, Stopped):
                 undone = moved if number == 1 else {}
-                renamed_back(undone, recorded_before)
+                restored = renamed_back(undone, recorded_before)
                 files = owned_after(place, state.files, snapshot, ())
                 if undone:
-                    remember(place, options.format, recorded_before, earlier, files)
+                    remember(place, options.format, {**before, **{source: recorded_before[source] for source in restored}}, earlier, files)
                 else:
                     remember_files(place, files)
                 raise
