@@ -117,7 +117,7 @@ def run_review(config: Config, args: argparse.Namespace) -> None:
 
 
 def review_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--port", type=int, default=8765)
+    command.add_argument("--port", type=int, default=8765, help="Port to serve the interface on (default: 8765)")
     command.add_argument("--stop-with-stdin", action="store_true", help="Stop when standard input closes, as when the desktop app quits")
 
 
@@ -140,7 +140,7 @@ def run_next(config: Config, args: argparse.Namespace) -> None:
 
 def next_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("query", nargs="+", help="words from the artist, title or file name")
-    command.add_argument("--count", type=int, default=12)
+    command.add_argument("--count", type=int, default=12, help="How many tracks to suggest (default: 12)")
 
 
 def print_progress(stage: str, share: float) -> None:
@@ -266,7 +266,7 @@ def interruptible(stopping: str = "once the tracks already converting finish") -
 
 def usb_options(args: argparse.Namespace) -> usb.Options:
     stage = args.stage is not None
-    return usb.Options(format=args.format, workers=args.workers, stage=stage, prune=args.prune)
+    return usb.Options(format=args.format, workers=args.workers or usb.DEFAULT_WORKERS, stage=stage, prune=args.prune)
 
 
 def run_usb(config: Config, args: argparse.Namespace) -> None:
@@ -326,7 +326,7 @@ def at_least_one(text: str) -> int:
 
 def usb_arguments(command: argparse.ArgumentParser) -> None:
     where = command.add_mutually_exclusive_group(required=True)
-    where.add_argument("target", nargs="?", type=Path, help="Root of the mounted stick, for example /Volumes/TOMDJ")
+    where.add_argument("target", nargs="?", type=Path, help="Root of the mounted stick, for example /Volumes/MYSTICK")
     where.add_argument("--stage", type=Path, metavar="DIR", help="Write the stick's layout into a plain folder instead, for testing")
     formats = "aiff turns FLAC and ALAC into AIFF; mp3 makes every track a 320 kbps MP3 (default: aiff)"
     command.add_argument("--format", choices=["aiff", "mp3"], default="aiff", help=formats)
@@ -341,7 +341,7 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
         metavar="TIME",
         help="Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac",
     )
-    command.add_argument("--workers", type=at_least_one, default=usb.DEFAULT_WORKERS, help="Files to convert at once")
+    command.add_argument("--workers", type=at_least_one, help="Files to convert at once (default: one a CPU core, up to 4)")
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
 
 
@@ -370,15 +370,14 @@ def run_grids(config: Config, args: argparse.Namespace) -> None:
         sys.exit("There are no playlists yet: run crate cluster first")
     try:
         with interruptible("after the tracks in progress") as stop:
-            tally = grids.analysed(config, args.workers, stop)
+            tally = grids.analysed(config, args.workers or grids.default_workers(), stop)
     except BrokenProcessPool:
         sys.exit("Couldn't load the beat and voice models: see the error above")
     print(grids_line(tally))
 
 
 def grids_arguments(command: argparse.ArgumentParser) -> None:
-    default = grids.default_workers()
-    command.add_argument("--workers", type=at_least_one, default=default, help=f"Tracks to analyse at once (default: {default})")
+    command.add_argument("--workers", type=at_least_one, help="Tracks to analyse at once (default: a third of the CPU cores)")
 
 
 def run_all(config: Config, _: argparse.Namespace) -> None:
