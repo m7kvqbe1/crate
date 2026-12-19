@@ -21,7 +21,7 @@ Everything is in the library folder, `~/.crate`, unless `CRATE_HOME` points some
 | Backups | `backups/`: the last 10 saves of `curated.json` and `runs.json`, put back automatically if either is damaged |
 | rekordbox library | `rekordbox.xml` |
 | Mixes | `mixes/<date>-<time>-<name>/`: `mix.json`, `tracklist.txt`, and once rendered `mix.mp3` and `mix.cue` |
-| USB sticks | `device/<volume id>/`: what's on that stick (`manifest.json`), a `staging` copy, and `backups/` with the last 10 libraries it replaced there. `device/last.json` records the last write. A `--stage` folder gets `device/folder-<hash>/` |
+| USB sticks | `device/<volume id>/`: what Crate wrote to that stick (`sent.json`), the library handed to baken (`collection.xml`), FLAC and ALAC files converted to AIFF while writing (`aiff/`), and `backups/` with the last 10 libraries it replaced there. `device/last.json` records the last write. A `--stage` folder gets `device/folder-<hash>/` |
 | Models | `models/`: analysis models, downloaded the first time they're needed |
 | Audition clips | `snippets/` (a cache) |
 | Log | `app.log` (then `app.log.1`), written by the Mac app. The command line prints to the terminal instead |
