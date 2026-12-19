@@ -54,6 +54,7 @@ class DeviceTrack:
     added: str = ""
     exported: str = ""
     analyze_path: str = ""
+    content_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -209,7 +210,7 @@ def track_row(track: DeviceTrack, slot: int) -> bytes:
         audio.sample_rate,
         0,
         audio.size,
-        track.id,
+        track.content_id or track.id,
         MASTER_DB_ID,
         track.artwork_id,
         track.key_id,

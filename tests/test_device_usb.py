@@ -13,6 +13,7 @@ from contextlib import closing
 from pathlib import Path
 
 import audio_files
+import fake_grids
 import fake_pdb
 import fakes
 import pytest
@@ -22,6 +23,7 @@ from crate import db
 from crate.config import Config
 from crate.device import baken, media, usb
 from crate.device.usb import ExportError, Options, Progress, Stopped
+from crate.mix import analysis
 
 SOURCES = {"Eple.flac": "flac44_16.flac", "Track.mp3": "cbr_lavc.mp3", "Lossless.m4a": "alac.m4a"}
 FAKE = f'FAKE_RUNS="$(dirname "$0")/runs" exec "{sys.executable}" "{Path(__file__).parent / "fake_baken.py"}" "$@"\n'
@@ -150,7 +152,7 @@ def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Con
     assert [path.name for path in audio(stick) if path == plain(path)] == ["Track.mp3"]
     assert list(config.home.glob("device/*/aiff/*")) == []
     assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
-    assert summary.warnings == ("Skipped Gone: the source file is missing",)
+    assert summary.warnings == ("Skipped Gone: the source file is missing", f"3 of them {usb.GRIDLESS}: {usb.GRIDLESS_EFFECT}")
 
 
 def test_converts_in_batches_and_prunes_only_on_the_last_pass(
@@ -241,6 +243,17 @@ def test_reuses_the_sticks_analysis_only_from_the_same_baken(
     monkeypatch.setenv("FAKE_BAKEN_VERSION", after)
     assert usb.export(config, tmp_path / "stick", Options(stage=True)).analysed == analysed
     assert len(offered(fake, 1)) == 3 - analysed
+
+
+@pytest.mark.parametrize("writes", [1, 2], ids=["first write", "reusing the stick's analysis"])
+def test_counts_every_track_on_the_stick_without_a_beat_grid(config: Config, tmp_path: Path, writer: str, writes: int) -> None:
+    gridded = str(config.roots[0] / "Eple.flac")
+    with closing(db.connect(config.database_path)) as connection:
+        analysis.store(connection, gridded, analysis.file_mtime(gridded), fake_grids.steady(gridded))
+    found = [usb.export(config, tmp_path / "stick", Options(stage=True)) for _ in range(writes)][-1]
+    assert [warning.split(":")[0] for warning in found.warnings if "beat grid" in warning] == [
+        "2 of them have no beat grid in the XML (no TEMPO)"
+    ]
 
 
 @pytest.mark.parametrize(

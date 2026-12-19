@@ -7,6 +7,7 @@ import sqlite3
 import struct
 import threading
 import unicodedata
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
@@ -51,6 +52,8 @@ __all__ = ["PRUNE_HINT", "RUNNING", "ExportError", "Progress", "Report", "Stoppe
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
 NOT_ROOT = "is not the root of a mounted volume"
+GRIDLESS = "have no beat grid in the XML (no TEMPO)"
+GRIDLESS_EFFECT = "the player shows their BPM only after detecting it while playing, and quantize and beat sync cannot use them"
 AGAIN = "the stick may hold a half-written track: write it again before you play from it"
 MAX_NAME = 48
 PREFIX = 8
@@ -614,6 +617,7 @@ class Written:
     runs: tuple[baken.Finished, ...] = ()
     converted: int = 0
     failed: tuple[str, ...] = ()
+    gridless: int = 0
 
 
 def layout(place: Destination, options: Options, connection: sqlite3.Connection, root: Node, report: Report) -> Plan:
@@ -669,6 +673,17 @@ def preview(config: Config, target: Path, options: Options, report: Report = qui
     return Preview(place, found)
 
 
+def gridless(xml: Path, rows: Sequence[verify.TrackRow]) -> int:
+    tracks = ET.parse(xml).getroot().iter("TRACK")
+    bare = {track.get("TrackID") for track in tracks if track.get("Location") and track.find("TEMPO") is None}
+    return sum(1 for row in rows if str(row.content_id) in bare)
+
+
+def grid_warnings(lines: Sequence[str], count: int) -> list[str]:
+    kept = [line for line in said(lines, "⚠") if GRIDLESS not in line]
+    return [*kept, *([f"{count:,} of them {GRIDLESS}: {GRIDLESS_EFFECT}"] if count else [])]
+
+
 def finished_writing(place: Destination, finished: baken.Finished) -> baken.Finished:
     if counted(finished.lines)["tracks"] < 0:
         raise ExportError([f"baken couldn't write {place.label}:", *finished.errors, *said(finished.lines, "⚠"), AGAIN.capitalize()])
@@ -679,7 +694,7 @@ def summary(place: Destination, plan: Plan, written: Written, backup: Path | Non
     every = [counted(finished.lines) for finished in written.runs]
     counts = every[-1]
     errors = (line for finished in written.runs if finished.code for line in finished.errors)
-    warnings = dict.fromkeys((*said(written.runs[-1].lines, "⚠"), *errors))
+    warnings = dict.fromkeys((*grid_warnings(written.runs[-1].lines, written.gridless), *errors))
     return Summary(
         root=place.root,
         label=place.label,
@@ -794,7 +809,16 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 files,
                 analysis,
             )
-            return Written(sent, keys, files, analysis, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
+            return Written(
+                sent,
+                keys,
+                files,
+                analysis,
+                (*state.runs, finished),
+                state.converted + len(held),
+                (*state.failed, *failures),
+                gridless(xml, rows),
+            )
 
         written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned, reused))
         return summary(place, plan, written, backup)
