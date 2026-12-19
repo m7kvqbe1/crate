@@ -12,6 +12,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass, replace
 from functools import reduce
+from itertools import groupby
 from pathlib import Path
 
 from crate import db, rekordbox, tree
@@ -354,12 +355,16 @@ def stick_rows(place: Destination) -> list[verify.TrackRow]:
         return []
 
 
+def held_as(found: Sent) -> tuple[str, int]:
+    return Path(found.path).name[: PREFIX + 1], found.size
+
+
 def on_stick(place: Destination, rows: Sequence[verify.TrackRow], converted: Mapping[str, Sent]) -> dict[str, Sent]:
-    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows]
+    found = sorted((Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows), key=held_as)
+    held = {key: tuple(group) for key, group in groupby(found, key=held_as)}
 
     def claim(source: str) -> Sent | None:
-        wanted = converted[source]
-        return next((item for item in found if named_for(source, item) and item.size == wanted.size and still_there(item)), None)
+        return next((item for item in held.get((f"{name_prefix(source)} ", converted[source].size), ()) if still_there(item)), None)
 
     return {source: match for source in converted for match in [claim(source)] if match}
 
