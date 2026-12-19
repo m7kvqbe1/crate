@@ -182,7 +182,8 @@ def test_keeps_the_sticks_copy_of_a_track_waiting_for_a_later_batch_in_the_libra
     assert sorted(collection(fake, 1)) == ["Eple", "Lossless", "Track"]
     assert location(collection(fake, 1)["Lossless"]) == on_the_stick(stick, old)
     assert location(collection(fake, 2)["Lossless"]) != on_the_stick(stick, old)
-    assert not on_the_stick(stick, old).exists()
+    after = record(config)[str(config.roots[0] / "Lossless.m4a")]
+    assert (after["stick"], after["key"] == old["key"], len(audio(stick))) == (old["stick"], False, 3)
 
 
 def test_carries_on_after_a_failed_batch_without_converting_what_is_on_the_stick(
@@ -225,27 +226,47 @@ def test_a_new_track_of_the_same_name_never_overwrites_a_converted_track_kept_on
     assert len(audio(stick)) == 3
 
 
-def named_without_its_key(config: Config, stick: Path, source: str) -> tuple[Path, dict[str, str | int]]:
+def path_prefix(source: str) -> str:
+    return hashlib.sha256(source.encode()).hexdigest()[:8]
+
+
+def test_overwrites_a_converted_track_in_place_when_its_source_changes(config: Config, tmp_path: Path, writer: str) -> None:
+    stick = tmp_path / "stick"
+    source = config.roots[0] / "Eple.flac"
+    usb.export(config, stick, Options(stage=True))
+    item = record(config)[str(source)]
+    kept = digest(on_the_stick(stick, item))
+    audio_files.RECIPES["bursts44.flac"](source)
+    usb.export(config, stick, Options(stage=True))
+    after = record(config)[str(source)]
+    assert (after["stick"], after["key"] == item["key"]) == (item["stick"], False)
+    assert Path(str(after["stick"])).name == f"{path_prefix(str(source))} Eple.aiff"
+    assert digest(on_the_stick(stick, after)) != kept
+    assert len(audio(stick)) == 3
+
+
+def named_without_its_key(config: Config, stick: Path, source: str, name: str = "Song.aiff") -> tuple[Path, dict[str, str | int]]:
     path = next(config.home.glob("device/*/sent.json"))
     found = json.loads(path.read_text())
     item = found["tracks"][source]
-    old = on_the_stick(stick, item).rename(on_the_stick(stick, item).with_name("Song.aiff"))
+    old = on_the_stick(stick, item).rename(on_the_stick(stick, item).with_name(name))
     found["tracks"][source] = {**item, "stick": f"/{old.relative_to(stick)}"}
     path.write_text(json.dumps({"format": found["format"], "tracks": found["tracks"]}))
     return old, item
 
 
-def test_renames_a_converted_track_an_earlier_write_named_without_its_key(config: Config, tmp_path: Path, writer: str) -> None:
+@pytest.mark.parametrize("name", ["Song.aiff", "0123abcd Song.aiff"])
+def test_renames_a_converted_track_an_earlier_write_named_another_way(config: Config, tmp_path: Path, writer: str, name: str) -> None:
     stick = tmp_path / "stick"
     first, second = add(config, "a/Song.flac", "flac44_16.flac"), add(config, "b/Song.flac", "bursts44.flac")
     crate(config, ["a/Song.flac", "Track.mp3"])
     usb.export(config, stick, Options(stage=True))
-    old, item = named_without_its_key(config, stick, first)
+    old, _ = named_without_its_key(config, stick, first, name)
     kept = digest(old)
     crate(config, ["b/Song.flac", "a/Song.flac", "Track.mp3"])
     usb.export(config, stick, Options(stage=True))
     after = on_the_stick(stick, record(config)[first])
-    assert (after.name, digest(after)) == (f"{str(item['key'])[:8]} Song.aiff", kept)
+    assert (after.name, digest(after)) == (f"{path_prefix(first)} Song.aiff", kept)
     assert digest(on_the_stick(stick, record(config)[second])) != kept
     assert len(audio(stick)) == 3
 
@@ -290,6 +311,31 @@ def test_keeps_the_sticks_copy_when_a_changed_source_cant_be_converted(
     assert record(config)[str(source)] == item
     assert digest(on_the_stick(stick, item)) == kept
     assert [warning for warning in summary.warnings if "Eple" in warning]
+
+
+def reconverted(source: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    audio_files.RECIPES["bursts44.flac"](source)
+
+
+@pytest.mark.parametrize(("change", "same"), [(reconverted, False), (unconvertible, True)])
+def test_moves_a_track_an_earlier_write_named_another_way_to_its_stable_name_when_its_source_changes(
+    config: Config,
+    tmp_path: Path,
+    fake: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[Path, pytest.MonkeyPatch], None],
+    same: bool,
+) -> None:
+    stick = tmp_path / "stick"
+    source = config.roots[0] / "Eple.flac"
+    usb.export(config, stick, Options(stage=True))
+    old, _ = named_without_its_key(config, stick, str(source), "Eple.aiff")
+    kept = digest(old)
+    change(source, monkeypatch)
+    usb.export(config, stick, Options(stage=True))
+    after = on_the_stick(stick, record(config)[str(source)])
+    assert (after.name, digest(after) == kept, old.exists()) == (f"{path_prefix(str(source))} Eple.aiff", same, False)
+    assert len(audio(stick)) == 3
 
 
 @pytest.mark.parametrize(
