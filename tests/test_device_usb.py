@@ -1,9 +1,12 @@
+import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import threading
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 from contextlib import closing
 from pathlib import Path
@@ -56,6 +59,45 @@ def config(tmp_path: Path, sounds: dict[str, Path]) -> Config:
     return found
 
 
+@pytest.fixture(params=["fake", "real"])
+def writer(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    if request.param == "real":
+        if shutil.which("baken") is None:
+            pytest.skip("baken isn't installed")
+        monkeypatch.delenv(baken.VARIABLE, raising=False)
+        return "real"
+    found = fakes.tool(tmp_path / "fake", monkeypatch, "baken", FAKE)
+    monkeypatch.setenv(baken.VARIABLE, str(found))
+    return "fake"
+
+
+def add(config: Config, name: str, recipe: str) -> str:
+    path = config.roots[0] / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    audio_files.RECIPES[recipe](path)
+    row = (str(path), str(config.roots[0]), path.stat().st_size, path.stat().st_mtime, "Artist", path.stem, "Album", "House", str(path))
+    with closing(db.connect(config.database_path)) as connection:
+        connection.execute("INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+        connection.commit()
+    return str(path)
+
+
+def record(config: Config) -> dict[str, dict[str, str | int]]:
+    return json.loads(next(config.home.glob("device/*/sent.json")).read_text())["tracks"]
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def on_the_stick(stick: Path, item: dict[str, str | int]) -> Path:
+    return stick / str(item["stick"]).lstrip("/")
+
+
+def audio(stick: Path) -> list[Path]:
+    return sorted(path for path in (stick / "Contents").rglob("*") if path.is_file() and not path.name.startswith("."))
+
+
 def collection(runs: Path, run: int = 0) -> dict[str, dict[str, str]]:
     tracks = ET.parse(runs / str(run) / "collection.xml").getroot().iter("TRACK")
     return {Path(track.get("Name", "")).name: dict(track.attrib) for track in tracks if track.get("Location")}
@@ -66,7 +108,11 @@ def args(runs: Path, run: int = 0) -> list[str]:
 
 
 def location(track: dict[str, str]) -> Path:
-    return Path(track["Location"].removeprefix("file://localhost"))
+    return Path(urllib.parse.unquote(track["Location"].removeprefix("file://localhost")))
+
+
+def plain(path: Path) -> Path:
+    return path.with_name(re.sub(r"^[0-9a-f]{8} ", "", path.name))
 
 
 def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Config, tmp_path: Path, fake: Path) -> None:
@@ -76,13 +122,14 @@ def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Con
     summary = usb.export(config, stick, Options(stage=True))
     assert summary.backup is not None and (summary.backup / "export.pdb").read_bytes() == b"old library"
     sent = collection(fake)
-    assert {name: (location(sent[name]).name, sent[name]["Kind"]) for name in ("Eple", "Lossless")} == {
+    assert {name: (plain(location(sent[name])).name, sent[name]["Kind"]) for name in ("Eple", "Lossless")} == {
         "Eple": ("Eple.aiff", "AIFF File"),
         "Lossless": ("Lossless.aiff", "AIFF File"),
     }
     assert location(sent["Track"]) == config.roots[0] / "Track.mp3"
     assert args(fake)[2:] == ["--device", str(stick), "--device-name", "stick", "--no-settings", "--generate-analysis", "--prune"]
-    assert sorted(path.name for path in (stick / "Contents").rglob("*.*")) == ["Eple.aiff", "Lossless.aiff", "Track.mp3"]
+    assert sorted(plain(path).name for path in audio(stick)) == ["Eple.aiff", "Lossless.aiff", "Track.mp3"]
+    assert [path.name for path in audio(stick) if path == plain(path)] == ["Track.mp3"]
     assert list(config.home.glob("device/*/aiff/*")) == []
     assert (summary.tracks, summary.copied, summary.transcoded, summary.kept) == (3, 3, 2, 0)
     assert summary.warnings == ("Skipped Gone: the source file is missing",)
@@ -96,7 +143,7 @@ def test_converts_in_batches_and_prunes_only_on_the_last_pass(
     summary = usb.export(config, tmp_path / "stick", Options(stage=True), seen.append)
     assert [args(fake, run)[-1] for run in (0, 1)] == ["--generate-analysis", "--prune"]
     assert sorted(collection(fake)) == ["Eple", "Track"]
-    assert location(collection(fake, 1)["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert plain(location(collection(fake, 1)["Eple"])) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
     assert list(dict.fromkeys(item.step for item in seen))[1:] == [
         "converting batch 1 of 2",
         "writing batch 1 of 2",
@@ -111,11 +158,11 @@ def test_reruns_convert_nothing_until_the_source_or_the_sticks_copy_changes(conf
     stick = tmp_path / "stick"
     usb.export(config, stick, Options(stage=True))
     again = usb.export(config, stick, Options(stage=True))
-    assert location(collection(fake, 1)["Lossless"]) == stick / "Contents/Artist/Album/Lossless.aiff"
+    assert plain(location(collection(fake, 1)["Lossless"])) == stick / "Contents/Artist/Album/Lossless.aiff"
     assert (again.copied, again.transcoded, again.kept) == (0, 0, 3)
     changed = config.roots[0] / "Eple.flac"
     os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
-    (stick / "Contents/Artist/Album/Lossless.aiff").unlink()
+    location(collection(fake, 1)["Lossless"]).unlink()
     assert usb.export(config, stick, Options(stage=True)).transcoded == 2
 
 
@@ -129,7 +176,7 @@ def test_carries_on_after_a_failed_batch_without_converting_what_is_on_the_stick
     monkeypatch.delenv("FAKE_FAIL_AT")
     summary = usb.export(config, tmp_path / "stick", Options(stage=True))
     assert summary.transcoded == 1
-    assert location(collection(fake, 2)["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert plain(location(collection(fake, 2)["Eple"])) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
     assert list(config.home.glob("device/*/aiff/*")) == []
 
 
@@ -143,12 +190,68 @@ def test_refuses_when_the_mac_has_no_room_for_one_converted_file(
     assert not fake.exists()
 
 
+def test_a_new_track_of_the_same_name_never_overwrites_a_converted_track_kept_only_on_the_stick(
+    config: Config, tmp_path: Path, writer: str
+) -> None:
+    stick = tmp_path / "stick"
+    first, second = add(config, "a/Song.flac", "flac44_16.flac"), add(config, "b/Song.flac", "bursts44.flac")
+    crate(config, ["a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    kept = digest(on_the_stick(stick, record(config)[first]))
+    crate(config, ["b/Song.flac", "a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    after = record(config)
+    assert digest(on_the_stick(stick, after[first])) == kept
+    assert digest(on_the_stick(stick, after[second])) != kept
+    assert len(audio(stick)) == 3
+
+
+def test_renames_a_converted_track_an_earlier_write_named_without_its_key(config: Config, tmp_path: Path, writer: str) -> None:
+    stick = tmp_path / "stick"
+    first, second = add(config, "a/Song.flac", "flac44_16.flac"), add(config, "b/Song.flac", "bursts44.flac")
+    crate(config, ["a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    path = next(config.home.glob("device/*/sent.json"))
+    found = json.loads(path.read_text())
+    item = found["tracks"][first]
+    old = on_the_stick(stick, item).rename(on_the_stick(stick, item).with_name("Song.aiff"))
+    found["tracks"][first] = {**item, "stick": f"/{old.relative_to(stick)}"}
+    path.write_text(json.dumps({"format": found["format"], "tracks": found["tracks"]}))
+    kept = digest(old)
+    crate(config, ["b/Song.flac", "a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    after = on_the_stick(stick, record(config)[first])
+    assert (after.name, digest(after)) == (f"{str(item['key'])[:8]} Song.aiff", kept)
+    assert digest(on_the_stick(stick, record(config)[second])) != kept
+    assert len(audio(stick)) == 3
+
+
 @pytest.mark.parametrize(
-    ("stem", "shown", "same"),
-    [("Eple", "Eple", True), ("Lossless", "Lossle", True), ("Lossless", "Lossle-1", True), ("Eple", "Other", False), ("Eple", "-1", False)],
+    ("name", "shown"),
+    [
+        ("Eple.aiff", "Eple.aiff"),
+        ("What Is Love?.aiff", "What Is Love_.aiff"),
+        ('a:b*c"d<e>f|g.aiff', "a_b_c_d_e_f_g.aiff"),
+        ("Cafe\u0301.aiff", "Caf\u00e9.aiff"),
+        (f"{'x' * 60}.aiff", f"{'x' * 43}.aiff"),
+        (" .aiff", "track.aiff"),
+    ],
 )
-def test_finds_the_sticks_copy_under_a_shortened_or_numbered_name(stem: str, shown: str, same: bool) -> None:
-    assert usb.matching(stem, shown) == same
+def test_names_files_the_way_baken_names_them_on_the_stick(name: str, shown: str) -> None:
+    assert usb.stick_name(name) == shown
+
+
+@pytest.mark.parametrize("name", ["What Is Love?.flac", "Cafe\u0301.flac", f"{'Long Title ' * 6}(Original Mix).flac"])
+def test_keeps_converted_tracks_whose_names_baken_changes(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv(usb.BATCH_BYTES, "1")
+    stick = tmp_path / "stick"
+    source = add(config, name, "bursts44.flac")
+    crate(config, [name, "Eple.flac", "Track.mp3"])
+    summary = usb.export(config, stick, Options(stage=True))
+    assert on_the_stick(stick, record(config)[source]).is_file()
+    assert (summary.tracks, summary.left_off, len(audio(stick))) == (3, 0, 3)
 
 
 def test_hands_every_track_to_baken_as_mp3_when_asked(config: Config, tmp_path: Path, fake: Path) -> None:
@@ -170,7 +273,7 @@ def test_keeps_tracks_with_a_missing_source_where_they_were(config: Config, tmp_
     (config.roots[0] / "Track.mp3").unlink()
     usb.export(config, tmp_path / "stick", Options(stage=True))
     after = collection(fake, 1)
-    assert location(after["Eple"]) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
+    assert plain(location(after["Eple"])) == tmp_path / "stick/Contents/Artist/Album/Eple.aiff"
     assert location(after["Track"]) == config.roots[0] / "Track.mp3"
 
 

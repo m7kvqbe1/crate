@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import struct
 import threading
+import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
@@ -44,6 +45,9 @@ __all__ = ["RUNNING", "ExportError", "Progress", "Report", "Stopped", "Summary",
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
 NOT_ROOT = "is not the root of a mounted volume"
+MAX_NAME = 48
+PREFIX = 8
+FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 SCALES = {"MB": 1e6, "GB": 1e9}
 MARGIN = 10 * 1000**3
 BATCH_BYTES = "CRATE_BATCH_BYTES"
@@ -165,6 +169,22 @@ def source_key(source: str, found: os.stat_result) -> str:
     return hashlib.sha256(f"{source}\0{found.st_size}\0{found.st_mtime}".encode()).hexdigest()[:16]
 
 
+def stick_name(name: str) -> str:
+    found = unicodedata.normalize("NFC", name)
+    dot = found.rfind(".")
+    stem, ext = (found[:dot], found[dot:]) if dot > 0 else (found, "")
+    safe = FORBIDDEN.sub("_", ext)
+    return FORBIDDEN.sub("_", stem if stem.strip() else "track")[: MAX_NAME - len(safe)] + safe
+
+
+def converted_name(key: str, source: str) -> str:
+    return stick_name(f"{key[:PREFIX]} {Path(source).stem}.aiff")
+
+
+def named_for(key: str, found: Sent) -> bool:
+    return Path(found.path).name.startswith(f"{key[:PREFIX]} ")
+
+
 def still_there(found: Sent | None) -> bool:
     return found is not None and Path(found.path).is_file() and Path(found.path).stat().st_size == found.size
 
@@ -179,7 +199,7 @@ def conversion(
         probed = media.source(Path(source))
     except (media.MediaError, OSError) as error:
         return f"can't read {source}: {error}"
-    target = cache_folder(place) / key / f"{Path(source).stem}.aiff"
+    target = cache_folder(place) / key / converted_name(key, source)
     return Conversion(source, media.plan(probed, "aiff"), target, key) if probed.kind in CONVERTED else Sent(source, found.st_size)
 
 
@@ -254,25 +274,41 @@ def batch_room(free: int, backup: int) -> int:
     return int(chosen) if chosen.isdigit() else free - backup - MARGIN
 
 
-def matching(stem: str, shown: str) -> bool:
-    base = re.sub(r"-\d+$", "", shown)
-    return stem == shown or (bool(base) and stem.startswith(base))
-
-
-def on_stick(place: Destination, converted: Mapping[str, Sent]) -> dict[str, Sent]:
+def stick_rows(place: Destination) -> list[verify.TrackRow]:
     try:
-        rows = verify.tracks((place.root / PDB_PATH).read_bytes())
+        return verify.tracks((place.root / PDB_PATH).read_bytes())
     except (OSError, ValueError, IndexError, KeyError, struct.error):
-        return {}
-    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows if row.file_path.lower().endswith(".aiff")]
+        return []
 
-    def claim(held: dict[str, Sent], source: str) -> dict[str, Sent]:
-        wanted, taken = converted[source], {item.path for item in held.values()}
-        candidates = (item for item in found if item.size == wanted.size and item.path not in taken)
-        match = next((item for item in candidates if matching(Path(wanted.path).stem, Path(item.path).stem) and still_there(item)), None)
-        return {**held, source: match} if match else held
 
-    return reduce(claim, converted, {})
+def on_stick(place: Destination, converted: Mapping[str, Sent], keys: Mapping[str, str]) -> dict[str, Sent]:
+    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in stick_rows(place)]
+
+    def claim(source: str) -> Sent | None:
+        wanted = converted[source]
+        return next((item for item in found if named_for(keys[source], item) and item.size == wanted.size and still_there(item)), None)
+
+    return {source: match for source in converted for match in [claim(source)] if match}
+
+
+def renamed(place: Destination, sources: Collection[str], before: Mapping[str, Sent], keys: Mapping[str, str]) -> dict[str, Sent]:
+    def moved(source: str) -> Sent:
+        found = before[source]
+        target = Path(found.path).with_name(converted_name(keys[source], source))
+        if target.exists():
+            return found
+        try:
+            Path(found.path).rename(target)
+        except OSError:
+            return found
+        return Sent(str(target), found.size)
+
+    old = (
+        source
+        for source in sources
+        if source in keys and still_there(before.get(source)) and Path(before[source].path).is_relative_to(place.root)
+    )
+    return {source: moved(source) for source in old if not named_for(keys[source], before[source])}
 
 
 def xml_writer(
@@ -482,8 +518,16 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         shutil.rmtree(cache_folder(place), ignore_errors=True)
         write = xml_writer(config, connection, place, plan.sources)
         backup = backed_up(place)
-        _, before = recorded(place)
+        _, recorded_before = recorded(place)
         earlier = converted_keys(place)
+        moved = renamed(place, plan.sources, recorded_before, earlier)
+        before = {**recorded_before, **moved}
+        if moved:
+            remember(place, options.format, before, earlier)
+        start = {
+            source: moved.get(source, found) if found == recorded_before.get(source) else found
+            for source, found in plan.sending.sent.items()
+        }
         passes = plan.batches or ((),)
 
         def one(state: Written, numbered: tuple[int, tuple[Conversion, ...]]) -> Written:
@@ -496,7 +540,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 finished = finished_writing(
                     place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
                 )
-                held = on_stick(place, converted)
+                held = on_stick(place, converted, {item.source: item.key for item in batch})
             finally:
                 for item in batch:
                     shutil.rmtree(item.target.parent, ignore_errors=True)
@@ -505,5 +549,5 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys})
             return Written(sent, keys, (*state.runs, finished), state.converted + len(held), (*state.failed, *failed))
 
-        written = reduce(one, enumerate(passes, 1), Written(plan.sending.sent, plan.sending.keys))
+        written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys))
         return summary(place, plan, written, backup)
