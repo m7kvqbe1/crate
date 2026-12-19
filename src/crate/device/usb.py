@@ -36,6 +36,8 @@ from crate.device.export import (
 )
 from crate.device.export import Options as Where
 from crate.device.export import destination as place_of
+from crate.device.export import recorded as manifest_of
+from crate.device.manifest import ManifestError
 from crate.files import staged
 from crate.rekordbox import Sent
 from crate.tree import Node
@@ -101,6 +103,7 @@ class Layout:
     backup: int = 0
     cache: int = 0
     batches: int = 0
+    foreign: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -159,16 +162,63 @@ def converted_keys(place: Destination) -> dict[str, str]:
     return {source: str(item["key"]) for source, item in record(place)[1].items() if "key" in item}
 
 
-def remember(place: Destination, target: media.Target, sent: Mapping[str, Sent], keys: Mapping[str, str] | None = None) -> None:
+def listed_files(place: Destination) -> frozenset[str] | None:
+    try:
+        found = json.loads(record_path(place).read_text())["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return frozenset(str(path) for path in found) if isinstance(found, list) else None
+
+
+def stored(place: Destination, target: str, tracks: Mapping[str, Mapping[str, str | int]], files: Collection[str]) -> None:
+    with staged(record_path(place), ".json") as temporary:
+        temporary.write_text(json.dumps({"format": target, "tracks": tracks, "files": sorted(files)}))
+
+
+def remember(place: Destination, target: media.Target, sent: Mapping[str, Sent], keys: Mapping[str, str], files: Collection[str]) -> None:
     def item(source: str, found: Sent) -> dict[str, str | int]:
         path = Path(found.path)
-        if keys and source in keys and path.is_relative_to(place.root):
+        if source in keys and path.is_relative_to(place.root):
             return {"stick": f"/{path.relative_to(place.root)}", "size": found.size, "key": keys[source]}
         return {"path": found.path, "size": found.size}
 
-    tracks = {source: item(source, found) for source, found in sent.items()}
-    with staged(record_path(place), ".json") as temporary:
-        temporary.write_text(json.dumps({"format": target, "tracks": tracks}))
+    stored(place, target, {source: item(source, found) for source, found in sent.items()}, files)
+
+
+def remember_files(place: Destination, files: Collection[str]) -> None:
+    target, tracks = record(place)
+    stored(place, target, tracks, files)
+
+
+def folded(path: str) -> str:
+    return unicodedata.normalize("NFC", f"/{path.lstrip('/')}").lower()
+
+
+def stick_files(place: Destination) -> dict[str, str]:
+    try:
+        found = [path for path in (place.root / "Contents").rglob("*") if not path.name.startswith(".") and path.is_file()]
+    except OSError:
+        return {}
+    shown = (f"/{path.relative_to(place.root)}" for path in found)
+    return {folded(path): path for path in shown}
+
+
+def written_by_old_crate(place: Destination) -> set[str]:
+    try:
+        return {folded(path) for path in manifest_of(place).audio}
+    except (ManifestError, OSError):
+        return set()
+
+
+def owned_files(place: Destination) -> frozenset[str]:
+    listed = listed_files(place)
+    sticks = {folded(str(item["stick"])) for item in record(place)[1].values() if "stick" in item}
+    legacy = {folded(row.file_path) for row in stick_rows(place)} if listed is None and record_path(place).is_file() else set()
+    return frozenset({*(listed or ()), *sticks, *legacy, *written_by_old_crate(place)})
+
+
+def owned_after(place: Destination, owned: Collection[str], snapshot: Collection[str], rows: Collection[str]) -> frozenset[str]:
+    return frozenset(key for key in stick_files(place) if key in owned or key in rows or key not in snapshot)
 
 
 def source_key(source: str, found: os.stat_result) -> str:
@@ -299,8 +349,10 @@ def stick_rows(place: Destination) -> list[verify.TrackRow]:
         return []
 
 
-def on_stick(place: Destination, converted: Mapping[str, Sent], keys: Mapping[str, str]) -> dict[str, Sent]:
-    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in stick_rows(place)]
+def on_stick(
+    place: Destination, rows: Sequence[verify.TrackRow], converted: Mapping[str, Sent], keys: Mapping[str, str]
+) -> dict[str, Sent]:
+    found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows]
 
     def claim(source: str) -> Sent | None:
         wanted = converted[source]
@@ -370,11 +422,26 @@ def backed_up(place: Destination, spare: Collection[Path] = ()) -> Path | None:
         raise ExportError([problem]) from error
 
 
-def pruning(place: Destination, gone: Sequence[str], total: int, options: Options) -> tuple[int, list[str]]:
-    if options.prune or len(gone) <= options.prune_up_to or not too_many(len(gone), total):
+def pruning(place: Destination, gone: Sequence[str], foreign: Sequence[str], total: int, options: Options) -> tuple[int, list[str]]:
+    removing, many = len(gone) + len(foreign), too_many(len(gone), total)
+    if options.prune or removing <= options.prune_up_to or not (foreign or many):
         return 0, []
     check = "check the music is reachable and the playlists are the ones you meant"
-    return len(gone), [f"this would remove {len(gone)} of the {total} tracks on {place.label}, with any cues set on the deck: {check}"]
+    files = "file" if len(foreign) == 1 else "files"
+    return removing, [
+        *(
+            [f"this would remove {len(gone)} of the {total} tracks on {place.label}, with any cues set on the deck: {check}"]
+            if many
+            else []
+        ),
+        *(
+            [
+                f"{place.label} holds {len(foreign)} {files} Crate didn't put there, which writing would remove: use another stick, or move them off it"
+            ]
+            if foreign
+            else []
+        ),
+    ]
 
 
 def arguments(xml: Path, place: Destination, options: Options, extra: Sequence[str]) -> list[str]:
@@ -436,12 +503,14 @@ class Plan:
     sending: Sending
     layout: Layout
     batches: tuple[tuple[Conversion, ...], ...]
+    owned: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
 class Written:
     sent: dict[str, Sent]
     keys: dict[str, str]
+    files: frozenset[str]
     runs: tuple[baken.Finished, ...] = ()
     converted: int = 0
     failed: tuple[str, ...] = ()
@@ -454,7 +523,9 @@ def layout(place: Destination, options: Options, connection: sqlite3.Connection,
     report(Progress("planning", "", 0, len(sources)))
     found = sending(place, sources, options, before)
     gone = tuple(sorted(set(before) - set(sources)))
-    dropping, guarded = pruning(place, gone, len(before), options)
+    owned = owned_files(place)
+    foreign = tuple(sorted(path for key, path in stick_files(place).items() if key not in owned))
+    dropping, guarded = pruning(place, gone, foreign, len(before), options)
     mac = volume.space(place.workspace)
     backup = backups.needed(held_library(place), mac)
     largest = max(map(size_of, found.pending), default=0)
@@ -463,8 +534,9 @@ def layout(place: Destination, options: Options, connection: sqlite3.Connection,
     refusals = (*([short] if largest and largest + backup > mac.free else []), *backup_problems(place, backup, mac), *guarded)
     unknown = tuple(f"{path} isn't in the library" for path in dict.fromkeys(tree.paths(root)) if path not in known)
     cache = sum(map(size_of, found.pending))
-    plan = Layout(len(sources), len(found.pending), gone, 0, 0, (*unknown, *found.problems), refusals, dropping, backup, cache, len(groups))
-    return Plan(place, sources, found, plan, groups)
+    problems = (*unknown, *found.problems)
+    plan = Layout(len(sources), len(found.pending), gone, 0, 0, problems, refusals, dropping, backup, cache, len(groups), foreign)
+    return Plan(place, sources, found, plan, groups, owned)
 
 
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
@@ -540,8 +612,9 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         earlier = converted_keys(place)
         moved = renamed(place, plan.sources, recorded_before, earlier)
         before = {**recorded_before, **moved}
+        owned = plan.owned | {folded(str(Path(found.path).relative_to(place.root))) for found in moved.values()}
         if moved:
-            remember(place, options.format, before, earlier)
+            remember(place, options.format, before, earlier, owned)
         start = {
             source: moved.get(source, found) if found == recorded_before.get(source) else found
             for source, found in plan.sending.sent.items()
@@ -552,6 +625,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             number, batch = numbered
             final = number == len(passes)
             label = f" batch {number} of {len(passes)}" if len(passes) > 1 else ""
+            snapshot = frozenset(stick_files(place))
             try:
                 converted, failed = convert_all(batch, options, f"converting{label}", report, stop)
                 fallback = {source: before[source] for source in failed if held_on(place, before.get(source))}
@@ -559,10 +633,15 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 finished = finished_writing(
                     place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
                 )
-                held = on_stick(place, converted, {item.source: item.key for item in batch})
+                rows = stick_rows(place)
+                held = on_stick(place, rows, converted, {item.source: item.key for item in batch})
+            except (ExportError, Stopped):
+                remember_files(place, owned_after(place, state.files, snapshot, ()))
+                raise
             finally:
                 for item in batch:
                     shutil.rmtree(item.target.parent, ignore_errors=True)
+            files = owned_after(place, state.files, snapshot, {folded(row.file_path) for row in rows})
             kept = {
                 item.source: before[item.source] for item in batch if item.source not in held and held_on(place, before.get(item.source))
             }
@@ -573,8 +652,8 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             }
             sent = {**state.sent, **kept, **held}
             failures = tuple(problem_of(kept_copy(place, problem, before.get(source))) for source, problem in failed.items())
-            remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys})
-            return Written(sent, keys, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
+            remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys}, files)
+            return Written(sent, keys, files, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
 
-        written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys))
+        written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned))
         return summary(place, plan, written, backup)

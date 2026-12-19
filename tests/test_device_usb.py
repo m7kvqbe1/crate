@@ -18,7 +18,8 @@ import pytest
 
 from crate import db
 from crate.config import Config
-from crate.device import baken, media, usb
+from crate.device import baken, media, pdb, usb
+from crate.device.model import DeviceAudio, DeviceTrack, Library
 from crate.device.usb import ExportError, Options, Progress, Stopped
 
 SOURCES = {"Eple.flac": "flac44_16.flac", "Track.mp3": "cbr_lavc.mp3", "Lossless.m4a": "alac.m4a"}
@@ -326,6 +327,63 @@ def test_refuses_to_take_most_tracks_off_the_stick_unless_allowed(
     assert raised.value.problems[0].startswith(f"this would remove 3 of the 3 tracks on {tmp_path / 'stick'}")
 
 
+def someone_elses(stick: Path) -> Path:
+    theirs = stick / "Contents/Someone/Their Album/Theirs.mp3"
+    theirs.parent.mkdir(parents=True)
+    audio_files.RECIPES["cbr_lavc.mp3"](theirs)
+    track = DeviceTrack(1, "Theirs", DeviceAudio("/Contents/Someone/Their Album/Theirs.mp3", "MP3", 44100, 16, 1411, 3.0, 1))
+    (stick / usb.PDB_PATH).parent.mkdir(parents=True)
+    (stick / usb.PDB_PATH).write_bytes(pdb.export(Library("2026-12-01", (track,))))
+    return theirs
+
+
+@pytest.mark.parametrize(
+    ("options", "refused"),
+    [(Options(stage=True), True), (Options(stage=True, prune_up_to=1), False), (Options(stage=True, prune=True), False)],
+    ids=["refused", "allowed up to the count", "pruning"],
+)
+def test_asks_before_removing_files_crate_did_not_put_on_the_stick(
+    config: Config, tmp_path: Path, writer: str, options: Options, refused: bool
+) -> None:
+    stick = tmp_path / "stick"
+    theirs = someone_elses(stick)
+    if not refused:
+        usb.export(config, stick, options)
+        assert not theirs.exists()
+        return
+    found = usb.preview(config, stick, options) if writer == "fake" else None
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, stick, options)
+    assert raised.value.dropping == 1
+    assert raised.value.problems[0].startswith(f"{stick} holds 1 file Crate didn't put there")
+    assert theirs.exists() and not (stick / "Contents/Artist").exists()
+    assert found is None or found.layout.foreign == ("/Contents/Someone/Their Album/Theirs.mp3",)
+
+
+def test_counts_what_a_failed_write_put_on_the_stick_as_crates(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stick = tmp_path / "stick"
+    monkeypatch.setenv("FAKE_FAIL_AFTER", "0")
+    with pytest.raises(ExportError):
+        usb.export(config, stick, Options(stage=True))
+    assert len(audio(stick)) == 3
+    monkeypatch.delenv("FAKE_FAIL_AFTER")
+    usb.export(config, stick, Options(stage=True))
+    assert len(audio(stick)) == 3
+
+
+def test_takes_files_off_a_stick_crate_wrote_before_it_kept_a_list_of_them(config: Config, tmp_path: Path, fake: Path) -> None:
+    stick = tmp_path / "stick"
+    usb.export(config, stick, Options(stage=True))
+    path = next(config.home.glob("device/*/sent.json"))
+    found = json.loads(path.read_text())
+    path.write_text(json.dumps({"format": found["format"], "tracks": found["tracks"]}))
+    crate(config, ["Eple.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    assert sorted(plain(path).name for path in audio(stick)) == ["Eple.aiff", "Track.mp3"]
+
+
 def test_says_why_baken_could_not_write(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_FAIL_AT", "0")
     with pytest.raises(ExportError) as raised:
@@ -345,7 +403,7 @@ def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monk
     with pytest.raises(Stopped):
         usb.export(config, tmp_path / "stick", Options(stage=True), report, stop)
     assert time.monotonic() - started < 15
-    assert not list(config.home.glob("device/*/sent.json"))
+    assert record(config) == {}
 
 
 @pytest.mark.parametrize(("needed", "refusal"), [("1.5 MB", None), ("3.1 GB", "needs 3.1 GB but has 2.0 GB free")])

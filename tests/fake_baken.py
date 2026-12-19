@@ -110,6 +110,9 @@ def main(args: list[str]) -> int:
     counts = {"copied": 0, "kept": 0, "missing": 0}
     used: set[str] = set()
     paths = [found for track in ordered(ET.parse(args[1]).getroot()) for found in [placed(device, track, used, counts)] if found]
+    if os.environ.get("FAKE_FAIL_AFTER", "-1") == run.name:
+        sys.stderr.write("\r\x1b[2KError: the stick went away\n")
+        return 1
     removed = pruned(device, set(paths)) if "--prune" in args and not counts["missing"] else 0
     audio = [
         DeviceAudio(f"/{path.relative_to(device)}", TYPES.get(path.suffix, "MP3"), 44100, 16, 1411, 3.0, path.stat().st_size)
