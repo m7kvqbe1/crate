@@ -1,6 +1,7 @@
 import json
 import math
 import sqlite3
+import unicodedata
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
@@ -24,7 +25,16 @@ TRACK_QUERY = (
     " FROM tracks LEFT JOIN analysis USING (path) ORDER BY path"
 )
 SEGMENT_FIT = 0.009
-DECK_DASHES = str.maketrans(dict.fromkeys("\u2012\u2013\u2014\u2015\u2212", "-"))
+DECK_TEXT = str.maketrans(
+    {
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),
+        **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
+        **dict.fromkeys("\u201c\u201d\u201e\u201f\u2033", '"'),
+        "\u2026": "...",
+        **dict.fromkeys(["\u00a0", "\u1680", *map(chr, range(0x2000, 0x200B)), "\u202f", "\u205f", "\u3000"], " "),
+        **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff"),
+    }
+)
 KINDS = {".mp3": "MP3 File", ".flac": "FLAC File", ".wav": "WAV File", ".aiff": "AIFF File", ".aif": "AIFF File", ".m4a": "M4A File"}
 
 
@@ -44,19 +54,19 @@ def location(path: str) -> str:
     return "file://localhost" + urllib.parse.quote(path, safe="/")
 
 
-def deck_name(name: str) -> str:
-    return name.translate(DECK_DASHES)
+def deck_text(text: str) -> str:
+    return unicodedata.normalize("NFC", text).translate(DECK_TEXT)
 
 
 def folder(name: str, children: list[ET.Element]) -> ET.Element:
-    node = ET.Element("NODE", Type="0", Name=deck_name(name), Count=str(len(children)))
+    node = ET.Element("NODE", Type="0", Name=deck_text(name), Count=str(len(children)))
     node.extend(children)
     return node
 
 
 def playlist(node: Node, ids: dict[str, int]) -> ET.Element:
     keys = [ids[path] for path in node.tracks or () if path in ids]
-    element = ET.Element("NODE", Name=deck_name(node.name), Type="1", KeyType="0", Entries=str(len(keys)))
+    element = ET.Element("NODE", Name=deck_text(node.name), Type="1", KeyType="0", Entries=str(len(keys)))
     element.extend(ET.Element("TRACK", Key=str(key)) for key in keys)
     return element
 
@@ -145,7 +155,7 @@ def track(track_id: int, row: sqlite3.Row, note: Note | None, timing: Timing | N
     markers = tempos(timing, row["duration"]) if timing else ()
     attributes = {
         "TrackID": str(track_id),
-        "Name": clean(row["title"] or path.stem),
+        "Name": deck_text(clean(row["title"] or path.stem)),
         "Artist": clean(row["artist"]),
         "Album": clean(row["album"]),
         "Genre": clean(row["genre"]),
