@@ -11,9 +11,9 @@ Crate's own code goes online for three things only: Discogs, its engine and its 
 
 | When | Where | What is sent |
 | --- | --- | --- |
-| A Discogs lookup, if you've saved a token | `api.discogs.com` | For each release: the artist, title, label and catalogue number read from your tags and file names, or the release's Discogs number if a tag holds one. Your token goes with every request |
+| A Discogs lookup, if you've saved a token | `api.discogs.com` | For each release: the artist, title, label and catalogue number read from your tags, file names and folder names, or the release's Discogs number if a tag holds one. Your token goes with every request |
 | Saving a Discogs token | `api.discogs.com` | The token, to check that Discogs accepts it |
-| Setting up the engine, on the first launch and the first launch of each new version | `pypi.org` and `files.pythonhosted.org`, for the Python libraries. uv, the installer inside the app, also fetches Python 3.12 | Download requests only |
+| Setting up the engine, on the first launch and the first launch of each new version | `pypi.org` and `files.pythonhosted.org`, for the Python libraries. uv, the installer inside the app, also fetches Python 3.12 from `releases.astral.sh` or `github.com`, whichever that version of uv uses | Download requests only |
 | Downloading the analysis models | `essentia.upf.edu` | Download requests only |
 | The first time Crate finds a track's beats: for a mix, when preparing a family, or with `crate grids` | `cloud.cp.jku.at`, for the beat model | Download requests only |
 | The first mix that has to take a vocal out | `huggingface.co`, for the stem model | Download requests only |
