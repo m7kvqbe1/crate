@@ -471,6 +471,9 @@ def test_asks_before_removing_files_crate_did_not_put_on_the_stick(
     assert raised.value.problems[0].startswith(f"{stick} holds 1 file Crate didn't put there")
     assert theirs.exists() and not (stick / "Contents/Artist").exists()
     assert found is None or found.layout.foreign == ("/Contents/Someone/Their Album/Theirs.mp3",)
+    assert found is None or {"  3 tracks: keep 0, copy 1, convert 2, remove 1", "  /Contents/Someone/Their Album/Theirs.mp3"} <= set(
+        usb.describe(found).splitlines()
+    )
 
 
 def test_counts_what_a_failed_write_put_on_the_stick_as_crates(
@@ -536,6 +539,48 @@ def test_previews_with_a_baken_dry_run(
     assert found.layout.skipped == ("3 of them have no beat grid in the XML (no TEMPO)",)
     assert [text.split(" ", 1)[1] for text in found.refusals] == ([refusal] if refusal else [])
     assert not list(config.home.glob("device/*/aiff"))
+
+
+def grown(source: Path) -> None:
+    source.write_bytes(source.read_bytes() + b"\0" * 4096)
+
+
+def touched(source: Path) -> None:
+    os.utime(source, (1, 1))
+
+
+CHANGES: dict[str, Callable[[Path], None]] = {".mp3": grown, ".flac": touched}
+
+
+@pytest.mark.parametrize(
+    ("written", "chosen", "changed", "counts"),
+    [
+        (None, "aiff", None, (0, 1, 2)),
+        ("aiff", "aiff", None, (3, 0, 0)),
+        ("aiff", "aiff", "Eple.flac", (2, 0, 1)),
+        ("aiff", "aiff", "Track.mp3", (2, 1, 0)),
+        (None, "mp3", None, (0, 0, 3)),
+        ("mp3", "mp3", "Track.mp3", (2, 0, 1)),
+        ("aiff", "mp3", None, (0, 0, 3)),
+    ],
+    ids=["first aiff", "again", "a converted source changed", "a copied source changed", "first mp3", "mp3 again", "aiff to mp3"],
+)
+def test_counts_what_a_write_keeps_copies_and_converts(
+    config: Config,
+    tmp_path: Path,
+    fake: Path,
+    written: media.Target | None,
+    chosen: media.Target,
+    changed: str | None,
+    counts: tuple[int, int, int],
+) -> None:
+    stick = tmp_path / "stick"
+    if written:
+        usb.export(config, stick, Options(format=written, stage=True))
+    if changed:
+        CHANGES[Path(changed).suffix](config.roots[0] / changed)
+    found = usb.preview(config, stick, Options(format=chosen, stage=True)).layout
+    assert (found.kept, found.copying, found.converting) == counts
 
 
 def test_previews_without_touching_the_xml_a_write_hands_to_baken(config: Config, tmp_path: Path, fake: Path) -> None:
