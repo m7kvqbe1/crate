@@ -40,15 +40,15 @@ def rendered(body: str, command: str | None = None, commands: dict | None = None
 
 
 def test_the_docs_build_without_problems():
-    made = builder.load_site(None, None, allow_missing=True)
-    builder.render_site(made, complete=False)
+    made = builder.load_site(None, None, allow_missing=False)
+    builder.render_site(made, complete=True)
 
     assert made.problems == []
 
 
 def test_every_page_fills_the_whole_layout():
-    made = builder.load_site(None, None, allow_missing=True)
-    builder.render_site(made, complete=False)
+    made = builder.load_site(None, None, allow_missing=False)
+    builder.render_site(made, complete=True)
     layout = (builder.DOCS / "_layout.html").read_text()
 
     unfilled = [found.id for found in made.pages.values() if "{{" in builder.page_html(found, made, layout).replace(found.content, "")]
