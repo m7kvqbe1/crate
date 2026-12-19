@@ -125,8 +125,8 @@ def load_pages(nav: list[dict], allow_missing: bool) -> tuple[dict[str, Page], l
     return pages, problems + [f"docs/{page_id}.md isn't in docs/nav.json" for page_id in strays]
 
 
-def markdown() -> MarkdownIt:
-    parser = MarkdownIt("commonmark", {"html": True}).enable("table")
+def markdown(html: bool = True) -> MarkdownIt:
+    parser = MarkdownIt("commonmark", {"html": html}).enable("table")
     parser.add_render_rule("fence", lambda self, tokens, index, options, env: terminal(tokens[index]))
     parser.add_render_rule("table_open", lambda self, tokens, index, options, env: '<div class="scroll"><table>\n')
     parser.add_render_rule("table_close", lambda self, tokens, index, options, env: "</table></div>\n")
@@ -316,7 +316,7 @@ def release_notes(body: str) -> str:
     kept = [release_line(line) for line in body.splitlines() if not re.match(r"^#{1,2} ", line)]
     tidy = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)", "", "\n".join(kept))
     tidy = re.sub(r"\s*\(\[#\d+\]\([^)]*\)\)", "", tidy)
-    return markdown().render(tidy)
+    return markdown(html=False).render(tidy)
 
 
 def release(found: dict, page: Page) -> str:
