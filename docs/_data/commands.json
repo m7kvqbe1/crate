@@ -1,0 +1,329 @@
+{
+  "all": {
+    "help": "Scan, look up, analyse, cluster and export in one go",
+    "usage": [],
+    "options": []
+  },
+  "scan": {
+    "help": "Find the tracks in your music folders",
+    "usage": [],
+    "options": []
+  },
+  "discogs": {
+    "help": "Look up Discogs genres and styles for each release",
+    "usage": [
+      "[--retry-missing]"
+    ],
+    "options": [
+      {
+        "name": "--retry-missing",
+        "default": null,
+        "choices": [],
+        "help": "Retry releases that had no match last time"
+      }
+    ]
+  },
+  "analyse": {
+    "help": "Analyse BPM, key, energy, style predictions and embeddings",
+    "usage": [
+      "[--workers WORKERS]",
+      "[--limit LIMIT]",
+      "[--retry-errors]"
+    ],
+    "options": [
+      {
+        "name": "--workers WORKERS",
+        "default": null,
+        "choices": [],
+        "help": "Parallel processes (default: CPU count minus two)"
+      },
+      {
+        "name": "--limit LIMIT",
+        "default": null,
+        "choices": [],
+        "help": "Only analyse this many tracks"
+      },
+      {
+        "name": "--retry-errors",
+        "default": null,
+        "choices": [],
+        "help": "Retry tracks that failed last time"
+      }
+    ]
+  },
+  "cluster": {
+    "help": "Propose crates, mix and set-role playlists",
+    "usage": [],
+    "options": []
+  },
+  "review": {
+    "help": "Review and edit playlists in the browser",
+    "usage": [
+      "[--port PORT]",
+      "[--stop-with-stdin]"
+    ],
+    "options": [
+      {
+        "name": "--port PORT",
+        "default": "8765",
+        "choices": [],
+        "help": "Port to serve the interface on"
+      },
+      {
+        "name": "--stop-with-stdin",
+        "default": null,
+        "choices": [],
+        "help": "Stop when standard input closes, as when the desktop app quits"
+      }
+    ]
+  },
+  "export": {
+    "help": "Write the playlists to rekordbox.xml",
+    "usage": [],
+    "options": []
+  },
+  "usb": {
+    "help": "Export the playlists and their audio to a USB stick for Pioneer CDJ and XDJ players",
+    "usage": [
+      "(TARGET | --stage DIR)",
+      "[--format FORMAT]",
+      "[--dry-run | --backups | --restore [TIME]]",
+      "[--workers WORKERS]",
+      "[--prune]"
+    ],
+    "options": [
+      {
+        "name": "[TARGET]",
+        "default": null,
+        "choices": [],
+        "help": "Root of the mounted stick, for example /Volumes/MYSTICK"
+      },
+      {
+        "name": "--stage DIR",
+        "default": null,
+        "choices": [],
+        "help": "Write the stick's layout into a plain folder instead, for testing"
+      },
+      {
+        "name": "--format FORMAT",
+        "default": "aiff",
+        "choices": [
+          "aiff",
+          "mp3"
+        ],
+        "help": "aiff turns FLAC and ALAC into AIFF; mp3 makes every track a 320 kbps MP3"
+      },
+      {
+        "name": "--dry-run",
+        "default": null,
+        "choices": [],
+        "help": "Show what would be written, converted and removed; write nothing"
+      },
+      {
+        "name": "--backups",
+        "default": null,
+        "choices": [],
+        "help": "List the backups of the stick's library kept on your Mac"
+      },
+      {
+        "name": "--restore [TIME]",
+        "default": null,
+        "choices": [],
+        "help": "Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac"
+      },
+      {
+        "name": "--workers WORKERS",
+        "default": null,
+        "choices": [],
+        "help": "Files to convert at once (default: one a CPU core, up to 4)"
+      },
+      {
+        "name": "--prune",
+        "default": null,
+        "choices": [],
+        "help": "Remove tracks even when that's all of them or more than a tenth"
+      }
+    ]
+  },
+  "next": {
+    "help": "Suggest tracks to mix into after a given track",
+    "usage": [
+      "QUERY ...",
+      "[--count COUNT]"
+    ],
+    "options": [
+      {
+        "name": "QUERY ...",
+        "default": null,
+        "choices": [],
+        "help": "words from the artist, title or file name"
+      },
+      {
+        "name": "--count COUNT",
+        "default": "12",
+        "choices": [],
+        "help": "How many tracks to suggest"
+      }
+    ]
+  },
+  "mix": {
+    "help": "Make a DJ mix from one dance family or a saved run",
+    "usage": [
+      "[--family FAMILY]",
+      "[--minutes MINUTES]",
+      "[--arc ARC]",
+      "[--start QUERY ... | --run NAME]",
+      "[--seed SEED]",
+      "[--name NAME]",
+      "[--plan-only]",
+      "[--preview]",
+      "[--no-stems]",
+      "[--loudness LOUDNESS]",
+      "[--save-run]"
+    ],
+    "options": [
+      {
+        "name": "--family FAMILY",
+        "default": null,
+        "choices": [
+          "House",
+          "Techno",
+          "Electro & Breaks",
+          "Drum & Bass",
+          "Trance",
+          "Hard Dance",
+          "Funk & Soul",
+          "Hip-Hop & R&B"
+        ],
+        "help": "Dance family to mix (default: the start track's, else House or your biggest)"
+      },
+      {
+        "name": "--minutes MINUTES",
+        "default": "60",
+        "choices": [],
+        "help": "Length of the mix"
+      },
+      {
+        "name": "--arc ARC",
+        "default": "journey",
+        "choices": [
+          "journey",
+          "rise",
+          "peak",
+          "warm-up",
+          "closing",
+          "flat"
+        ],
+        "help": "Energy shape across the mix"
+      },
+      {
+        "name": "--start QUERY ...",
+        "default": null,
+        "choices": [],
+        "help": "Open with the track that best matches these words, or a full path"
+      },
+      {
+        "name": "--run NAME",
+        "default": null,
+        "choices": [],
+        "help": "Mix a saved run in its own order, by id or name"
+      },
+      {
+        "name": "--seed SEED",
+        "default": null,
+        "choices": [],
+        "help": "Another seed gives another mix from the same settings"
+      },
+      {
+        "name": "--name NAME",
+        "default": null,
+        "choices": [],
+        "help": "Name of the mix (default: family and arc, or the run's name)"
+      },
+      {
+        "name": "--plan-only",
+        "default": null,
+        "choices": [],
+        "help": "Plan the tracklist and transitions without rendering audio"
+      },
+      {
+        "name": "--preview",
+        "default": null,
+        "choices": [],
+        "help": "Faster, lower-quality time-stretch"
+      },
+      {
+        "name": "--no-stems",
+        "default": null,
+        "choices": [],
+        "help": "Don't take vocals out where two vocals would clash"
+      },
+      {
+        "name": "--loudness LOUDNESS",
+        "default": "-14",
+        "choices": [],
+        "help": "Target loudness in LUFS"
+      },
+      {
+        "name": "--save-run",
+        "default": null,
+        "choices": [],
+        "help": "Also save the tracklist as a run"
+      }
+    ]
+  },
+  "mixes": {
+    "help": "List the mixes made so far",
+    "usage": [],
+    "options": []
+  },
+  "prepare": {
+    "help": "Analyse a crate's beat grids and structure ahead of mixing",
+    "usage": [
+      "[--family FAMILY]",
+      "[--limit LIMIT]"
+    ],
+    "options": [
+      {
+        "name": "--family FAMILY",
+        "default": null,
+        "choices": [
+          "House",
+          "Techno",
+          "Electro & Breaks",
+          "Drum & Bass",
+          "Trance",
+          "Hard Dance",
+          "Funk & Soul",
+          "Hip-Hop & R&B"
+        ],
+        "help": "Dance family to prepare (default: House, else your biggest)"
+      },
+      {
+        "name": "--limit LIMIT",
+        "default": null,
+        "choices": [],
+        "help": "Only analyse this many tracks, the most driving first"
+      }
+    ]
+  },
+  "grids": {
+    "help": "Find the beat grid of every track in your playlists, for the decks; takes hours, and carries on where it stopped",
+    "usage": [
+      "[--workers WORKERS]"
+    ],
+    "options": [
+      {
+        "name": "--workers WORKERS",
+        "default": null,
+        "choices": [],
+        "help": "Tracks to analyse at once (default: a third of the CPU cores)"
+      }
+    ]
+  },
+  "status": {
+    "help": "Show what has been scanned, looked up and analysed",
+    "usage": [],
+    "options": []
+  }
+}

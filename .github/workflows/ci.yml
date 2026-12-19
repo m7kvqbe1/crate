@@ -31,7 +31,7 @@ jobs:
           version: "0.13.7"
           enable-cache: true
       - name: Lint
-        run: uvx ruff@0.17.7 check --select F,I --line-length 140 src tests
+        run: uvx ruff@0.17.7 check --select F,I --line-length 140 src tests scripts
       - name: Install
         run: uv sync --frozen
       - name: Test
