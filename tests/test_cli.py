@@ -535,6 +535,7 @@ def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
     ("tally", "expected"),
     [
         (grids.Tally(wanted=3, ready=3), "No new tracks to analyse"),
+        (grids.Tally(wanted=5, left=5), "Analysed no tracks; stopped with 5 to go: run crate grids again to carry on"),
         (grids.Tally(wanted=9, analysed=6, steady=5), "Analysed 6 tracks, 5 with a steady beat grid"),
         (
             grids.Tally(wanted=9, analysed=1, steady=1, failed=2, crashed=1, missing=2, left=3),
