@@ -1,27 +1,28 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import fake_pdb
 import fakes
 import pytest
+from fake_pdb import Album, DeviceAudio, DeviceTrack, Library, Named
 
 from crate.config import Config
-from crate.device import backups, baken, pdb, restore, usb
-from crate.device.model import Album, DeviceAudio, DeviceTrack, Library, Named
+from crate.device import backups, baken, restore, usb
 from crate.device.usb import Destination, Options
 from crate.device.volume import Space
 
 TITLES = ("Eple", "Da Funk", "Shades")
 
 
-def library(*titles: str, artwork: tuple[Named, ...] = (Named(pdb.ARTWORK_ID, pdb.ARTWORK_PATH),)) -> bytes:
+def library(*titles: str, artwork: tuple[Named, ...] = (Named(fake_pdb.ARTWORK_ID, fake_pdb.ARTWORK_PATH),)) -> bytes:
     tracks = tuple(track(number, title) for number, title in enumerate(titles, 1))
-    keys = tuple(Named(number, name) for number, name in enumerate(pdb.KEY_NAMES, 1))
+    keys = tuple(Named(number, name) for number, name in enumerate(fake_pdb.KEY_NAMES, 1))
     named = {"artists": (Named(1, "A"),), "albums": (Album(1, "B", 1),), "genres": (Named(1, "House"),)}
-    return pdb.export(Library(date="2026-12-17", tracks=tracks, keys=keys, artwork=artwork, **named))
+    return fake_pdb.export(Library(date="2026-12-17", tracks=tracks, keys=keys, artwork=artwork, **named))
 
 
 def track(number: int, title: str) -> DeviceTrack:
-    return DeviceTrack(number, title, audio(title), artist_id=1, album_id=1, genre_id=1, key_id=1, artwork_id=pdb.ARTWORK_ID)
+    return DeviceTrack(number, title, audio(title), artist_id=1, album_id=1, genre_id=1, key_id=1, artwork_id=fake_pdb.ARTWORK_ID)
 
 
 def audio(title: str) -> DeviceAudio:

@@ -4,9 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from crate.device import backups, manifest
-from crate.device.manifest import Manifest
-from crate.device.paths import TEMP_PREFIX
+from crate.device import backups
+from crate.device.sync import TEMP_PREFIX
 from crate.device.volume import Space
 
 
@@ -22,26 +21,22 @@ def backup(folder: Path, day: int, *names: str) -> Path:
     return path
 
 
-def test_copies_the_library_and_crates_record_into_a_dated_folder(tmp_path: Path) -> None:
+def test_copies_the_library_into_a_dated_folder(tmp_path: Path) -> None:
     stick = tmp_path / "stick"
     stick.mkdir()
     files = [stick / "export.pdb", stick / "exportLibrary.db", stick / "exportLibrary.db-wal"]
     for file in files:
         file.write_bytes(file.name.encode())
-    record = Manifest(claims=("/Contents/A/B/a.mp3",), files={"/PIONEER/rekordbox/export.pdb": "abc"})
-    taken = backups.take(tmp_path / "backups", files, record)
+    taken = backups.take(tmp_path / "backups", files)
     assert taken.parent == tmp_path / "backups"
     assert re.fullmatch(r"\d{8}-\d{6}-\d{6}", taken.name)
-    assert {path.name: path.read_bytes() for path in taken.iterdir() if path.name != "manifest.json"} == {
-        file.name: file.name.encode() for file in files
-    }
-    assert manifest.load(taken / "manifest.json") == record
+    assert {path.name: path.read_bytes() for path in taken.iterdir()} == {file.name: file.name.encode() for file in files}
     assert backups.listed(tmp_path / "backups") == [backups.Backup(taken, taken.name, True)]
 
 
 def test_leaves_no_half_made_backup_when_a_file_cannot_be_copied(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
-        backups.take(tmp_path / "backups", [tmp_path / "export.pdb"], Manifest())
+        backups.take(tmp_path / "backups", [tmp_path / "export.pdb"])
     assert list((tmp_path / "backups").iterdir()) == []
 
 
@@ -86,7 +81,7 @@ def test_keeps_a_new_backup_when_older_ones_cannot_be_cleared(tmp_path: Path, mo
         raise PermissionError(13, "Permission denied", str(path))
 
     monkeypatch.setattr(backups, "discard", stuck)
-    taken = backups.take(folder, [library], Manifest())
+    taken = backups.take(folder, [library])
     assert (taken / "export.pdb").read_bytes() == b"library"
     assert len(backups.listed(folder)) == 12
 

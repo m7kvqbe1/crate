@@ -6,7 +6,7 @@ from fake_sticks import FLAC_BYTES, MINUTES, MP3_BYTES, FakeExport, library, plu
 
 from crate import sticks
 from crate.config import Config
-from crate.device import export, usb, volume
+from crate.device import destination, usb, volume
 from crate.mix.model import Json
 from crate.rekordbox import Sent
 
@@ -101,7 +101,7 @@ def test_tells_sticks_apart_by_their_volume(tmp_path: Path) -> None:
     paths = plugged(tmp_path, "NO NAME", "SPARE")
     found = {paths[0]: stick(paths[0], uuid="0B5E-11A1"), paths[1]: stick(paths[1], uuid="")}
     listed = sticks.Sticks(inspect=found.get, mounts=lambda: paths).status(config)["volumes"]
-    assert [shown["id"] for shown in listed] == ["0B5E-11A1", export.folder_key(paths[1])]
+    assert [shown["id"] for shown in listed] == ["0B5E-11A1", destination.folder_key(paths[1])]
 
 
 def test_leaves_out_volumes_it_cannot_describe(tmp_path: Path) -> None:

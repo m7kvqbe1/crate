@@ -13,13 +13,14 @@ from contextlib import closing
 from pathlib import Path
 
 import audio_files
+import fake_pdb
 import fakes
 import pytest
+from fake_pdb import DeviceAudio, DeviceTrack, Library
 
 from crate import db
 from crate.config import Config
-from crate.device import baken, media, pdb, usb
-from crate.device.model import DeviceAudio, DeviceTrack, Library
+from crate.device import baken, media, usb
 from crate.device.usb import ExportError, Options, Progress, Stopped
 
 SOURCES = {"Eple.flac": "flac44_16.flac", "Track.mp3": "cbr_lavc.mp3", "Lossless.m4a": "alac.m4a"}
@@ -533,7 +534,7 @@ def someone_elses(stick: Path) -> Path:
     audio_files.RECIPES["cbr_lavc.mp3"](theirs)
     track = DeviceTrack(1, "Theirs", DeviceAudio("/Contents/Someone/Their Album/Theirs.mp3", "MP3", 44100, 16, 1411, 3.0, 1))
     (stick / usb.PDB_PATH).parent.mkdir(parents=True)
-    (stick / usb.PDB_PATH).write_bytes(pdb.export(Library("2026-12-01", (track,))))
+    (stick / usb.PDB_PATH).write_bytes(fake_pdb.export(Library("2026-12-01", (track,))))
     return theirs
 
 

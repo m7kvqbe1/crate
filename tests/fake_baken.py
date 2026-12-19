@@ -10,8 +10,10 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from crate.device import pdb, reuse, verify
-from crate.device.model import DeviceAudio, DeviceTrack, Library
+import fake_pdb
+from fake_pdb import DeviceAudio, DeviceTrack, Library
+
+from crate.device import reuse, verify
 
 MAX_NAME = 48
 FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -153,7 +155,7 @@ def main(args: list[str]) -> int:
     )
     library = Library("2026-12-18", tuple(rows))
     (device / "PIONEER/rekordbox").mkdir(parents=True, exist_ok=True)
-    (device / "PIONEER/rekordbox/export.pdb").write_bytes(pdb.export(library))
+    (device / "PIONEER/rekordbox/export.pdb").write_bytes(fake_pdb.export(library))
     sys.stderr.write("\r\x1b[2K⠁ Exporting... [██] 3/3")
     print("⚠ Skipped Gone: the source file is missing")
     print(f"\n✓ Done! {len(paths)} tracks in the device library.")

@@ -1,10 +1,13 @@
+import hashlib
+import json
 from pathlib import Path
 
 import pytest
 
 from crate.device import manifest
-from crate.device.manifest import Delivery, Manifest, ManifestError
-from crate.device.model import DeviceAudio
+from crate.device.destination import Destination
+from crate.device.manifest import Delivery, DeviceAudio, Manifest, ManifestError
+from crate.mix.model import encode
 
 EPLE = Delivery(
     "/Music/Röyksopp - Eple.flac",
@@ -28,26 +31,60 @@ FOUND = Manifest(
 )
 
 
-def test_round_trips_through_json(tmp_path: Path) -> None:
-    manifest.save(tmp_path / "device" / "manifest.json", FOUND)
-    assert manifest.load(tmp_path / "device" / "manifest.json") == FOUND
-    assert [path.name for path in (tmp_path / "device").iterdir()] == ["manifest.json"]
+def saved(path: Path, found: Manifest) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"version": 1, **encode(found)}))
+
+
+def test_reads_what_an_earlier_crate_wrote(tmp_path: Path) -> None:
+    saved(tmp_path / "manifest.json", FOUND)
+    assert manifest.load(tmp_path / "manifest.json") == FOUND
 
 
 def test_starts_empty_for_a_new_stick(tmp_path: Path) -> None:
     assert manifest.load(tmp_path / "manifest.json") == Manifest()
 
 
-def test_knows_which_paths_crate_owns() -> None:
-    assert FOUND.tracks == {EPLE.source: EPLE, TRACK.source: TRACK}
+def test_knows_which_audio_crate_put_on_the_stick() -> None:
     assert FOUND.audio == {EPLE.audio.path, TRACK.audio.path, "/Contents/Daft Punk/Homework/TRACK (2).mp3"}
-    assert FOUND.owned == {
-        "/contents/royksopp/melody a.m/royksopp - eple.aiff",
-        "/contents/daft punk/homework/track.mp3",
-        "/contents/daft punk/homework/track (2).mp3",
-        "/pioneer/rekordbox/export.pdb",
-        "/pioneer/usbanlz/p016/0000875e/anlz0000.dat",
-    }
+
+
+def stick(tmp_path: Path, library: bytes) -> Destination:
+    place = Destination(tmp_path / "stick", tmp_path / "workspace", "TOMDJ")
+    (place.root / manifest.PDB_PATH).parent.mkdir(parents=True)
+    (place.root / manifest.PDB_PATH).write_bytes(library)
+    return place
+
+
+def signed(found: Manifest, library: bytes) -> Manifest:
+    return Manifest(found.deliveries, found.claims, {f"/{manifest.PDB_PATH}": hashlib.sha256(library).hexdigest()})
+
+
+MAC = Manifest(deliveries=(TRACK,))
+STICK = Manifest(deliveries=(EPLE,))
+
+
+@pytest.mark.parametrize(
+    ("on_mac", "on_stick", "expected"),
+    [
+        (None, None, Manifest()),
+        (MAC, None, MAC),
+        (None, signed(STICK, b"library"), signed(STICK, b"library")),
+        (None, signed(STICK, b"another library"), Manifest()),
+        (signed(MAC, b"library"), signed(STICK, b"library"), signed(MAC, b"library")),
+        (signed(MAC, b"older library"), signed(STICK, b"library"), signed(STICK, b"library")),
+        (MAC, signed(STICK, b"another library"), MAC),
+    ],
+    ids=["neither", "the mac's alone", "the stick's", "a stick record of another library", "both", "an older mac record", "no match"],
+)
+def test_trusts_the_record_that_matches_the_library_on_the_stick(
+    tmp_path: Path, on_mac: Manifest | None, on_stick: Manifest | None, expected: Manifest
+) -> None:
+    place = stick(tmp_path, b"library")
+    for path, found in ((place.manifest_path, on_mac), (place.root / manifest.RECORD_PATH, on_stick)):
+        if found is not None:
+            saved(path, found)
+    assert manifest.recorded(place) == expected
 
 
 @pytest.mark.parametrize(

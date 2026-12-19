@@ -2,10 +2,12 @@ import struct
 from collections.abc import Callable
 from dataclasses import replace
 
+import fake_devicesql as devicesql
+import fake_pdb
 import pytest
+from fake_pdb import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
 
-from crate.device import devicesql, paths, pdb, verify
-from crate.device.model import Album, DeviceAudio, DevicePlaylist, DeviceTrack, Library, Named
+from crate.device import verify
 
 PAGE = devicesql.PAGE_SIZE
 DATE = "2026-12-15"
@@ -21,12 +23,12 @@ def device_track(number: int, title: str, artist: str) -> DeviceTrack:
         album_id=1,
         genre_id=1,
         key_id=number,
-        artwork_id=pdb.ARTWORK_ID,
+        artwork_id=fake_pdb.ARTWORK_ID,
         tempo=12000,
         comment="E8 · vocal",
         added=DATE,
         exported=DATE,
-        analyze_path=paths.analyze_path(path),
+        analyze_path=f"/PIONEER/USBANLZ/{verify.anlz_folder(path)}/ANLZ0000.DAT",
     )
 
 
@@ -37,8 +39,8 @@ LIBRARY = Library(
     artists=(Named(1, "Röyksopp"), Named(2, "Daft Punk")),
     albums=(Album(1, "Homework", 2),),
     genres=(Named(1, "House"),),
-    keys=tuple(Named(number, name) for number, name in enumerate(pdb.KEY_NAMES, 1)),
-    artwork=(Named(pdb.ARTWORK_ID, pdb.ARTWORK_PATH),),
+    keys=tuple(Named(number, name) for number, name in enumerate(fake_pdb.KEY_NAMES, 1)),
+    artwork=(Named(fake_pdb.ARTWORK_ID, fake_pdb.ARTWORK_PATH),),
     playlists=(
         DevicePlaylist(1, 0, "Crate", True),
         DevicePlaylist(2, 1, "Mix", True),
@@ -49,7 +51,7 @@ LIBRARY = Library(
 
 @pytest.fixture(scope="module")
 def data() -> bytes:
-    return pdb.export(LIBRARY)
+    return fake_pdb.export(LIBRARY)
 
 
 def patched(data: bytes, at: int, layout: str, *values: int) -> bytes:
@@ -78,29 +80,29 @@ def unaligned_title(data: bytes) -> bytes:
 
 def short_track_row(data: bytes) -> bytes:
     tiny = DeviceTrack(1, "A", DeviceAudio("/Contents/A/B/a.mp3", "MP3", 44100, 16, 320, 1.0, 10))
-    row = pdb.track_row(tiny, 0)
+    row = fake_pdb.track_row(tiny, 0)
     strings_end = verify.string_end(row, struct.unpack_from("<H", row, 0x5E + 2 * 20)[0])
-    rows = [row[: devicesql.padded(strings_end)], *(pdb.track_row(track, slot) for slot, track in enumerate(TRACKS[1:], 1))]
+    rows = [row[: devicesql.padded(strings_end)], *(fake_pdb.track_row(track, slot) for slot, track in enumerate(TRACKS[1:], 1))]
     candidate = header_word(data, 0, 1)
     return page_replaced(data, 2, devicesql.data_page(2, 0, candidate, 2, devicesql.last_row(rows)))
 
 
 def shifted_rows(data: bytes) -> bytes:
-    rows = [pdb.track_row(track, 5) for track in TRACKS]
+    rows = [fake_pdb.track_row(track, 5) for track in TRACKS]
     return page_replaced(data, 2, devicesql.data_page(2, 0, header_word(data, 0, 1), 2, devicesql.last_row(rows)))
 
 
 def template_ring(data: bytes) -> bytes:
-    return page_replaced(data, 40, devicesql.data_page(40, 19, header_word(data, 19, 1), 2, pdb.ring(0, DATE)))
+    return page_replaced(data, 40, devicesql.data_page(40, 19, header_word(data, 19, 1), 2, fake_pdb.ring(0, DATE)))
 
 
 def missing_track_count(data: bytes) -> bytes:
-    return page_replaced(data, 40, devicesql.data_page(40, 19, header_word(data, 19, 1), 2, pdb.ring(2, DATE)))
+    return page_replaced(data, 40, devicesql.data_page(40, 19, header_word(data, 19, 1), 2, fake_pdb.ring(2, DATE)))
 
 
 def misplaced_analysis(data: bytes) -> bytes:
     wrong = replace(TRACKS[0], analyze_path=TRACKS[1].analyze_path)
-    return pdb.export(replace(LIBRARY, tracks=(wrong, *TRACKS[1:])))
+    return fake_pdb.export(replace(LIBRARY, tracks=(wrong, *TRACKS[1:])))
 
 
 def sequence_of(data: bytes, page: int) -> int:
@@ -134,12 +136,12 @@ def test_passes_a_fresh_export(data: bytes) -> None:
 
 
 def test_passes_an_empty_export() -> None:
-    assert verify.problems(pdb.export(Library(date=DATE))) == []
+    assert verify.problems(fake_pdb.export(Library(date=DATE))) == []
 
 
 def test_passes_a_wrapped_property_ring_over_several_track_pages() -> None:
     tracks = tuple(device_track(number, f"Tune {number}", "Daft Punk") for number in range(1, 151))
-    data = pdb.export(replace(LIBRARY, tracks=tracks, playlists=()))
+    data = fake_pdb.export(replace(LIBRARY, tracks=tracks, playlists=()))
     assert verify.problems(data) == []
     assert [track.id for track in verify.tracks(data)] == list(range(1, 151))
 
@@ -152,7 +154,7 @@ def test_catches_broken_copies(data: bytes, mutation: str) -> None:
 
 
 def test_insists_on_keys_and_artwork_when_there_are_tracks() -> None:
-    data = pdb.export(replace(LIBRARY, keys=(), artwork=()))
+    data = fake_pdb.export(replace(LIBRARY, keys=(), artwork=()))
     assert verify.problems(data, strict=False) == []
     assert verify.problems(data) == ["table 5 is empty while there are tracks", "table 13 is empty while there are tracks"]
 
@@ -176,7 +178,7 @@ def test_reads_back_what_was_written(data: bytes) -> None:
     assert verify.names(data, verify.ARTISTS) == {1: "Röyksopp", 2: "Daft Punk"}
     assert verify.names(data, verify.ALBUMS) == {1: "Homework"}
     assert verify.names(data, verify.KEYS)[8] == "8A"
-    assert verify.names(data, verify.ARTWORK) == {1: pdb.ARTWORK_PATH}
+    assert verify.names(data, verify.ARTWORK) == {1: fake_pdb.ARTWORK_PATH}
     assert [(row.id, row.parent_id, row.sort_order, row.is_folder, row.name) for row in verify.playlist_tree(data)] == [
         (1, 0, 0, True, "Crate"),
         (2, 1, 0, True, "Mix"),

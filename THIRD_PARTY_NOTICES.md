@@ -67,10 +67,9 @@ The Mac app downloads these into `~/Library/Application Support/Crate` on its fi
 | truststore | 0.10.5 | MIT |
 | typing_extensions | 4.16.0 | PSF-2.0 |
 
-## Fonts and formats
+## Fonts
 
 - The IBM VGA font (`ui/src/fonts`, `desktop/boot`) is "WebPlus IBM VGA 8x16" from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-- The waveforms Crate writes to USB sticks follow [baken](https://github.com/M-Igashi/baken), MIT, Copyright (c) 2025 Jesse Pinkman (JPHFA).
 
 ## Tools Crate runs but doesn't ship
 
