@@ -3333,7 +3333,7 @@ group("usb sticks", () => {
       "Plug in a stick formatted as MS-DOS (FAT32), which every Pioneer player reads. Older players like the XDJ-700 can't read exFAT, and none read Mac (APFS) sticks. To format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.",
     );
     expect(screen.getByText(/^Writes your crates/)).toHaveTextContent(
-      "Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer CDJ and XDJ players can read, with waveforms for every track, and beat grids for the tracks that have been analysed for a mix. Music some players can't play, like FLAC, is converted on the way.",
+      "Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer CDJ and XDJ players can read, with waveforms for every track, and a beat grid for every track with a steady beat once it's been analysed: crate grids in Terminal analyses them all. Music some players can't play, like FLAC, is converted on the way.",
     );
     expect(within(screen.getByRole("region", { name: "Sticks" })).getByText(/^Works with/)).toHaveTextContent(
       "Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older. The CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD and OMNIS-DUO need OneLibrary: connect the stick to rekordbox 7.3 or later once after writing.",

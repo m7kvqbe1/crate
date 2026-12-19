@@ -150,8 +150,9 @@
     <div class="scroll body">
       <p class="intro">
         Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer
-        CDJ and XDJ players can read, with waveforms for every track, and beat grids for the tracks that have
-        been analysed for a mix. Music some players can't play, like FLAC, is converted on the way.
+        CDJ and XDJ players can read, with waveforms for every track, and a beat grid for every track with a
+        steady beat once it's been analysed: crate grids in Terminal analyses them all. Music some players
+        can't play, like FLAC, is converted on the way.
       </p>
       <div class="label" id="format-label">Sound</div>
       <div class="formats" role="radiogroup" aria-labelledby="format-label">
