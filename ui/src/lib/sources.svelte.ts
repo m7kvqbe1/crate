@@ -1,6 +1,6 @@
 import { api, ApiError } from "./api";
 import { sentence } from "./format";
-import type { Tone } from "./store.svelte";
+import { store, type Tone } from "./store.svelte";
 import type { MusicFolder, SetupStatus } from "./types";
 
 const POLL_MS = 1000;
@@ -111,6 +111,7 @@ export class Sources {
     try {
       const saved = await api.saveToken(token.trim());
       this.status = saved;
+      store.settings = { ...store.settings, discogs: true };
       this.tokenNote = saved.warning
         ? { text: `${sentence(saved.warning)}.`, tone: "error" }
         : { text: "Discogs accepted the token.", tone: "ok" };
@@ -118,6 +119,18 @@ export class Sources {
     } catch (error) {
       this.tokenNote = { text: problemText(error), tone: "error" };
       return false;
+    }
+  }
+
+  async switchDiscogs(): Promise<void> {
+    this.tokenNote = null;
+    const on = store.settings.discogs !== true;
+    store.settings = { ...store.settings, discogs: on };
+    try {
+      store.settings = await api.saveSettings({ discogs: on });
+    } catch (error) {
+      store.settings = { ...store.settings, discogs: !on };
+      this.tokenNote = { text: problemText(error), tone: "error" };
     }
   }
 

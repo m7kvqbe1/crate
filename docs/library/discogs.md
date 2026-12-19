@@ -1,6 +1,6 @@
 ---
 title: Discogs
-summary: With a free Discogs token, Crate looks up the styles of each release in your library and uses them to sort your crates more sharply. It's optional: everything else works without it.
+summary: With a free Discogs token, Crate can look up the styles of each release in your library and use them to sort your crates. The lookup is off until you turn it on, and everything else works without it.
 ---
 
 ## What Discogs adds
@@ -20,6 +20,8 @@ The **With Discogs styles** line on the **Library** tab says how many of your re
 4. Paste the token into the **Paste your token** field and choose **Save**.
 5. [Update the library](updating.md). Crate looks up every release it hasn't looked up yet.
 
+Saving a token also turns the lookup on.
+
 Crate checks the token with Discogs as it saves it, then says how that went.
 
 | Crate says | What happened |
@@ -33,11 +35,24 @@ Once a token is saved, Crate shows only its last four characters, such as `Token
 
 ![The Discogs part of the Library tab, showing Token, four dots and the token's last four characters, with a Change link beside it](../img/library-discogs-token.png "A saved token shows only its last four characters")
 
+## Turn the lookup on and off
+
+The lookup is off until you turn it on. Tick **Look up styles on Discogs** under **Discogs** on the **Library** tab or the Welcome screen to turn it on, and untick it to turn it off. Saving a token ticks it for you. With no token saved, you can't tick it.
+
+The lookup is slow. Discogs allows about one request a second, and a release can take several, so a large library takes a while the first time. It helps most when your files have no genre tags. When they have them, Crate sorts by those tags instead and the crates come out much the same.
+
+While the lookup is off:
+
+- An update on the **Library** tab starts with the **Discogs** step unticked. You can still tick it yourself, and it stays ticked until you reopen Crate or change **Look up styles on Discogs**.
+- The first build on the Welcome screen leaves the Discogs step out.
+- `crate all` skips it and says `Discogs lookup is off: turn it on in the Library tab, or run crate discogs`.
+- [crate discogs](../commands/discogs.md) looks releases up all the same.
+
 ## Where the token is kept
 
 The token is a line of text in `~/.config/discogs/token`. Crate sets the file so that only your user account can read it. The app and the `crate` command both read it from there.
 
-To stop using Discogs, delete that file. The styles Crate already has stay in your library.
+To stop using Discogs, untick **Look up styles on Discogs**. To remove the token too, delete that file. The styles Crate already has stay in your library.
 
 ## What Crate sends
 
@@ -92,15 +107,15 @@ In the **Output** pane each release gets a line with the styles found, or `no ma
 
 None of these fails the update. The step is still marked done, the other steps carry on, and your crates are built from what Crate hears plus whatever styles it already has.
 
-## Without a token
+## Without Discogs
 
-Everything else still works. For a release with no Discogs styles, Crate uses the genre tag in your files, split at commas and slashes, along with the styles it hears in the audio. The crates come out less sharp than they do with Discogs. In the track list, styles taken from a genre tag are shown the same way as Discogs ones, and read `From Discogs` when you hold the pointer over them.
+Everything else still works. For a release with no Discogs styles, Crate uses the genre tag in your files, split at commas and slashes, along with the styles it hears in the audio. Files with no genre tag lose the most. In the track list, styles taken from a genre tag are shown the same way as Discogs ones, and read `From Discogs` when you hold the pointer over them.
 
 Releases skipped for want of a token aren't marked as looked up. Save a token later and the next update looks all of them up.
 
 ## How fast it goes
 
-Discogs limits how many requests an account can make each minute, and tells Crate how many it has left. Crate spaces its requests to stay inside the limit: with the usual limit of 60 a minute, it makes about 48. A release can take up to five requests, so a big library takes a while the first time.
+Discogs limits how many requests an account can make each minute, and tells Crate how many it has left. Crate spaces its requests to stay inside the limit: with the usual limit of 60 a minute, it makes about 48. A release can take several requests, so a big library takes a while the first time.
 
 When Discogs is slow or busy, Crate waits and tries again, and says so in **Output**:
 

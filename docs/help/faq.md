@@ -7,7 +7,7 @@ summary: Short answers about privacy, what Crate runs on, what it costs, what it
 
 ### Does my music leave my Mac?
 
-No. Crate scans, analyses, sorts and mixes on your Mac. The only thing it sends anywhere about your library is the artist, title, label and catalogue number of each release, to Discogs, and only if you've saved a Discogs token. [What leaves your Mac](licence.md#what-leaves-your-mac) lists every connection Crate makes.
+No. Crate scans, analyses, sorts and mixes on your Mac. The only thing it sends anywhere about your library is the artist, title, label and catalogue number of each release, to Discogs, and only while the Discogs lookup is on. [What leaves your Mac](licence.md#what-leaves-your-mac) lists every connection Crate makes.
 
 ### Does Crate need the internet?
 

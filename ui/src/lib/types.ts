@@ -60,6 +60,7 @@ export type Prefs = {
 
 export type Settings = Partial<Prefs> & {
   clip: ClipLength;
+  discogs?: boolean;
 };
 
 export type DeckState =

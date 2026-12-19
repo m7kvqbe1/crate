@@ -32,6 +32,9 @@
   const live = $derived<Partial<Record<StepName, PipelineStep>>>(
     Object.fromEntries(updater.status.steps.map((step) => [step.name, step])),
   );
+  const shown = $derived(
+    choosable ? STEPS : STEPS.filter((step) => updater.chosen[step.name] || live[step.name]),
+  );
 
   function share(step: PipelineStep): number {
     return Math.max(0, Math.min(1, step.share ?? 0));
@@ -55,7 +58,7 @@
 </script>
 
 <div class="steps" role="group" aria-label="Steps">
-  {#each STEPS as step (step.name)}
+  {#each shown as step (step.name)}
     {@const now = live[step.name]}
     <div class="step">
       {#if choosable}
@@ -64,7 +67,7 @@
           label={step.label}
           checked={updater.chosen[step.name]}
           disabled={running}
-          onchange={() => (updater.chosen[step.name] = !updater.chosen[step.name])}
+          onchange={() => updater.toggle(step.name)}
         />
       {:else}
         <span class="name">{step.label}</span>

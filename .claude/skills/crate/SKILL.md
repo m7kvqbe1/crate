@@ -41,7 +41,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | `crate analyse [--workers N] [--limit N] [--retry-errors]` | BPM, key, energy, style and embeddings for new or changed tracks. Roughly half an hour per few thousand tracks |
 | `crate cluster` | Rebuilds crates, Tempo and Roles playlists, keeping the user's crate edits. Seconds |
 | `crate export` | Writes `rekordbox.xml`. Seconds |
-| `crate all` | `scan`, `discogs`, `analyse`, `cluster`, `export` in turn, printing `== <step>` before each |
+| `crate all` | `scan`, `discogs`, `analyse`, `cluster`, `export` in turn, printing `== <step>` before each; skips `discogs` unless the lookup is on (`"discogs": true` in `settings.json`) |
 | `crate usb TARGET` / `crate usb --stage DIR` | Writes the playlists and audio to a stick, or the same layout into a plain folder. Flags: `--dry-run`, `--format aiff\|mp3`, `--workers N`, `--prune`. `--backups` lists the libraries kept for that stick; `--restore [TIME]` puts the newest (or the one at TIME) back |
 | `crate next WORDS… [--count N]` | Tracks that mix well after the best match for the words, with score, key move, tempo shift and energy |
 | `crate mix [options]` | Makes a mix (below). Long-running |
@@ -54,7 +54,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 
 ## How it fits together
 
-`scan` → `discogs` (optional, sharper crates) → `analyse` → `cluster` → `export` for rekordbox, or `usb` for a stick. The app runs the same five steps when it builds or updates the library, and nothing stops two runs at once: if the Mac app is open, ask whether an Update or stick write is in progress before running `scan`, `discogs`, `analyse`, `cluster` or `all`, and don't run them alongside it.
+`scan` → `discogs` (optional, off unless turned on) → `analyse` → `cluster` → `export` for rekordbox, or `usb` for a stick. The app runs the same five steps when it builds or updates the library, and nothing stops two runs at once: if the Mac app is open, ask whether an Update or stick write is in progress before running `scan`, `discogs`, `analyse`, `cluster` or `all`, and don't run them alongside it.
 
 - Every step is incremental: scan only picks up changes, discogs and analyse only do new releases and tracks, and new tracks join the closest crate without undoing the user's edits. Running `crate all` again is cheap when nothing changed.
 - Clustering makes the crates and two kinds of playlist: Tempo (mix playlists by tempo band, in key order) and Roles (warm-up, peak time and closing for each dance family with at least 40 tracks).
@@ -66,7 +66,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 **First run**
 1. `crate status`. All zeros means a new library, but if `CRATE_HOME` is set, check the path first: a mistyped one makes a new empty library.
 2. The music folders are chosen on the app's Library tab (Welcome to Crate on first launch), under Music folders; there's no command-line flag. If `crate scan` says `Found 0 tracks`, ask the user to choose them there.
-3. If the user wants Discogs styles, they add the token in the same place, under Discogs. Without it `discogs` says `No Discogs token yet` and the rest still works.
+3. If the user wants Discogs styles, they add the token in the same place, under Discogs; saving it ticks **Look up styles on Discogs**, which the app's updates and `crate all` follow. Without it `discogs` says `No Discogs token yet` and the rest still works.
 4. `crate all` in a background shell. Tell the user it may take a while and report the final lines.
 
 **After new music**: `crate all`, then report what changed (new tracks found, analysed, crates). If they use a stick, offer to update it.

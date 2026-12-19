@@ -19,12 +19,14 @@ Each step runs with its own defaults. To retry Discogs misses or failed tracks, 
 It runs five commands in this order, the same steps the app runs when it builds or updates your library:
 
 1. [crate scan](scan.md) finds the tracks in your music folders.
-2. [crate discogs](discogs.md) looks up each new release.
+2. [crate discogs](discogs.md) looks up each new release, when the Discogs lookup is on.
 3. [crate analyse](analyse.md) listens to each new or changed track.
 4. [crate cluster](cluster.md) builds the crates and playlists, keeping your edits.
 5. [crate export](export.md) writes `rekordbox.xml`.
 
 Only new or changed music is looked up and analysed, so running it again after adding a few tracks is much quicker than the first build.
+
+The Discogs lookup is off until you turn it on in the app: see [Turn the lookup on and off](../library/discogs.md#turn-the-lookup-on-and-off). While it's off, `crate all` skips that step and says `Discogs lookup is off: turn it on in the Library tab, or run crate discogs`.
 
 A missing Discogs token doesn't stop it. The Discogs step says no releases were looked up, and the other steps carry on. If a step fails with an error, the steps after it don't run.
 
@@ -40,7 +42,7 @@ $ crate all
 
 ## What it prints
 
-A line with `==` and the step's name before each step, then everything that step prints: its progress, and a last line that sums it up. A shortened example:
+A line with `==` and the step's name before each step, then everything that step prints: its progress, and a last line that sums it up. A shortened example, with the Discogs lookup on:
 
 ```text
 == scan

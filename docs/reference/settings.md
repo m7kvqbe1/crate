@@ -15,6 +15,7 @@ summary: Every setting Crate remembers, where you change it and the values it ta
 | Mute | On or off | Off | <kbd>0</kbd>, or a click on the word **Volume** |
 | Zoom | 100%, 125%, 150%, 175% or 200% | 100% | <kbd>⌘</kbd>+<kbd>=</kbd>, <kbd>⌘</kbd>+<kbd>-</kbd> and <kbd>⌘</kbd>+<kbd>0</kbd> in the Mac app |
 | Music folders | 1 to 20 folders | None | The Library tab and the Welcome screen |
+| Discogs lookup | On or off | Off. Saving a token turns it on | **Look up styles on Discogs** on the Library tab and the Welcome screen |
 
 Crate saves a setting as soon as you change it. There's nothing to save by hand, and <kbd>F9</kbd> isn't involved.
 
@@ -62,13 +63,17 @@ The folders Crate scans for music. Add one with **Add a folder…** or <kbd>A</k
 
 [Music folders](../library/music-folders.md) covers what happens to your tracks when you add or remove one.
 
+## Discogs lookup
+
+Whether updates look up each release's styles on Discogs. It's off to begin with, and saving a Discogs token turns it on. [Discogs](../library/discogs.md#turn-the-lookup-on-and-off) says what changes when it's off.
+
 ## What Crate doesn't keep
 
 These go back to where they began each time you open Crate:
 
 - The order you sorted a list into, and the filter.
 - **Sound** on the USB tab, which begins at **Lossless**.
-- The steps ticked for a library update, which all begin ticked.
+- The steps ticked for a library update. All of them begin ticked, apart from **Discogs**, which begins ticked only while the Discogs lookup is on.
 - Whether an open mix shows **Phase** or **Why**.
 - What you last chose in **Make a mix**.
 
@@ -89,7 +94,8 @@ Settings are saved in `settings.json` in your library folder, which is `~/.crate
  "volume": 0.8,
  "muted": false,
  "zoom": 1.25,
- "shuffle": false
+ "shuffle": false,
+ "discogs": true
 }
 ```
 
@@ -103,6 +109,7 @@ Settings are saved in `settings.json` in your library folder, which is `~/.crate
 | `muted` | Mute | `true` or `false` |
 | `zoom` | Zoom | `1`, `1.25`, `1.5`, `1.75` or `2` |
 | `shuffle` | Shuffle | `true` or `false` |
+| `discogs` | Discogs lookup | `true` or `false` |
 
 A setting you've never changed may not be in the file. You shouldn't need to edit it by hand. If you do, quit Crate first, because the app reads the file when it opens. Crate ignores any name or value that doesn't fit the table, uses the starting value in its place, and drops the entry the next time it saves a setting.
 

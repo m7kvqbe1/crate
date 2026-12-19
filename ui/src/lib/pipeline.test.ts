@@ -1,6 +1,7 @@
 import { describe as group, expect, it } from "vitest";
-import { pipelineStatus, pipelineStep } from "../test/fixtures";
-import { elapsed, outcome, stepLine } from "./pipeline.svelte";
+import { pipelineStatus, pipelineStep, settings } from "../test/fixtures";
+import { elapsed, outcome, stepLine, Updater } from "./pipeline.svelte";
+import { store } from "./store.svelte";
 
 group("library updates", () => {
   it.each([
@@ -52,5 +53,30 @@ group("library updates", () => {
     [pipelineStatus(), null],
   ])("sums up %j", (status, expected) => {
     expect(outcome(status)).toEqual(expected);
+  });
+
+  it.each([
+    [{}, ["scan", "analyse", "cluster", "export"]],
+    [{ discogs: false }, ["scan", "analyse", "cluster", "export"]],
+    [{ discogs: true }, ["scan", "discogs", "analyse", "cluster", "export"]],
+  ])("chooses the default steps for %j, and goes back to them", (saved, expected) => {
+    store.settings = settings(saved);
+    const updater = new Updater();
+    expect(updater.steps).toEqual(expected);
+    updater.toggle("discogs");
+    updater.toggle("export");
+    expect(updater.steps).not.toEqual(expected);
+    updater.chooseDefaults();
+    expect(updater.steps).toEqual(expected);
+  });
+
+  it("lets the Discogs step follow the setting again", () => {
+    store.settings = settings({ discogs: false });
+    const updater = new Updater();
+    updater.toggle("discogs");
+    updater.toggle("export");
+    expect(updater.steps).toEqual(["scan", "discogs", "analyse", "cluster"]);
+    updater.unpick("discogs");
+    expect(updater.steps).toEqual(["scan", "analyse", "cluster"]);
   });
 });

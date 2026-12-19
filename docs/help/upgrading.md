@@ -32,6 +32,10 @@ Crate used to be called Crate Sort and kept its library in `~/.crate-sort`. The 
 
 If both folders exist, Crate uses `~/.crate` and leaves the old one where it is.
 
+### If you already had a Discogs token
+
+Crate used to look up every release on Discogs whenever a token was saved. Now the lookup is off until you tick **Look up styles on Discogs** on the **Library** tab, even if a token is already saved. Until you do, updates start with the **Discogs** step unticked and `crate all` skips it. [Turn the lookup on and off](../library/discogs.md#turn-the-lookup-on-and-off) has the details.
+
 ## What Crate backs up by itself
 
 | What | Where the copies go | How many are kept |

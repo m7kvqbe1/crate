@@ -10,7 +10,7 @@ summary: The words Crate uses, and what it means by each.
 | Library | Everything Crate knows about your music: the tracks it has scanned, what it found out about each, and the crates, playlists, runs and mixes made from them |
 | Library folder | The folder Crate keeps the library in, `~/.crate`. Your music isn't in it. See [Where things live](files.md) |
 | Music folder | A folder you've told Crate to scan for music. You can have up to 20 |
-| Update | Bringing the library up to date with your music folders, in five steps: Scan, Discogs, Analyse, Cluster and Export. Each step only does what's new |
+| Update | Bringing the library up to date with your music folders, in up to five steps: Scan, Discogs (when the lookup is on), Analyse, Cluster and Export. Each step only does what's new |
 | Scan | The step that finds new, changed and removed music files |
 | Release | The record a track comes from, such as an album, EP or single. Crate looks each release up on Discogs once |
 | Discogs | The music database Crate asks for each release's styles. It's the only service Crate tells anything about your library, and it needs a token of your own |

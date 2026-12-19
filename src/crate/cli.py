@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, ffmpeg, grids, propose, rekordbox, review, roles, scan, sticks, suggest
+from crate import analyse, cluster, db, discogs, ffmpeg, grids, propose, rekordbox, review, roles, scan, settings, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import restore, usb
 from crate.mix import generate, outputs, plan
@@ -43,6 +43,7 @@ def scan_line(found: dict[str, int]) -> str:
 
 
 HELD_BACK = {"skipped": "No Discogs token yet", "unreachable": "Couldn't reach Discogs", "refused": "Discogs turned down your token"}
+DISCOGS_OFF = "Discogs lookup is off: turn it on in the Library tab, or run crate discogs"
 CUT_SHORT = {"unreachable": "Discogs stopped answering", "refused": "Discogs turned down your token"}
 
 
@@ -383,7 +384,7 @@ def grids_arguments(command: argparse.ArgumentParser) -> None:
 def run_all(config: Config, _: argparse.Namespace) -> None:
     steps = {
         "scan": lambda: scan_line(scan.scan(config)),
-        "discogs": lambda: lookup_line(discogs.lookup(config)),
+        "discogs": lambda: lookup_line(discogs.lookup(config)) if settings.discogs_on(config.settings_path) else DISCOGS_OFF,
         "analyse": lambda: analysis_line(analyse.analyse(config)),
         "cluster": lambda: cluster_line(propose.propose(config)),
         "export": lambda: export_line(rekordbox.export(config)),

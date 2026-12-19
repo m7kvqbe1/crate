@@ -24,6 +24,7 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"auto": "yes"}',
         '{"muted": 1}',
         '{"shuffle": "on"}',
+        '{"discogs": "yes"}',
         '{"roots": []}',
         '{"roots": "/Music"}',
         '{"zoom": 1.1}',
@@ -73,6 +74,8 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"zoom": 1.75},
         {"zoom": 2},
         {"shuffle": True},
+        {"discogs": True},
+        {"discogs": False},
         {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5, "shuffle": False},
     ],
 )
@@ -85,6 +88,7 @@ def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings
 
 VOLUME_RULE = "volume must be a number from 0 to 1"
 ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
+DISCOGS_RULE = "discogs must be true or false"
 
 
 @pytest.mark.parametrize(
@@ -94,6 +98,9 @@ ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
         ({"textMouse": 1}, "textMouse must be true or false"),
         ({"muted": None}, "muted must be true or false"),
         ({"shuffle": 0}, "shuffle must be true or false"),
+        ({"discogs": 1}, DISCOGS_RULE),
+        ({"discogs": "true"}, DISCOGS_RULE),
+        ({"discogs": None}, DISCOGS_RULE),
         ({"volume": 1.5}, VOLUME_RULE),
         ({"volume": -0.1}, VOLUME_RULE),
         ({"volume": True}, VOLUME_RULE),
@@ -111,6 +118,17 @@ ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
 )
 def test_refuses_options_it_cannot_use(changes: dict[str, object], error: str) -> None:
     assert settings.problems(changes) == [error]
+
+
+@pytest.mark.parametrize(
+    ("stored", "on"),
+    [(None, False), ("{}", False), ('{"discogs": false}', False), ('{"discogs": "yes"}', False), ('{"discogs": true}', True)],
+)
+def test_looks_up_discogs_only_when_turned_on(tmp_path: Path, stored: str | None, on: bool) -> None:
+    path = tmp_path / "settings.json"
+    if stored is not None:
+        path.write_text(stored)
+    assert settings.discogs_on(path) is on
 
 
 def test_keeps_both_changes_when_two_saves_overlap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

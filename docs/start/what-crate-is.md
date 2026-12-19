@@ -18,7 +18,7 @@ Crate is a Mac app with a text-mode look that you can drive from the keyboard. T
 ## How it works
 
 1. **Listen.** Crate measures each track's tempo, key and energy, and tags its styles, mood and danceability. [How Crate listens](../library/listening.md) says what it measures and with what.
-2. **Look up.** If you give it a Discogs token, Crate looks up each release's styles on Discogs. This is optional, but the crates come out sharper with it. See [Discogs](../library/discogs.md).
+2. **Look up.** If you save a Discogs token, Crate looks up each release's styles on Discogs. This is optional and helps most when your files have no genre tags. See [Discogs](../library/discogs.md).
 3. **Sort.** Tracks that sound alike are clustered into crates, and the Tempo and Roles playlists are built.
 4. **Mix.** When you ask for a mix, Crate finds the beats and bars of the tracks, orders them by key, tempo and energy, and beatmatches one into the next. [How mixing works](../mixes/how-mixing-works.md) goes through it.
 
@@ -36,7 +36,7 @@ The app comes with everything else it uses. A Discogs token is optional.
 
 Everything runs on your Mac. Crate reads your music where it is and never uploads it.
 
-The only service Crate tells anything about your library is Discogs. To look up a release's styles it sends details such as the artist, title, label and catalogue number, with your own token. Without a token it sends nothing.
+The only service Crate tells anything about your library is Discogs. To look up a release's styles it sends details such as the artist, title, label and catalogue number, with your own token. Without a token, or with the lookup turned off, it sends nothing.
 
 Crate also downloads its own parts: the engine on the first launch, and the models it listens and mixes with.
 

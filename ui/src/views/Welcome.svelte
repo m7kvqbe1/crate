@@ -39,7 +39,7 @@
   }
 
   function build(): void {
-    updater.chooseAll();
+    updater.chooseDefaults();
     run("update");
   }
 

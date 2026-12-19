@@ -96,10 +96,11 @@ Crate takes up to 20 music folders, and always needs one. Remove a folder before
 
 ## Discogs
 
-Discogs is optional. When a lookup doesn't happen, Crate still builds your crates from what it hears. [Discogs](../library/discogs.md) covers tokens and lookups in full.
+Discogs is optional, and the lookup is off until you turn it on. When a lookup doesn't happen, Crate still builds your crates from what it hears. [Discogs](../library/discogs.md) covers tokens and lookups in full.
 
 | Message | What happened | What to do |
 | --- | --- | --- |
+| `Discogs lookup is off: turn it on in the Library tab, or run crate discogs` | `crate all` skipped the lookup because it's turned off | Tick **Look up styles on Discogs** on the **Library** tab, or run `crate discogs` |
 | `No Discogs token yet, so 212 releases weren't looked up` | No token is saved | Save one under **Discogs** on the **Library** tab, then update again |
 | `Couldn't reach Discogs, so 212 releases weren't looked up` | Discogs didn't answer after five tries | Check your connection and update again later |
 | `Looked up 40 of 212 releases before Discogs stopped answering: 31 found` | Discogs stopped answering part way | Update again. Crate carries on with the releases it didn't reach |

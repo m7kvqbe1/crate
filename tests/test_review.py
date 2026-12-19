@@ -655,6 +655,7 @@ def test_saves_a_discogs_token_without_sending_it_back(tmp_path: Path, verdict: 
     assert (status, found["discogs"], found.get("warning")) == (200, {"configured": True, "masked": "••••wxyz"}, warning)
     assert (check.checked, config.discogs_token.read_text(), stat.S_IMODE(config.discogs_token.stat().st_mode)) == ([TOKEN], f"{TOKEN}\n", 0o600)
     assert TOKEN[:-4] not in json.dumps(found)
+    assert settings.load(config.settings_path)["discogs"] is True
 
 
 def test_keeps_the_old_token_when_discogs_refuses_the_new_one(tmp_path: Path) -> None:
@@ -665,6 +666,7 @@ def test_keeps_the_old_token_when_discogs_refuses_the_new_one(tmp_path: Path) ->
         refused = post_json(port, "/api/setup/discogs", {"token": TOKEN})
     assert refused == (400, {"error": "Discogs didn't accept that token"})
     assert config.discogs_token.read_text() == "0ld-t0ken-1234\n"
+    assert not settings.discogs_on(config.settings_path)
 
 
 @pytest.mark.parametrize("payload", [{"token": ""}, {"token": "  "}, {"token": "two words"}, {"token": "tökén"}, {"token": 42}, {"key": TOKEN}, [TOKEN]])

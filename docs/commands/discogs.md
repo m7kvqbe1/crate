@@ -18,7 +18,7 @@ Without `--retry-missing`, a release is looked up once and not again, whether or
 
 It takes each release that [crate scan](scan.md) found and hasn't been looked up yet, searches Discogs for it, and saves the genres and styles that come back. Each release is saved as soon as it is answered.
 
-It needs your Discogs token, which it reads from `~/.config/discogs/token`. Without one it looks nothing up and says so. The crates are still built, from what Crate hears in the audio. [Discogs](../library/discogs.md) explains how to get a token and what the styles add.
+It runs whether or not the Discogs lookup is turned on in the app. It needs your Discogs token, which it reads from `~/.config/discogs/token`. Without one it looks nothing up and says so. The crates are still built, from what Crate hears in the audio. [Discogs](../library/discogs.md) explains how to get a token and what the styles add.
 
 Crate spaces its requests to stay inside the limit Discogs sets, and waits when Discogs asks it to.
 
