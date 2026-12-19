@@ -211,6 +211,27 @@ def test_names_each_step_of_a_write_for_what_it_does(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("step", "label"),
+    [
+        ("converting batch 1 of 2", "Converting FLAC and ALAC to AIFF (batch 1 of 2)"),
+        ("writing batch 2 of 2", "Writing to the stick (batch 2 of 2)"),
+        ("tidying", "Tidying"),
+    ],
+)
+def test_names_a_batched_step_for_what_it_does(tmp_path: Path, step: str, label: str) -> None:
+    config = library(tmp_path, {})
+    (path,) = plugged(tmp_path, "TOMDJ")
+
+    def write(config: Config, target: Path, options: usb.Options, report: usb.Report, *_: object) -> usb.Summary:
+        report(usb.Progress(step, "/Contents/a.aiff", 1, 1))
+        return usb.Summary(target, target.name, True, 1, 1, 0, 0, 0, 1, ())
+
+    found = sticks.Sticks(write=write, inspect=stick, mounts=lambda: [path])
+    found.start(config, path, "aiff", check=False)
+    assert settle(found).log[0] == label
+
+
 def test_keeps_what_a_write_left_off_on_the_job(tmp_path: Path) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
