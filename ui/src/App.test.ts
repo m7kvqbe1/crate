@@ -632,6 +632,28 @@ group("ordering tracks", () => {
     ]);
   });
 
+  it("links Help to the manual in a new window", async () => {
+    const user = await renderApp();
+    await user.keyboard("?");
+    const manual = within(screen.getByRole("dialog", { name: "Help" })).getByRole("link", {
+      name: "m7kvqbe1.github.io/crate/docs",
+    });
+    expect(manual).toHaveAttribute("href", "https://m7kvqbe1.github.io/crate/docs/");
+    expect(manual).toHaveAttribute("target", "_blank");
+  });
+
+  it("follows the manual link on Enter and keeps Help open", async () => {
+    const user = await renderApp();
+    await user.keyboard("?");
+    const manual = within(screen.getByRole("dialog", { name: "Help" })).getByRole("link");
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    manual.addEventListener("click", followed);
+    manual.focus();
+    await user.keyboard("{Enter}");
+    expect(followed).toHaveBeenCalledOnce();
+    expect(screen.getByRole("dialog", { name: "Help" })).toBeInTheDocument();
+  });
+
   it("lists the order keys in Help", async () => {
     const user = await renderApp();
     await user.keyboard("?");
