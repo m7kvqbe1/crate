@@ -9,7 +9,7 @@ import threading
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
@@ -382,6 +382,12 @@ def renamed(place: Destination, sources: Collection[str], before: Mapping[str, S
     return {source: moved(source) for source in old if not named_for(keys[source], before[source])}
 
 
+def renamed_back(moved: Mapping[str, Sent], before: Mapping[str, Sent]) -> None:
+    for source, found in moved.items():
+        with suppress(OSError):
+            Path(found.path).rename(before[source].path)
+
+
 def xml_writer(
     config: Config, connection: sqlite3.Connection, place: Destination, everything: Collection[str], name: str = "collection.xml"
 ) -> Callable[[Mapping[str, Sent]], Path]:
@@ -640,7 +646,13 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 rows = stick_rows(place)
                 held = on_stick(place, rows, converted, {item.source: item.key for item in batch})
             except (ExportError, Stopped):
-                remember_files(place, owned_after(place, state.files, snapshot, ()))
+                undone = moved if number == 1 else {}
+                renamed_back(undone, recorded_before)
+                files = owned_after(place, state.files, snapshot, ())
+                if undone:
+                    remember(place, options.format, recorded_before, earlier, files)
+                else:
+                    remember_files(place, files)
                 raise
             finally:
                 for item in batch:

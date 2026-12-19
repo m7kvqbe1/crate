@@ -225,17 +225,22 @@ def test_a_new_track_of_the_same_name_never_overwrites_a_converted_track_kept_on
     assert len(audio(stick)) == 3
 
 
+def named_without_its_key(config: Config, stick: Path, source: str) -> tuple[Path, dict[str, str | int]]:
+    path = next(config.home.glob("device/*/sent.json"))
+    found = json.loads(path.read_text())
+    item = found["tracks"][source]
+    old = on_the_stick(stick, item).rename(on_the_stick(stick, item).with_name("Song.aiff"))
+    found["tracks"][source] = {**item, "stick": f"/{old.relative_to(stick)}"}
+    path.write_text(json.dumps({"format": found["format"], "tracks": found["tracks"]}))
+    return old, item
+
+
 def test_renames_a_converted_track_an_earlier_write_named_without_its_key(config: Config, tmp_path: Path, writer: str) -> None:
     stick = tmp_path / "stick"
     first, second = add(config, "a/Song.flac", "flac44_16.flac"), add(config, "b/Song.flac", "bursts44.flac")
     crate(config, ["a/Song.flac", "Track.mp3"])
     usb.export(config, stick, Options(stage=True))
-    path = next(config.home.glob("device/*/sent.json"))
-    found = json.loads(path.read_text())
-    item = found["tracks"][first]
-    old = on_the_stick(stick, item).rename(on_the_stick(stick, item).with_name("Song.aiff"))
-    found["tracks"][first] = {**item, "stick": f"/{old.relative_to(stick)}"}
-    path.write_text(json.dumps({"format": found["format"], "tracks": found["tracks"]}))
+    old, item = named_without_its_key(config, stick, first)
     kept = digest(old)
     crate(config, ["b/Song.flac", "a/Song.flac", "Track.mp3"])
     usb.export(config, stick, Options(stage=True))
@@ -255,6 +260,20 @@ def unconvertible(source: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     os.utime(source, (source.stat().st_atime, source.stat().st_mtime + 60))
     monkeypatch.setattr(usb.media, "transcode", failing)
+
+
+def test_puts_a_renamed_track_back_when_the_write_after_renaming_it_fails(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stick = tmp_path / "stick"
+    first = add(config, "a/Song.flac", "flac44_16.flac")
+    crate(config, ["a/Song.flac", "Track.mp3"])
+    usb.export(config, stick, Options(stage=True))
+    old, _ = named_without_its_key(config, stick, first)
+    monkeypatch.setenv("FAKE_FAIL_AT", "1")
+    with pytest.raises(ExportError):
+        usb.export(config, stick, Options(stage=True))
+    assert (old.is_file(), on_the_stick(stick, record(config)[first])) == (True, old)
 
 
 @pytest.mark.parametrize("broken", [unreadable, unconvertible])
