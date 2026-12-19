@@ -147,6 +147,14 @@ def test_releases_lose_their_commit_links():
     assert "example.test" not in content
 
 
+def test_release_notes_show_markup_in_a_commit_subject_as_text():
+    notes = {**RELEASE, "body": "### Bug Fixes\n\n* show the track <title> in the tab <!-- and this -->\n"}
+
+    content, _ = rendered("<!-- crate:releases -->", releases=[notes])
+
+    assert "<li>Show the track &lt;title&gt; in the tab &lt;!-- and this --&gt;</li>" in content
+
+
 def test_without_a_release_list_the_page_points_at_github():
     content, _ = rendered("<!-- crate:releases -->")
 
