@@ -33,7 +33,7 @@ Crate checks the token with Discogs as it saves it, then says how that went.
 
 Once a token is saved, Crate shows only its last four characters, such as `Token ••••x7Qa`. Choose **Change** to paste another. **Cancel** then keeps the one you have.
 
-![The Discogs part of the Library tab, showing Token, four dots and the token's last four characters, with a Change link beside it](../img/library-discogs-token.png "A saved token shows only its last four characters")
+![The Discogs part of the Library tab, showing Token, four dots and the token's last four characters, with a Change link beside it, and an unticked Look up styles on Discogs box with a hint that the lookup is slower](../img/library-discogs-token.png "A saved token shows only its last four characters")
 
 ## Turn the lookup on and off
 

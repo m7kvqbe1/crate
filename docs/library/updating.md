@@ -11,7 +11,7 @@ summary: After you add, change or remove music, run an update. Crate finds what'
 
 Scan, Analyse, Cluster and Export are ticked to begin with. **Discogs** is ticked only while the Discogs lookup is on: see [Turn the lookup on and off](discogs.md#turn-the-lookup-on-and-off). Tick or untick the steps you want before you start: at least one has to stay ticked, and the ticks can't be changed while an update runs.
 
-![The Library tab during an update: Scan is done, Discogs and Analyse are running with a bar each, Cluster and Export are waiting, and the Output box shows the latest lines](../img/library-update-running.png "An update part-way through")
+![The Library tab during an update: Scan is done, Discogs is unticked, Analyse is running with a bar, Cluster and Export are waiting, and the Output box shows the latest lines](../img/library-update-running.png "An update part-way through")
 
 ## The five steps
 
