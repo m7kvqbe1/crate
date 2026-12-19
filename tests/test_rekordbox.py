@@ -94,6 +94,64 @@ def test_writes_plain_hyphens_in_playlist_names_for_the_deck(tree: ET.Element, p
     assert [node.get("Name") for node in found.iterfind("NODE")] == names
 
 
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Don’t Stop", "Don't Stop"),
+        ("‘Quoted’ ‚Low‛ 5′", "'Quoted' 'Low' 5'"),
+        ("“Live” „Low‟ 7″", '"Live" "Low" 7"'),
+        ("A‐B‑C‒D–E—F―G−H", "A-B-C-D-E-F-G-H"),
+        ("Wait…", "Wait..."),
+        ("No Break En Em Thin Narrow Maths　Wide Ogham", "No Break En Em Thin Narrow Maths Wide Ogham"),
+        ("Zero​Width‌Join‍ers⁠and﻿BOM", "ZeroWidthJoinersandBOM"),
+        ("Māori Piña", "Māori Piña"),
+        ("Bucureşti ăœțụ ∞ ⅓", "Bucureşti ăœțụ ∞ ⅓"),
+        ("Plain", "Plain"),
+    ],
+)
+def test_maps_punctuation_the_deck_cannot_show(text: str, shown: str) -> None:
+    assert rekordbox.deck_text(text) == shown
+
+
+@pytest.fixture
+def titled(tmp_path: Path) -> ET.Element:
+    connection = db.connect(tmp_path / "state.db")
+    connection.executemany(
+        "INSERT INTO tracks (path, root, size, mtime, artist, album, title, release_key) VALUES (?, '/', 10, 0, ?, ?, ?, 'x')",
+        [
+            ("/Music/Sade – Diamond’s Life/01 Smooth’s.flac", "Sade – Adu’s", "Diamond’s Life", "Smooth’s – Live​"),
+            ("/Music/Māori/Untitled – “Demo”.mp3", "Māori Band", "Wait…", None),
+        ],
+    )
+    rows = connection.execute(rekordbox.TRACK_QUERY).fetchall()
+    vibes: list[Playlist] = [{"name": "Titles", "folder": "Titles", "tracks": [row["path"] for row in rows]}]
+    return rekordbox.document(vibes, [], [], [], rows, {}).getroot()
+
+
+@pytest.mark.parametrize(
+    ("path", "name"),
+    [
+        ("/Music/Sade – Diamond’s Life/01 Smooth’s.flac", "Smooth's - Live"),
+        ("/Music/Māori/Untitled – “Demo”.mp3", 'Untitled - "Demo"'),
+    ],
+)
+def test_writes_deck_safe_punctuation_in_track_titles(titled: ET.Element, path: str, name: str) -> None:
+    track = next(track for track in titled.iterfind("COLLECTION/TRACK") if track.get("Location") == rekordbox.location(path))
+    assert track.get("Name") == name
+
+
+@pytest.mark.parametrize(
+    ("path", "artist", "album"),
+    [
+        ("/Music/Sade – Diamond’s Life/01 Smooth’s.flac", "Sade – Adu’s", "Diamond’s Life"),
+        ("/Music/Māori/Untitled – “Demo”.mp3", "Māori Band", "Wait…"),
+    ],
+)
+def test_leaves_what_lays_out_the_stick_as_tagged(titled: ET.Element, path: str, artist: str, album: str) -> None:
+    track = next(track for track in titled.iterfind("COLLECTION/TRACK") if track.get("Location") == rekordbox.location(path))
+    assert (track.get("Artist"), track.get("Album")) == (artist, album)
+
+
 def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
     ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
     mix = tree.find(".//NODE[@Name='Mix']/NODE")
