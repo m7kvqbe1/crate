@@ -552,14 +552,11 @@ def preview(config: Config, target: Path, options: Options, report: Report = qui
     if finished.code != 0:
         raise ExportError(["baken couldn't plan the export:", *finished.errors])
     shown = planned(finished.lines)
-    short = (
-        [f"{place.label} needs {size_text(shown['needed'])} but has {size_text(shown['free'])} free"]
-        if shown["needed"] > shown["free"]
-        else []
-    )
+    needed = shown["needed"] + sum(size_of(item) - item.plan.source.size for item in plan.sending.pending)
+    short = [f"{place.label} needs {size_text(needed)} but has {size_text(shown['free'])} free"] if needed > shown["free"] else []
     found = replace(
         plan.layout,
-        needed=shown["needed"],
+        needed=needed,
         free=shown["free"],
         skipped=(*plan.layout.skipped, *said(finished.lines, "⚠")),
         refusals=(*plan.layout.refusals, *short),
