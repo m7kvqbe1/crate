@@ -234,12 +234,16 @@ def stick_name(name: str) -> str:
     return FORBIDDEN.sub("_", stem if stem.strip() else "track")[: MAX_NAME - len(safe)] + safe
 
 
-def converted_name(key: str, source: str) -> str:
-    return stick_name(f"{key[:PREFIX]} {Path(source).stem}.aiff")
+def name_prefix(source: str) -> str:
+    return hashlib.sha256(source.encode()).hexdigest()[:PREFIX]
 
 
-def named_for(key: str, found: Sent) -> bool:
-    return Path(found.path).name.startswith(f"{key[:PREFIX]} ")
+def converted_name(source: str) -> str:
+    return stick_name(f"{name_prefix(source)} {Path(source).stem}.aiff")
+
+
+def named_for(source: str, found: Sent) -> bool:
+    return Path(found.path).name.startswith(f"{name_prefix(source)} ")
 
 
 def still_there(found: Sent | None) -> bool:
@@ -268,7 +272,7 @@ def conversion(
         probed = media.source(Path(source))
     except (media.MediaError, OSError) as error:
         return kept_copy(place, f"can't read {source}: {error}", before.get(source))
-    target = cache_folder(place) / key / converted_name(key, source)
+    target = cache_folder(place) / key / converted_name(source)
     return Conversion(source, media.plan(probed, "aiff"), target, key) if probed.kind in CONVERTED else Sent(source, found.st_size)
 
 
@@ -350,14 +354,12 @@ def stick_rows(place: Destination) -> list[verify.TrackRow]:
         return []
 
 
-def on_stick(
-    place: Destination, rows: Sequence[verify.TrackRow], converted: Mapping[str, Sent], keys: Mapping[str, str]
-) -> dict[str, Sent]:
+def on_stick(place: Destination, rows: Sequence[verify.TrackRow], converted: Mapping[str, Sent]) -> dict[str, Sent]:
     found = [Sent(str(place.root / row.file_path.lstrip("/")), row.size) for row in rows]
 
     def claim(source: str) -> Sent | None:
         wanted = converted[source]
-        return next((item for item in found if named_for(keys[source], item) and item.size == wanted.size and still_there(item)), None)
+        return next((item for item in found if named_for(source, item) and item.size == wanted.size and still_there(item)), None)
 
     return {source: match for source in converted for match in [claim(source)] if match}
 
@@ -365,7 +367,7 @@ def on_stick(
 def renamed(place: Destination, sources: Collection[str], before: Mapping[str, Sent], keys: Mapping[str, str]) -> dict[str, Sent]:
     def moved(source: str) -> Sent:
         found = before[source]
-        target = Path(found.path).with_name(converted_name(keys[source], source))
+        target = Path(found.path).with_name(converted_name(source))
         if target.exists():
             return found
         try:
@@ -379,7 +381,7 @@ def renamed(place: Destination, sources: Collection[str], before: Mapping[str, S
         for source in sources
         if source in keys and still_there(before.get(source)) and Path(before[source].path).is_relative_to(place.root)
     )
-    return {source: moved(source) for source in old if not named_for(keys[source], before[source])}
+    return {source: moved(source) for source in old if not named_for(source, before[source])}
 
 
 def renamed_back(moved: Mapping[str, Sent], before: Mapping[str, Sent]) -> None:
@@ -644,7 +646,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                     place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
                 )
                 rows = stick_rows(place)
-                held = on_stick(place, rows, converted, {item.source: item.key for item in batch})
+                held = on_stick(place, rows, converted)
             except (ExportError, Stopped):
                 undone = moved if number == 1 else {}
                 renamed_back(undone, recorded_before)
