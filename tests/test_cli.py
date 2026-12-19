@@ -479,14 +479,17 @@ def test_says_why_it_will_not_restore(tmp_path: Path, monkeypatch: pytest.Monkey
     assert not (tmp_path / "stick").exists()
 
 
-def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("tool", "missing"), [("baken", []), ("absent", [f"  {baken.MISSING}"])], ids=["with baken", "without baken"])
+def test_says_why_it_will_not_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str, missing: list[str]) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
+    (tmp_path / "baken").write_text("")
+    monkeypatch.setenv(baken.VARIABLE, str(tmp_path / tool))
     fakes.diskutil(tmp_path, monkeypatch, None)
     fakes.pgrep(tmp_path, monkeypatch, True)
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", str(tmp_path / "nowhere")])
     nowhere = f"  {tmp_path / 'nowhere'} is not the root of a mounted volume"
-    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {usb.RUNNING}", nowhere]
+    assert str(raised.value).splitlines() == ["Couldn't export:", f"  {usb.RUNNING}", nowhere, *missing]
 
 
 def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
