@@ -49,6 +49,11 @@ ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record schem
 TRY_IT = "Try it in the deck before you rely on it."
 
 
+def step_label(step: str) -> str:
+    name, batched, count = step.partition(" batch ")
+    return STEPS.get(name, name.capitalize()) + (f" (batch {count})" if batched else "")
+
+
 @dataclass(frozen=True)
 class Job:
     state: JobState = "idle"
@@ -328,7 +333,7 @@ class Sticks:
         def report(progress: usb.Progress) -> None:
             if halting and self.stopping.is_set():
                 raise usb.Stopped(f"stopped after {progress.done} of {progress.total} files ({progress.step})")
-            label = STOPPING if self.stopping.is_set() else STEPS.get(progress.step, progress.step.capitalize())
+            label = STOPPING if self.stopping.is_set() else step_label(progress.step)
             name = PurePosixPath(progress.file).name
             self.update(
                 lambda job: replace(
