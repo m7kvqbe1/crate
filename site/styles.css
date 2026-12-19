@@ -17,6 +17,7 @@
   --lmagenta: #ff55ff;
   --black: #000000;
   color-scheme: dark;
+  --power: 0.75s;
 }
 
 * {
@@ -55,7 +56,7 @@ a {
 .screen {
   background: var(--blue);
   min-height: 100svh;
-  animation: power 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: power var(--power) cubic-bezier(0.2, 0.9, 0.3, 1) both;
   transform-origin: 50% 40vh;
 }
 
@@ -91,6 +92,16 @@ a {
   background: var(--yellow);
   color: var(--black);
   padding: 0 8px;
+  animation: powered var(--power) step-end both;
+}
+
+@keyframes powered {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 
 .skip:focus {
