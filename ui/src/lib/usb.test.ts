@@ -120,7 +120,7 @@ group("usb sticks", () => {
     [
       job({ state: "stopped" }),
       {
-        text: "Stopped writing TOMDJ. It still has the crates from its last write, if it had one. Write again to carry on.",
+        text: "Stopped writing TOMDJ. It may hold a half-written track, so write it again before you play from it.",
         tone: "error",
       },
     ],
@@ -128,7 +128,7 @@ group("usb sticks", () => {
     [
       job({ state: "idle" }),
       {
-        text: "Crate restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
+        text: "Crate restarted before TOMDJ was written. It may hold a half-written track, so write it again before you play from it.",
         tone: "error",
       },
     ],

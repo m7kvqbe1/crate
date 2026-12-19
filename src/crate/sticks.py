@@ -28,7 +28,7 @@ VOLUMES = Path("/Volumes")
 LOG_LINES = 400
 EJECT_SECONDS = 60
 TYPICAL_CLUSTER = 32 * 1024
-STOPPING = "Stopping after the files in progress"
+STOPPING = "Stopping"
 STEPS = {
     "planning": "Reading your tracks",
     "converting": "Converting FLAC and ALAC to AIFF",
@@ -236,8 +236,8 @@ def failed(problems: Sequence[str], dropping: int = 0) -> Change:
     return lambda job: replace(job, state="failed", error=summed_up(problems), dropping=dropping, log=noted(job.log, *problems))
 
 
-def stopped(job: Job) -> Job:
-    return replace(job, state="stopped", step=None, log=noted(job.log, "Stopped"))
+def stopped(reason: str) -> Change:
+    return lambda job: replace(job, state="stopped", step=None, log=noted(job.log, f"{reason[:1].upper()}{reason[1:]}"))
 
 
 def request_from(payload: Json) -> Request | str:
@@ -361,8 +361,8 @@ class Sticks:
             return self.checked(config, target, options) if check else self.written(config, target, options)
         except usb.ExportError as error:
             return failed(error.problems, error.dropping)
-        except usb.Stopped:
-            return stopped
+        except usb.Stopped as error:
+            return stopped(str(error))
         except Exception as error:
             traceback.print_exc()
             return failed([str(error) or type(error).__name__])
