@@ -257,6 +257,16 @@ def test_reads_no_version_without_baken(tmp_path: Path, monkeypatch: pytest.Monk
     assert baken.version() == ""
 
 
+def test_reads_the_version_of_the_baken_crate_comes_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    script = tmp_path / "baken"
+    script.write_text(f"#!{sys.executable}\nimport os\nprint(os.environ.get('DYLD_FALLBACK_LIBRARY_PATH', ''))\n")
+    script.chmod(0o755)
+    monkeypatch.setenv(baken.VARIABLE, str(script))
+    monkeypatch.setenv("CRATE_LIBRARIES", "/app/engine/lib")
+    monkeypatch.delenv("DYLD_FALLBACK_LIBRARY_PATH", raising=False)
+    assert baken.version() == "/app/engine/lib:/usr/local/lib:/usr/lib"
+
+
 def test_never_hands_baken_analysis_for_mp3_sticks(config: Config, tmp_path: Path, fake: Path) -> None:
     usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True))
     assert usb.export(config, tmp_path / "stick", Options(format="mp3", stage=True)).analysed == 3
