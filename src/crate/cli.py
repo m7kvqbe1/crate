@@ -248,14 +248,14 @@ def usb_progress(progress: usb.Progress) -> None:
 
 
 @contextmanager
-def interruptible() -> Iterator[threading.Event]:
+def interruptible(stopping: str = "once the tracks already converting finish") -> Iterator[threading.Event]:
     stop = threading.Event()
 
     def interrupted(signum: int, frame: object) -> None:
         if stop.is_set():
             raise KeyboardInterrupt
         stop.set()
-        print("Stopping once the tracks already converting finish; press Ctrl-C again to stop at once", file=sys.stderr, flush=True)
+        print(f"Stopping {stopping}; press Ctrl-C again to stop at once", file=sys.stderr, flush=True)
 
     previous = signal.signal(signal.SIGINT, interrupted)
     try:
@@ -369,7 +369,7 @@ def run_grids(config: Config, args: argparse.Namespace) -> None:
     if not config.playlists_path.exists():
         sys.exit("There are no playlists yet: run crate cluster first")
     try:
-        with interruptible() as stop:
+        with interruptible("after the tracks in progress") as stop:
             tally = grids.analysed(config, args.workers, stop)
     except BrokenProcessPool:
         sys.exit("Couldn't load the beat and voice models: see the error above")
