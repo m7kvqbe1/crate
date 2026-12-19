@@ -100,13 +100,14 @@ def offered(roots: list[Path]) -> dict[str, Path]:
     return {Path(reuse.path_in(dat.read_bytes()) or "").name: dat for dat in dats}
 
 
-def analyse(device: Path, path: Path, location: str, found: dict[str, Path], counts: dict[str, int]) -> str:
+def analyse(device: Path, path: Path, track: ET.Element, found: dict[str, Path], counts: dict[str, int]) -> str:
     usb = f"/{path.relative_to(device)}"
     analysis = f"/PIONEER/USBANLZ/{verify.anlz_folder(usb)}/ANLZ0000.DAT"
     dat = device / analysis.lstrip("/")
     dat.parent.mkdir(parents=True, exist_ok=True)
-    source = found.get(Path(urllib.parse.unquote(location)).name)
+    source = found.get(Path(urllib.parse.unquote(track.get("Location", ""))).name)
     counts["analysed"] += source is None
+    counts["gridless"] += source is None and track.find("TEMPO") is None
     for suffix in (".DAT", ".EXT"):
         data = source.with_suffix(suffix).read_bytes() if source else EMPTY
         dat.with_suffix(suffix).write_bytes(reuse.renamed(data, usb))
@@ -133,13 +134,13 @@ def main(args: list[str]) -> int:
     if os.environ.get("FAKE_FAIL_AT", "-1") == run.name:
         sys.stderr.write("\r\x1b[2KError: the stick went away\n")
         return 1
-    counts = {"copied": 0, "kept": 0, "missing": 0, "analysed": 0}
+    counts = {"copied": 0, "kept": 0, "missing": 0, "analysed": 0, "gridless": 0}
     roots = [Path(args[at + 1]) for at, arg in enumerate(args) if arg == "--anlz-dir"]
     found = offered(roots)
     (run / "anlz.json").write_text(json.dumps({name: reuse.path_in(dat.read_bytes()) for name, dat in found.items()}))
     used: set[str] = set()
     tracks = ordered(ET.parse(args[1]).getroot())
-    paths = [(track.get("Location", ""), path) for track in tracks for path in [placed(device, track, used, counts)] if path]
+    paths = [(track, path) for track in tracks for path in [placed(device, track, used, counts)] if path]
     if os.environ.get("FAKE_FAIL_AFTER", "-1") == run.name:
         sys.stderr.write("\r\x1b[2KError: the stick went away\n")
         return 1
@@ -149,14 +150,17 @@ def main(args: list[str]) -> int:
             number,
             f"t{number}",
             DeviceAudio(f"/{path.relative_to(device)}", TYPES.get(path.suffix, "MP3"), 44100, 16, 1411, 3.0, path.stat().st_size),
-            analyze_path=analyse(device, path, location, found, counts),
+            analyze_path=analyse(device, path, track, found, counts),
+            content_id=int(track.get("TrackID", "0")),
         )
-        for number, (location, path) in enumerate(paths, 1)
+        for number, (track, path) in enumerate(paths, 1)
     )
     library = Library("2026-12-18", tuple(rows))
     (device / "PIONEER/rekordbox").mkdir(parents=True, exist_ok=True)
     (device / "PIONEER/rekordbox/export.pdb").write_bytes(fake_pdb.export(library))
     sys.stderr.write("\r\x1b[2K⠁ Exporting... [██] 3/3")
+    if counts["gridless"]:
+        print(f"⚠ {counts['gridless']} of them have no beat grid in the XML (no TEMPO)")
     print("⚠ Skipped Gone: the source file is missing")
     print(f"\n✓ Done! {len(paths)} tracks in the device library.")
     print(f"  • {counts['copied']} audio files copied\n  • {counts['kept']} audio files already on the stick")

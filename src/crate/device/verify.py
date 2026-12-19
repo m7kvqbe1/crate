@@ -63,6 +63,7 @@ class TrackRow:
     sample_rate: int = 0
     bitrate: int = 0
     duration: int = 0
+    content_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -187,6 +188,7 @@ def track(data: bytes, row: Row) -> TrackRow:
         sample_rate=u32(data, row.start + 0x08),
         bitrate=u32(data, row.start + 0x30),
         duration=u16(data, row.start + 0x54),
+        content_id=u32(data, row.start + 0x14),
     )
 
 
