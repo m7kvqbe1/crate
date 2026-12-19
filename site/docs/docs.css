@@ -127,6 +127,7 @@ button {
 }
 
 .bar :focus-visible {
+  outline-color: var(--black);
   outline-offset: -2px;
 }
 
@@ -607,7 +608,7 @@ td.kbds {
   right: 8px;
   font: 16px/1.5 var(--chrome);
   background: var(--green);
-  color: var(--white);
+  color: var(--black);
   padding: 0 8px;
   box-shadow: 4px 4px 0 var(--dgrey);
 }
@@ -677,7 +678,12 @@ figcaption {
   background: var(--lcyan);
 }
 
+.keys button[aria-pressed="true"] {
+  background: var(--lcyan);
+}
+
 .keys button:focus-visible {
+  outline-color: var(--black);
   outline-offset: -2px;
 }
 
@@ -694,9 +700,14 @@ figcaption {
   }
 
   .toc {
-    position: relative;
-    top: 0;
+    position: fixed;
+    top: 40px;
+    left: 8px;
+    right: 8px;
+    z-index: 4;
     display: none;
+    background: var(--blue);
+    box-shadow: 8px 8px 0 var(--black);
   }
 
   .toc-open .toc {
@@ -704,7 +715,7 @@ figcaption {
   }
 
   .toc .inner {
-    max-height: none;
+    max-height: calc(100svh - 184px);
   }
 
   .bar .toc-toggle {
