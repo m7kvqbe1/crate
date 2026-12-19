@@ -24,7 +24,7 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Ev
 ## How it works
 
 1. **Listen**: [Essentia](https://essentia.upf.edu/) models tag every track's styles, mood, energy and danceability
-2. **Look up**: Discogs adds each release's styles (optional, but it sharpens the crates)
+2. **Look up**: Discogs adds each release's styles (optional and off until you turn it on; it helps most when files have no genre tags)
 3. **Sort**: tracks that sound alike are clustered into crates and named from their styles
 4. **Mix**: [beat_this](https://github.com/CPJKU/beat_this) finds every beat and bar, [Demucs](https://github.com/adefossez/demucs) finds the vocals, and tracks are ordered by key, tempo and energy, then beatmatched, gain-matched and limited
 

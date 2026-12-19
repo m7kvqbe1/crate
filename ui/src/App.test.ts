@@ -1859,7 +1859,7 @@ group("library", () => {
         ),
       ),
     );
-    await user.click(screen.getByRole("checkbox", { name: "Discogs" }));
+    expect(screen.getByRole("checkbox", { name: "Discogs" })).not.toBeChecked();
     await user.click(screen.getByRole("checkbox", { name: "Cluster" }));
     await user.click(screen.getByRole("checkbox", { name: "Export" }));
     await user.click(screen.getByRole("checkbox", { name: "Cluster" }));
@@ -2154,7 +2154,25 @@ group("first run", () => {
     await user.keyboard("b");
     await user.click(open);
     expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
-    expect(started).toEqual([{ steps: ["scan", "discogs", "analyse", "cluster", "export"] }]);
+    expect(started).toEqual([{ steps: ["scan", "analyse", "cluster", "export"] }]);
+  });
+
+  it.each([
+    [false, ["scan", "analyse", "cluster", "export"]],
+    [true, ["scan", "discogs", "analyse", "cluster", "export"]],
+  ])("looks up Discogs in the first build only when it is on (%s)", async (on, steps) => {
+    savedSettings({ discogs: on });
+    server.use(http.get("/api/setup", () => HttpResponse.json({ ...unready, models: setupStatus().models })));
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    const user = await mountApp();
+    const lookup = await screen.findByRole("checkbox", { name: "Look up styles on Discogs" });
+    await waitFor(() => expect((lookup as HTMLInputElement).checked).toBe(on));
+    const listed = within(screen.getByRole("group", { name: "Steps" })).queryByText("Discogs");
+    expect(listed !== null).toBe(on);
+    await user.click(screen.getByRole("button", { name: "Build my crates" }));
+    expect(started).toEqual([{ steps }]);
   });
 
   it("counts the music once the crates are built", async () => {
@@ -2362,6 +2380,98 @@ group("music sources", () => {
     expect(await screen.findByRole("button", { name: "Add a folder…" })).toBeEnabled();
     expect(saved).toEqual([]);
   });
+
+  it.each([false, true])("starts the Discogs step from the setting (%s)", async (on) => {
+    savedSettings({ discogs: on });
+    await openLibrary();
+    await waitFor(() =>
+      expect((screen.getByRole("checkbox", { name: "Discogs" }) as HTMLInputElement).checked).toBe(on),
+    );
+  });
+
+  it("turns the Discogs lookup on and off, and the update follows", async () => {
+    const saved = savedSettings();
+    const user = await openLibrary();
+    const lookup = screen.getByRole("checkbox", { name: "Look up styles on Discogs" });
+    const step = screen.getByRole("checkbox", { name: "Discogs" });
+    expect(lookup).not.toBeChecked();
+    expect(
+      screen.getByText(
+        "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(lookup);
+    await waitFor(() => expect(lookup).toBeChecked());
+    expect(saved.discogs).toBe(true);
+    expect(step).toBeChecked();
+    await user.click(step);
+    expect(step).not.toBeChecked();
+    await user.click(lookup);
+    await waitFor(() => expect(lookup).not.toBeChecked());
+    expect(saved.discogs).toBe(false);
+    await user.click(lookup);
+    await waitFor(() => expect(lookup).toBeChecked());
+    expect(step).toBeChecked();
+  });
+
+  it("says why the Discogs lookup can't be switched", async () => {
+    server.use(http.post("/api/settings", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
+    const user = await openLibrary();
+    await user.click(screen.getByRole("checkbox", { name: "Look up styles on Discogs" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Disk full");
+    expect(screen.getByRole("checkbox", { name: "Look up styles on Discogs" })).not.toBeChecked();
+  });
+
+  it("turns the Discogs lookup on when you save a token", async () => {
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json(setupStatus({ discogs: { configured: false, masked: null } })),
+      ),
+      http.post("/api/setup/discogs", () => HttpResponse.json(setupStatus())),
+    );
+    const user = await openLibrary();
+    const lookup = screen.getByRole("checkbox", { name: "Look up styles on Discogs" });
+    expect(lookup).toBeDisabled();
+    expect(lookup).not.toBeChecked();
+    expect(screen.getByText("Saving a token turns this on.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Discogs token"), "abc123{Enter}");
+    expect(await screen.findByText("Discogs accepted the token.")).toBeInTheDocument();
+    expect(lookup).toBeEnabled();
+    expect(lookup).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Discogs" })).toBeChecked();
+  });
+
+  it.each([
+    [
+      true,
+      false,
+      true,
+      "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
+    ],
+    [
+      true,
+      true,
+      true,
+      "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
+    ],
+    [false, false, false, "Saving a token turns this on."],
+    [false, true, true, "Discogs needs a token: save one above, or untick this."],
+  ])(
+    "explains the Discogs lookup with a token %s and the lookup on %s",
+    async (configured, on, enabled, hint) => {
+      savedSettings({ discogs: on });
+      server.use(
+        http.get("/api/setup", () =>
+          HttpResponse.json(setupStatus(configured ? {} : { discogs: { configured: false, masked: null } })),
+        ),
+      );
+      await openLibrary();
+      const lookup = screen.getByRole("checkbox", { name: "Look up styles on Discogs" });
+      await waitFor(() => expect((lookup as HTMLInputElement).checked).toBe(on));
+      expect((lookup as HTMLInputElement).disabled).toBe(!enabled);
+      expect(screen.getByText(hint)).toBeInTheDocument();
+    },
+  );
 
   it("leaves the Discogs token alone when you cancel", async () => {
     const saved = capture<{ token: string }>("post", "/api/setup/discogs", () => setupStatus());

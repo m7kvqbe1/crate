@@ -34,7 +34,7 @@ To take a folder off the list, click the **✕** at the end of its line. Crate a
 
 ## 2. Discogs
 
-This part is optional, but the crates come out much sharper with it. With a token, Crate can read each release's styles from Discogs.
+This part is optional. With a token, Crate can read each release's styles from Discogs. That's slow, since Discogs allows about one request a second, and it helps most when your files have no genre tags.
 
 1. Get a free personal token from `discogs.com/settings/developers`.
 2. Paste it into the field that says **Paste your token**.
@@ -48,6 +48,8 @@ Crate checks the token with Discogs before it saves it.
 | Couldn't reach Discogs to check the token, so it was saved unchecked. | The token is saved, but Crate couldn't confirm it. |
 | Discogs didn't accept that token | Nothing was saved. Check you copied all of it. |
 | That doesn't look like a Discogs token | Nothing was saved. A token is letters, numbers and symbols with no spaces in it. |
+
+Saving a token also ticks **Look up styles on Discogs**, which turns the lookup on. Untick it to build without Discogs. With no token saved, you can't tick it.
 
 You can leave this empty and add a token later on the **Library** tab. [Discogs](../library/discogs.md) explains what the token is used for and where it is kept.
 
@@ -66,17 +68,17 @@ When the line reads **√ Ready**, the models are in place. If it says "The down
 
 Until you have a music folder and the models, a line says what the build is waiting for, such as "Waiting for a music folder that exists and the analysis models." A Discogs token is never on that list.
 
-Press <kbd>B</kbd>, or choose **Build my crates**. The build runs five steps:
+Press <kbd>B</kbd>, or choose **Build my crates**. The build runs these steps:
 
 | Step | What it does |
 | --- | --- |
 | **Scan** | Finds new, changed and removed music files |
-| **Discogs** | Looks up each release's styles on Discogs |
+| **Discogs** | Looks up each release's styles on Discogs, when **Look up styles on Discogs** is ticked |
 | **Analyse** | Measures tempo, key, energy and sound |
 | **Cluster** | Sorts tracks into crates, keeping your changes |
 | **Export** | Writes the rekordbox library |
 
-Scan goes first. Discogs and Analyse then run side by side, and Cluster and Export follow. Without a token, the Discogs step finishes with a line that begins "No Discogs token yet".
+Scan goes first. Discogs and Analyse then run side by side, and Cluster and Export follow. While the lookup is off, the Discogs step isn't listed and the build leaves it out.
 
 ![Welcome to Crate part-way through the first build: Scan is done, Discogs and Analyse are running with a bar each, and Cluster and Export are waiting](../img/welcome-building.png "The first build, part-way through")
 

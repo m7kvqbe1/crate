@@ -598,6 +598,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": setup.REJECTED}, HTTPStatus.BAD_REQUEST)
             return
         discogs.save_token(self.config.discogs_token, token)
+        settings.update(self.config.settings_path, {"discogs": True})
         self.send_json({**self.setup_status(), **setup.WARNINGS.get(verdict, {})})
 
     def download_models(self, payload: Json) -> None:

@@ -1,9 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Button from "../components/Button.svelte";
+  import Choice from "../components/Choice.svelte";
   import { litCells } from "../lib/format";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
+  import { updater } from "../lib/pipeline.svelte";
   import { modelLine, shortPath, sources } from "../lib/sources.svelte";
+  import { store } from "../lib/store.svelte";
 
   type Props = { numbered?: boolean; width?: number };
 
@@ -42,6 +45,18 @@
     document.getElementById("discogs-change")?.focus();
   }
 
+  function discogsHint(configured: boolean, on: boolean): string {
+    if (configured) {
+      return "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.";
+    }
+    return on ? "Discogs needs a token: save one above, or untick this." : "Saving a token turns this on.";
+  }
+
+  async function switchDiscogs(): Promise<void> {
+    await sources.switchDiscogs();
+    updater.unpick("discogs");
+  }
+
   function panelKeys(): KeyMap {
     return { a: addFolder, d: download };
   }
@@ -57,6 +72,7 @@
     if (await sources.saveToken(token.value)) {
       token.value = "";
       token.editing = false;
+      updater.unpick("discogs");
     }
   }
 </script>
@@ -123,8 +139,8 @@
       </p>
     {:else}
       <p class="hint">
-        Optional, but the crates come out much sharper with it. A free personal token from
-        discogs.com/settings/developers lets Crate read each release's styles.
+        Optional. A free personal token from discogs.com/settings/developers lets Crate read each release's
+        styles.
       </p>
       <form class="token" onsubmit={(event) => void saveToken(event)}>
         <input
@@ -143,6 +159,16 @@
         {/if}
       </form>
     {/if}
+    <div class="switch">
+      <Choice
+        kind="check"
+        label="Look up styles on Discogs"
+        checked={store.settings.discogs === true}
+        disabled={!status.discogs.configured && store.settings.discogs !== true}
+        onchange={() => void switchDiscogs()}
+      />
+    </div>
+    <p class="hint">{discogsHint(status.discogs.configured, store.settings.discogs === true)}</p>
     {#if sources.tokenNote}
       <p class="note {sources.tokenNote.tone}" role={sources.tokenNote.tone === "error" ? "alert" : "status"}>
         {sources.tokenNote.text}
@@ -278,6 +304,10 @@
   .buttons {
     display: flex;
     gap: 3ch;
+    padding: 8px 0 0 2ch;
+  }
+
+  .switch {
     padding: 8px 0 0 2ch;
   }
 

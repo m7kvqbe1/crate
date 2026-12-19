@@ -602,3 +602,40 @@ def test_says_to_cluster_before_finding_grids(tmp_path: Path, monkeypatch: pytes
     with pytest.raises(SystemExit) as raised:
         cli.main(["grids"])
     assert str(raised.value) == "There are no playlists yet: run crate cluster first"
+
+
+@pytest.mark.parametrize(
+    ("saved", "looked_up", "said"),
+    [
+        ({}, [], cli.DISCOGS_OFF),
+        ({"discogs": False}, [], cli.DISCOGS_OFF),
+        ({"discogs": True}, ["looked up"], "No new releases to look up"),
+    ],
+)
+def test_looks_up_discogs_in_crate_all_only_when_turned_on(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    saved: settings.Settings,
+    looked_up: list[str],
+    said: str,
+) -> None:
+    config = Config(home=tmp_path, roots=())
+    settings.update(config.settings_path, saved)
+    lookups: list[str] = []
+
+    def lookup(_: Config) -> dict[str, int]:
+        lookups.append("looked up")
+        return {"looked up": 0, "matched": 0}
+
+    monkeypatch.setattr(cli.scan, "scan", lambda _: {"tracks": 0, "removed": 0})
+    monkeypatch.setattr(cli.discogs, "lookup", lookup)
+    monkeypatch.setattr(cli.analyse, "analyse", lambda _: {"analysed": 0})
+    monkeypatch.setattr(cli.propose, "propose", lambda _: {})
+    monkeypatch.setattr(cli.rekordbox, "export", lambda _: {})
+    monkeypatch.setattr(cli, "analysis_line", lambda _: "analysed")
+    monkeypatch.setattr(cli, "cluster_line", lambda _: "clustered")
+    monkeypatch.setattr(cli, "export_line", lambda _: "exported")
+    cli.run_all(config, argparse.Namespace())
+    assert lookups == looked_up
+    assert capsys.readouterr().out.splitlines()[:4] == ["== scan", "Found 0 tracks", "== discogs", said]

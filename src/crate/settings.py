@@ -24,6 +24,7 @@ class Settings(TypedDict, total=False):
     muted: bool
     zoom: float
     shuffle: bool
+    discogs: bool
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -63,6 +64,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "muted": (true_or_false, "muted must be true or false"),
     "zoom": (zoom_level, f"zoom must be one of {', '.join(map(str, ZOOMS))}"),
     "shuffle": (true_or_false, "shuffle must be true or false"),
+    "discogs": (true_or_false, "discogs must be true or false"),
 }
 
 
@@ -87,6 +89,10 @@ def load(path: Path) -> Settings:
         return {**DEFAULTS}
     usable = {name: value for name, value in stored.items() if problem(name, value) is None} if isinstance(stored, dict) else {}
     return {**DEFAULTS, **usable}
+
+
+def discogs_on(path: Path) -> bool:
+    return load(path).get("discogs", False)
 
 
 def update(path: Path, changes: Settings) -> Settings:

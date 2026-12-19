@@ -19,6 +19,13 @@ export const STEPS: { name: StepName; label: string; about: string }[] = [
   { name: "export", label: "Export", about: "Write the rekordbox library" },
 ];
 
+const EVERY_STEP: Record<StepName, boolean> = {
+  scan: true,
+  discogs: true,
+  analyse: true,
+  cluster: true,
+  export: true,
+};
 const RELOADS: readonly StepName[] = ["cluster", "export"];
 const POLL_MS = 1000;
 const IDLE: PipelineStatus = { state: "idle", steps: [], log: [], error: null };
@@ -68,13 +75,7 @@ export class Updater {
   status = $state.raw<PipelineStatus>(IDLE);
   facts = $state.raw<LibraryStatus | null>(null);
   factsUnreadable = $state(false);
-  chosen = $state<Record<StepName, boolean>>({
-    scan: true,
-    discogs: true,
-    analyse: true,
-    cluster: true,
-    export: true,
-  });
+  picked = $state<Partial<Record<StepName, boolean>>>({});
   problem = $state<string | null>(null);
   finishing = $state(false);
   #poller: ReturnType<typeof setTimeout> | undefined;
@@ -84,12 +85,24 @@ export class Updater {
     return this.status.state === "running";
   }
 
+  get chosen(): Record<StepName, boolean> {
+    return { ...EVERY_STEP, discogs: store.settings.discogs === true, ...this.picked };
+  }
+
   get steps(): StepName[] {
     return STEPS.map((step) => step.name).filter((name) => this.chosen[name]);
   }
 
-  chooseAll(): void {
-    this.chosen = { scan: true, discogs: true, analyse: true, cluster: true, export: true };
+  toggle(name: StepName): void {
+    this.picked = { ...this.picked, [name]: !this.chosen[name] };
+  }
+
+  unpick(name: StepName): void {
+    this.picked = Object.fromEntries(Object.entries(this.picked).filter(([each]) => each !== name));
+  }
+
+  chooseDefaults(): void {
+    this.picked = {};
   }
 
   get rebuildsCrates(): boolean {

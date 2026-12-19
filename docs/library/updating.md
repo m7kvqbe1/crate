@@ -9,7 +9,7 @@ summary: After you add, change or remove music, run an update. Crate finds what'
 2. Press <kbd>F5</kbd> or <kbd>U</kbd>, or choose **Update the library**.
 3. Wait for `Library updated` to show.
 
-All five steps are ticked to begin with. Untick the ones you don't want before you start: at least one has to stay ticked, and the ticks can't be changed while an update runs.
+Scan, Analyse, Cluster and Export are ticked to begin with. **Discogs** is ticked only while the Discogs lookup is on: see [Turn the lookup on and off](discogs.md#turn-the-lookup-on-and-off). Tick or untick the steps you want before you start: at least one has to stay ticked, and the ticks can't be changed while an update runs.
 
 ![The Library tab during an update: Scan is done, Discogs and Analyse are running with a bar each, Cluster and Export are waiting, and the Output box shows the latest lines](../img/library-update-running.png "An update part-way through")
 
@@ -18,7 +18,7 @@ All five steps are ticked to begin with. Untick the ones you don't want before y
 | Step | What the app says it does | How much it does each time |
 | --- | --- | --- |
 | **Scan** | Find new, changed and removed music files | Reads the tags of every file in your [music folders](music-folders.md) |
-| **Discogs** | Look up each release's styles on Discogs | Only releases it hasn't looked up before. See [Discogs](discogs.md) |
+| **Discogs** | Look up each release's styles on Discogs | Only releases it hasn't looked up before, and only when ticked. See [Discogs](discogs.md) |
 | **Analyse** | Measure tempo, key, energy and sound | Only tracks that are new or whose file has changed. See [How Crate listens](listening.md) |
 | **Cluster** | Sort tracks into crates, keeping your changes | Every track, each time |
 | **Export** | Write the rekordbox library | The whole of `rekordbox.xml`, each time |
@@ -106,7 +106,7 @@ If you still have unsaved crate changes when an update finishes, for instance be
 - **A stick is being written or checked.** **Update the library** is greyed out, with a line such as `MYSTICK is being written. You can update the library once that's done.`
 - **An update is already running.** Crate runs one at a time, and **Update the library** stays greyed out until it ends. Asking for a second one gives `The library is already being updated.`
 
-The `crate` command runs the same five steps. Don't run them from the command line while the app is updating: see [Getting the command](../commands/getting-the-command.md).
+The `crate` command runs the same steps, skipping Discogs while the lookup is off. Don't run them from the command line while the app is updating: see [Getting the command](../commands/getting-the-command.md).
 
 ## See also
 
