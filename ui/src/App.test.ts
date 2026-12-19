@@ -3869,7 +3869,7 @@ group("usb sticks", () => {
     [
       "write",
       false,
-      "Crate restarted before TOMDJ was written. It still has the crates from its last write, if it had one. Write again to carry on.",
+      "Crate restarted before TOMDJ was written. It may hold a half-written track, so write it again before you play from it.",
     ],
     ["check", true, "Crate restarted before it finished checking TOMDJ."],
   ])("says when Crate restarted before a %s finished", async (_job, check, said) => {

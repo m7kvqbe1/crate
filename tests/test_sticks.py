@@ -275,8 +275,10 @@ def test_writes_one_stick_at_a_time(tmp_path: Path) -> None:
     assert not found.busy_with(path)
 
 
-@pytest.mark.parametrize("check", [True, False])
-def test_stops_when_asked(tmp_path: Path, check: bool) -> None:
+@pytest.mark.parametrize(
+    ("check", "said"), [(True, "Stopped after 2 of 2 files (planning)"), (False, "Stopped after converting 1 of 2 files")], ids=["check", "write"]
+)
+def test_stops_when_asked(tmp_path: Path, check: bool, said: str) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
     fake = FakeExport()
@@ -287,7 +289,7 @@ def test_stops_when_asked(tmp_path: Path, check: bool) -> None:
     assert (halted.state, halted.step) == ("running", sticks.STOPPING)
     fake.carry_on.set()
     job = settle(found)
-    assert (job.state, job.error, job.log[-1]) == ("stopped", None, "Stopped")
+    assert (job.state, job.error, job.log[-1]) == ("stopped", None, said)
     assert sticks.Sticks(mounts=lambda: []).status(config)["last"] is None
 
 

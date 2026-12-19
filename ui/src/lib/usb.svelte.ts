@@ -72,14 +72,14 @@ function stoppedText(job: UsbJob, name: string): string {
   if (job.check) {
     return `Stopped checking ${name}.`;
   }
-  return `Stopped writing ${name}. It still has the crates from its last write, if it had one. Write again to carry on.`;
+  return `Stopped writing ${name}. It may hold a half-written track, so write it again before you play from it.`;
 }
 
 function restartedText(job: UsbJob, name: string): string {
   if (job.check) {
     return `Crate restarted before it finished checking ${name}.`;
   }
-  return `Crate restarted before ${name} was written. It still has the crates from its last write, if it had one. Write again to carry on.`;
+  return `Crate restarted before ${name} was written. It may hold a half-written track, so write it again before you play from it.`;
 }
 
 function checkedNote(job: UsbJob, name: string): Note {
