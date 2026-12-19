@@ -66,9 +66,7 @@ def drained(master: int) -> Iterator[str]:
 def watch_bar(master: int, ticks: "queue.Queue[tuple[int, int]]", said: list[str]) -> None:
     for text in drained(master):
         said.append(text)
-        found = BAR.findall(ESCAPES.sub("", text))
-        if found:
-            done, total = found[-1]
+        for done, total in BAR.findall(ESCAPES.sub("", text)):
             ticks.put((int(done), int(total)))
 
 
