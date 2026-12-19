@@ -16,7 +16,7 @@ You can do the first three in any order. The build waits until you have a music 
 
 While Welcome is showing, the Deck is hidden and the function-key bar only has **Help**, **Setup** and **Quit**. The letter keys on this screen (<kbd>A</kbd>, <kbd>D</kbd>, <kbd>B</kbd> and <kbd>O</kbd>) don't act while you're typing in the token field.
 
-![Welcome to Crate, with its four numbered parts: Music folders, Discogs, Analysis models and Build your crates. Nothing is set up yet, and the build is waiting for a music folder and the models](../img/welcome-first-launch.png "Welcome on a brand-new library")
+![Welcome to Crate, with its four numbered parts: Music folders, Discogs, Analysis models and Build your crates. Nothing is set up yet: Look up styles on Discogs is dimmed until a token is saved, and the build is waiting for a music folder and the models](../img/welcome-first-launch.png "Welcome on a brand-new library")
 
 ## 1. Music folders
 
@@ -80,7 +80,7 @@ Press <kbd>B</kbd>, or choose **Build my crates**. The build runs these steps:
 
 Scan goes first. Discogs and Analyse then run side by side, and Cluster and Export follow. While the lookup is off, the Discogs step isn't listed and the build leaves it out.
 
-![Welcome to Crate part-way through the first build: Scan is done, Discogs and Analyse are running with a bar each, and Cluster and Export are waiting](../img/welcome-building.png "The first build, part-way through")
+![Welcome to Crate part-way through the first build with the Discogs lookup off: Scan is done, Analyse is running with a bar, and Cluster and Export are waiting](../img/welcome-building.png "The first build, part-way through")
 
 ### What each step shows
 

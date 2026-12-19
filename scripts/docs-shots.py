@@ -105,22 +105,21 @@ def step(name: str, state: str = "waiting", **details: object) -> dict:
     return {"name": name, "label": name.capitalize(), "state": state, **blank, **details}
 
 
-def running(found: str, looking: tuple[float, str], analysing: tuple[float, str], seconds: int) -> Change:
+def running(found: str, analysing: tuple[float, str], seconds: int) -> Change:
     def status(_: dict) -> dict:
         steps = [
             step("scan", "done", summary=found, started=ago(seconds + 6), finished=ago(seconds)),
-            step("discogs", "running", share=looking[0], message=looking[1], started=ago(seconds)),
             step("analyse", "running", share=analysing[0], message=analysing[1], started=ago(seconds)),
             step("cluster"),
             step("export"),
         ]
-        return {"state": "running", "steps": steps, "log": [found, looking[1], analysing[1]], "error": None}
+        return {"state": "running", "steps": steps, "log": [found, analysing[1]], "error": None}
 
     return status
 
 
-UPDATING = running("Found 6,087 tracks", (0.58, "looking up 7/12"), (0.33, "analysing 8/24, ~4 min left"), 184)
-FIRST_BUILD = running("Found 6,063 tracks", (0.31, "looking up 462/1490"), (0.12, "analysing 728/6063, ~94 min left"), 754)
+UPDATING = running("Found 6,087 tracks", (0.33, "analysing 8/24, ~4 min left"), 184)
+FIRST_BUILD = running("Found 6,063 tracks", (0.12, "analysing 728/6063, ~94 min left"), 754)
 
 
 def anonymous(setup: dict) -> dict:
@@ -237,7 +236,7 @@ SCENES: dict[str, Scene] = {
     "mixes-tab": Scene("library", tab("m", "ArrowDown", "ArrowDown"), changes=MASKED),
     "make-a-mix-dialog": Scene("library", tab("m", "F5"), changes=MASKED),
     "library-music-folders": Scene("library", tab("l"), clip=(0, 20, 384, 256), changes=MISSING),
-    "library-discogs-token": Scene("library", tab("l"), clip=(0, 262, 384, 50), changes=MASKED),
+    "library-discogs-token": Scene("library", tab("l"), clip=(0, 262, 384, 126), changes=MASKED),
     "library-update-running": Scene("library", tab("l"), changes=(*MASKED, ("/api/pipeline", UPDATING))),
     "usb-tab-checked": Scene("library", tab("s"), changes=CHECKED),
     "welcome-first-launch": Scene("welcome", tab("x"), changes=FIRST),
