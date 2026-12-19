@@ -2,6 +2,8 @@
 
 Crate is under the [GNU Affero General Public License v3.0 or later](LICENSE). It builds on the work below, each under its own licence.
 
+The Mac app carries the full licence texts in `Crate.app/Contents/Resources/engine/licences`: Crate's own licence and this file in `crate`, and the licences of FFmpeg, LAME, uv and baken in folders named after them.
+
 ## Models
 
 Crate downloads these the first time it needs them. They aren't part of Crate's code or its releases. Crate checks every download against the checksum it expects and throws away any file that doesn't match.
