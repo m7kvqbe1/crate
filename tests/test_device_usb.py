@@ -168,6 +168,23 @@ def test_reruns_convert_nothing_until_the_source_or_the_sticks_copy_changes(conf
     assert usb.export(config, stick, Options(stage=True)).transcoded == 2
 
 
+def test_keeps_the_sticks_copy_of_a_track_waiting_for_a_later_batch_in_the_library(
+    config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stick = tmp_path / "stick"
+    usb.export(config, stick, Options(stage=True))
+    old = record(config)[str(config.roots[0] / "Lossless.m4a")]
+    for name in ("Eple.flac", "Lossless.m4a"):
+        changed = config.roots[0] / name
+        os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
+    monkeypatch.setenv(usb.BATCH_BYTES, "1")
+    usb.export(config, stick, Options(stage=True))
+    assert sorted(collection(fake, 1)) == ["Eple", "Lossless", "Track"]
+    assert location(collection(fake, 1)["Lossless"]) == on_the_stick(stick, old)
+    assert location(collection(fake, 2)["Lossless"]) != on_the_stick(stick, old)
+    assert not on_the_stick(stick, old).exists()
+
+
 def test_carries_on_after_a_failed_batch_without_converting_what_is_on_the_stick(
     config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

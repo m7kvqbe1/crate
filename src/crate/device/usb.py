@@ -629,7 +629,13 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             try:
                 converted, failed = convert_all(batch, options, f"converting{label}", report, stop)
                 fallback = {source: before[source] for source in failed if held_on(place, before.get(source))}
-                xml = write({**state.sent, **fallback, **converted})
+                waiting = {
+                    item.source: before[item.source]
+                    for later in passes[number:]
+                    for item in later
+                    if held_on(place, before.get(item.source))
+                }
+                xml = write({**state.sent, **waiting, **fallback, **converted})
                 finished = finished_writing(
                     place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
                 )
