@@ -423,7 +423,11 @@ def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monk
     assert record(config) == {}
 
 
-@pytest.mark.parametrize(("needed", "refusal"), [("1.5 MB", None), ("3.1 GB", "needs 3.1 GB but has 2.0 GB free")])
+@pytest.mark.parametrize(
+    ("needed", "refusal"),
+    [("1.5 MB", None), ("3.1 GB", "needs 3.1 GB but has 2.0 GB free"), ("1999.5 MB", "needs 2.0 GB but has 2.0 GB free")],
+    ids=["fits", "too big", "too big once converted to AIFF"],
+)
 def test_previews_with_a_baken_dry_run(
     config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch, needed: str, refusal: str | None
 ) -> None:
