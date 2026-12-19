@@ -108,6 +108,12 @@ class Layout:
     cache: int = 0
     batches: int = 0
     foreign: tuple[str, ...] = ()
+    kept: int = 0
+    copying: int = 0
+
+    @property
+    def removing(self) -> int:
+        return len(self.removed) + len(self.foreign)
 
 
 @dataclass(frozen=True)
@@ -541,9 +547,12 @@ class Written:
 def layout(place: Destination, options: Options, connection: sqlite3.Connection, root: Node, report: Report) -> Plan:
     known = {row[0] for row in connection.execute("SELECT path FROM tracks")}
     sources = tuple(path for path in dict.fromkeys(tree.paths(root)) if path in known)
-    _, before = recorded(place)
+    written, before = recorded(place)
     report(Progress("planning", "", 0, len(sources)))
     found = sending(place, sources, options, before)
+    unchanged = {source for source, item in found.sent.items() if written == options.format and item == before.get(source)}
+    fresh = sum(1 for source, item in found.sent.items() if source not in unchanged and item.size > 0)
+    copying, converting = {"aiff": (fresh, len(found.pending)), "mp3": (0, fresh)}[options.format]
     gone = tuple(sorted(set(before) - set(sources)))
     owned = owned_files(place)
     foreign = tuple(sorted(path for key, path in stick_files(place).items() if key not in owned))
@@ -557,7 +566,9 @@ def layout(place: Destination, options: Options, connection: sqlite3.Connection,
     unknown = tuple(f"{path} isn't in the library" for path in dict.fromkeys(tree.paths(root)) if path not in known)
     cache = sum(map(size_of, found.pending))
     problems = (*unknown, *found.problems)
-    plan = Layout(len(sources), len(found.pending), gone, 0, 0, problems, refusals, dropping, backup, cache, len(groups), foreign)
+    plan = Layout(
+        len(sources), converting, gone, 0, 0, problems, refusals, dropping, backup, cache, len(groups), foreign, len(unchanged), copying
+    )
     return Plan(place, sources, found, plan, groups, owned)
 
 
@@ -695,7 +706,7 @@ def describe(found: Preview) -> str:
     kind = f"{place.label}" if place.stick else "a staging folder"
     head = [
         f"Export to {place.root} ({kind})",
-        f"  {plan.tracks} tracks, convert {plan.converting} FLAC and ALAC to AIFF, remove {len(plan.removed)}",
+        f"  {plan.tracks} tracks: keep {plan.kept}, copy {plan.copying}, convert {plan.converting}, remove {plan.removing}",
         f"  needs {size_text(plan.needed)}, {size_text(plan.free)} free",
         *(
             [f"  converts {size_text(plan.cache)} in {plan.batches} batches, each cleared from your Mac once on the stick"]
@@ -705,7 +716,7 @@ def describe(found: Preview) -> str:
         *([f"  backs up {size_text(plan.backup)} of the library to your Mac first"] if plan.backup else []),
     ]
     sections = {
-        "Remove": list(plan.removed),
+        "Remove": [*plan.removed, *plan.foreign],
         "Warnings": [*place.warnings, *plan.skipped],
         "Would refuse": [*found.refusals, *([PRUNE_HINT] if plan.dropping else [])],
     }

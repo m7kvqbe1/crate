@@ -410,7 +410,7 @@ def test_previews_a_staged_export_without_writing_it(
     planned = "echo '▸ Tracks: 0 (no rekordbox analysis directory)'\necho '▸ Space: up to 1.0 MB to write, 2.0 GB free'\n"
     monkeypatch.setenv(baken.VARIABLE, str(fakes.tool(tmp_path, monkeypatch, "baken", planned)))
     cli.main(["usb", "--stage", str(tmp_path / "stick"), "--dry-run"])
-    expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  0 tracks, convert 0 FLAC and ALAC to AIFF, remove 0"]
+    expected = [f"Export to {tmp_path / 'stick'} (a staging folder)", "  0 tracks: keep 0, copy 0, convert 0, remove 0"]
     assert capsys.readouterr().out.splitlines()[:3] == [*expected, "  needs 1.0 MB, 2.0 GB free"]
     assert list((tmp_path / "stick").iterdir()) == []
 
