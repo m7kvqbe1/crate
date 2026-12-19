@@ -82,7 +82,16 @@ def test_nests_crates_by_folder_and_mixes_under_crate(tree: ET.Element) -> None:
     assert [node.get("Name") for node in root.iterfind("NODE")] == ["Crates", "Mix", "Roles", "Runs"]
     assert [node.get("Name") for node in root.iterfind("NODE[@Name='Crates']/NODE")] == ["Acid", "Deep House"]
     deep = root.find("NODE[@Name='Crates']/NODE[@Name='Deep House']/NODE")
-    assert (deep.get("Name"), deep.get("Type"), deep.get("Entries")) == ("Deep · 118–122", "1", "1")
+    assert (deep.get("Name"), deep.get("Type"), deep.get("Entries")) == ("Deep · 118-122", "1", "1")
+
+
+@pytest.mark.parametrize(
+    ("parent", "names"),
+    [("NODE[@Name='Crates']/NODE[@Name='Deep House']", ["Deep · 118-122"]), ("NODE[@Name='Mix']", ["120-123 BPM"])],
+)
+def test_writes_plain_hyphens_in_playlist_names_for_the_deck(tree: ET.Element, parent: str, names: list[str]) -> None:
+    found = tree.find(f"PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate']/{parent}")
+    assert [node.get("Name") for node in found.iterfind("NODE")] == names
 
 
 def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
