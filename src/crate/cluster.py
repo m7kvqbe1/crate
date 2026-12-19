@@ -87,7 +87,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
             rms_db=row["rms_db"],
             danceability=row["danceability"],
             onset_rate=row["onset_rate"],
-            styles=tuple(json.loads(row["styles"]) if row["styles"] else genre_tags(row["genre"])),
+            styles=tuple(json.loads(row["styles"] or "[]") or genre_tags(row["genre"])),
             activations=np.frombuffer(row["activations"], dtype=np.float16).astype(np.float32),
             embedding=np.frombuffer(row["embedding"], dtype=np.float16).astype(np.float32),
             duration=row["duration"] or 0.0,

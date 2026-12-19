@@ -1,7 +1,10 @@
+from contextlib import closing
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from crate import cluster
+from crate import cluster, db
 from crate.cluster import Curated, Track
 
 CLASSES = ["Electronic---Deep House", "Electronic---Techno", "Jazz---Fusion", "Funk / Soul---Disco"]
@@ -173,3 +176,26 @@ def recording(path: str, title: str | None, duration: float, direction: list[flo
 )
 def test_keeps_one_copy_of_each_recording(tracks: list[Track], kept: list[str]) -> None:
     assert [track.path for track in cluster.distinct(tracks)] == kept
+
+
+@pytest.mark.parametrize(
+    ("styles", "expected"),
+    [
+        (None, ("Deep House", "Techno")),
+        ("[]", ("Deep House", "Techno")),
+        ('["Electro"]', ("Electro",)),
+    ],
+)
+def test_falls_back_to_genre_tags_when_discogs_lists_no_styles(tmp_path: Path, styles: str | None, expected: tuple[str, ...]) -> None:
+    with closing(db.connect(tmp_path / "crate.db")) as connection:
+        connection.execute("INSERT INTO releases (key, artist, source, styles) VALUES ('r', 'Artist', 'tags', ?)", (styles,))
+        connection.execute(
+            "INSERT INTO tracks (path, root, size, mtime, title, genre, release_key)"
+            " VALUES ('/a.flac', '/', 1, 0, 'A', 'Deep House / Techno', 'r')"
+        )
+        connection.execute(
+            "INSERT INTO analysis (path, mtime, duration, bpm, key, scale, rms_db, danceability, onset_rate, activations, embedding)"
+            " VALUES ('/a.flac', 0, 300, 124, 'A', 'minor', -9, 1, 4, ?, ?)",
+            (np.zeros(2, dtype=np.float16).tobytes(), np.zeros(2, dtype=np.float16).tobytes()),
+        )
+        assert [track.styles for track in cluster.load_tracks(connection)] == [expected]
