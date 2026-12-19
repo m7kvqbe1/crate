@@ -134,8 +134,12 @@ class Sending:
     keys: dict[str, str]
 
 
+def located(config: Config, target: Path, options: Options) -> Destination:
+    return place_of(config, target, Where(stage=options.stage, stick=options.stick))
+
+
 def destination(config: Config, target: Path, options: Options) -> Destination:
-    place = place_of(config, target, Where(stage=options.stage, stick=options.stick))
+    place = located(config, target, options)
     return replace(place, refusals=(*place.refusals, *([baken.MISSING] if baken.binary() is None else [])))
 
 

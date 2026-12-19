@@ -5,7 +5,7 @@ import fakes
 import pytest
 
 from crate.config import Config
-from crate.device import backups, pdb, restore, usb
+from crate.device import backups, baken, pdb, restore, usb
 from crate.device.model import Album, DeviceAudio, DeviceTrack, Library, Named
 from crate.device.usb import Destination, Options
 from crate.device.volume import Space
@@ -150,6 +150,15 @@ def test_restores_the_newest_backup_after_backing_up_the_library_it_replaces(con
         f"rekordbox's OneLibrary copy stays on your Mac in {older}, so a OneLibrary player can't read an out-of-date library",
         f"1 of the 3 tracks in the restored library isn't on {place.root} any more, so the deck will list it but can't play it",
     ]
+
+
+def test_lists_and_restores_backups_without_baken(
+    config: Config, place: Destination, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    older = backed_up(place)
+    monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "no baken"))
+    assert restore.listing(config, place.root, Options(stage=True)).splitlines()[1].startswith(f"  {older.name}  ")
+    assert restore.restore(config, place.root, Options(stage=True)).backup.path == older
 
 
 def test_undoes_a_restore_by_restoring_the_backup_it_took(config: Config, place: Destination) -> None:

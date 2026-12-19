@@ -30,7 +30,7 @@ def row(backup: Backup) -> str:
 
 
 def listing(config: Config, target: Path, options: Options) -> str:
-    place = usb.destination(config, target, options)
+    place = usb.located(config, target, options)
     refusals = [refusal for refusal in place.refusals if refusal != usb.RUNNING]
     if refusals:
         raise ExportError(refusals)
@@ -84,7 +84,7 @@ def missing(place: Destination, data: bytes) -> tuple[int, int]:
 
 
 def restore(config: Config, target: Path, options: Options, wanted: str = "") -> Restored:
-    place = usb.destination(config, target, options)
+    place = usb.located(config, target, options)
     if place.refusals:
         raise ExportError(place.refusals)
     with usb.locked(place.workspace):
