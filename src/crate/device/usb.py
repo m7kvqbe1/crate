@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from crate import db, rekordbox, tree
 from crate.config import Config
 from crate.device import backups, baken, media, reuse, verify, volume
-from crate.device.export import (
+from crate.device.destination import (
     DEFAULT_WORKERS,
     PRUNE_HINT,
     RUNNING,
@@ -38,10 +38,9 @@ from crate.device.export import (
     too_many,
     workspace,
 )
-from crate.device.export import Options as Where
-from crate.device.export import destination as place_of
-from crate.device.export import recorded as manifest_of
+from crate.device.destination import destination as place_of
 from crate.device.manifest import ManifestError
+from crate.device.manifest import recorded as manifest_of
 from crate.device.reuse import Held
 from crate.files import staged
 from crate.rekordbox import Sent
@@ -137,7 +136,7 @@ class Sending:
 
 
 def located(config: Config, target: Path, options: Options) -> Destination:
-    return place_of(config, target, Where(stage=options.stage, stick=options.stick))
+    return place_of(config, target, options.stage, options.stick)
 
 
 def destination(config: Config, target: Path, options: Options) -> Destination:

@@ -13,10 +13,9 @@ import pytest
 from crate import db, rekordbox
 from crate.cluster import Playlist
 from crate.config import Config
-from crate.device import anlz
 from crate.mix import analysis
 from crate.mix import grid as beat_grid
-from crate.mix.model import Grid
+from crate.mix.model import BEATS_PER_BAR, Grid
 from crate.notes import Note
 from crate.rekordbox import Timing
 
@@ -224,6 +223,13 @@ def kick_warped(bpm: float, bar_zero: float, shifts: tuple[float, ...]) -> Grid:
 SHIFTS = (0.0, 0.001, 0.002, 0.012, 0.011, 0.013, -0.009, -0.01, -0.008, -0.007, 0.004, 0.005, 0.0, -0.001, 0.02, 0.019, -0.003, 0.0)
 
 
+def analysed_beats(found: Grid, duration: float, lead: float) -> list[tuple[int, int]]:
+    index = np.arange(math.floor(found.beat(-lead)) - 1, math.ceil(found.beat(duration - lead)) + 2)
+    times = found.times(index) + lead
+    kept = (times >= 0) & (times < duration)
+    return [(int(number), int(time)) for number, time in zip(index[kept] % BEATS_PER_BAR + 1, np.floor(times[kept] * 1000 + 0.5))]
+
+
 @pytest.mark.parametrize(
     ("found", "lead", "duration"),
     [
@@ -241,7 +247,7 @@ SHIFTS = (0.0, 0.001, 0.002, 0.012, 0.011, 0.013, -0.009, -0.01, -0.008, -0.007,
 )
 def test_the_stick_expands_the_markers_onto_every_analysed_beat(found: Grid, lead: float, duration: float) -> None:
     expanded = baken_beats(rekordbox.tempos(Timing(found, lead), duration), duration * 1000)
-    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, duration, lead)]
+    analysed = analysed_beats(found, duration, lead)
     assert [number for number, _ in expanded] == [number for number, _ in analysed]
     assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
 
@@ -250,7 +256,7 @@ def test_the_stick_expands_the_markers_onto_every_analysed_beat(found: Grid, lea
 def test_a_kick_jump_too_big_for_one_tempo_gets_a_marker_of_its_own(bar_zero: float) -> None:
     found = kick_warped(174.0, bar_zero, (0.0, 0.03, -0.03, 0.03, -0.03, 0.0))
     expanded = baken_beats(rekordbox.tempos(Timing(found, 0.0), 60.0), 60000.0)
-    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, 60.0, 0.0)]
+    analysed = analysed_beats(found, 60.0, 0.0)
     assert [number for number, _ in expanded] == [number for number, _ in analysed]
     assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
 
@@ -264,7 +270,7 @@ def test_writes_a_steady_grid_even_when_its_downbeat_is_unclear(duration: float 
 def test_lays_the_markers_of_an_unclear_downbeat_along_the_drift_the_stick_analyses() -> None:
     found = kick_warped(124.0, 0.3, SHIFTS)
     expanded = baken_beats(rekordbox.tempos(Timing(replace(found, downbeat_confidence=0.1), 0.0), 170.0), 170000.0)
-    analysed = [(beat.number, beat.time) for beat in anlz.beats(found, 170.0, 0.0)]
+    analysed = analysed_beats(found, 170.0, 0.0)
     assert [number for number, _ in expanded] == [number for number, _ in analysed]
     assert max(abs(got - want) for (_, got), (_, want) in zip(expanded, analysed)) <= 1
 

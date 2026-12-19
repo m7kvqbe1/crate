@@ -134,14 +134,6 @@ def test_the_deck_plays_every_frame_ffmpeg_trims_and_the_header_frame_it_plays(f
     assert timeline.length(header) == timeline.offset(header).samples + decoded + end
 
 
-@pytest.mark.parametrize("frames", [0, 1, 193, 15946])
-def test_pvbr_is_zero_seek_entries_then_the_frame_count_trailer(frames: int) -> None:
-    payload = timeline.pvbr(frames)
-    assert len(payload) == 1620 - 16
-    assert payload[:1600] == bytes(1600)
-    assert int.from_bytes(payload[1600:], "big") == frames * 1152
-
-
 def id3(payload: bytes) -> bytes:
     size = len(payload)
     return b"ID3\x03\x00\x00" + bytes(size >> shift & 0x7F for shift in (21, 14, 7, 0)) + payload

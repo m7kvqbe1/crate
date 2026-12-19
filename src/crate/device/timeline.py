@@ -12,7 +12,6 @@ Data = bytes | mmap.mmap
 DECODER_DELAY = 529
 TRIMMED_FAMILIES: frozenset[Family] = frozenset({"lame", "lavc"})
 ENCODER_FAMILIES: dict[bytes, Family] = {b"LAME": "lame", b"Lavc": "lavc", b"Lavf": "lavc"}
-PVBR_ENTRIES = 400
 PVBR_FRAME_SAMPLES = 1152
 
 MPEG1, MPEG2, MPEG25 = 3, 2, 0
@@ -269,7 +268,3 @@ def offset(header: Mp3Header) -> Offset:
 
 def length(header: Mp3Header) -> int:
     return (header.frames + header.played) * header.samples_per_frame
-
-
-def pvbr(frames: int) -> bytes:
-    return bytes(4 * PVBR_ENTRIES) + (frames * PVBR_FRAME_SAMPLES).to_bytes(4, "big")

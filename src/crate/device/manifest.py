@@ -1,16 +1,31 @@
+import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
-from crate.device import sync
-from crate.device.model import DeviceAudio
-from crate.mix.model import decode, encode
+from crate.device.destination import Destination
+from crate.mix.model import decode
 
 VERSION = 1
+PDB_PATH = "PIONEER/rekordbox/export.pdb"
+RECORD_PATH = "PIONEER/.crate/manifest.json"
 
 
 class ManifestError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class DeviceAudio:
+    path: str
+    file_type: Literal["MP3", "WAV", "AIFF"]
+    sample_rate: int
+    sample_depth: int
+    bitrate: int
+    duration: float
+    size: int
+    frames: int | None = None
 
 
 @dataclass(frozen=True)
@@ -30,16 +45,8 @@ class Manifest:
     files: dict[str, str] = field(default_factory=dict)
 
     @property
-    def tracks(self) -> dict[str, Delivery]:
-        return {delivery.source: delivery for delivery in self.deliveries}
-
-    @property
     def audio(self) -> set[str]:
         return {*self.claims, *(delivery.audio.path for delivery in self.deliveries)}
-
-    @property
-    def owned(self) -> set[str]:
-        return {path.lower() for path in (*self.audio, *self.files)}
 
 
 def load(path: Path) -> Manifest:
@@ -55,9 +62,22 @@ def load(path: Path) -> Manifest:
     return found
 
 
-def dumped(manifest: Manifest) -> bytes:
-    return json.dumps({"version": VERSION, **encode(manifest)}, indent=1).encode()
+def matches(destination: Destination, found: Manifest) -> bool:
+    library = destination.root / PDB_PATH
+    return library.is_file() and found.files.get(f"/{PDB_PATH}") == hashlib.sha256(library.read_bytes()).hexdigest()
 
 
-def save(path: Path, manifest: Manifest) -> None:
-    sync.put(path, dumped(manifest))
+def from_stick(destination: Destination) -> Manifest:
+    try:
+        found = load(destination.root / RECORD_PATH)
+        return found if matches(destination, found) else Manifest()
+    except (ManifestError, OSError):
+        return Manifest()
+
+
+def recorded(destination: Destination) -> Manifest:
+    mac = load(destination.manifest_path) if destination.manifest_path.exists() else None
+    if mac is not None and (not (destination.root / RECORD_PATH).is_file() or matches(destination, mac)):
+        return mac
+    found = from_stick(destination)
+    return mac if mac is not None and not found.files else found

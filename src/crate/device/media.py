@@ -17,7 +17,7 @@ from mutagen.mp4 import MP4
 from mutagen.wave import WAVE
 
 from crate.device import timeline
-from crate.device.paths import TEMP_PREFIX
+from crate.device.sync import TEMP_PREFIX
 from crate.device.timeline import Mp3Header
 from crate.files import flush
 
@@ -25,10 +25,7 @@ Kind = Literal["mp3", "wav", "aiff", "flac", "alac", "aac", "other"]
 Format = Literal["mp3", "wav", "aiff"]
 Target = Literal["aiff", "mp3"]
 
-FILE_TYPES: dict[Format, int] = {"mp3": 1, "wav": 11, "aiff": 12}
 FORMATS: dict[Kind, Format] = {"mp3": "mp3", "wav": "wav", "aiff": "aiff"}
-EXTENSIONS: dict[Format, str] = {"mp3": ".mp3", "wav": ".wav", "aiff": ".aiff"}
-SUFFIXES: dict[Format, frozenset[str]] = {"mp3": frozenset({".mp3"}), "wav": frozenset({".wav"}), "aiff": frozenset({".aiff", ".aif"})}
 KIND_NAMES: dict[Kind, str] = {"flac": "FLAC", "alac": "ALAC", "aac": "AAC", "other": "unsupported format"}
 MP4_KINDS: dict[str, Kind] = {"alac": "alac", "mp4a": "aac"}
 WAVE_QUIRKS = {1: "", 3: "float WAV", 0xFFFE: "extensible WAV header"}
@@ -38,7 +35,6 @@ COPY_DEPTHS = frozenset({16, 24})
 FAMILY_48K = 48000
 OTHER_RATE = 44100
 TARGET_DEPTH = 16
-MP3_DEPTH = 16
 MP3_KBPS = 320
 AIFF_HEADER_BYTES = 54
 MP3_EXTRA_BYTES = 2800
@@ -76,28 +72,6 @@ class Plan:
     @property
     def copy(self) -> bool:
         return not self.reason
-
-    @property
-    def extension(self) -> str:
-        suffix = self.source.path.suffix.lower()
-        return suffix if self.copy and suffix in SUFFIXES[self.format] else EXTENSIONS[self.format]
-
-    @property
-    def file_type(self) -> int:
-        return FILE_TYPES[self.format]
-
-
-@dataclass(frozen=True)
-class Probe:
-    file_type: int
-    sample_rate: int
-    sample_depth: int
-    bitrate: int
-    duration: float
-    size: int
-    frames: int
-    channels: int
-    header: Mp3Header | None
 
 
 @dataclass(frozen=True)
@@ -273,28 +247,6 @@ def transcode(plan: Plan, destination: Path) -> None:
         raise MediaError(f"couldn't transcode {plan.source.path.name}: {failure(error)}") from error
     finally:
         Path(staged).unlink(missing_ok=True)
-
-
-def mp3_probe(found: Source, header: Mp3Header) -> Probe:
-    bitrate = 0 if header.vbr else header.bitrate
-    rate, frames = header.sample_rate, header.counted_frames
-    return Probe(FILE_TYPES["mp3"], rate, MP3_DEPTH, bitrate, header.duration, found.size, frames, header.channels, header)
-
-
-def pcm_probe(found: Source) -> Probe:
-    rate, depth, channels = found.sample_rate, found.depth, found.channels
-    file_type = FILE_TYPES[FORMATS[found.kind]]
-    return Probe(file_type, rate, depth, rate * depth * channels // 1000, found.duration, found.size, 0, channels, None)
-
-
-def probed(found: Source) -> Probe:
-    if found.kind not in FORMATS:
-        raise MediaError(f"the deck can't play {found.path.name} ({KIND_NAMES[found.kind]})")
-    return mp3_probe(found, found.header) if found.header else pcm_probe(found)
-
-
-def probe(path: Path) -> Probe:
-    return probed(source(path))
 
 
 SIZES: dict[Format, Callable[[Plan], int]] = {

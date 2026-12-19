@@ -108,11 +108,11 @@ def upcoming(library: suggest.Library) -> list[dict[str, object]]:
 
 
 def library_totals(config: Config, library: suggest.Library) -> dict[str, int]:
-    manifests = sorted(config.home.glob("device/*/manifest.json"), key=lambda path: path.stat().st_mtime)
+    records = sorted(config.home.glob("device/*/sent.json"), key=lambda path: path.stat().st_mtime)
     return {
         "tracks": len(library.tracks),
         "crates": len(json.loads((config.home / "playlists.json").read_text())["vibes"]),
-        "stick_tracks": len(json.loads(manifests[-1].read_text())["deliveries"]) if manifests else 0,
+        "stick_tracks": len(json.loads(records[-1].read_text())["tracks"]) if records else 0,
         "stick_playlists": sticks.playlists(tree.load(config)),
     }
 

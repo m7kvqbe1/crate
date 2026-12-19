@@ -8,14 +8,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from crate.device import manifest, sync
-from crate.device.manifest import Manifest
-from crate.device.paths import TEMP_PREFIX
+from crate.device import sync
+from crate.device.sync import TEMP_PREFIX
 from crate.device.volume import Space
 
 KEPT = 10
 STAMP = "%Y%m%d-%H%M%S-%f"
-RECORD = "manifest.json"
 LIBRARY = "export.pdb"
 SUFFIXES = ("", "-wal", "-shm")
 REKORDBOX = tuple(name + suffix for name in ("exportLibrary.db", "exportExt.pdb", "exportSyncCore.db") for suffix in SUFFIXES)
@@ -60,14 +58,12 @@ def prune(folder: Path, spare: Collection[Path] = ()) -> None:
             discard(path)
 
 
-def take(folder: Path, files: Iterable[Path], record: Manifest | None = None, spare: Collection[Path] = ()) -> Path:
+def take(folder: Path, files: Iterable[Path], spare: Collection[Path] = ()) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     building = Path(tempfile.mkdtemp(dir=folder, prefix=TEMP_PREFIX))
     try:
         for file in files:
             sync.copy(file, building / file.name)
-        if record is not None:
-            manifest.save(building / RECORD, record)
         taken = building.rename(folder / datetime.now().strftime(STAMP))
     finally:
         shutil.rmtree(building, ignore_errors=True)
