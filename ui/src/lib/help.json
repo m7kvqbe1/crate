@@ -1,0 +1,220 @@
+{
+  "sections": [
+    {
+      "title": "Moving around",
+      "keys": [
+        {
+          "keys": "Tab",
+          "does": "Switch between the list and the tracks"
+        },
+        {
+          "keys": "↑ ↓ PgUp PgDn",
+          "does": "Move the highlight"
+        },
+        {
+          "keys": "Home End",
+          "does": "Jump to the top or bottom"
+        },
+        {
+          "keys": "/",
+          "does": "Filter the list"
+        },
+        {
+          "keys": "Alt+letter",
+          "does": "Open a section from the menu bar"
+        },
+        {
+          "keys": "O",
+          "does": "Order by artist, title, BPM, key or energy"
+        },
+        {
+          "keys": "Shift+O",
+          "does": "Reverse the order"
+        }
+      ]
+    },
+    {
+      "title": "Listening",
+      "keys": [
+        {
+          "keys": "Enter",
+          "does": "Play the highlighted track"
+        },
+        {
+          "keys": "Space",
+          "does": "Play or pause"
+        },
+        {
+          "keys": "n  p",
+          "does": "Next or previous track"
+        },
+        {
+          "keys": "A",
+          "does": "Audition the whole list from the top"
+        },
+        {
+          "keys": "C",
+          "does": "Turn auto-advance on or off"
+        },
+        {
+          "keys": "Shift+S",
+          "does": "Shuffle the rest of the list, or play it in order"
+        },
+        {
+          "keys": "-  +  0",
+          "does": "Volume down, up, or mute"
+        }
+      ]
+    },
+    {
+      "title": "Building runs",
+      "keys": [
+        {
+          "keys": "F3  →",
+          "does": "What goes next after this track"
+        },
+        {
+          "keys": "→  F",
+          "does": "Add the highlighted track to your run"
+        },
+        {
+          "keys": "←  B",
+          "does": "Take the last track off your run"
+        },
+        {
+          "keys": "S",
+          "does": "Save the run to the Runs tab"
+        },
+        {
+          "keys": "Esc",
+          "does": "Close without saving the run"
+        }
+      ]
+    },
+    {
+      "title": "Sorting crates",
+      "keys": [
+        {
+          "keys": "X  Ins",
+          "does": "Mark or unmark a track"
+        },
+        {
+          "keys": "Shift+↑ ↓",
+          "does": "Mark as you move"
+        },
+        {
+          "keys": "Ctrl+A",
+          "does": "Mark or unmark everything"
+        },
+        {
+          "keys": "Esc",
+          "does": "Clear the marks"
+        },
+        {
+          "keys": "Ctrl/⌘+click",
+          "does": "Mark or unmark the track you click"
+        },
+        {
+          "keys": "Shift+click",
+          "does": "Mark up to the track you click"
+        },
+        {
+          "keys": "F6",
+          "does": "Move marked tracks, or merge a crate"
+        },
+        {
+          "keys": "F7",
+          "does": "New crate from the marked tracks"
+        },
+        {
+          "keys": "F9",
+          "does": "Save your changes"
+        }
+      ]
+    },
+    {
+      "title": "Mixes and the library",
+      "keys": [
+        {
+          "keys": "F5",
+          "does": "Make a mix, or update the library"
+        },
+        {
+          "keys": "F8",
+          "does": "Stop a library update"
+        },
+        {
+          "keys": "A",
+          "does": "Add a music folder (Library tab)"
+        },
+        {
+          "keys": "F",
+          "does": "Show the highlighted track or the open mix in Finder"
+        },
+        {
+          "keys": "W",
+          "does": "Show why each track in a mix was picked, or its phase"
+        },
+        {
+          "keys": "3  S  T",
+          "does": "Download the open mix's MP3, cue sheet or tracklist"
+        },
+        {
+          "keys": "F8  D",
+          "does": "Move the open mix to the Bin"
+        },
+        {
+          "keys": "D",
+          "does": "Download the analysis models"
+        }
+      ]
+    },
+    {
+      "title": "USB sticks",
+      "keys": [
+        {
+          "keys": "↑ ↓",
+          "does": "Pick a stick"
+        },
+        {
+          "keys": "F5  W",
+          "does": "Write your crates to the stick"
+        },
+        {
+          "keys": "F6  K",
+          "does": "Check what a write would do first"
+        },
+        {
+          "keys": "F7  E",
+          "does": "Eject the stick"
+        },
+        {
+          "keys": "F8",
+          "does": "Stop writing the stick"
+        },
+        {
+          "keys": "R",
+          "does": "Look for sticks again"
+        }
+      ]
+    }
+  ],
+  "zoom": {
+    "desktop": [
+      {
+        "keys": "⌘=  ⌘−",
+        "does": "Zoom in or out, from 100% to 200%"
+      },
+      {
+        "keys": "⌘0",
+        "does": "Back to 100%"
+      }
+    ],
+    "browser": [
+      {
+        "keys": "⌘+  ⌘−",
+        "does": "Zoom in or out with your browser"
+      }
+    ]
+  }
+}
