@@ -441,6 +441,18 @@ def test_previews_with_a_baken_dry_run(
     assert not list(config.home.glob("device/*/aiff"))
 
 
+def test_previews_without_touching_the_xml_a_write_hands_to_baken(config: Config, tmp_path: Path, fake: Path) -> None:
+    stick = tmp_path / "stick"
+    usb.export(config, stick, Options(stage=True))
+    written = Path(args(fake)[1])
+    kept = written.read_bytes()
+    changed = config.roots[0] / "Eple.flac"
+    os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
+    usb.preview(config, stick, Options(stage=True))
+    assert collection(fake, 1)["Eple"]["Location"].endswith("/music/Eple.flac")
+    assert (Path(args(fake, 1)[1]) != written, written.read_bytes() == kept) == (True, True)
+
+
 @pytest.mark.parametrize(
     ("variable", "on_path", "expected"),
     [("set", False, "set"), ("missing", True, None), (None, True, "path"), (None, False, None)],
