@@ -83,6 +83,12 @@ class Conversion:
 
 
 @dataclass(frozen=True)
+class Kept:
+    sent: Sent
+    problem: str
+
+
+@dataclass(frozen=True)
 class Layout:
     tracks: int
     converting: int
@@ -189,16 +195,28 @@ def still_there(found: Sent | None) -> bool:
     return found is not None and Path(found.path).is_file() and Path(found.path).stat().st_size == found.size
 
 
+def held_on(place: Destination, found: Sent | None) -> bool:
+    return found is not None and Path(found.path).is_relative_to(place.root) and still_there(found)
+
+
+def kept_copy(place: Destination, problem: str, found: Sent | None) -> Kept | str:
+    return Kept(found, f"{problem}, so the copy already on the stick stays") if found is not None and held_on(place, found) else problem
+
+
+def problem_of(item: Kept | str) -> str:
+    return item.problem if isinstance(item, Kept) else item
+
+
 def conversion(
     place: Destination, source: str, found: os.stat_result, before: Mapping[str, Sent], keys: Mapping[str, str]
-) -> Sent | Conversion | str:
+) -> Sent | Kept | Conversion | str:
     key = source_key(source, found)
     if keys.get(source) == key and still_there(before.get(source)):
         return before[source]
     try:
         probed = media.source(Path(source))
     except (media.MediaError, OSError) as error:
-        return f"can't read {source}: {error}"
+        return kept_copy(place, f"can't read {source}: {error}", before.get(source))
     target = cache_folder(place) / key / converted_name(key, source)
     return Conversion(source, media.plan(probed, "aiff"), target, key) if probed.kind in CONVERTED else Sent(source, found.st_size)
 
@@ -206,7 +224,7 @@ def conversion(
 def sending(place: Destination, sources: Sequence[str], options: Options, before: Mapping[str, Sent]) -> Sending:
     keys = converted_keys(place)
 
-    def one(source: str) -> Sent | Conversion | str:
+    def one(source: str) -> Sent | Kept | Conversion | str:
         try:
             found = os.stat(source)
         except OSError:
@@ -216,11 +234,11 @@ def sending(place: Destination, sources: Sequence[str], options: Options, before
         return conversion(place, source, found, before, keys)
 
     planned = {source: one(source) for source in sources}
-    sent = {source: item for source, item in planned.items() if isinstance(item, Sent)}
+    sent = {source: item.sent if isinstance(item, Kept) else item for source, item in planned.items() if isinstance(item, Sent | Kept)}
     return Sending(
         sent,
         tuple(item for item in planned.values() if isinstance(item, Conversion)),
-        tuple(item for item in planned.values() if isinstance(item, str)),
+        tuple(problem_of(item) for item in planned.values() if isinstance(item, str | Kept)),
         {source: key for source, key in keys.items() if source in sent and sent[source] == before.get(source)},
     )
 
@@ -236,7 +254,7 @@ def convert(item: Conversion) -> Sent | str:
 
 def convert_all(
     pending: Sequence[Conversion], options: Options, step: str, report: Report, stop: threading.Event | None
-) -> tuple[dict[str, Sent], list[str]]:
+) -> tuple[dict[str, Sent], dict[str, str]]:
     def collected(done: int, item: Conversion, future: Future[Sent | str | None]) -> tuple[str, Sent | str | None]:
         found = future.result()
         report(Progress(step, item.source, done, len(pending)))
@@ -247,9 +265,9 @@ def convert_all(
         outcomes = [collected(done, item, future) for done, (item, future) in enumerate(futures, 1)]
     if halted(stop):
         raise Stopped(f"stopped after converting {sum(isinstance(found, Sent) for _, found in outcomes)} of {len(pending)} files")
-    return {source: found for source, found in outcomes if isinstance(found, Sent)}, [
-        found for _, found in outcomes if isinstance(found, str)
-    ]
+    return {source: found for source, found in outcomes if isinstance(found, Sent)}, {
+        source: found for source, found in outcomes if isinstance(found, str)
+    }
 
 
 def halted(stop: threading.Event | None) -> bool:
@@ -536,7 +554,8 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             label = f" batch {number} of {len(passes)}" if len(passes) > 1 else ""
             try:
                 converted, failed = convert_all(batch, options, f"converting{label}", report, stop)
-                xml = write({**state.sent, **converted})
+                fallback = {source: before[source] for source in failed if held_on(place, before.get(source))}
+                xml = write({**state.sent, **fallback, **converted})
                 finished = finished_writing(
                     place, ran(arguments(xml, place, options, ["--prune"] if final else []), f"writing{label}", report, stop)
                 )
@@ -544,10 +563,18 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
             finally:
                 for item in batch:
                     shutil.rmtree(item.target.parent, ignore_errors=True)
-            keys = {**state.keys, **{item.source: item.key for item in batch if item.source in held}}
-            sent = {**state.sent, **held}
+            kept = {
+                item.source: before[item.source] for item in batch if item.source not in held and held_on(place, before.get(item.source))
+            }
+            keys = {
+                **state.keys,
+                **{item.source: item.key for item in batch if item.source in held},
+                **{source: earlier[source] for source in kept if source in earlier},
+            }
+            sent = {**state.sent, **kept, **held}
+            failures = tuple(problem_of(kept_copy(place, problem, before.get(source))) for source, problem in failed.items())
             remember(place, options.format, sent if final else {**before, **sent}, keys if final else {**earlier, **keys})
-            return Written(sent, keys, (*state.runs, finished), state.converted + len(held), (*state.failed, *failed))
+            return Written(sent, keys, (*state.runs, finished), state.converted + len(held), (*state.failed, *failures))
 
         written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys))
         return summary(place, plan, written, backup)
