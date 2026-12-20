@@ -30,7 +30,7 @@ The rules:
 - You can have from 1 to 20 folders. A twenty-first is refused with `Roots must be a list of 1 to 20 different absolute folder paths`.
 - A folder has to exist when you add it.
 - You can't add the same folder twice. Crate says `That folder is already in the list.`
-- Crate looks in every folder inside the one you add, so don't add a folder that sits inside another one on the list. If you do, the scan counts those files twice in its `Found … tracks` line.
+- Crate looks in every folder inside the one you add, so a folder inside another one on the list adds nothing. If you add one anyway, Crate still counts each track once. To swap a folder for the bigger folder that holds it, add the bigger one, then remove the smaller one.
 
 Folders are only chosen here and on the Welcome screen. The `crate` command has no option for them: it uses the ones you chose in the app.
 
