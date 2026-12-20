@@ -71,7 +71,7 @@ For each release Crate tries up to five searches, most exact first, and stops at
 4. artist and track title
 5. artist and title as plain words
 
-A result counts as a match when its catalogue number is the same as yours, or when its artist and title are close enough to yours. Anything less is turned away, so a release that isn't on Discogs gets `no match` and no styles.
+A result counts as a match when its catalogue number is the same as yours, or when its artist and title are close enough to yours. Anything less is turned away, so a release that isn't on Discogs gets `no match` and no styles. When Discogs turns one search down, other than over the token or because it is busy or not answering, Crate moves on to the next search. A release whose searches are all turned down gets `no match` too.
 
 ## How Crate works out releases
 
