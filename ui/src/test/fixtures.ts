@@ -359,7 +359,6 @@ export function usbPlan(overrides: Partial<UsbPlan> = {}): UsbPlan {
     transcode: 2587,
     keep: 32,
     remove: 3,
-    renamed: 2,
     cleared: 0,
     backup: 0,
     bytes_needed: 37_400_000_000,

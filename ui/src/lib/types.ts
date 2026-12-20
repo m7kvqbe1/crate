@@ -259,7 +259,6 @@ export type UsbPlan = {
   transcode: number;
   keep: number;
   remove: number;
-  renamed: number;
   cleared: number;
   backup: number;
   bytes_needed: number;

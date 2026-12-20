@@ -53,7 +53,6 @@ PLAN = {
     "transcode": 148,
     "keep": 5482,
     "remove": 3,
-    "renamed": 0,
     "cleared": 0,
     "backup": 0,
     "bytes_needed": 9_800_000_000,

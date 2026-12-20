@@ -52,6 +52,7 @@ __all__ = ["PRUNE_HINT", "RUNNING", "ExportError", "Progress", "Report", "Stoppe
 
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX)
+ONELIBRARY_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.ONELIBRARY)
 NOT_ROOT = "is not the root of a mounted volume"
 GRIDLESS = "have no beat grid in the XML (no TEMPO)"
 GRIDLESS_EFFECT = "the player shows their BPM only after detecting it while playing, and quantize and beat sync cannot use them"
@@ -115,6 +116,7 @@ class Layout:
     foreign: tuple[str, ...] = ()
     kept: int = 0
     copying: int = 0
+    cleared: int = 0
 
     @property
     def removing(self) -> int:
@@ -510,6 +512,10 @@ def held_library(place: Destination) -> list[Path]:
     return [place.root / path for path in (PDB_PATH, *REKORDBOX_COPY) if (place.root / path).is_file()]
 
 
+def clearing(place: Destination) -> int:
+    return sum((place.root / path).is_file() for path in ONELIBRARY_COPY)
+
+
 def backup_problems(place: Destination, needed: int, room: volume.Space) -> list[str]:
     if needed <= room.free:
         return []
@@ -648,7 +654,7 @@ def layout(place: Destination, options: Options, connection: sqlite3.Connection,
     plan = Layout(
         len(sources), converting, gone, 0, 0, problems, refusals, dropping, backup, cache, len(groups), foreign, len(unchanged), copying
     )
-    return Plan(place, sources, found, plan, groups, owned)
+    return Plan(place, sources, found, replace(plan, cleared=clearing(place)), groups, owned)
 
 
 def untouched(found: Layout) -> Layout:
