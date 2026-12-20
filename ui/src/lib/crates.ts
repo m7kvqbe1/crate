@@ -92,7 +92,12 @@ export function editCrate(crates: Playlist[], id: string, fields: CrateFields): 
 }
 
 export function folderNames(crates: Playlist[]): string[] {
-  return [...new Set(crates.map((crate) => crate.folder))].sort((a, b) => a.localeCompare(b));
+  const filed = crates.filter((crate) => crate.id !== UNSORTED);
+  return [...new Set(filed.map((crate) => crate.folder))].sort((a, b) => a.localeCompare(b));
+}
+
+export function newCrateFolder(open: Playlist | null): string {
+  return open && open.id !== UNSORTED ? open.folder : "Unfiled";
 }
 
 export function neighbour(

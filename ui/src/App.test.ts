@@ -410,6 +410,17 @@ group("crates", () => {
     expect(screen.getByRole("button", { name: "9Save" })).toBeEnabled();
   });
 
+  it.each([
+    ["the crate's own folder", () => renderApp(), "Deep House"],
+    ["Unfiled from Unsorted", openUnsorted, "Unfiled"],
+  ])("starts a new crate in %s", async (_label, open, folder) => {
+    const user = await open();
+    await user.keyboard("{F7}");
+    expect(within(screen.getByRole("dialog", { name: "New crate" })).getByLabelText("Folder")).toHaveValue(
+      folder,
+    );
+  });
+
   it("dims New in the list of crates when the open crate has no tracks", async () => {
     const user = await renderApp();
     await user.keyboard("{Control>}a{/Control}{F6}");

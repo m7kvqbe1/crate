@@ -8,6 +8,7 @@ import {
   mergeCrate,
   moveTracks,
   neighbour,
+  newCrateFolder,
   sortByBpm,
   UNSORTED,
 } from "./crates";
@@ -145,6 +146,18 @@ it("lists folders once, alphabetically", () => {
   expect(
     folderNames([crate("a", [], "Techno"), crate("b", [], "Ambient"), crate("c", [], "Techno")]),
   ).toEqual(["Ambient", "Techno"]);
+});
+
+it("doesn't suggest Unsorted as a folder", () => {
+  expect(folderNames([crate("a", [], "Techno"), crate(UNSORTED, [], "Unsorted")])).toEqual(["Techno"]);
+});
+
+it.each<[string, Playlist | null, string]>([
+  ["the open crate's folder", crate("a", [], "Techno"), "Techno"],
+  ["Unfiled from Unsorted", { ...crate(UNSORTED, [], "Unsorted"), name: "Unsorted" }, "Unfiled"],
+  ["Unfiled with no crate open", null, "Unfiled"],
+])("starts a new crate in %s", (_label, open, expected) => {
+  expect(newCrateFolder(open)).toBe(expected);
 });
 
 group("neighbour", () => {

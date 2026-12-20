@@ -22,7 +22,7 @@
     zoom,
   } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
-  import { UNSORTED } from "./lib/crates";
+  import { newCrateFolder, UNSORTED } from "./lib/crates";
   import { rememberDeck } from "./lib/deck.svelte";
   import { crateName } from "./lib/format";
   import { combo, keys, PRIORITY, type KeyMap } from "./lib/keys";
@@ -285,7 +285,7 @@
 {:else if dialog?.kind === "new-crate"}
   <CrateDialog
     title="New crate"
-    initial={{ name: "", folder: store.playlist?.folder ?? "Unfiled" }}
+    initial={{ name: "", folder: newCrateFolder(store.playlist) }}
     count={dialog.paths.length}
     onsave={(fields) => {
       store.createCrate(dialog.paths, fields);
