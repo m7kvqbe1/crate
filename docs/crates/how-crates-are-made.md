@@ -71,7 +71,7 @@ Pressing <kbd>F9</kbd> in the **Crates** tab saves every crate in the list as it
 
 A saved crate drops any track that is no longer in your library, and disappears if none of its tracks are left.
 
-After a rebuild, a saved crate shows only its number of tracks and its tempo. The style chart and the energy level appear on crates made in the latest rebuild.
+After a rebuild, a saved crate gets a fresh style chart and energy level from the tracks it holds now, the same as a crate made in that rebuild.
 
 > [!WARNING]
 > A rebuild works from the crates you last saved. If you have unsaved changes when you start an update that includes **Cluster**, Crate asks whether to save them first. See [Editing crates](editing.md).
