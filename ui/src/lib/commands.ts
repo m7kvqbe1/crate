@@ -63,7 +63,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     { label: "Edit", action: "edit", enabled: (context) => context.hasPlaylist },
     null,
     { label: "Merge", action: "merge", enabled: (context) => context.hasPlaylist },
-    { label: "New", action: "new" },
+    { label: "New", action: "new", enabled: (context) => context.hasTrack },
     { label: "Dissolve", action: "dissolve", enabled: (context) => context.hasPlaylist && !context.unsorted },
     SAVE,
     QUIT,
