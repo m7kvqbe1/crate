@@ -46,6 +46,8 @@ The models aren't part of Crate's code or its releases. Crate downloads them whe
 
 Crate's own licence puts no limit on commercial use. The Essentia models do: their licence allows non-commercial use only. It defines that as use "not primarily intended for or directed towards commercial advantage or monetary compensation".
 
+The licence has two more terms. BY means the authors must be credited, as the table above does. SA means that anyone who shares a changed version of the models must share it under the same licence. Crate uses the models as they are and doesn't pass them on: each Mac downloads its own copy from Essentia's site.
+
 Those models do the listening that the rest of Crate depends on.
 
 - **Crates** are sorted by the styles and sound the models hear.
@@ -54,7 +56,7 @@ Those models do the listening that the rest of Crate depends on.
 
 BPM, key and energy don't come from these models. Essentia's own algorithms measure them. The beat and stem models are under the MIT licence, which has no such limit.
 
-So you can't use Crate without the non-commercial models. If you want to use Crate as part of something you're paid for, read the [licence](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) and decide whether your use fits it. This page can't decide that for you. [Listening](../library/listening.md) describes what each model measures.
+So you can't use Crate without the non-commercial models. If you want to use Crate as part of something you're paid for, read the [licence](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) and decide whether your use fits it. This page can't decide that for you. The Music Technology Group says on its [models page](https://essentia.upf.edu/models.html) that the models are also available under a proprietary licence on request. [Listening](../library/listening.md) describes what each model measures.
 
 ## What Crate builds on
 
