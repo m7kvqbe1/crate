@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from crate import ffmpeg, tree
+from crate import tree
 from crate.config import Config
 from crate.device import volume
 from crate.device.volume import Volume
@@ -141,9 +141,8 @@ def music_refusals(roots: Iterable[Path], target: Path, label: str) -> list[str]
 def destination(config: Config, target: Path, stage: bool, chosen: str | None) -> Destination:
     resolved = target.expanduser().resolve()
     place = staged_folder(config, resolved) if stage else stick(config, resolved)
-    missing = [ffmpeg.message()] if ffmpeg.missing() else []
     swapped = [] if chosen is None or chosen == place.workspace.name else [SWAPPED.format(label=place.label)]
-    return replace(place, refusals=(*place.refusals, *missing, *swapped))
+    return replace(place, refusals=(*place.refusals, *swapped))
 
 
 def library(config: Config) -> Node:
