@@ -188,14 +188,16 @@ def test_keeps_one_copy_of_each_recording(tracks: list[Track], kept: list[str]) 
 
 
 @pytest.mark.parametrize(
-    ("styles", "expected"),
+    ("styles", "expected", "source"),
     [
-        (None, ("Deep House", "Techno")),
-        ("[]", ("Deep House", "Techno")),
-        ('["Electro"]', ("Electro",)),
+        (None, ("Deep House", "Techno"), "genre"),
+        ("[]", ("Deep House", "Techno"), "genre"),
+        ('["Electro"]', ("Electro",), "discogs"),
     ],
 )
-def test_falls_back_to_genre_tags_when_discogs_lists_no_styles(tmp_path: Path, styles: str | None, expected: tuple[str, ...]) -> None:
+def test_falls_back_to_genre_tags_when_discogs_lists_no_styles(
+    tmp_path: Path, styles: str | None, expected: tuple[str, ...], source: cluster.StyleSource
+) -> None:
     with closing(db.connect(tmp_path / "crate.db")) as connection:
         connection.execute("INSERT INTO releases (key, artist, source, styles) VALUES ('r', 'Artist', 'tags', ?)", (styles,))
         connection.execute(
@@ -207,4 +209,4 @@ def test_falls_back_to_genre_tags_when_discogs_lists_no_styles(tmp_path: Path, s
             " VALUES ('/a.flac', 0, 300, 124, 'A', 'minor', -9, 1, 4, ?, ?)",
             (np.zeros(2, dtype=np.float16).tobytes(), np.zeros(2, dtype=np.float16).tobytes()),
         )
-        assert [track.styles for track in cluster.load_tracks(connection)] == [expected]
+        assert [(track.styles, track.style_source) for track in cluster.load_tracks(connection)] == [(expected, source)]

@@ -114,15 +114,28 @@ export function describe(description: string, count: number): Described {
   return { summary, styles };
 }
 
-export type StyleTag = { name: string; discogs: boolean };
+export type StyleSource = Track["style_source"] | "heard";
 
-export function styleTags(track: Pick<Track, "styles" | "heard">): StyleTag[] {
+export type StyleTag = { name: string; source: StyleSource };
+
+export const STYLE_SOURCES: Record<StyleSource, string> = {
+  discogs: "From Discogs",
+  genre: "From the genre tag",
+  heard: "Heard in the audio",
+};
+
+export const STYLE_LABELS: Record<Track["style_source"], string> = {
+  discogs: "Discogs",
+  genre: "Genre",
+};
+
+export function styleTags(track: Pick<Track, "styles" | "style_source" | "heard">): StyleTag[] {
   const listed = new Set(track.styles.map((style) => style.toLowerCase()));
   return [
-    ...track.styles.map((name) => ({ name, discogs: true })),
+    ...track.styles.map((name) => ({ name, source: track.style_source })),
     ...track.heard
       .filter((name) => !listed.has(name.toLowerCase()))
-      .map((name) => ({ name, discogs: false })),
+      .map((name) => ({ name, source: "heard" as const })),
   ];
 }
 

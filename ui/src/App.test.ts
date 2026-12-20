@@ -329,6 +329,30 @@ group("crates", () => {
     ).toEqual(["Soul"]);
   });
 
+  it("says when a track's styles come from its genre tag", async () => {
+    await renderApp();
+    const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    expect(
+      within(row)
+        .getAllByTitle("From the genre tag")
+        .map((tag) => tag.textContent),
+    ).toEqual(["Deep House"]);
+    expect(within(row).queryByTitle("From Discogs")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Moodymann — Shades of Jae", "Shades of Jae", "Folder Tunes Discogs Deep House Family House"],
+    ["Kerri Chandler — Rain", "Rain", "Folder Tunes Genre Deep House Family House"],
+  ])("says under the tracks where %s's styles come from", async (name, title, line) => {
+    const user = await renderApp();
+    await user.click(within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", { name }));
+    expect(screen.getByRole("button", { name: `Show ${title} in Finder` }).parentElement).toHaveTextContent(
+      line,
+    );
+  });
+
   it("shows full names and the track's folder on hover", async () => {
     const user = await renderApp();
     const row = within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("option", {

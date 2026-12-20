@@ -10,6 +10,8 @@
     folderLabel,
     litCells,
     ordinal,
+    STYLE_LABELS,
+    STYLE_SOURCES,
     styleTags,
     trackHover,
     trackLabel,
@@ -285,11 +287,7 @@
             <span class="en"><Meter level={track.energy} /></span>
             <span class="hd">
               {#each styleTags(track) as tag, tagIndex (tagIndex)}
-                <span
-                  class="tag"
-                  class:discogs={tag.discogs}
-                  title={tag.discogs ? "From Discogs" : "Heard in the audio"}
-                >
+                <span class="tag" class:listed={tag.source !== "heard"} title={STYLE_SOURCES[tag.source]}>
                   {tag.name}
                 </span>
               {/each}
@@ -337,7 +335,7 @@
         >
           {cursorTrack.folder}
         </button>
-        {#if cursorTrack.styles.length}<span class="k">Discogs</span>
+        {#if cursorTrack.styles.length}<span class="k">{STYLE_LABELS[cursorTrack.style_source]}</span>
           <span class="v">{cursorTrack.styles.join(", ")}</span>{/if}
         {#if cursorTrack.family}<span class="k">Family</span> <span class="v">{cursorTrack.family}</span>{/if}
       {:else if store.cursorPath}
@@ -530,7 +528,7 @@
     color: var(--cyan);
   }
 
-  .discogs {
+  .listed {
     color: var(--white);
   }
 

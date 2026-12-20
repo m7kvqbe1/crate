@@ -182,13 +182,16 @@ it.each([
 });
 
 it.each([
-  [["Deep House"], ["Deep House", "Soul"], ["Deep House", "+Soul"]],
-  [[], ["Techno", "Minimal"], ["+Techno", "+Minimal"]],
-  [["Dub", "Dub Techno"], ["dub techno"], ["Dub", "Dub Techno"]],
-])("tags Discogs styles %j before the heard %j", (styles, heard, shown) => {
-  expect(styleTags(track({ styles, heard })).map((tag) => `${tag.discogs ? "" : "+"}${tag.name}`)).toEqual(
-    shown,
-  );
+  [["Deep House"], "discogs", ["Deep House", "Soul"], ["discogs:Deep House", "heard:Soul"]],
+  [[], "discogs", ["Techno", "Minimal"], ["heard:Techno", "heard:Minimal"]],
+  [["Dub", "Dub Techno"], "discogs", ["dub techno"], ["discogs:Dub", "discogs:Dub Techno"]],
+  [["Deep House", "Techno"], "genre", ["Soul"], ["genre:Deep House", "genre:Techno", "heard:Soul"]],
+] as const)("tags the %j styles from %s before the heard %j", (styles, source, heard, shown) => {
+  expect(
+    styleTags(track({ styles: [...styles], style_source: source, heard: [...heard] })).map(
+      (tag) => `${tag.source}:${tag.name}`,
+    ),
+  ).toEqual(shown);
 });
 
 it("groups in first-seen order", () => {

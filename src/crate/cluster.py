@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from functools import reduce
 from itertools import groupby
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -33,6 +33,8 @@ SAME_RECORDING_SECONDS = 5
 SAME_RECORDING_SOUND = 0.94
 LOSSLESS = (".flac", ".wav", ".aiff", ".aif")
 
+StyleSource = Literal["discogs", "genre"]
+
 
 @dataclass(frozen=True)
 class Track:
@@ -49,6 +51,7 @@ class Track:
     embedding: np.ndarray = field(repr=False)
     duration: float = 0.0
     size: int = 0
+    style_source: StyleSource = "discogs"
 
 
 class Playlist(TypedDict, total=False):
@@ -87,13 +90,15 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
             rms_db=row["rms_db"],
             danceability=row["danceability"],
             onset_rate=row["onset_rate"],
-            styles=tuple(json.loads(row["styles"] or "[]") or genre_tags(row["genre"])),
+            styles=styles,
             activations=np.frombuffer(row["activations"], dtype=np.float16).astype(np.float32),
             embedding=np.frombuffer(row["embedding"], dtype=np.float16).astype(np.float32),
             duration=row["duration"] or 0.0,
             size=row["size"] or 0,
+            style_source=source,
         )
         for row in rows
+        for styles, source in [release_styles(row["styles"], row["genre"])]
     ])
 
 
@@ -125,6 +130,11 @@ def distinct(tracks: list[Track]) -> list[Track]:
 
 def genre_tags(genre: str | None) -> list[str]:
     return [part.strip() for part in (genre or "").replace("/", ",").split(",") if part.strip()]
+
+
+def release_styles(styles: str | None, genre: str | None) -> tuple[tuple[str, ...], StyleSource]:
+    listed = json.loads(styles or "[]")
+    return (tuple(listed), "discogs") if listed else (tuple(genre_tags(genre)), "genre")
 
 
 def normalise_rows(matrix: np.ndarray) -> np.ndarray:

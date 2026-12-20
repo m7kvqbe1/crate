@@ -5,6 +5,7 @@ export type Track = {
   key: string | null;
   energy: number;
   styles: string[];
+  style_source: "discogs" | "genre";
   heard: string[];
   family: string | null;
   folder: string;
