@@ -20,15 +20,28 @@ megabytes() {
 report() {
   while :; do
     sleep 5
-    echo "Setting up Crate: $(megabytes) MB downloaded so far"
+    echo "Setting up Crate: $(($(megabytes) - $1)) MB downloaded so far"
   done
 }
 
+upgrading() {
+  for other in "$support/engine"/*; do
+    if [ "$other" != "$engine" ] && [ -f "$other/.ready" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 install() {
-  echo "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes."
+  if upgrading; then
+    echo "Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time."
+  else
+    echo "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes."
+  fi
   rm -rf "$engine"
   mkdir -p "$support/engine"
-  report &
+  report "$(megabytes)" &
   reporter=$!
   trap 'kill "$reporter" 2> /dev/null || true' EXIT
   uv venv --quiet --python 3.12 "$engine"
