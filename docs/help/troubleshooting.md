@@ -19,13 +19,13 @@ $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 
 The first launch downloads Crate's engine. Under **Starting…** the window says `Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.`, and then every five seconds a line such as `Setting up Crate: 412 MB downloaded so far`. While that number climbs, Crate is working: leave it running.
 
-If the number hasn't moved for a long while, check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
+If the number stays the same for three minutes, Crate stops waiting and says it [went quiet](#the-review-server-went-quiet-for-3-minutes-before-it-was-ready). Check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
 
 The first time you open a new version, the first line is `Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.` instead, because each version sets its engine up again. It reuses what an earlier version downloaded, and the count starts from nothing.
 
 ### The review server went quiet for 3 minutes before it was ready.
 
-Crate heard nothing from its engine for three minutes while it was starting, so it stopped it.
+Crate heard nothing new from its engine for three minutes while it was starting, so it stopped it. A download whose figure stays the same for that long counts as nothing new.
 
 1. Press <kbd>O</kbd>, or choose **Open log**, to see how far the start got.
 2. Check your internet connection, in case the engine was still downloading.
