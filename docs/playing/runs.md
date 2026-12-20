@@ -109,7 +109,7 @@ The **Make a mix** dialog opens, without the parts the run already settles: ther
 - The mix plays the run's tracks in the run's order, all of them. Crate doesn't choose or re-order anything.
 - Choose an **Arc**. It doesn't pick the tracks, but it sets each one's phase, and with it how long tracks play and which handovers Crate leans towards. **Journey** is chosen to begin with. See [Energy arcs](../mixes/energy-arcs.md#mixes-from-a-run).
 - Left empty, the **Name** is the run's name.
-- **Seed** and **Quick preview** work as they do for any mix.
+- **Seed** and the [options below it](../mixes/make-a-mix.md#more-options) work as they do for any mix, apart from saving the tracklist as a run, which it already is.
 - Crate leaves out any track it can't beatmatch: one whose tempo isn't steady enough, that is shorter than 64 bars, that couldn't be analysed, or whose file has gone.
 
 Press <kbd>Enter</kbd>, or choose **Make the mix**, and Crate switches to the **Mixes** tab and starts on it.
@@ -125,7 +125,7 @@ This goes the other way: it turns the tracklist of a mix into a run, so you can 
 1. On the **Mixes** tab, open the mix and press <kbd>R</kbd>, or choose **Save as run**.
 2. The **Save as run** dialog says how many tracks go into it. The **Name** starts as the mix's name, with a number after it if a run already has that name. Press <kbd>Enter</kbd>.
 
-Crate saves the run in the mix's order, switches to the **Runs** tab and opens it. `crate mix --save-run` does the same as it makes a mix, and its run shows in the Runs tab the next time Crate starts.
+Crate saves the run in the mix's order, switches to the **Runs** tab and opens it. `crate mix --save-run` does the same as it makes a mix, and its run shows in the Runs tab the next time Crate starts. In the **Make a mix** dialog, **Save the tracklist as a run on the Runs tab** does the same, and the run shows straight away.
 
 ## Runs on rekordbox and on a stick
 

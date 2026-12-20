@@ -29,7 +29,7 @@ A track with a grid takes its BPM from the grid. The others keep the BPM from th
 | What you do | What it analyses |
 | --- | --- |
 | [Make a mix](../mixes/make-a-mix.md) | The tracks Crate picks for that mix |
-| Run [crate prepare](../commands/prepare.md) | One dance family, or the most driving tracks in it |
+| Choose **Prepare** in [Make a mix](../mixes/preparing.md#prepare-a-family-in-the-app), or run [crate prepare](../commands/prepare.md) | One dance family, or the most driving tracks in it |
 | Run [crate grids](../commands/grids.md) | Every track in your playlists that hasn't been analysed yet |
 
 The analysis is kept in your library, so each track is done once. It's the same analysis whichever way it was made: a track analysed for a mix already has its grid, and tracks analysed by `crate grids` are ready to mix. If a file changes, it's analysed again.

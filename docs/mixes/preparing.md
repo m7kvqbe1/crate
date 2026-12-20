@@ -1,6 +1,6 @@
 ---
 title: Preparing ahead
-summary: Before Crate can mix a track it has to find its beats, bars and sections. It does that once for each track and keeps the result. You can let it happen as you make mixes, or do a whole family in advance from the command line.
+summary: Before Crate can mix a track it has to find its beats, bars and sections. It does that once for each track and keeps the result. You can let it happen as you make mixes, or do a whole family in advance.
 ---
 
 ## What happens without preparing
@@ -9,9 +9,19 @@ You don't have to prepare anything. When you make a mix, Crate analyses the trac
 
 So the first mixes from a family take longest, and each one leaves more of the family ready for the next. The **Mixes** tab says the same: `New tracks are analysed once and cached, so the first mix from a family takes longest.`
 
-The app has no separate button for preparing. To do it ahead of time, use the command line.
+## Prepare a family in the app
 
-## Prepare a family
+1. Open the **Mixes** tab and press <kbd>F5</kbd> or <kbd>M</kbd>.
+2. Choose the **Family**.
+3. Choose **Prepare** followed by the family's name, such as **Prepare House**.
+
+The dialog closes and the **+ Make a mix** row shows how far along it is, as it does for a mix. The pane beside it reads `Preparing House` and the step it's on, such as `Analysing 12/540`. When it's done, a message counts what it found, such as `Prepared House · 540 tracks: 498 ready, 30 unsteady, 12 too short`. The words are explained [below](#what-the-count-means).
+
+The app prepares the whole family. To do part of a big one, use `--limit` on the command line.
+
+Crate prepares one family at a time, and not while a mix is being made. <kbd>F6</kbd> stops it, and so does quitting Crate, which doesn't ask first. Either way, the tracks it has already done stay done.
+
+## Prepare a family from the command line
 
 ```console
 $ crate prepare --family House
@@ -37,7 +47,9 @@ It prints a line for each track as it goes, then a count of what it found:
 200 tracks: 181 ready, 12 unsteady, 5 too short, 2 unanalysable
 ```
 
-The `analysing` count is the tracks that still needed doing: here, seven of the 200 had been analysed before. The last line counts all 200:
+The `analysing` count is the tracks that still needed doing: here, seven of the 200 had been analysed before. The last line counts all 200.
+
+## What the count means
 
 | Word | Meaning |
 | --- | --- |

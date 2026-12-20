@@ -50,7 +50,7 @@ The keys in between change with the tab:
 | Undo | Undoes the last change to a run's tracks: taking out, moving or adding | You've changed a run's tracks since Crate started |
 | Update | Starts a library update | No update is running and no stick is being written |
 | Retry | Updates the library and analyses the tracks that couldn't be analysed again. See [Try failed tracks again](../library/formats.md#try-failed-tracks-again) | Some tracks couldn't be analysed, no update is running and no stick is being written |
-| Stop | On the Library tab, stops the update. On the Mixes tab, stops the mix being made. On the USB tab, stops the write or the check | An update, a mix or a write is running |
+| Stop | On the Library tab, stops the update. On the Mixes tab, stops the mix being made or the family being prepared. On the USB tab, stops the write or the check | An update, a mix, a prepare or a write is running |
 | Write | Writes your crates to the chosen stick, after asking | The chosen stick is ready |
 | Check | Shows what a write would do, without writing | The chosen stick is ready |
 | Eject | Ejects the chosen stick | A stick is chosen and nothing is being written to it |
@@ -134,7 +134,7 @@ The letters, dialog by dialog:
 | Move to, Merge into | <kbd>F</kbd> **Find a crate** |
 | Add to | <kbd>F</kbd> **Find a run** |
 | Save run, Rename run, New run, Save as run | <kbd>N</kbd> **Name** |
-| Make a mix | <kbd>F</kbd> **Family**, <kbd>L</kbd> **Length**, <kbd>A</kbd> **Arc**, <kbd>S</kbd> **Start with**, <kbd>N</kbd> **Name**, <kbd>E</kbd> **Seed** |
+| Make a mix | <kbd>F</kbd> **Family**, <kbd>L</kbd> **Length**, <kbd>A</kbd> **Arc**, <kbd>S</kbd> **Start with**, <kbd>N</kbd> **Name**, <kbd>E</kbd> **Seed**, <kbd>O</kbd> **Loudness** |
 
 Some dialogs have keys of their own:
 

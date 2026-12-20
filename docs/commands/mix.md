@@ -12,7 +12,7 @@ command: mix
 
 <!-- crate:options -->
 
-`--start` and `--run` can't be used together. Family names with a space or an ampersand need quotes, as in `--family "Drum & Bass"`. The app offers lengths from 20 to 120 minutes; the command takes any length.
+`--start` and `--run` can't be used together. Family names with a space or an ampersand need quotes, as in `--family "Drum & Bass"`. The app offers lengths from 20 to 120 minutes and loudness from −24 to −6 LUFS; the command takes any.
 
 ## Examples
 
