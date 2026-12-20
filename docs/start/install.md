@@ -55,7 +55,7 @@ Once the engine is set up, Crate starts straight away. It doesn't download the e
 
 ## Getting a new version
 
-Crate doesn't update itself, and it doesn't tell you when a new version is out. [What's new](../help/whats-new.md) lists the releases.
+Crate doesn't update itself, and it doesn't tell you when a new version is out. [What's new](../help/whats-new.md) lists the releases, and **Help** (<kbd>F1</kbd>) names the version you have.
 
 1. Quit Crate.
 2. Download [Crate for Mac](https://github.com/m7kvqbe1/crate/releases/latest/download/Crate_aarch64.dmg) again.
