@@ -95,6 +95,10 @@ group("crateName", () => {
     ["Late night · Dubby", "House", "Late night · Dubby"],
     ["House · Late night", "House", "Late night"],
     ["House", "House", "House"],
+    ["Deep House · Dub · 120–125 (1)", "Deep House", "Dub (1)"],
+    ["Deep House · Dub · 120–125 (2)", "Deep House", "Dub (2)"],
+    ["Deep House · 122 (2)", "Deep House", "Deep House (2)"],
+    ["Late night (2)", "House", "Late night (2)"],
   ])("shortens %s in %s to %s", (name, folder, shown) => {
     expect(crateName({ name, folder })).toBe(shown);
   });
