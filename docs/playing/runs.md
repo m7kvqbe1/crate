@@ -104,15 +104,19 @@ Undo doesn't cover a rename or a new run, and it can't bring back a run you dele
 
 Open the run and press <kbd>F5</kbd> or <kbd>K</kbd>, or choose **Make a mix from this run**.
 
-Crate switches to the **Mixes** tab and starts on the mix straight away. There is no dialog, because the run already settles what a mix normally asks for:
+The **Make a mix** dialog opens, without the parts the run already settles: there is no family, length or opener to choose.
 
-- The mix plays the run's tracks in the run's order, all of them. Crate doesn't choose or re-order anything, and there is no length or arc to set.
-- The mix takes the run's name.
+- The mix plays the run's tracks in the run's order, all of them. Crate doesn't choose or re-order anything.
+- Choose an **Arc**. It doesn't pick the tracks, but it sets each one's phase, and with it how long tracks play and which handovers Crate leans towards. **Journey** is chosen to begin with. See [Energy arcs](../mixes/energy-arcs.md#mixes-from-a-run).
+- Left empty, the **Name** is the run's name.
+- **Seed** and **Quick preview** work as they do for any mix.
 - Crate leaves out any track it can't beatmatch: one whose tempo isn't steady enough, that is shorter than 64 bars, that couldn't be analysed, or whose file has gone.
+
+Press <kbd>Enter</kbd>, or choose **Make the mix**, and Crate switches to the **Mixes** tab and starts on it.
 
 Crate makes one mix at a time, so the key and the button wait while another mix is being made. [Make a mix](../mixes/make-a-mix.md) says what happens while it's made and what you get, and [Reading a mix](../mixes/reading-a-mix.md) covers the result.
 
-From the command line, `crate mix --run` followed by the run's name does the same. See [crate mix](../commands/mix.md).
+From the command line, `crate mix --run` followed by the run's name does the same, with `--arc` for the arc. See [crate mix](../commands/mix.md).
 
 ## Save a mix as a run
 
