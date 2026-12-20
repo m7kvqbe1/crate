@@ -89,7 +89,7 @@ Crate keeps a folder in `device` for every stick it has checked or written, name
 | `sent.json` | What Crate put on the stick, so the next write only sends what changed |
 | `backups/` | Copies of the library the stick held before each write or restore: the newest 10, plus the newest that includes rekordbox's own copy |
 | `collection.xml` | The library handed to baken for the last write |
-| `preview.xml` | The same, for the last check |
+| `preview.xml` | The same, for the last check, or for the room check a write makes before it starts |
 | `aiff/` and `analysis/` | Working space during a write: converted tracks on their way to the stick, and waveforms being reused. Both are emptied as the write goes |
 | `lock` | Stops two writes to the same stick at once |
 
