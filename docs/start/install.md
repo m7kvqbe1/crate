@@ -43,7 +43,7 @@ While it works, the window shows **Starting…** with a line underneath that say
 Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.
 ```
 
-The line changes as setup goes on. Every five seconds it says how many megabytes have been downloaded so far, and when the engine is in place it says `Crate is set up`. With a new library, the Welcome screen opens next. [First launch](first-launch.md) takes you through it: your music folders, a Discogs token, the analysis models and building your crates.
+The line changes as setup goes on. Every five seconds it says how many megabytes this setup has downloaded so far, and when the engine is in place it says `Crate is set up`. With a new library, the Welcome screen opens next. [First launch](first-launch.md) takes you through it: your music folders, a Discogs token, the analysis models and building your crates.
 
 ![A box titled Crate that says Starting, with the line Setting up Crate: 412 MB downloaded so far](../img/boot-setting-up.png "The first launch, while the engine downloads")
 
@@ -62,7 +62,11 @@ Crate doesn't update itself, and it doesn't tell you when a new version is out. 
 3. Open it and drag Crate into Applications, replacing the one that's there.
 4. Open Crate. macOS may ask you to click **Open Anyway** again.
 
-The first launch of a new version sets the engine up again. It shows the same "Setting up Crate for the first time" line, but it only downloads what changed, and it removes the old engine once the new one is ready.
+The first launch of a new version sets the engine up again. It only downloads what changed, and it removes the old engine once the new one is ready. While it works the window says:
+
+```text
+Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.
+```
 
 Your music folders, crates, runs, mixes and settings aren't part of the app, so replacing it leaves them alone. [Upgrading](../help/upgrading.md) says what a new version does to your library and why you shouldn't go back to an older one afterwards.
 
