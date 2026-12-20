@@ -203,7 +203,7 @@ Couldn't export:
 | `backing up the library on MYSTICK needs … on your Mac, but it has … free` | Free some space on your Mac |
 | `this would remove 240 of the 1204 tracks on MYSTICK, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant` | Plug in the drive your music is on, or check the playlists. If you do mean it, add `--prune` |
 | `MYSTICK holds 12 files Crate didn't put there, which writing would remove: use another stick, or move them off it` | Move the files off, use another stick, or add `--prune` to remove them |
-| `Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg` | Install ffmpeg |
+| `Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg` | Install ffmpeg. `--backups` and `--restore` don't need it |
 | `Crate needs baken to write USB sticks. Install it with Homebrew: brew install M-Igashi/tap/baken` | Install baken |
 | `… is the root of MYSTICK: export to it with crate usb …` | You gave `--stage` a stick. Leave `--stage` out |
 
