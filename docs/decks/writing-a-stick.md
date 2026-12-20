@@ -91,7 +91,7 @@ The tab shows the step Crate is on, how far through it is, and a bar:
 
 | Step | What's happening |
 | --- | --- |
-| **Reading your tracks** | Working out what has to go on and come off |
+| **Reading your tracks** | Working out what has to go on and come off, and whether it fits |
 | **Converting FLAC and ALAC to AIFF** | Converting on your Mac, with the name of the file it has reached |
 | **Reusing the waveforms already on the stick** | Collecting the waveforms of tracks that haven't changed, so they aren't worked out again |
 | **Writing to the stick** | Copying music and writing the library |
@@ -180,7 +180,7 @@ The reason shows under the buttons, or under the stick's name in the **Sticks** 
 | `MYSTICK is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player` | [Format the stick](#format-the-stick) |
 | `MYSTICK is read-only` | Use a stick your Mac can write to |
 | `MYSTICK holds your music folder /Volumes/MYSTICK/Contents, and Crate won't write to it because writing could remove that music: …` | See [A stick that holds your music](#a-stick-that-holds-your-music) |
-| `MYSTICK needs 31.2 GB but has 28.4 GB free` | Choose **Smaller**, make room on the stick, or use a bigger one. Only **Check first** measures this |
+| `MYSTICK needs 31.2 GB but has 28.4 GB free` | Choose **Smaller**, make room on the stick, or use a bigger one. A write measures this before it starts, so nothing on the stick has changed |
 | `Converting a FLAC or ALAC file to AIFF needs up to 1.1 GB on your Mac, but it has 600.0 MB free` | Free some space on your Mac. See [AIFF or MP3](aiff-or-mp3.md) |
 | `Backing up the library on MYSTICK needs 4.2 MB on your Mac, but it has 1.0 MB free` | Free some space on your Mac |
 | `Couldn't back up the library on MYSTICK to your Mac (…), so it was left as it was` | Fix what the brackets name, then write again. Nothing on the stick was changed |

@@ -196,7 +196,7 @@ Couldn't export:
 | `MYSTICK is read-only` | Use a stick your Mac can write to |
 | `MYSTICK holds your music folder /Volumes/MYSTICK/Contents, and Crate won't write to it because writing could remove that music: copy the music to your Mac or another drive and use that folder instead, or use another stick` | Copy the music off the stick and use that folder instead, or use another stick. `--prune` doesn't override it |
 | `/Users/you/Music/stage is inside your music folder /Users/you/Music, and Crate won't write to it because writing could remove that music: write somewhere outside your music folders` | Give `--stage` a folder outside your music folders |
-| `MYSTICK needs 31.2 GB but has 20.3 GB free` | Shown by a dry run. Make room, or use a bigger stick |
+| `MYSTICK needs 31.2 GB but has 20.3 GB free` | Make room, or use a bigger stick. A write measures this before it starts, so nothing on the stick has changed |
 | `there are no playlists yet: run crate cluster first` | Run [crate cluster](cluster.md) or [crate all](all.md) |
 | `another export to this stick is already running` | Wait for the other write, in Terminal or the app, to finish |
 | `converting a FLAC or ALAC file to AIFF needs up to … on your Mac, but it has … free` | Free some space on your Mac, or use `--format mp3` |
