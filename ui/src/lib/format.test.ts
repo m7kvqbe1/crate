@@ -151,6 +151,8 @@ group("describe", () => {
     ["10 tracks, ordered by Camelot key", 9, "9 tracks, ordered by Camelot key"],
     ["9 tracks: the most driving, party-ready tracks", 8, "8 tracks: the most driving, party-ready tracks"],
     ["1 tracks: the most driving", 1, "1 track: the most driving"],
+    ["40 tracks that didn't sit well with any group", 38, "38 tracks that didn't sit well with any group"],
+    ["1 tracks that didn't sit well with any group", 1, "1 track that didn't sit well with any group"],
   ])("summarises %j with %s tracks", (description, count, summary) => {
     expect(describe(description, count)).toEqual({ summary, styles: [] });
   });

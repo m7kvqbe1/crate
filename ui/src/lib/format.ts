@@ -18,6 +18,7 @@ const BPM_RANGE = /^\d+(–\d+)?$/;
 const STYLE_SHARE = /^(.*) (\d+)%$/;
 const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
 const FOLDER_LABELS: Record<string, string> = { Mix: "By tempo" };
+const SEPARATORS: Record<string, string> = { ":": ": ", ",": ", ", "": " " };
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 
@@ -99,7 +100,7 @@ export type Described = { summary: string; styles: { name: string; share: number
 export function describe(description: string, count: number): Described {
   const [head = "", styleText = ""] = description.split("Styles: ");
   const text = head.trim().replace(/\.$/, "");
-  const separator = LEADING_COUNT.exec(text)?.[1] === ":" ? ": " : ", ";
+  const separator = SEPARATORS[LEADING_COUNT.exec(text)?.[1] ?? ","];
   const rest = text.replace(LEADING_COUNT, "");
   const summary = [`${count} ${count === 1 ? "track" : "tracks"}`, rest].filter(Boolean).join(separator);
   const styles = styleText
