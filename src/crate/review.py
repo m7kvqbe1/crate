@@ -1,4 +1,5 @@
 import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -689,6 +690,19 @@ def server(
     return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks()))
 
 
+class PortInUse(Exception):
+    pass
+
+
+def bound(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks) -> ThreadingHTTPServer:
+    try:
+        return server(config, port, jobs, pipeline, usb=usb)
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        raise PortInUse from error
+
+
 def tell(message: str) -> None:
     with contextlib.suppress(BrokenPipeError):
         print(message, flush=True)
@@ -727,7 +741,7 @@ def serve(
     mixing = jobs or Jobs()
     steps = pipeline or Pipeline()
     writing = sticks.Sticks()
-    running = server(config, port, mixing, steps, usb=writing)
+    running = bound(config, port, mixing, steps, writing)
     stop_on_signals(running)
     if stop_with is not None:
         threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()

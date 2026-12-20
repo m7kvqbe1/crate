@@ -3,6 +3,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import urllib.request
@@ -434,6 +435,17 @@ def test_says_to_update_crate_when_a_newer_one_made_the_library(tmp_path: Path, 
         cli.main(argv)
     assert str(raised.value) == "This library was made by a newer Crate. Update Crate to open it."
     assert served == []
+
+
+def test_says_when_the_review_port_is_in_use(capsys: pytest.CaptureFixture[str]) -> None:
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        with pytest.raises(SystemExit) as raised:
+            cli.main(["review", "--port", str(port)])
+    assert str(raised.value) == f"Port {port} is in use: choose another with --port"
+    assert capsys.readouterr().err == ""
 
 
 def test_lists_a_staged_sticks_backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
