@@ -62,10 +62,6 @@ class Destination:
     stick: bool = True
 
     @property
-    def manifest_path(self) -> Path:
-        return self.workspace / "manifest.json"
-
-    @property
     def backups(self) -> Path:
         return self.workspace / "backups"
 

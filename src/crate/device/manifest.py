@@ -10,6 +10,7 @@ from crate.mix.model import decode
 VERSION = 1
 PDB_PATH = "PIONEER/rekordbox/export.pdb"
 RECORD_PATH = "PIONEER/.crate/manifest.json"
+MAC_RECORD = "manifest.json"
 
 
 class ManifestError(ValueError):
@@ -75,8 +76,12 @@ def from_stick(destination: Destination) -> Manifest:
         return Manifest()
 
 
+def on_mac(destination: Destination) -> Path:
+    return destination.workspace / MAC_RECORD
+
+
 def recorded(destination: Destination) -> Manifest:
-    mac = load(destination.manifest_path) if destination.manifest_path.exists() else None
+    mac = load(on_mac(destination)) if on_mac(destination).exists() else None
     if mac is not None and (not (destination.root / RECORD_PATH).is_file() or matches(destination, mac)):
         return mac
     found = from_stick(destination)
