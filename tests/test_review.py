@@ -617,6 +617,8 @@ def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Js
         (["Unplugged", "Gone"], ["Unplugged", "Gone", "Tunes"]),
         (["Unplugged"], ["Unplugged", "Tunes"]),
         (["Tunes/Gone"], ["Tunes/Gone", "Tunes"]),
+        (["Tunes/House"], ["Tunes/House", "Tunes"]),
+        (["Tunes"], ["Tunes", "Tunes/House"]),
     ],
     ids=[
         "adding one",
@@ -624,11 +626,13 @@ def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Js
         "adding one while two are missing",
         "adding one beside the only folder",
         "adding the folder that holds the missing one",
+        "adding the folder that holds the only one",
+        "adding a folder inside the only one",
     ],
 )
-def test_changes_the_music_folders_while_one_is_missing(tmp_path: Path, saved: list[str], posted: list[str]) -> None:
+def test_changes_the_music_folders(tmp_path: Path, saved: list[str], posted: list[str]) -> None:
     config = setup_config(tmp_path)
-    (tmp_path / "Tunes").mkdir()
+    (tmp_path / "Tunes" / "House").mkdir(parents=True)
     (tmp_path / "Crates").mkdir()
     settings.update(config.settings_path, {"roots": [str(tmp_path / name) for name in saved]})
     with serving(config, review.Jobs(unused)) as port:

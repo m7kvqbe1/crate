@@ -192,6 +192,12 @@ def test_forgets_the_tracks_of_a_music_folder_no_longer_used(library: Config) ->
     assert sorted(tracks(library)) == ["Ben Buitendijk - Colourblind.mp3"]
 
 
+def test_counts_a_track_once_when_one_music_folder_is_inside_another(library: Config, tmp_path: Path) -> None:
+    inside = tmp_path / "Records" / "Ruth Mallory - Quiet Rooms"
+    assert scan.scan(replace(library, roots=(*library.roots, inside)))["tracks"] == 2
+    assert sorted(tracks(library)) == ["01 Opener.flac", "Ben Buitendijk - Colourblind.mp3"]
+
+
 def test_falls_back_to_the_filename_for_untagged_tracks(library: Config) -> None:
     scan.scan(library)
     track = tracks(library)["Ben Buitendijk - Colourblind.mp3"]
