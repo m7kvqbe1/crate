@@ -19,7 +19,7 @@ Each row has the mix's name, the date and time it was made, its length in minute
 
 A newly made mix is marked **new**. The **+ Make a mix** row at the top shows the progress of a mix being made, or **failed** if the last one didn't finish.
 
-Press <kbd>/</kbd> and type to filter the list by words in the names. <kbd>Esc</kbd> clears the filter. The foot of the pane counts the mixes shown out of all of them.
+Press <kbd>/</kbd> and type to filter the list by words in the names. <kbd>Enter</kbd> goes to the tracklist and <kbd>Esc</kbd> clears the filter. The foot of the pane counts the mixes shown out of all of them.
 
 ![The Mixes tab with a finished mix open: the list of mixes on the left, and on the right the mix's heading, buttons, timeline and tracklist with a handover line under each track](../img/mixes-tab.png "A finished mix open on the Mixes tab")
 
