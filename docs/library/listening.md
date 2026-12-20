@@ -64,7 +64,7 @@ The line under the heading says where things stand.
 
 | The line reads | What it means |
 | --- | --- |
-| `16 of 16 files missing` | Nothing is downloaded yet. The first number is lower when some files are already there |
+| `8 of 8 models missing` | Nothing is downloaded yet. The first number is lower when some models are already there. A model counts as missing until both its files are there |
 | `Downloading 1 of 8: discogs-effnet-bsdynamic-1` | A download is running, with a bar under it |
 | `√ Ready` | Every file is there |
 | `The download failed:` and a reason | A file didn't arrive or didn't pass its check. Choose **Download the models** again |

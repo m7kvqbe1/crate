@@ -55,7 +55,7 @@ You can leave this empty and add a token later on the **Library** tab. [Discogs]
 
 ## 3. Analysis models
 
-Crate listens to each track with a set of models, which it downloads once. Until they're there, this part says how many files are missing.
+Crate listens to each track with a set of models, which it downloads once. Until they're there, this part says how many of them are missing, such as `8 of 8 models missing`.
 
 1. Press <kbd>D</kbd>, or choose **Download the models**.
 2. Wait while the line counts through them, such as `Downloading 1 of 8`, with the name of the one it's on and a bar underneath.
