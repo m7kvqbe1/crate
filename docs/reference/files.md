@@ -105,7 +105,7 @@ While a file downloads it has a name that starts with a dot and ends in `.part`.
 
 ### Audition clips
 
-`snippets` holds the clips Crate cuts for auditioning, as MP3s. A track gets a clip the first time you play it at a given clip length, and Crate reuses it after that. With the clip length set to **Full track**, tracks that aren't MP3, FLAC or WAV get a whole-track MP3 here too, because the app can't play them as they are. Crate doesn't clear the folder itself. It's a cache, so you can empty it whenever you like and Crate makes the clips again as you play.
+`snippets` holds the clips Crate cuts for auditioning, as MP3s. A track gets a clip the first time you play it at a given clip length, and Crate reuses it after that. With the clip length set to **Full track**, tracks that aren't MP3, FLAC or WAV get a whole-track MP3 here too, because the app can't play them as they are. When the folder passes 1 GB, Crate deletes the clips you played longest ago to bring it back under. It's a cache, so you can empty it whenever you like and Crate makes the clips again as you play.
 
 ### The Deck
 
