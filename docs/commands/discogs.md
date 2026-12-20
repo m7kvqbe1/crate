@@ -64,7 +64,7 @@ Then one line that sums it up:
 | `Looked up 12 of 48 releases before Discogs turned down your token: 10 found` | Discogs refused the token part way through |
 | `Looked up 12 of 48 releases before Discogs stopped answering: 10 found` | Discogs stopped answering part way through |
 
-None of these is an error to the command: it ends with exit status 0 each time. After a refusal or an outage, the releases already looked up are kept, and running it again carries on with the rest.
+The first two end with exit status 0. The others leave releases that weren't looked up, and end with exit status 3. An update in the app carries on past all of them. After a refusal or an outage, the releases already looked up are kept, and running it again carries on with the rest.
 
 ## Stopping it
 

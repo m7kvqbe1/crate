@@ -75,7 +75,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 
 **Writing a USB stick**
 1. Ask which stick, and get the user's go-ahead for that one. Sticks are mounted at `/Volumes/<NAME>`, for example `/Volumes/MYSTICK`; the target must be the root of the volume.
-2. `crate usb /Volumes/MYSTICK --dry-run`. It writes nothing and shows how much will be copied, transcoded, kept and removed, the space needed, warnings, and a `Would refuse:` section. Read it back to the user.
+2. `crate usb /Volumes/MYSTICK --dry-run`. It writes nothing and shows how much will be copied, transcoded, kept and removed, the space needed, warnings, and a `Would refuse:` section. It ends with exit status 1 when there is anything to refuse. Read it back to the user.
 3. Fix refusals rather than forcing them: rekordbox running (quit it; it rewrites any library it can see), not the root of the volume, a file system other than FAT32 or FAT16 (HFS+ and exFAT are refused), read-only, not enough space, or removing more than a tenth of the tracks (only add `--prune` if the user agrees to the removals it lists). A partition that isn't MBR FAT32 (type 0x0C) only gets a warning.
 4. When they say go, `crate usb /Volumes/MYSTICK` (same flags as the dry run). Ctrl-C stops the write once the tracks already converting finish; run the same command again before playing from the stick.
 5. Check the last lines: `Exported N tracks …` and any `Warnings:`. Crate checks the library it built before writing it. Then run the same dry run again: it should show copy 0, convert 0, remove 0 and no `Would refuse:`. Remind the user to eject the stick in the Finder. If they need an earlier library back, `crate usb /Volumes/MYSTICK --backups` lists the copies and `--restore [TIME]` puts one back, only with their go-ahead for that stick. A restore backs up the current library first and leaves rekordbox's OneLibrary copy on the Mac.
@@ -88,6 +88,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 **Something's wrong**
 - `crate status`: `analysis errors` above zero → `crate analyse --retry-errors`; `releases with styles` well below `releases` → `crate discogs --retry-missing` (after checking the token is set, without reading it).
 - Commands exit with a plain reason, for example `Couldn't export:` followed by each problem, or `Couldn't make the mix: …`. Report it as it is.
+- `crate discogs` ends with exit status 3 when it left releases not looked up (no token, token turned down, Discogs not answering); its last line says which.
 - For the app, read the end of `app.log`: `shell` lines are the app, `server` lines the engine.
 - ffmpeg is needed for auditioning, analysis and USB transcoding. The app comes with its own; the `crate` command uses the one on PATH, and `crate status` says if it's missing (`brew install ffmpeg`). baken writes USB sticks: the app comes with its own too; the `crate` command needs `brew install M-Igashi/tap/baken`.
 

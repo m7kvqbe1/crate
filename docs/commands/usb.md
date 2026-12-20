@@ -73,7 +73,7 @@ $ crate usb /Volumes/MYSTICK --restore 20261217-104300
 
 ## What a dry run prints
 
-`--dry-run` plans the write and prints the plan, and writes nothing to the stick. It ends with exit status 0 even when it lists reasons under `Would refuse:`, so read the output.
+`--dry-run` plans the write and prints the plan, and writes nothing to the stick. It ends with exit status 0 when the write could go ahead, and with exit status 1 when it lists reasons under `Would refuse:`.
 
 ```text
 Export to /Volumes/MYSTICK (MYSTICK)
