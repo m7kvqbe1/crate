@@ -60,6 +60,7 @@
       stick: usb.volume !== null,
       stickReady: usb.ready,
       writing: usb.running,
+      undoable: store.undoable,
     }),
   );
   const status = $derived.by(() => {
@@ -86,6 +87,9 @@
   );
   const deleting = $derived(
     dialog?.kind === "delete-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
+  );
+  const emptying = $derived(
+    dialog?.kind === "empty-run" ? store.runs.find((each) => each.id === dialog.id) : undefined,
   );
   const binning = $derived(
     dialog?.kind === "delete-mix" ? mixes.list.find((mix) => mix.id === dialog.id) : undefined,
@@ -355,6 +359,17 @@
     confirm=" Delete "
     onconfirm={() => {
       void store.deleteRun(deleting.id);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "empty-run" && emptying}
+  <ConfirmDialog
+    title="Take out"
+    message="Taking out its last track deletes {emptying.name}. F7 puts it back. Take it out?"
+    confirm=" Delete run "
+    onconfirm={() => {
+      void store.removeFromRun(emptying.id, dialog.paths);
       close();
     }}
     onclose={close}

@@ -111,7 +111,13 @@
   function buttonKeys(): KeyMap {
     const byTab: Partial<Record<ListTab, KeyMap>> = {
       crates: { e: () => run("edit"), m: () => run("merge"), d: () => run("dissolve") },
-      runs: { r: () => run("rename"), k: () => run("mix"), d: () => run("delete") },
+      runs: {
+        r: () => run("rename"),
+        k: () => run("mix"),
+        d: () => run("delete"),
+        "Meta+z": () => run("undo"),
+        "Ctrl+z": () => run("undo"),
+      },
     };
     return { a: () => run("audition"), f: () => run("reveal"), ...byTab[tab] };
   }

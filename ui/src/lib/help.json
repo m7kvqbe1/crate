@@ -195,6 +195,10 @@
         {
           "keys": "F8  Del  Backspace",
           "does": "In the tracks: take the marked tracks out of the run"
+        },
+        {
+          "keys": "F7  ⌘Z  Ctrl+Z",
+          "does": "Undo the last change to a run"
         }
       ]
     },

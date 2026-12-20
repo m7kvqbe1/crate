@@ -1110,7 +1110,7 @@ group("runs", () => {
     expect(screen.getByText(/\(Crate › Tempo in rekordbox\)/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
     expect(screen.getByText(/\(Crate › Runs in rekordbox\)/)).toHaveTextContent(
-      "Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away.",
+      "Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.",
     );
   });
 
@@ -1207,7 +1207,7 @@ group("runs", () => {
     );
   });
 
-  it("takes a track out of a run and deletes runs that end up empty", async () => {
+  it("asks before taking the last track out of a run, which deletes it", async () => {
     const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
       saved: body.runs.length,
       runs: body.runs,
@@ -1216,7 +1216,85 @@ group("runs", () => {
     await user.keyboard("{Alt>}u{/Alt}{Delete}");
     await waitFor(() => expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/c.mp3"]));
     await user.keyboard("{Delete}");
+    const dialog = screen.getByRole("dialog", { name: "Take out" });
+    expect(dialog).toHaveTextContent(
+      "Taking out its last track deletes Run from Shades of Jae. F7 puts it back. Take it out?",
+    );
+    await user.keyboard("{Escape}");
+    expect(tracks()).toEqual(["Kerri Chandler — Rain"]);
+    expect(posted).toHaveLength(1);
+    await user.click(
+      within(screen.getByRole("listbox", { name: "Tracks" })).getByRole("button", {
+        name: "Take out of this run",
+      }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Take out" })).getByRole("button", { name: "Delete run" }),
+    );
     await waitFor(() => expect(posted[1]).toEqual({ runs: [], deleted: ["run-1"] }));
+    expect(screen.getByRole("status")).toHaveTextContent("Deleted Run from Shades of Jae · F7 undoes it");
+    expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
+  });
+
+  it("puts tracks taken out of a run back with F7, even once the run is gone", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}");
+    const undo = () => screen.getByRole("button", { name: "7Undo" });
+    expect(undo()).toBeDisabled();
+    await user.keyboard("{Delete}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Took 1 track out of Run from Shades of Jae · F7 undoes it",
+    );
+    await user.keyboard("{Delete}{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(2));
+    await user.keyboard("{F7}");
+    await waitFor(() =>
+      expect(posted[2]).toEqual({
+        runs: [{ id: "run-1", name: "Run from Shades of Jae", tracks: ["/music/c.mp3"] }],
+        deleted: [],
+      }),
+    );
+    expect(tracks()).toEqual(["Kerri Chandler — Rain"]);
+    await user.keyboard("{Meta>}z{/Meta}");
+    await waitFor(() => expect(posted[3]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3"]));
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Undid the last change to Run from Shades of Jae");
+    expect(undo()).toBeDisabled();
+  });
+
+  it.each(["{F7}", "{Meta>}z{/Meta}", "{Control>}z{/Control}"])(
+    "undoes the last change to a run with %s",
+    async (key) => {
+      const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+        saved: body.runs.length,
+        runs: body.runs,
+      }));
+      const user = await renderApp();
+      await user.keyboard("{Alt>}u{/Alt}{Delete}");
+      await waitFor(() => expect(posted).toHaveLength(1));
+      await user.keyboard(key);
+      await waitFor(() => expect(posted[1]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3"]));
+      expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    },
+  );
+
+  it("forgets what it could undo in a run once you delete the run", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Delete}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    await user.keyboard("d{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(2));
+    await user.keyboard("{F7}{Control>}z{/Control}");
+    expect(posted).toHaveLength(2);
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
   });
 

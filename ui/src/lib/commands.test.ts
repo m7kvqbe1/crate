@@ -19,6 +19,7 @@ function context(overrides: Partial<Context> = {}): Context {
     stick: true,
     stickReady: true,
     writing: false,
+    undoable: false,
     ...overrides,
   };
 }
@@ -51,11 +52,11 @@ it.each([
   ],
   [
     context({ tab: "runs" }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Remove", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "7Undo-", "8Remove", "9Save-", "10Quit"],
   ],
   [
-    context({ tab: "runs", pane: "lists" }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "", "8Delete", "9Save-", "10Quit"],
+    context({ tab: "runs", pane: "lists", undoable: true }),
+    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "7Undo", "8Delete", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "mixes", desktop: false }),

@@ -72,11 +72,14 @@ export type Dialog =
   | { kind: "save-run" }
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
+  | { kind: "empty-run"; id: string; paths: string[] }
   | { kind: "make-mix" }
   | { kind: "delete-mix"; id: string }
   | { kind: "update-unsaved" }
   | { kind: "write-usb"; target: string; stick: string; name: string; dropping: number }
   | { kind: "quit"; unprompted: boolean };
+
+type RunChange = { run: Playlist; index: number };
 
 export type Next = {
   trail: string[];
@@ -124,6 +127,7 @@ export class Store {
   settings = $state<Settings>({ clip: 30 });
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
+  #runChanges = $state.raw<readonly RunChange[]>([]);
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
   #prefsLoaded = $state(false);
   #savingPrefs = false;
@@ -171,6 +175,10 @@ export class Store {
 
   get markable(): boolean {
     return this.tab === "crates" || this.tab === "runs";
+  }
+
+  get undoable(): boolean {
+    return this.#runChanges.length > 0;
   }
 
   get unsaved(): boolean {
@@ -408,7 +416,9 @@ export class Store {
 
   async #persistRuns(runs: Playlist[], deleted: string[], message: string): Promise<void> {
     this.runs = runs;
-    const sending = [...this.#deletedRuns, ...deleted.filter((id) => !this.#deletedRuns.includes(id))];
+    const sending = [...this.#deletedRuns, ...deleted.filter((id) => !this.#deletedRuns.includes(id))].filter(
+      (id) => !runs.some((run) => run.id === id),
+    );
     this.#deletedRuns = sending;
     try {
       const result = await api.saveRuns(
@@ -443,21 +453,53 @@ export class Store {
     const after = this.runs.filter((run) => run.id !== id);
     this.current.runs = neighbour(this.runs, after, id);
     this.cursor = 0;
+    this.#runChanges = this.#runChanges.filter((change) => change.run.id !== id);
     return this.#persistRuns(after, [id], `Deleted ${name}`);
   }
 
-  removeFromRun(id: string, paths: string[]): Promise<void> {
-    const edited = this.runs.map((run) =>
-      run.id === id
-        ? describeRun({ ...run, tracks: run.tracks.filter((path) => !paths.includes(path)) })
-        : run,
-    );
-    const emptied = edited.filter((run) => !run.tracks.length).map((run) => run.id);
-    const after = edited.filter((run) => run.tracks.length);
-    this.current.runs = emptied.includes(id) ? neighbour(this.runs, after, id) : id;
-    paths.forEach((path) => this.marked.delete(path));
+  #changeRun(run: Playlist, tracks: string[], message: string): Promise<void> {
+    this.#runChanges = [...this.#runChanges, { run, index: this.runs.indexOf(run) }];
+    const after = tracks.length
+      ? this.runs.map((each) => (each.id === run.id ? describeRun({ ...run, tracks }) : each))
+      : this.runs.filter((each) => each.id !== run.id);
+    this.current.runs = tracks.length ? run.id : neighbour(this.runs, after, run.id);
+    this.runs = after;
     this.moveCursor(this.cursor);
-    return this.#persistRuns(after, emptied, emptied.length ? "Run emptied and deleted" : "Run updated");
+    return this.#persistRuns(after, tracks.length ? [] : [run.id], `${message} · F7 undoes it`);
+  }
+
+  removeFromRun(id: string, paths: string[]): Promise<void> {
+    const run = this.runs.find((each) => each.id === id);
+    if (!run) {
+      return Promise.resolve();
+    }
+    const tracks = run.tracks.filter((path) => !paths.includes(path));
+    paths.forEach((path) => this.marked.delete(path));
+    return this.#changeRun(
+      run,
+      tracks,
+      tracks.length
+        ? `Took ${plural(run.tracks.length - tracks.length, "track")} out of ${run.name}`
+        : `Deleted ${run.name}`,
+    );
+  }
+
+  undoRunChange(): Promise<void> {
+    const change = this.#runChanges.at(-1);
+    if (!change) {
+      return Promise.resolve();
+    }
+    this.#runChanges = this.#runChanges.slice(0, -1);
+    const { run, index } = change;
+    const kept = this.runs.find((each) => each.id === run.id);
+    const after = kept
+      ? this.runs.map((each) => (each === kept ? describeRun({ ...kept, tracks: run.tracks }) : each))
+      : [...this.runs.slice(0, index), run, ...this.runs.slice(index)];
+    this.current.runs = run.id;
+    this.marked.clear();
+    this.runs = after;
+    this.moveCursor(this.cursor);
+    return this.#persistRuns(after, [], `Undid the last change to ${(kept ?? run).name}`);
   }
 
   get trailName(): string {
