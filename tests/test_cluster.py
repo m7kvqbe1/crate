@@ -60,6 +60,15 @@ def test_new_tracks_join_the_closest_curated_playlist(tracks: list[Track]) -> No
     assert all(vibe.get("new") for vibe in vibes if vibe["name"] != "Sunday")
 
 
+def test_describes_a_saved_crate_like_a_new_one(tracks: list[Track]) -> None:
+    curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [t.path for t in tracks if t.path.startswith("/0/")]}]
+    saved = next(vibe for vibe in cluster.vibe_playlists(tracks, CLASSES, curated) if vibe["name"] == "Sunday")
+    fresh = next(vibe for vibe in cluster.vibe_playlists(tracks, CLASSES, []) if vibe["folder"] == "Deep House")
+    assert saved["tracks"] == fresh["tracks"]
+    assert saved["description"] == fresh["description"]
+    assert "energy. Styles: Deep House 100%" in saved["description"]
+
+
 def test_drops_curated_tracks_that_have_gone(tracks: list[Track]) -> None:
     curated: list[Curated] = [{"name": "Gone", "folder": "Mine", "tracks": ["/missing.flac"]}]
     assert "Gone" not in [vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, curated)]

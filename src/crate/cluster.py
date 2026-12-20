@@ -284,7 +284,7 @@ def vibe_playlists(tracks: list[Track], classes: list[str], curated: list[Curate
     fresh, unsorted = cluster_groups(matrix, leftover)
     existing: list[Playlist] = [
         {"id": f"curated-{index}", "name": playlist["name"], "folder": playlist["folder"],
-         "description": f"{len(group)} tracks", "tracks": by_bpm(group, tracks)}
+         "description": describe(group, tracks, styles, classes, energy)[2], "tracks": by_bpm(group, tracks)}
         for index, (playlist, group) in enumerate(zip(curated, grown))
         if group
     ]
