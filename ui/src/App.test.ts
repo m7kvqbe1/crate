@@ -1058,7 +1058,7 @@ group("what goes next", () => {
     expect(asked).toEqual([["/music/a.mp3"], ["/music/a.mp3", "/music/c.mp3"]]);
   });
 
-  it("shows each suggestion's tempo, key, styles and folder", async () => {
+  it("shows each suggestion's score, tempo, key, styles and folder", async () => {
     server.use(
       http.get("/api/next", () =>
         HttpResponse.json({
@@ -1073,7 +1073,7 @@ group("what goes next", () => {
     await user.keyboard("{End}{F3}");
     const panel = within(screen.getByRole("region", { name: "What goes next" }));
     const row = await panel.findByRole("option", { name: "Moodymann — Shades of Jae" });
-    expect(row).toHaveTextContent(/Shades of Jae\s*118\.2\s*8A\s*76%\s*−1 key\s*−4\.7%\s*drops/);
+    expect(row).toHaveTextContent(/Shades of Jae\s*118\.2\s*8A\s*0\.80\s*76%\s*−1 key\s*−4\.7%\s*drops/);
     expect(row).toHaveAttribute("title", "Moodymann — Shades of Jae\nFolder: Tunes");
     expect(panel.getByText("Styles").parentElement).toHaveTextContent(
       /Folder Tunes Styles Deep House\s*Soul Family House/,
