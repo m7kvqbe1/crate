@@ -77,7 +77,7 @@ Couldn't prepare the tracks: Only 3 of your tracks are Trance: a family needs 40
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. Each track is saved as it is analysed, so running it again carries on with the rest.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Each track is saved as it is analysed, so running it again carries on with the rest.
 
 ## See also
 

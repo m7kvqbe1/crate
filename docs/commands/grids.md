@@ -72,7 +72,7 @@ Press <kbd>Ctrl</kbd>+<kbd>C</kbd> once and it finishes the tracks it is part wa
 Stopping after the tracks in progress; press Ctrl-C again to stop at once
 ```
 
-Everything analysed so far is saved. Run `crate grids` again and it carries on with the rest. A second <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, with a Python error trace.
+Everything analysed so far is saved. Run `crate grids` again and it carries on with the rest. A second <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once.
 
 ## Errors
 
