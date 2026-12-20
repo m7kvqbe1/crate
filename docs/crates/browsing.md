@@ -7,7 +7,7 @@ summary: The Crates tab lists your crates on the left and the tracks of the open
 
 Open the **Crates** tab with <kbd>Alt</kbd>+<kbd>C</kbd>. The left pane lists your crates under their folders. The right pane shows the tracks of the crate that is open. One pane has the keys at a time: <kbd>Tab</kbd> switches between them, and so does a click.
 
-![The Crates tab with a crate open: folders of crates with their tempo ranges and track counts on the left, and the crate's tracks on the right under its buttons](../img/crates-tab.png "A crate open on the Crates tab")
+![The Crates tab with a crate open: folders of crates with their tempo ranges and track counts on the left, and on the right the crate's energy, its chart of styles, its buttons and its tracks](../img/crates-tab.png "A crate open on the Crates tab")
 
 The **Tempo**, **Roles** and **Runs** tabs work the same way. Everything on this page applies to them too, except where it says otherwise.
 
