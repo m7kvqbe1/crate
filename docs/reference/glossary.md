@@ -65,6 +65,7 @@ summary: The words Crate uses, and what it means by each.
 | Term | Meaning |
 | --- | --- |
 | What goes next | The panel that lists tracks that would mix well after the highlighted one: within 6% of its tempo and in a compatible key, ranked mostly by how alike they sound |
+| Score | How well a suggestion would mix in after the current track, out of 1. It is mostly how alike they sound, then the key move, the tempo shift and the change in energy |
 | Alike | How alike a suggestion and the current track sound, as a percentage |
 | Key move | How the key changes from the current track to the suggestion: `same key`, `+1 key`, `−1 key`, `relative key`, `+2 key lift` or `key unknown` |
 | Relative key | The key with the same Camelot number and the other letter, such as 8A and 8B |
