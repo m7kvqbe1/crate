@@ -522,6 +522,20 @@ group("crates", () => {
         .map((item) => item.textContent),
     ).toEqual([expect.stringContaining("Minimal")]);
   });
+
+  it.each([
+    ["Crates", renderApp, "techno", TRACK_LIST],
+    ["Mixes", openMixes, "house", "Tracks in this mix"],
+  ])(
+    "goes to the tracks when you press Enter in the filter box on the %s tab",
+    async (_tab, open, text, tracks) => {
+      const user = await open();
+      await user.keyboard("/");
+      await user.keyboard(`${text}{Enter}x`);
+      expect(screen.getByLabelText("Filter:")).toHaveValue(text);
+      expect(screen.getByRole("listbox", { name: tracks })).toHaveFocus();
+    },
+  );
 });
 
 group("ordering tracks", () => {
