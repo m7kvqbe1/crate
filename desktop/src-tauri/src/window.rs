@@ -39,7 +39,7 @@ impl MainWindow {
             smallest,
             boot,
             log,
-            latest: Mutex::new(Status::starting("Starting the review server")),
+            latest: Mutex::new(Status::starting("Starting Crate")),
             on_boot_page: AtomicBool::new(true),
             quitting: Guard::default(),
             zoomed: Mutex::new(zoom::LEVELS[0]),
@@ -198,11 +198,7 @@ mod tests {
     }
 
     fn failed() -> Status {
-        Status::Failed {
-            problem: "The review server stopped unexpectedly (exit code 1).".to_owned(),
-            advice: String::new(),
-            log: Vec::new(),
-        }
+        Status::Failed { problem: "Crate stopped unexpectedly (exit code 1).".to_owned(), advice: String::new(), log: Vec::new() }
     }
 
     #[test]
