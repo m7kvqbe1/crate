@@ -27,7 +27,7 @@ Press <kbd>/</kbd> and type to filter the list by words in the names. <kbd>Enter
 
 The right pane opens with the month, the mix's name and its verdict in square brackets: `[good]`, `[fair]` or `[poor]`, or `[plan only]` for a mix with no audio.
 
-The line under it gives the date, the length, the number of tracks, the family if one was chosen, the arc (or `from a saved run`), the loudness in LUFS and the highest peak in dBTP.
+The line under it gives the date, the length, the number of tracks, the family if one was chosen, `from a saved run` if it was made from one, the arc, the loudness in LUFS and the highest peak in dBTP.
 
 Then come the buttons:
 

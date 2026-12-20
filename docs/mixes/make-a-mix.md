@@ -72,7 +72,7 @@ Each mix gets its own folder in `~/.crate/mixes`, named for the date, the time a
 
 ## Other ways to make one
 
-- To mix tracks you chose yourself, in your order, save them as a run and press <kbd>F5</kbd> on the **Runs** tab. See [Runs](../playing/runs.md).
+- To mix tracks you chose yourself, in your order, save them as a run and press <kbd>F5</kbd> on the **Runs** tab. The same dialog opens, with only the arc and the options below it to choose. See [Runs](../playing/runs.md).
 - [crate mix](../commands/mix.md) does everything the dialog does, and can also plan a mix without rendering it, leave vocals alone, set another loudness, take any length and save the tracklist as a run.
 
 ## See also

@@ -44,7 +44,7 @@ The keys in between change with the tab:
 | New | Makes a crate from the marked tracks, or the highlighted one | A track is highlighted |
 | Dissolve | Moves the open crate's tracks to Unsorted | Any crate but Unsorted is open |
 | Rename | Renames the open run | A run is open |
-| Mix | On the Runs tab, makes a mix of the open run in its own order. On the Mixes tab, opens **Make a mix** | On the Runs tab, a run is open and no mix is being made |
+| Mix | Opens **Make a mix**. On the Runs tab, it mixes the open run in its own order | On the Runs tab, a run is open and no mix is being made |
 | Delete | On the Runs tab, deletes the open run. On the Mixes tab, moves the open mix to the Bin. Both ask first | A run or a mix is open |
 | Remove | Takes the marked tracks, or the highlighted one, out of the run. Taking out the last track deletes the run, after asking | A track is highlighted |
 | Undo | Undoes the last change to a run's tracks: taking out, moving or adding | You've changed a run's tracks since Crate started |

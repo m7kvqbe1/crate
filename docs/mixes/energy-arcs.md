@@ -71,7 +71,7 @@ The phase changes two things:
 
 ## Mixes from a run
 
-A mix made from a saved run keeps the run's order, so the arc doesn't choose its tracks. The arc still sets each track's phase, and with it how long tracks play and which handovers Crate leans towards. From the **Runs** tab that arc is always Journey. With `crate mix --run` you can give another with `--arc`.
+A mix made from a saved run keeps the run's order, so the arc doesn't choose its tracks. The arc still sets each track's phase, and with it how long tracks play and which handovers Crate leans towards. Choose it under **Arc** when you make the mix from the **Runs** tab, or give it with `--arc` to `crate mix --run`. Either way it starts as Journey.
 
 ## See also
 
