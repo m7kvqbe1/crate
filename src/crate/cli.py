@@ -453,3 +453,5 @@ def main(argv: list[str] | None = None) -> None:
         COMMANDS[args.command].run(Config.load(), args)
     except db.NewerLibrary as error:
         sys.exit(str(error))
+    except KeyboardInterrupt:
+        sys.exit(130)

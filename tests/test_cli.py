@@ -10,12 +10,13 @@ from collections.abc import Callable
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import closing
 from pathlib import Path
+from types import ModuleType
 
 import fakes
 import pytest
 import seeded
 
-from crate import cli, db, grids, pipeline, review, settings, sticks
+from crate import cli, db, discogs, grids, pipeline, propose, rekordbox, review, scan, settings, sticks
 from crate.config import Config
 from crate.device import backups, baken, restore, usb
 from crate.mix import generate, outputs
@@ -551,6 +552,23 @@ def test_stops_on_the_first_ctrl_c_and_gives_up_on_the_second() -> None:
         with pytest.raises(KeyboardInterrupt):
             signal.raise_signal(signal.SIGINT)
     assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.mark.parametrize(
+    ("command", "module", "name"),
+    [("scan", scan, "scan"), ("discogs", discogs, "lookup"), ("cluster", propose, "propose"), ("export", rekordbox, "export")],
+)
+def test_ends_with_status_130_and_no_trace_on_ctrl_c(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], command: str, module: ModuleType, name: str
+) -> None:
+    def interrupted(*_: object, **__: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(module, name, interrupted)
+    Config.load().playlists_path.write_text("{}")
+    with pytest.raises(SystemExit) as raised:
+        cli.main([command])
+    assert (raised.value.code, capsys.readouterr()) == (130, ("", ""))
 
 
 @pytest.mark.parametrize(
