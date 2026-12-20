@@ -1,7 +1,7 @@
 import { api, ApiError } from "./api";
-import { sentence } from "./format";
+import { groupBy, sentence } from "./format";
 import { store, type Tone } from "./store.svelte";
-import type { MusicFolder, SetupStatus } from "./types";
+import type { ModelFile, MusicFolder, SetupStatus } from "./types";
 
 const POLL_MS = 1000;
 
@@ -18,6 +18,10 @@ export function shortPath(path: string, width: number): string {
   return path.length > width ? `…${path.slice(path.length - width + 1)}` : path;
 }
 
+function modelOf(file: ModelFile): string {
+  return file.name.replace(/\.[^.]+$/, "");
+}
+
 export function modelLine(status: SetupStatus["models"]): string {
   const job = status.job;
   if (job.state === "running") {
@@ -29,8 +33,9 @@ export function modelLine(status: SetupStatus["models"]): string {
   if (status.ready) {
     return "Ready";
   }
-  const missing = status.files.filter((file) => !file.present).length;
-  return `${missing} of ${status.files.length} files missing`;
+  const models = groupBy(status.files, modelOf);
+  const missing = models.filter(([, files]) => files.some((file) => !file.present)).length;
+  return `${missing} of ${models.length} models missing`;
 }
 
 export class Sources {

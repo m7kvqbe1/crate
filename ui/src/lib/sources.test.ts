@@ -4,6 +4,12 @@ import { ApiError } from "./api";
 import { modelLine, problemText, shortPath } from "./sources.svelte";
 
 const models = setupStatus().models;
+const twoModels = [
+  { name: "discogs-effnet-bsdynamic-1.onnx", present: true, bytes: 18_000_000 },
+  { name: "discogs-effnet-bsdynamic-1.json", present: false, bytes: null },
+  { name: "mood_party-discogs-effnet-1.onnx", present: true, bytes: 500_000 },
+  { name: "mood_party-discogs-effnet-1.json", present: true, bytes: 3_000 },
+];
 
 group("setup", () => {
   it.each([
@@ -15,16 +21,14 @@ group("setup", () => {
 
   it.each([
     [models, "Ready"],
+    [{ ...models, ready: false, files: twoModels }, "1 of 2 models missing"],
     [
       {
         ...models,
         ready: false,
-        files: [
-          { name: "discogs-effnet-bsdynamic-1.onnx", present: true, bytes: 18_000_000 },
-          { name: "discogs-effnet-bsdynamic-1.json", present: false, bytes: null },
-        ],
+        files: twoModels.map((file) => ({ ...file, present: false, bytes: null })),
       },
-      "1 of 2 files missing",
+      "2 of 2 models missing",
     ],
     [
       {
