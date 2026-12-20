@@ -14,7 +14,7 @@ const DIGITS: Record<string, string[]> = {
   ":": ["0", "1", "0", "1", "0"],
 };
 const HALVES: Record<string, string> = { "11": "█", "10": "▀", "01": "▄", "00": " " };
-const BPM_RANGE = /^\d+(–\d+)?$/;
+const BPM_RANGE = /^\d+(?:–\d+)?(?: (\(\d+\)))?$/;
 const STYLE_SHARE = /^(.*) (\d+)%$/;
 const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
 const FOLDER_LABELS: Record<string, string> = { Mix: "By tempo" };
@@ -74,7 +74,10 @@ export function litCells(share: number, width: number): number {
 
 export function crateName(playlist: Pick<Playlist, "name" | "folder">): string {
   const parts = playlist.name.split(" · ");
-  const withoutRange = parts.length > 1 && BPM_RANGE.test(parts.at(-1) ?? "") ? parts.slice(0, -1) : parts;
+  const range = parts.length > 1 ? BPM_RANGE.exec(parts.at(-1) ?? "") : null;
+  const withoutRange = range
+    ? [...parts.slice(0, -2), [parts.at(-2), range[1]].filter(Boolean).join(" ")]
+    : parts;
   const withoutFolder =
     withoutRange.length > 1 && withoutRange[0] === playlist.folder ? withoutRange.slice(1) : withoutRange;
   return withoutFolder.join(" · ");
