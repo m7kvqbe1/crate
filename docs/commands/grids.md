@@ -44,7 +44,7 @@ $ crate grids --workers 2
 A progress line after every tenth track, and after the last, counting only the tracks this run has to do:
 
 ```text
-1,230/4,551 tracks, 0.14 a second, about 6 h 35 min left
+1,230/4,551 tracks, 0.50 a second, about 1 h 51 min left
 ```
 
 Then one line that sums it up. The first part is one of:

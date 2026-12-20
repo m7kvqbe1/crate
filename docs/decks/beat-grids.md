@@ -42,15 +42,15 @@ The app has no button for the third. The **USB** tab says so itself: `crate grid
 
 ```console
 $ crate grids
-10/2,400 tracks, 0.15 a second, about 4 h 26 min left
-20/2,400 tracks, 0.15 a second, about 4 h 24 min left
+10/2,400 tracks, 0.50 a second, about 1 h 20 min left
+20/2,400 tracks, 0.50 a second, about 1 h 19 min left
 ```
 
-It covers every track in your crates, Tempo playlists, Roles and runs, skips the ones already analysed, and prints its pace every ten tracks. The first time, it downloads the beat and voice models if you don't have them yet.
+It covers every track in your crates, Tempo playlists, Roles and runs, skips the ones already analysed, and prints its pace every ten tracks. The first time, it downloads any of the models it needs that you don't have yet.
 
 ### How long it takes
 
-The first run takes hours: about 20 seconds a track for each worker. It analyses several tracks at once, a third of your Mac's processor cores by default. `--workers` sets another number.
+The first run takes hours for a big library. It analyses several tracks at once, a third of your Mac's processor cores by default, and `--workers` sets another number. On an M1 Pro with the default 3 workers, a library of 5,500 tracks went at about half a track a second, an estimate of 3 hours. That run started on ambient crates, where many tracks have no beat grid to find and finish quickly, so a library of mostly house or techno may go slower. The pace line shows how yours is going.
 
 ### Stopping and carrying on
 
