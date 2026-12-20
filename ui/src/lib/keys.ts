@@ -24,13 +24,21 @@ const NATIVE: Record<string, string[]> = {
   "[role=log]": ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"],
 };
 const NAMED = /^[A-Z][A-Za-z0-9]+$/;
+const LETTER = /^[a-z]$/i;
+
+function cased(key: string, shifted: boolean): string {
+  if (!LETTER.test(key)) {
+    return key;
+  }
+  return shifted ? key.toUpperCase() : key.toLowerCase();
+}
 
 export function combo(
   event: Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">,
 ): string {
   const letter = /^Key([A-Z])$/.exec(event.code)?.[1];
   const digit = /^Digit(\d)$/.exec(event.code)?.[1];
-  const key = event.altKey ? (letter ?? digit ?? event.key) : event.key;
+  const key = event.altKey ? (letter ?? digit ?? event.key) : cased(event.key, event.shiftKey);
   const modifiers = [
     event.ctrlKey ? "Ctrl" : "",
     event.metaKey ? "Meta" : "",

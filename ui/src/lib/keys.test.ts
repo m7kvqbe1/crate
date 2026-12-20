@@ -36,6 +36,10 @@ group("combo", () => {
     [{ key: "=", code: "Equal", metaKey: true }, "Meta+="],
     [{ key: "+", code: "Equal", metaKey: true, shiftKey: true }, "Meta++"],
     [{ key: "0", code: "Digit0", metaKey: true }, "Meta+0"],
+    [{ key: "N", code: "KeyN" }, "n"],
+    [{ key: "o", code: "KeyO", shiftKey: true }, "O"],
+    [{ key: "A", code: "KeyA", metaKey: true }, "Meta+a"],
+    [{ key: "q", code: "KeyA" }, "q"],
   ])("names %j as %s", (event, name) => {
     expect(combo({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...event })).toBe(name);
   });

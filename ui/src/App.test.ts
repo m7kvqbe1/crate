@@ -675,11 +675,11 @@ group("ordering tracks", () => {
 
   it("steps through the columns with O and reverses the order with Shift+O", async () => {
     const user = await renderApp();
-    await user.keyboard("O");
+    await user.keyboard("{Shift>}O{/Shift}");
     expect(headings()).toEqual(["Artist", "Title", "BPM", "Key", "Energy"]);
     await user.keyboard("oo");
     expect(headings()).toEqual(["Artist", "Title▲", "BPM", "Key", "Energy"]);
-    await user.keyboard("O");
+    await user.keyboard("{Shift>}O{/Shift}");
     expect(headings()).toEqual(["Artist", "Title▼", "BPM", "Key", "Energy"]);
     expect(tracks()).toEqual([
       "Moodymann — Shades of Jae",
@@ -2792,7 +2792,7 @@ group("setup", () => {
     const user = await renderApp();
     const toggle = within(deck()).getByRole("button", { name: "Shuffle" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await user.keyboard("S");
+    await user.keyboard("{Shift>}S{/Shift}");
     expect(screen.getByRole("status")).toHaveTextContent("Shuffle on");
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(toggle).toHaveTextContent("shuffle on");
@@ -2805,7 +2805,7 @@ group("setup", () => {
   it("plays the rest of the crate once each in a shuffled order", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await renderApp();
-    await user.keyboard("S{Enter}");
+    await user.keyboard("{Shift>}S{/Shift}{Enter}");
     const audio = play.mock.contexts[0] as HTMLAudioElement;
     const now = () => decodeURIComponent(/path=([^&]+)/.exec(audio.src)?.[1] ?? "");
     const first = now();
