@@ -377,12 +377,6 @@ def test_prints_every_progress_report(capsys: pytest.CaptureFixture[str]) -> Non
     assert capsys.readouterr().out.splitlines() == ["   5%  analysing 1/3", "  10%  analysing 2/3", "  85%  levelling", "  90%  encoding"]
 
 
-def test_tallies_what_prepare_found() -> None:
-    assert cli.prepare_line({"ready": 104, "unsteady": 9, "too short": 5, "unanalysable": 2}) == (
-        "120 tracks: 104 ready, 9 unsteady, 5 too short, 2 unanalysable"
-    )
-
-
 @pytest.mark.parametrize(
     ("argv", "target", "expected"),
     [

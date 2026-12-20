@@ -128,6 +128,10 @@ def tally(found: dict[str, Analysis | None]) -> dict[str, int]:
     return dict(Counter(problem(item) or "ready" for item in found.values()).most_common())
 
 
+def tally_line(tallied: dict[str, int]) -> str:
+    return f"{sum(tallied.values())} tracks: " + ", ".join(f"{number} {note}" for note, number in tallied.items())
+
+
 def counted(notes: Counter[str]) -> str:
     return ", ".join(f"{notes[note]} {note}" for note in PROBLEMS if notes[note])
 

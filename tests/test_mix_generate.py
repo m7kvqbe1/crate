@@ -483,6 +483,12 @@ def test_tallies_a_prepared_crate() -> None:
     assert generate.tally(found) == {"ready": 2, "unanalysable": 1, "unsteady": 1, "too short": 1}
 
 
+def test_sums_up_what_prepare_found() -> None:
+    assert generate.tally_line({"ready": 104, "unsteady": 9, "too short": 5, "unanalysable": 2}) == (
+        "120 tracks: 104 ready, 9 unsteady, 5 too short, 2 unanalysable"
+    )
+
+
 @pytest.mark.parametrize(
     ("stage", "share", "overall"),
     [
