@@ -12,7 +12,13 @@
   import UpdatePanel from "./UpdatePanel.svelte";
 
   const facts = $derived(updater.facts);
+  const failures = $derived(facts?.analysis_failures ?? []);
+  const unlisted = $derived(Math.max(0, (facts?.analysis_errors ?? 0) - failures.length));
   const count = new Intl.NumberFormat("en-GB");
+
+  function fileName(path: string): string {
+    return path.split("/").pop() || path;
+  }
 
   $effect(() => {
     untrack(() => {
@@ -67,6 +73,22 @@
           rekordbox reads the library from <span class="path">{facts.rekordbox}</span>. Point it there once
           under Preferences › Advanced › Database.
         </p>
+      {/if}
+      {#if failures.length}
+        <section aria-labelledby="failed-label">
+          <div class="label" id="failed-label">Couldn't analyse</div>
+          <ul class="failures" aria-labelledby="failed-label">
+            {#each failures as failure (failure.path)}
+              <li>
+                <span class="name" title={failure.path}>{fileName(failure.path)}</span>
+                <span class="why" title={failure.error}>{failure.error}</span>
+              </li>
+            {/each}
+            {#if unlisted}
+              <li class="why">…and {count.format(unlisted)} more</li>
+            {/if}
+          </ul>
+        </section>
       {/if}
     </div>
   </Window>
@@ -134,6 +156,37 @@
   .hint {
     color: var(--cyan);
     margin: 0 0 16px;
+  }
+
+  section {
+    padding-bottom: 16px;
+  }
+
+  .label {
+    color: var(--yellow);
+  }
+
+  .failures {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 2ch;
+  }
+
+  .name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--white);
+  }
+
+  .why {
+    display: block;
+    padding-left: 2ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--cyan);
   }
 
   .hint.problem {

@@ -205,7 +205,10 @@ export type LibraryStatus = {
   playlists: boolean;
   last_export: string | null;
   rekordbox: string;
+  analysis_failures?: AnalysisFailure[];
 };
+
+export type AnalysisFailure = { path: string; error: string };
 
 export type MusicFolder = { path: string; exists: boolean; tracks: number };
 
