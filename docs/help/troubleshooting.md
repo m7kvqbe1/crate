@@ -274,7 +274,7 @@ The library in `~/.crate` was last used by a newer version than the one you're r
 
 ### There are no playlists yet: run crate cluster first
 
-`crate grids` and `crate usb` need the playlists that `crate cluster`, or an update in the app, makes.
+`crate export`, `crate grids` and `crate usb` need the playlists that `crate cluster`, or an update in the app, makes.
 
 ## The log
 

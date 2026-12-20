@@ -14,7 +14,7 @@ command: export
 
 ## What it does
 
-It writes `~/.crate/rekordbox.xml`, replacing the one from last time. The file holds everything [crate cluster](cluster.md) made, plus the runs you have saved, in one folder called `Crate`:
+It writes `~/.crate/rekordbox.xml`, replacing the one from last time. The new file is written beside the old one and only takes its place once it is whole, so an export that stops part way leaves last time's file as it was. The file holds everything [crate cluster](cluster.md) made, plus the runs you have saved, in one folder called `Crate`:
 
 ```text
 Crate
@@ -52,7 +52,7 @@ The playlist count is the crates, mix playlists, role playlists and runs added t
 
 ## Errors
 
-It needs the playlists `crate cluster` makes. If that hasn't run yet, the command ends with a Python error trace that names `playlists.json`. Run `crate cluster`, or [crate all](all.md), first.
+It needs the playlists `crate cluster` makes. If that hasn't run yet, it writes nothing and ends with `There are no playlists yet: run crate cluster first`. Run `crate cluster`, or [crate all](all.md), first.
 
 ## See also
 
