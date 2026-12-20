@@ -73,7 +73,7 @@ impl Shell {
         }
         let attempt = self.attempt.fetch_add(1, Ordering::SeqCst) + 1;
         lock(&self.recent).clear();
-        self.show(attempt, Status::starting("Starting the review server"));
+        self.show(attempt, Status::starting("Starting Crate"));
         let shell = Arc::clone(self);
         let launched = thread::Builder::new().name("review-server".to_owned()).spawn(move || shell.launch(attempt));
         if let Err(error) = launched {
@@ -82,7 +82,7 @@ impl Shell {
     }
 
     pub fn restart(self: &Arc<Self>) {
-        self.stop_running("Starting the review server again");
+        self.stop_running("Starting the engine again");
         self.start();
     }
 
@@ -90,7 +90,7 @@ impl Shell {
         if !self.quitting.swap(true, Ordering::SeqCst) {
             self.note("Crate is quitting");
         }
-        self.stop_running("Stopping the review server");
+        self.stop_running("Stopping the engine");
     }
 
     pub fn note(&self, text: &str) {
@@ -108,11 +108,11 @@ impl Shell {
 
     fn spawn(&self, attempt: u64) -> Result<Option<Receiver<Output>>, Failure> {
         let command = (self.launcher)()?;
-        self.note(&format!("Starting the review server: {}", describe(&command)));
+        self.note(&format!("Starting the engine: {}", describe(&command)));
         let program = PathBuf::from(command.get_program());
         let (sender, receiver) = mpsc::channel();
         let server = Server::start(command, &sender).map_err(|error| Failure::CantRun { program, error })?;
-        self.note(&format!("The review server is running as process group {}", server.group()));
+        self.note(&format!("The engine is running as process group {}", server.group()));
         Ok(self.adopt(attempt, server).then_some(receiver))
     }
 
@@ -160,7 +160,7 @@ impl Shell {
         }
         match (phase, stdout.then(|| server::review_url(line)).flatten()) {
             (Phase::Starting, Some(url)) => {
-                self.note(&format!("The review page is ready at {url}"));
+                self.note(&format!("The engine is ready at {url}"));
                 self.show(attempt, Status::Ready { url });
                 Phase::Up
             }
@@ -203,11 +203,11 @@ impl Shell {
         match server.stop(self.timing.grace) {
             Ok(stopped) => {
                 let outcome = stopped.outcome();
-                self.note(&format!("The review server stopped ({outcome})"));
+                self.note(&format!("The engine stopped ({outcome})"));
                 outcome
             }
             Err(error) => {
-                self.note(&format!("Couldn't stop the review server: {error}"));
+                self.note(&format!("Couldn't stop the engine: {error}"));
                 error.to_string()
             }
         }
@@ -343,16 +343,18 @@ mod tests {
         let shown = rig.screen.wait_until(|shown| ready(shown) == 1);
         rig.shell.shut_down();
         let url = tauri::Url::parse("http://127.0.0.1:4321/").expect("url");
-        assert_eq!(shown.first(), Some(&Status::starting("Starting the review server")));
+        assert_eq!(shown.first(), Some(&Status::starting("Starting Crate")));
         assert!(shown.contains(&Status::starting("Resolved 3 packages in 1ms")));
         assert_eq!(shown.last(), Some(&Status::Ready { url }));
         assert_eq!(rig.screen.shown().len(), shown.len());
         assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false]);
         let log = rig.log();
         assert!(log.contains(&format!("server {REVIEW_LINE}")));
-        assert!(log.contains("shell  The review page is ready at http://127.0.0.1:4321/"));
+        assert!(log.contains("shell  Starting the engine: /bin/sh -c"));
+        assert!(log.contains("shell  The engine is ready at http://127.0.0.1:4321/"));
         assert!(log.contains("shell  Crate is quitting"));
-        assert!(log.contains("shell  The review server stopped (signal 15)"));
+        assert!(log.contains("shell  Stopping the engine"));
+        assert!(log.contains("shell  The engine stopped (signal 15)"));
     }
 
     #[test]
@@ -360,16 +362,16 @@ mod tests {
         let rig =
             Rig::script("echo 'Traceback (most recent call last):' >&2; echo 'ModuleNotFoundError: No module named crate' >&2; exit 3");
         let (problem, log) = failure(&rig.screen.wait_until(|shown| failure(shown).is_some())).expect("a failure");
-        assert_eq!(problem, "The review server stopped before it was ready (exit code 3).");
+        assert_eq!(problem, "Crate stopped before it was ready (exit code 3).");
         assert!(log.contains(&"ModuleNotFoundError: No module named crate".to_owned()));
-        assert!(rig.log().contains("shell  The review server stopped before it was ready (exit code 3)."));
+        assert!(rig.log().contains("shell  Crate stopped before it was ready (exit code 3)."));
     }
 
     #[test]
     fn gives_up_and_stops_a_server_that_never_gets_ready() {
         let rig = Rig::start(script("echo 'still resolving'; sleep 30"), Duration::from_millis(300));
         let (problem, _) = failure(&rig.screen.wait_until(|shown| failure(shown).is_some())).expect("a failure");
-        assert!(problem.starts_with("The review server went quiet for"));
+        assert!(problem.starts_with("Crate went quiet for"));
         assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false]);
     }
 
@@ -406,7 +408,7 @@ mod tests {
         let shown = rig.screen.wait_until(|shown| failure(shown).is_some());
         let (problem, _) = failure(&shown).expect("a failure");
         assert_eq!(ready(&shown), 1);
-        assert_eq!(problem, "The review server stopped unexpectedly (exit code 1).");
+        assert_eq!(problem, "Crate stopped unexpectedly (exit code 1).");
     }
 
     #[test]
@@ -420,12 +422,13 @@ mod tests {
         assert_eq!(alive_before_quitting, [false, true]);
         assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false, false]);
         assert!(failure(&rig.screen.shown()).is_none());
+        assert!(rig.log().contains("shell  Starting the engine again"));
     }
 
     #[test]
     fn explains_when_it_cannot_launch() {
         let rig = Rig::start(Box::new(|| Err(Failure::NoUv)), Duration::from_secs(10));
         let (problem, _) = failure(&rig.screen.wait_until(|shown| failure(shown).is_some())).expect("a failure");
-        assert_eq!(problem, "uv isn't installed, so the review server can't start.");
+        assert_eq!(problem, "uv isn't installed, so Crate can't start.");
     }
 }

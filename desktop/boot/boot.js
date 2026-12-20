@@ -38,7 +38,7 @@ function showFailure(state) {
 
 const renderers = {
   starting: (state) => showStarting(state.line),
-  ready: () => showStarting("Opening the review page"),
+  ready: () => showStarting("Opening Crate"),
   failed: showFailure,
 };
 
@@ -52,7 +52,7 @@ function show(state) {
 
 function retry() {
   views.retry.disabled = true;
-  show({ phase: "starting", line: "Starting the review server again" });
+  show({ phase: "starting", line: "Starting Crate again" });
   invoke("retry").catch((error) => show({ phase: "failed", problem: "Couldn't try again.", advice: String(error), log: [] }));
 }
 

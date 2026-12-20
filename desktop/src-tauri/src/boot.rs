@@ -52,12 +52,12 @@ impl Failure {
     pub fn problem(&self) -> String {
         match self {
             Self::NoProject(project) => format!("Can't find the checkout at {}.", project.display()),
-            Self::NoUv => "uv isn't installed, so the review server can't start.".to_owned(),
+            Self::NoUv => "uv isn't installed, so Crate can't start.".to_owned(),
             Self::CantRun { program, error } => format!("Couldn't run {}: {error}.", program.display()),
             Self::Internal(error) => format!("Crate couldn't start a background task: {error}."),
-            Self::TimedOut(limit) => format!("The review server went quiet for {} before it was ready.", spoken(*limit)),
-            Self::Exited { ready: false, outcome } => format!("The review server stopped before it was ready ({outcome})."),
-            Self::Exited { ready: true, outcome } => format!("The review server stopped unexpectedly ({outcome})."),
+            Self::TimedOut(limit) => format!("Crate went quiet for {} before it was ready.", spoken(*limit)),
+            Self::Exited { ready: false, outcome } => format!("Crate stopped before it was ready ({outcome})."),
+            Self::Exited { ready: true, outcome } => format!("Crate stopped unexpectedly ({outcome})."),
         }
     }
 
@@ -89,7 +89,7 @@ mod tests {
     fn tells_the_boot_page_which_phase_it_is_in() {
         let ready = Status::Ready { url: Url::parse("http://127.0.0.1:4321/").expect("url") };
         let failed = Status::failed(&Failure::NoUv, vec!["Looking for uv".to_owned()]);
-        let problem = "uv isn't installed, so the review server can't start.";
+        let problem = "uv isn't installed, so Crate can't start.";
         assert_eq!(
             serde_json::to_value(Status::starting("Resolved 120 packages")).ok(),
             Some(json!({"phase": "starting", "line": "Resolved 120 packages"}))
@@ -110,12 +110,9 @@ mod tests {
     fn explains_why_the_server_stopped() {
         let early = Failure::Exited { ready: false, outcome: "exit code 2".to_owned() };
         let later = Failure::Exited { ready: true, outcome: "signal 9".to_owned() };
-        assert_eq!(early.problem(), "The review server stopped before it was ready (exit code 2).");
-        assert_eq!(later.problem(), "The review server stopped unexpectedly (signal 9).");
-        assert_eq!(
-            Failure::TimedOut(Duration::from_secs(180)).problem(),
-            "The review server went quiet for 3 minutes before it was ready."
-        );
+        assert_eq!(early.problem(), "Crate stopped before it was ready (exit code 2).");
+        assert_eq!(later.problem(), "Crate stopped unexpectedly (signal 9).");
+        assert_eq!(Failure::TimedOut(Duration::from_secs(180)).problem(), "Crate went quiet for 3 minutes before it was ready.");
     }
 
     #[test]

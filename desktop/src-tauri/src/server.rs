@@ -45,7 +45,7 @@ impl Server {
             (Some(stdout), Some(stderr)) => {
                 forward(stdout, Output::Stdout, output.clone()).and_then(|()| forward(stderr, Output::Stderr, output.clone()))
             }
-            _ => Err(io::Error::other("the review server was started without output pipes")),
+            _ => Err(io::Error::other("the engine was started without output pipes")),
         };
         match forwarded {
             Ok(()) => Ok(server),
