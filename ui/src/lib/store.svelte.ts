@@ -248,6 +248,17 @@ export class Store {
     return this.cursorPath ? [this.cursorPath] : [];
   }
 
+  async loadRuns(): Promise<void> {
+    try {
+      const library = await api.library();
+      if (!this.runsUnsaved) {
+        this.runs = (library.runs ?? []).map(describeRun);
+      }
+    } catch {
+      return;
+    }
+  }
+
   async load(): Promise<void> {
     try {
       const [library] = await Promise.all([api.library(), this.#loadSettings()]);

@@ -1799,6 +1799,13 @@ group("mixes", () => {
     expect(within(dialog).getByRole("radio", { name: "House" })).toBeChecked();
     await user.type(within(dialog).getByLabelText("Name"), "Sunday");
     await user.click(within(dialog).getByRole("checkbox", { name: /Quick preview/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /Plan only/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /Take a vocal out/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /Save the tracklist as a run/ }));
+    await user.keyboard("{Alt>}o{/Alt}");
+    expect(within(dialog).getByLabelText("Loudness")).toHaveFocus();
+    await user.clear(within(dialog).getByLabelText("Loudness"));
+    await user.type(within(dialog).getByLabelText("Loudness"), "-9");
     server.use(
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "done", mix: SUNDAY.id }))),
       http.get("/api/mixes", () => HttpResponse.json([SUNDAY, ...mixSummaries()])),
@@ -1815,6 +1822,10 @@ group("mixes", () => {
         start: "/music/c.mp3",
         seed: 0,
         preview: true,
+        plan_only: true,
+        stems: false,
+        loudness: -9,
+        save_run: true,
         name: "Sunday",
       },
     ]);
@@ -1827,6 +1838,33 @@ group("mixes", () => {
       ),
     );
     expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toHaveTextContent(/new/);
+  });
+
+  it("lists the run a mix saved as soon as the mix is made", async () => {
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    await user.click(within(dialog).getByRole("checkbox", { name: /Save the tracklist as a run/ }));
+    const saved = {
+      id: "mix-sunday",
+      name: "Sunday",
+      folder: "Runs",
+      description: "",
+      tracks: ["/music/c.mp3"],
+    };
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "done", mix: SUNDAY.id }))),
+      http.get("/api/mixes", () => HttpResponse.json([SUNDAY, ...mixSummaries()])),
+      http.get("/api/library", () =>
+        HttpResponse.json({ ...library(), runs: [...(library().runs ?? []), saved] }),
+      ),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”"));
+    await user.keyboard("{Alt>}u{/Alt}");
+    expect(
+      within(screen.getByRole("listbox", { name: "Runs" })).getByRole("option", { name: /Sunday/ }),
+    ).toBeInTheDocument();
   });
 
   it("offers only the library's families and opens on its usual one", async () => {
@@ -2348,11 +2386,23 @@ group("mixes", () => {
     expect(within(dialog).queryByRole("searchbox")).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText("Name")).toHaveValue("");
     expect(within(dialog).getByLabelText("Name")).toHaveAttribute("placeholder", "Run from Shades of Jae");
+    expect(within(dialog).queryByRole("checkbox", { name: /Save the tracklist/ })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: /^Peak/ }));
     expect(screen.getByRole("button", { name: "Runs", current: "page" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
     await waitFor(() =>
-      expect(started).toEqual([{ run: "run-1", arc: "peak", seed: 0, preview: false, name: null }]),
+      expect(started).toEqual([
+        {
+          run: "run-1",
+          arc: "peak",
+          seed: 0,
+          preview: false,
+          plan_only: false,
+          stems: true,
+          loudness: -14,
+          name: null,
+        },
+      ]),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const said = await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning");
