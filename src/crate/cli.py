@@ -115,7 +115,12 @@ def run_cluster(config: Config, _: argparse.Namespace) -> None:
     print(cluster_line(propose.propose(config)))
 
 
+NO_PLAYLISTS = "There are no playlists yet: run crate cluster first"
+
+
 def run_export(config: Config, _: argparse.Namespace) -> None:
+    if not config.playlists_path.exists():
+        sys.exit(NO_PLAYLISTS)
     print(export_line(rekordbox.export(config)))
 
 
@@ -375,7 +380,7 @@ def grids_line(tally: grids.Tally) -> str:
 
 def run_grids(config: Config, args: argparse.Namespace) -> None:
     if not config.playlists_path.exists():
-        sys.exit("There are no playlists yet: run crate cluster first")
+        sys.exit(NO_PLAYLISTS)
     try:
         with interruptible("after the tracks in progress") as stop:
             tally = grids.analysed(config, args.workers or grids.default_workers(), stop)

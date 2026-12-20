@@ -619,11 +619,13 @@ def test_says_when_the_models_will_not_load(tmp_path: Path, monkeypatch: pytest.
     assert str(raised.value) == "Couldn't load the beat and voice models: see the error above"
 
 
-def test_says_to_cluster_before_finding_grids(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("command", ["grids", "export"])
+def test_says_to_cluster_before_anything_that_needs_the_playlists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     with pytest.raises(SystemExit) as raised:
-        cli.main(["grids"])
+        cli.main([command])
     assert str(raised.value) == "There are no playlists yet: run crate cluster first"
+    assert not (tmp_path / "rekordbox.xml").exists()
 
 
 @pytest.mark.parametrize(
