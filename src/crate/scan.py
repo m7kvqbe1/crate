@@ -412,7 +412,7 @@ def scan(config: Config) -> dict[str, int]:
     states = {root: reachable(root) for root in config.roots}
     mounted = [root for root, state in states.items() if state]
     listings = {root: audio_files(root) for root in mounted}
-    seen = [(path, root) for root, listing in listings.items() for path in listing.files]
+    seen = list({path: (path, root) for root, listing in listings.items() for path in listing.files}.values())
     settled = settled_releases(connection)
     scanned = list(read_all(seen, report))
     worked_out = {str(path): tags_release(path, root, tags) for path, root, tags in scanned if str(path) not in settled}
