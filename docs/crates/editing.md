@@ -109,7 +109,7 @@ Your saved crates are in `~/.crate/curated.json`. Each save that changes anythin
 | --- | --- | --- |
 | You quit | `You have unsaved changes. Save them before you go?` | **Save and quit**, **Don't save** or **Cancel** |
 | You start an update that includes **Cluster** | `You have unsaved changes to your crates. Save them first so the update keeps them?` | **Save and update** or **Cancel** |
-| You write a USB stick | `You have unsaved changes. Save them first so MYSTICK gets them?`, with the name of your stick | **Save and write** or **Cancel** |
+| You write a USB stick | `You have unsaved changes. Save them first so MYSTICK gets them?`, with the name of your stick. When the write would also take files off the stick, it says `You have unsaved changes: Crate saves them first so MYSTICK gets them.` and then asks as in [Going ahead anyway](../decks/writing-a-stick.md#going-ahead-anyway) | **Save and write** (**Save, remove and write** when the write would also take files off the stick) or **Cancel** |
 
 If a save fails, Crate says so in the menu bar and doesn't go on to quit, update or write.
 
