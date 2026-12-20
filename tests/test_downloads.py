@@ -2,6 +2,7 @@ import hashlib
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,7 +14,7 @@ from crate import downloads
 
 BODY = b"model weights " * 1000
 GOOD = hashlib.sha256(BODY).hexdigest()
-BODIES: dict[int | str, bytes] = {200: BODY, "short": BODY[:100], "stall": BODY[:100]}
+BODIES: dict[int | str, bytes] = {200: BODY, "short": BODY[:100], "stall": BODY[:100], "slow": BODY[:100]}
 
 
 @dataclass
@@ -39,6 +40,9 @@ def hosting(host: Host) -> Iterator[str]:
             self.wfile.flush()
             if reply == "stall":
                 host.release.wait(5)
+            if reply == "slow":
+                host.release.wait(5)
+                self.wfile.write(BODY[100:])
 
         def log_message(self, format: str, *args: object) -> None:
             return None
@@ -106,6 +110,23 @@ def test_does_not_retry_a_download_that_is_not_there(tmp_path: Path) -> None:
     assert str(failed.value) == "weights.onnx didn't arrive (HTTP Error 404: Not Found). Try again later."
     assert len(host.requests) == 1
     assert list(tmp_path.iterdir()) == []
+
+
+def test_waits_for_a_download_of_the_same_model_already_under_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(downloads, "TIMEOUT_SECONDS", 5)
+    host = Host(["slow", 200])
+    target = tmp_path / "weights.onnx"
+    with hosting(host) as url, ThreadPoolExecutor(2) as pool:
+        first = pool.submit(downloads.fetch, url, target, GOOD)
+        while not host.requests:
+            time.sleep(0.01)
+        second = pool.submit(downloads.fetch, url, target, GOOD)
+        time.sleep(0.2)
+        host.release.set()
+        assert [first.result(5), second.result(5)] == [target, target]
+    assert len(host.requests) == 1
+    assert [path.name for path in tmp_path.iterdir()] == ["weights.onnx"]
+    assert target.read_bytes() == BODY
 
 
 def test_writes_over_a_partial_left_by_an_earlier_download(tmp_path: Path) -> None:
