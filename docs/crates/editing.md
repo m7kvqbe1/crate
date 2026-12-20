@@ -81,7 +81,7 @@ The tracks aren't lost. The next library update tries to place everything in Uns
 
 ## Unsorted
 
-Unsorted can't be dissolved, and it isn't saved as a crate: Crate fills it afresh at each update. You can move tracks out of it, move tracks into it, and merge another crate into it. A new name for it lasts only until the next update.
+Unsorted isn't saved as a crate: Crate fills it afresh at each update. So it can't be dissolved, renamed or moved to another folder, and **Edit** and **Dissolve** are dimmed while it's open. You can move tracks out of it, move tracks into it, and merge another crate into it.
 
 ## Save your changes
 
