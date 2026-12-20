@@ -63,7 +63,7 @@ Useful to know when you read what the agent did, or write a playbook of your own
 - A failure Crate knows about gives one plain message and exit status 1. A mistyped option gives exit status 2.
 - Two results look like success to a script and need reading: `crate discogs` ends with status 0 when it has no token or the token is refused, and `crate usb --dry-run` ends with status 0 when it lists reasons under `Would refuse:`.
 - `crate all`, `crate analyse`, `crate grids`, `crate prepare`, `crate mix` and `crate usb` can run for a long time. An agent should start them in the background and report the last lines.
-- `crate usb` and `crate grids` stop tidily on the first <kbd>Ctrl</kbd>+<kbd>C</kbd>. Running the same command again carries on.
+- `crate usb` and `crate grids` stop tidily on the first <kbd>Ctrl</kbd>+<kbd>C</kbd>. Running the same command again carries on. A second press, or <kbd>Ctrl</kbd>+<kbd>C</kbd> in any other command but `crate review`, ends it with exit status 130.
 
 If the skill file and these pages ever disagree about an option, `crate <command> --help` has the last word.
 

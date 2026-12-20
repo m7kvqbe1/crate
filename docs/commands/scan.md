@@ -63,7 +63,7 @@ Found 12 tracks; 1 release linked to Discogs by their tags
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. Nothing from a stopped scan is saved, so run it again.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Nothing from a stopped scan is saved, so run it again.
 
 ## See also
 

@@ -171,7 +171,7 @@ Export stopped after converting 6 of 10 files. Run the same command again to car
 Export stopped while writing, so the stick may hold a half-written track: write it again before you play from it. Run the same command again to carry on.
 ```
 
-A second <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, with a Python error trace.
+A second <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once.
 
 > [!WARNING]
 > A write stopped part way can leave a track on the stick half written. Run the same command again and let it finish before you play from the stick.

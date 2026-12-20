@@ -68,7 +68,7 @@ Each command's page explains its lines and the other forms they take.
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. Releases already looked up and tracks already analysed are saved, so the next `crate all` carries on from there. A scan that was stopped part way saves nothing and starts again.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Releases already looked up and tracks already analysed are saved, so the next `crate all` carries on from there. A scan that was stopped part way saves nothing and starts again.
 
 ## See also
 

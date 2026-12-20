@@ -68,7 +68,7 @@ None of these is an error to the command: it ends with exit status 0 each time. 
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. Every release answered so far is saved. Run it again to carry on.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Every release answered so far is saved. Run it again to carry on.
 
 ## See also
 

@@ -75,7 +75,7 @@ If the model can't be downloaded, the command stops with a Python error trace th
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. Tracks already analysed are saved. Run it again to carry on with the rest.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Tracks already analysed are saved. Run it again to carry on with the rest.
 
 ## See also
 

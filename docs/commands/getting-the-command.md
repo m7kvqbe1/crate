@@ -108,6 +108,7 @@ The first means the variable only named the old default, so removing it is enoug
 
 - A problem Crate knows about ends the command with a plain message and exit status 1, such as `Couldn't export:` followed by each reason, or `Couldn't make the mix:` and why. Each command's page lists its own.
 - A mistyped option prints the command's usage and what was wrong, with exit status 2.
+- Once a command has started, <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, with exit status 130 and no error trace. `crate review` stops its server cleanly instead, and `crate usb` and `crate grids` first finish what they are part way through, as their pages say.
 - Anything Crate didn't expect ends in a Python error trace. Its last line says what went wrong.
 
 A command that opens your library stops with this line when a newer version of Crate has upgraded it. Bring the checkout up to date with `git pull` and run the command again:

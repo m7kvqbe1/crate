@@ -47,7 +47,7 @@ Nothing while it works, then one line:
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once, and Python prints an error trace. The playlists from the last run stay as they were.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. The playlists from the last run stay as they were.
 
 ## See also
 
