@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from crate import analyse, cluster, db, discogs, ffmpeg, grids, propose, rekordbox, review, roles, scan, settings, sticks, suggest
+from crate import analyse, cluster, db, discogs, ffmpeg, grids, pipeline, propose, rekordbox, review, roles, scan, settings, sticks, suggest
 from crate.config import Config, leftover_home, move_old_home, unsetting_is_enough
 from crate.device import restore, usb
 from crate.mix import generate, outputs, plan
@@ -54,8 +54,12 @@ DISCOGS_OFF = "Discogs lookup is off: turn it on in the Library tab, or run crat
 CUT_SHORT = {"unreachable": "Discogs stopped answering", "refused": "Discogs turned down your token"}
 
 
+def held_back(looked: dict[str, int]) -> str | None:
+    return next((reason for reason in HELD_BACK if looked.get(reason)), None)
+
+
 def lookup_line(looked: dict[str, int]) -> str:
-    reason = next((reason for reason in HELD_BACK if looked.get(reason)), None)
+    reason = held_back(looked)
     done, matched = looked["looked up"], looked["matched"]
     if reason and done:
         return f"Looked up {done:,} of {plural(done + looked[reason], 'release')} before {CUT_SHORT[reason]}: {matched:,} found"
@@ -94,7 +98,10 @@ def run_scan(config: Config, _: argparse.Namespace) -> None:
 
 
 def run_discogs(config: Config, args: argparse.Namespace) -> None:
-    print(lookup_line(discogs.lookup(config, retry_missing=args.retry_missing)))
+    looked = discogs.lookup(config, retry_missing=args.retry_missing)
+    print(lookup_line(looked))
+    if held_back(looked):
+        sys.exit(pipeline.FELL_SHORT)
 
 
 def discogs_arguments(command: argparse.ArgumentParser) -> None:

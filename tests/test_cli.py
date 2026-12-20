@@ -646,6 +646,34 @@ def test_says_to_cluster_before_anything_that_needs_the_playlists(tmp_path: Path
     assert not (tmp_path / "rekordbox.xml").exists()
 
 
+def exit_status(argv: list[str]) -> int | str | None:
+    try:
+        cli.main(argv)
+    except SystemExit as stopped:
+        return stopped.code
+    return 0
+
+
+@pytest.mark.parametrize(
+    ("looked", "status"),
+    [
+        ({"looked up": 48, "matched": 40}, 0),
+        ({"looked up": 0, "matched": 0}, 0),
+        ({"looked up": 0, "matched": 0, "skipped": 0}, 0),
+        ({"looked up": 0, "matched": 0, "skipped": 2}, 3),
+        ({"looked up": 0, "matched": 0, "refused": 2}, 3),
+        ({"looked up": 0, "matched": 0, "unreachable": 48}, 3),
+        ({"looked up": 12, "matched": 10, "unreachable": 36}, 3),
+        ({"looked up": 1, "matched": 0, "refused": 1}, 3),
+    ],
+)
+def test_ends_crate_discogs_with_status_3_when_it_could_not_look_every_release_up(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], looked: dict[str, int], status: int
+) -> None:
+    monkeypatch.setattr(cli.discogs, "lookup", lambda config, retry_missing: looked)
+    assert (exit_status(["discogs"]), capsys.readouterr().out) == (status, f"{cli.lookup_line(looked)}\n")
+
+
 @pytest.mark.parametrize(
     ("saved", "looked_up", "said"),
     [

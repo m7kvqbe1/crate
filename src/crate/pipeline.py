@@ -20,6 +20,8 @@ STAGES = (("scan",), ("discogs", "analyse"), ("cluster",), ("export",))
 LOG_LINES = 400
 LINE_CHARS = 500
 GRACE_SECONDS = 5.0
+FELL_SHORT = 3
+DONE_CODES = {"discogs": (0, FELL_SHORT)}
 STOP_WITH_STDIN = "CRATE_STOP_WITH_STDIN"
 ENVIRONMENT = {progress.SWITCH: "1", STOP_WITH_STDIN: "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
 
@@ -113,10 +115,10 @@ def first(endings: list[Ending | None]) -> Ending | None:
     return next((ending for ending in found if ending.state == "failed"), next(iter(found), None))
 
 
-def outcome(code: int, stopping: bool) -> StepState:
+def outcome(name: str, code: int, stopping: bool) -> StepState:
     if stopping:
         return "stopped"
-    return "done" if code == 0 else "failed"
+    return "done" if code in DONE_CODES.get(name, (0,)) else "failed"
 
 
 def ending(step: Step, state: StepState, code: int) -> Ending | None:
@@ -218,7 +220,7 @@ class Pipeline:
     def settle(self, index: int, code: int) -> StepState:
         with self.lock:
             self.processes.pop(index, None)
-            state = outcome(code, self.stopping.is_set())
+            state = outcome(self.current.steps[index].name, code, self.stopping.is_set())
             self.current = changed(self.current, index, lambda step: finished(step, state, self.clock()))
             return state
 

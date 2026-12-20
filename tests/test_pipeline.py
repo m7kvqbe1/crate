@@ -7,6 +7,7 @@ from pathlib import Path
 
 import fake_steps
 import pytest
+import seeded
 from fake_steps import STAMP, failing, meeting, printing
 
 from crate import pipeline
@@ -84,7 +85,7 @@ def test_a_failing_step_fails_the_run_and_skips_the_rest() -> None:
     runner = fake_steps.pipeline(
         {
             "scan": printing("scanned 2 tracks"),
-            "discogs": failing(3, "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
+            "discogs": failing(1, "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
             "cluster": printing("6 vibe playlists"),
         }
     )
@@ -97,8 +98,45 @@ def test_a_failing_step_fails_the_run_and_skips_the_rest() -> None:
             Step("cluster", "Cluster", "skipped"),
         ),
         ("scanned 2 tracks", "Traceback (most recent call last):", "FileNotFoundError: no Discogs token"),
-        "Discogs failed with exit code 3",
+        "Discogs failed with exit code 1",
     )
+
+
+def test_a_step_that_fell_short_counts_as_done_and_the_rest_carry_on() -> None:
+    runner = fake_steps.pipeline(
+        {
+            "discogs": failing(3, "Discogs turned down your token, so 2 releases weren't looked up"),
+            "cluster": printing("6 vibe playlists"),
+        }
+    )
+    runner.start(["discogs", "cluster"])
+    assert fake_steps.settled(runner) == Status(
+        "done",
+        (
+            Step("discogs", "Discogs", "done", 1.0, None, "Discogs turned down your token, so 2 releases weren't looked up", STAMP, STAMP),
+            Step("cluster", "Cluster", "done", 1.0, None, "6 vibe playlists", STAMP, STAMP),
+        ),
+        ("Discogs turned down your token, so 2 releases weren't looked up", "6 vibe playlists"),
+        None,
+    )
+
+
+@pytest.mark.parametrize("name", ["scan", "analyse", "cluster", "export"])
+def test_only_discogs_may_fall_short(name: str) -> None:
+    runner = fake_steps.pipeline({name: failing(3, "stopped short")})
+    runner.start([name])
+    found = fake_steps.settled(runner)
+    assert (found.state, found.steps[0].state) == ("failed", "failed")
+
+
+def test_carries_on_past_crate_discogs_without_a_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
+    seeded.database(tmp_path / "home" / "state.db")
+    runner = Pipeline(clock=lambda: STAMP)
+    runner.start(["discogs"])
+    found = fake_steps.settled(runner)
+    assert (found.state, found.steps[0].state, found.steps[0].summary) == ("done", "done", "No Discogs token yet, so 3 releases weren't looked up")
 
 
 def test_looks_up_discogs_while_analysing_and_clusters_once_both_are_done(tmp_path: Path) -> None:
@@ -127,7 +165,7 @@ def test_looks_up_discogs_while_analysing_and_clusters_once_both_are_done(tmp_pa
 def test_a_failing_lookup_lets_the_analysis_finish_then_fails_the_run(tmp_path: Path) -> None:
     runner = fake_steps.pipeline(
         {
-            "discogs": meeting("discogs", "analyse") + "\n" + failing(3, "urllib.error.URLError: offline"),
+            "discogs": meeting("discogs", "analyse") + "\n" + failing(1, "urllib.error.URLError: offline"),
             "analyse": meeting("analyse", "discogs", "analysed 2 tracks", pause=0.3),
             "cluster": printing("never"),
         },
@@ -142,7 +180,7 @@ def test_a_failing_lookup_lets_the_analysis_finish_then_fails_the_run(tmp_path: 
             Step("cluster", "Cluster", "skipped"),
         ),
         ("urllib.error.URLError: offline", "analysed 2 tracks"),
-        "Discogs failed with exit code 3",
+        "Discogs failed with exit code 1",
     )
 
 
