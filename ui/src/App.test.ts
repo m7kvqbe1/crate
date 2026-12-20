@@ -305,6 +305,16 @@ group("crates", () => {
     expect((play.mock.contexts[0] as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fa\.mp3/);
   });
 
+  it("presses the button in focus with Space instead of playing", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    const shuffle = within(deck()).getByRole("button", { name: "Shuffle" });
+    shuffle.focus();
+    await user.keyboard(" ");
+    expect(shuffle).toHaveAttribute("aria-pressed", "true");
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("moves marked tracks to another crate and saves them", async () => {
     const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
     const user = await renderApp();
@@ -2974,6 +2984,18 @@ group("deck", () => {
     await user.keyboard(" ");
     expect(audio.src).toMatch(/mix\.mp3$/);
     expect(titles()).toEqual(["Previous track (P)", "Play or pause (Space)", "Next track (N)"]);
+  });
+
+  it("plays or pauses with Space after a Deck button is clicked", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{Enter}");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    await user.click(within(deck()).getByRole("button", { name: "Next" }));
+    const next = audio.src;
+    await user.keyboard(" ");
+    expect(audio.src).toBe(next);
+    expect(audio.paused).toBe(true);
   });
 
   it("starts at the volume you left it at", async () => {

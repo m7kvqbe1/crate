@@ -142,6 +142,47 @@ group("KeyStack", () => {
     expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
   });
 
+  it.each([
+    ["keydown", " ", false],
+    ["keydown", "n", true],
+    ["keydown", "Enter", true],
+    ["pointerdown", " ", true],
+    ["pointerdown", "n", true],
+  ] as const)("on a button focused after a %s, %j reaches the app: %s", (cause, key, reaches) => {
+    const stack = new KeyStack();
+    const stop = stack.watch(window);
+    const handler = vi.fn();
+    stack.push(() => ({ [key]: handler }), PRIORITY.app);
+    const button = document.createElement("button");
+    const label = document.createElement("span");
+    button.append(label);
+    document.body.append(button);
+    button.dispatchEvent(new Event(cause, { bubbles: true }));
+    button.focus();
+    stack.handle(press(key, {}, label));
+    button.remove();
+    stop();
+    expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
+  });
+
+  it("gives Space back to the button once the keyboard moves focus to it", () => {
+    const stack = new KeyStack();
+    const stop = stack.watch(window);
+    const handler = vi.fn();
+    stack.push(() => ({ " ": handler }), PRIORITY.app);
+    const [clicked, tabbed] = [document.createElement("button"), document.createElement("button")];
+    document.body.append(clicked, tabbed);
+    clicked.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    clicked.focus();
+    tabbed.dispatchEvent(new Event("keydown", { bubbles: true }));
+    tabbed.focus();
+    stack.handle(press(" ", {}, tabbed));
+    clicked.remove();
+    tabbed.remove();
+    stop();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("prevents the browser default only when it handles the key", () => {
     const stack = new KeyStack();
     stack.push(() => ({ n: vi.fn() }), PRIORITY.view);

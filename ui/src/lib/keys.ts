@@ -73,6 +73,35 @@ function reaches(name: string, target: EventTarget | null): boolean {
 export class KeyStack {
   readonly #layers: Layer[] = [];
   #next = 0;
+  #pointing = false;
+  #keyboardFocus: EventTarget | null = null;
+
+  watch(target: Window): () => void {
+    this.#pointing = false;
+    this.#keyboardFocus = null;
+    const point = () => {
+      this.#pointing = true;
+    };
+    const type = () => {
+      this.#pointing = false;
+    };
+    const focus = (event: FocusEvent) => {
+      this.#keyboardFocus = this.#pointing ? null : event.target;
+    };
+    target.addEventListener("pointerdown", point, true);
+    target.addEventListener("keydown", type, true);
+    target.addEventListener("focusin", focus, true);
+    return () => {
+      target.removeEventListener("pointerdown", point, true);
+      target.removeEventListener("keydown", type, true);
+      target.removeEventListener("focusin", focus, true);
+    };
+  }
+
+  #pressesButton(name: string, target: EventTarget | null): boolean {
+    const button = target instanceof Element ? target.closest("button") : null;
+    return name === " " && button !== null && button === this.#keyboardFocus;
+  }
 
   push(keys: () => KeyMap, priority: number, modal = false): () => void {
     const layer = { id: this.#next++, priority, modal, keys };
@@ -90,7 +119,7 @@ export class KeyStack {
       return false;
     }
     const name = combo(event);
-    if (!reaches(name, event.target)) {
+    if (!reaches(name, event.target) || this.#pressesButton(name, event.target)) {
       return false;
     }
     const ordered = [...this.#layers].sort((a, b) => b.priority - a.priority || b.id - a.id);
