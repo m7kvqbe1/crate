@@ -37,6 +37,7 @@ Then come the buttons:
 | **MP3** | <kbd>3</kbd> | Downloads the mix |
 | **Cue sheet** | <kbd>S</kbd> | Downloads the cue sheet, which marks where each track starts |
 | **Tracklist** | <kbd>T</kbd> | Downloads the tracklist |
+| **Save as run** | <kbd>R</kbd> | Saves the mix's tracklist as a run. See [Save a mix as a run](../playing/runs.md#save-a-mix-as-a-run) |
 | **Show in Finder** | <kbd>F</kbd> | Shows the mix's file, or its folder for a plan-only mix, in Finder |
 | **Delete** | <kbd>D</kbd> or <kbd>F8</kbd> | Moves the mix to the Bin |
 
@@ -192,6 +193,7 @@ If the mix was playing, it stops.
 | <kbd>W</kbd> | Switch between **Phase** and **Why** |
 | <kbd>/</kbd> | Filter the list |
 | <kbd>3</kbd> <kbd>S</kbd> <kbd>T</kbd> | Download the MP3, the cue sheet or the tracklist |
+| <kbd>R</kbd> | Save the tracklist as a run |
 | <kbd>F</kbd> | Show in Finder |
 | <kbd>D</kbd> or <kbd>F8</kbd> | Move the mix to the Bin |
 

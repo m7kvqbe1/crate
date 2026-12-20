@@ -17,7 +17,7 @@ Everything is in the library folder, `~/.crate`, unless `CRATE_HOME` points some
 | Settings | `settings.json`: the music folders (`roots`) and the app's preferences |
 | Playlists | `playlists.json`: crates, Tempo and Roles playlists from the last `crate cluster` |
 | The user's crate edits | `curated.json`: renamed, merged and reshuffled crates, kept when clustering again |
-| Runs | `runs.json`: saved runs (tracklists built from "what goes next", or `crate mix --save-run`) |
+| Runs | `runs.json`: saved runs (tracklists built from "what goes next" or marked tracks, saved from a mix, or `crate mix --save-run`) |
 | Backups | `backups/`: the last 10 saves of `curated.json` and `runs.json`, put back automatically if either is damaged |
 | rekordbox library | `rekordbox.xml` |
 | Mixes | `mixes/<date>-<time>-<name>/`: `mix.json`, `tracklist.txt`, and once rendered `mix.mp3` and `mix.cue` |

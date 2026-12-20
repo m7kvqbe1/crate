@@ -52,7 +52,7 @@ Crate
 | `Crates` | Your crates, in the folders they're filed under on the **Crates** tab, with the folders in alphabetical order. Tracks that fitted no crate are in `Unsorted` |
 | `Tempo` | The playlists from the **Tempo** tab: one for each tempo band, in key order |
 | `Roles` | The playlists from the **Roles** tab, in a folder for each dance family. It's left out when you have none |
-| `Runs` | Your saved runs, each in the order you built it. It's left out when you have none |
+| `Runs` | Your saved runs, each in its own order. It's left out when you have none |
 
 Playlist and track names are written with plain punctuation, because decks can't show the typographic kind. A crate the app calls `Deep House · 118–122` is `Deep House · 118-122` in rekordbox, and curly quotes become straight ones. Artist and album names stay as they're tagged.
 

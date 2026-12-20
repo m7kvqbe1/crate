@@ -88,7 +88,7 @@ A crate's own order is by tempo, slowest first. To look at it another way, press
 
 Tracks with nothing in the column, such as a track with no key, go to the end.
 
-The order is only a way of looking. It doesn't change the crate, it isn't saved, and it stays as you move from crate to crate in the same tab. The **Runs** tab has no ordering, because a run keeps the order you built it in.
+The order is only a way of looking. It doesn't change the crate, it isn't saved, and it stays as you move from crate to crate in the same tab. The **Runs** tab has no ordering, because a run keeps its own order. You [move its tracks](../playing/runs.md#move-tracks-up-or-down) instead.
 
 ## Listen
 
