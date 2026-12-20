@@ -219,7 +219,7 @@ Stopping a check changes nothing: `Stopped checking MYSTICK.`
 > [!WARNING]
 > Don't play from a stick whose write was stopped or failed. Write it again first.
 
-If you quit Crate during a write, it asks first: `MYSTICK is still being written. If you quit now, it keeps the crates it had before this write.` Quitting stops the write the same way **Stop** does, so write the stick again afterwards.
+If you quit Crate during a write, it asks first: `MYSTICK is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.` Quitting stops the write the same way **Stop** does.
 
 ## Eject
 

@@ -154,7 +154,7 @@ If there is, a **Quit** dialog says what you'd lose:
 | When | It says |
 | --- | --- |
 | You have crate edits or runs that aren't saved | You have unsaved changes. Save them before you go? |
-| A stick is being written | `MYSTICK` is still being written. If you quit now, it keeps the crates it had before this write. |
+| A stick is being written | `MYSTICK` is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it. |
 | A mix is being made | A mix is still being made. If you quit now, you'll need to make it again. |
 | The library is being updated | Your library is still being updated. If you quit now, the next update picks up where this one stopped. |
 
