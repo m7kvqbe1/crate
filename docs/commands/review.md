@@ -69,7 +69,7 @@ Stopping the stick being written, once the tracks already converting finish…
 
 ## Errors
 
-- If the port is in use, the command ends with a Python error trace whose last line says `Address already in use`. Choose another with `--port`.
+- If the port is in use, the command ends with `Port 8765 is in use: choose another with --port`, with the port you asked for.
 - If the library was made by a newer Crate, it stops before serving anything, with `This library was made by a newer Crate. Update Crate to open it.`
 
 ## See also
