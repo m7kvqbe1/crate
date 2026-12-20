@@ -516,6 +516,22 @@ def test_wont_export_to_a_stick_that_holds_a_music_folder_even_when_pruning(tmp_
     assert list(stick.iterdir()) == [stick / "Contents"]
 
 
+def test_ends_a_dry_run_with_status_1_when_it_would_refuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home, stick = tmp_path / "home", tmp_path / "stick"
+    monkeypatch.setenv("CRATE_HOME", str(home))
+    home.mkdir()
+    (home / "playlists.json").write_text(json.dumps({"vibes": [], "mixes": [], "roles": []}))
+    settings.update(Config().settings_path, {"roots": [str(stick / "Contents")]})
+    (stick / "Contents").mkdir(parents=True)
+    (tmp_path / "baken").write_text("")
+    monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "baken"))
+    assert exit_status(["usb", "--stage", str(stick), "--dry-run"]) == 1
+    assert capsys.readouterr().out.splitlines()[-2] == "Would refuse:"
+    assert list(stick.iterdir()) == [stick / "Contents"]
+
+
 def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
     guard = "this would remove 7 of the 7 tracks on TOMDJ, with any cues set on the deck: check the music is reachable"
