@@ -156,16 +156,16 @@ Check these in order.
 
 1. The file is in one of your music folders, and you've updated the library since you added it.
 2. The file is a kind Crate reads: `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` or `.m4a`. Crate skips everything else, and any file whose name starts with `._`.
-3. The track was analysed. The **Library** tab shows a **Couldn't analyse** count when some tracks weren't.
+3. The track was analysed. The **Library** tab lists the tracks that couldn't be analysed.
 4. The track isn't in **Unsorted**, the list of tracks that didn't sit well with any group.
 
 ### Couldn't analyse
 
-The Analyse step ends with a line such as `Analysed 1,204 tracks, 3 couldn't be read`, and the **Library** tab counts those tracks under **Couldn't analyse**. They stay out of your crates, playlists and mixes.
+The Analyse step ends with a line such as `Analysed 1,204 tracks, 3 couldn't be read`, and the **Library** tab lists those tracks under **Couldn't analyse**, each with the reason it failed. They stay out of your crates, playlists and mixes.
 
 A track fails when it can't be decoded, when it's shorter than 10 seconds, when analysing it takes longer than 600 seconds, or when it crashes the decoder twice. `Retrying 3 tracks that crashed the decoder, using ffmpeg` in **Output** is Crate's second attempt at those.
 
-An update doesn't try a failed track again unless its file has changed. To try them all again, run `crate analyse --retry-errors`: see [crate analyse](../commands/analyse.md). [Formats](../library/formats.md) has more on files Crate can't read.
+An update doesn't try a failed track again unless its file has changed. To try them all again, press <kbd>R</kbd> or <kbd>F6</kbd> on the **Library** tab, or choose **Retry them**. From the command line, run `crate analyse --retry-errors`: see [crate analyse](../commands/analyse.md). [Formats](../library/formats.md) has more on files Crate can't read.
 
 ### Couldn't play that. Is the file still there?
 
