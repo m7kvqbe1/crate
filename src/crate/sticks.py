@@ -142,7 +142,10 @@ def partition_advice(found: volume.Volume) -> str:
     checks = (
         (found.whole_disk, f"{label} has no partition table, which some players may not read. {ERASE}"),
         (bool(volume.GUID.fullmatch(found.content)), f"{label} uses a GUID partition map, which some players may not read. {ERASE}"),
-        (found.content == "DOS_FAT_32", f"{label} is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"),
+        (
+            found.content == "DOS_FAT_32",
+            f"{label} is set up the way the USB tab suggests, which should work but hasn't been tried on a real player yet. {TRY_IT}",
+        ),
         (found.partition_type != volume.FAT32_LBA, f"{label} is set up in a way not yet tried on a real player. {TRY_IT}"),
     )
     return next((text for failed, text in checks if failed), "")

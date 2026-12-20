@@ -89,7 +89,7 @@ BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
     ("changes", "warnings"),
     [
         ({}, []),
-        ({"content": "DOS_FAT_32"}, [f"TOMDJ is FAT32 the way a Mac sets it up, which should work. {TRY_IT}"]),
+        ({"content": "DOS_FAT_32"}, [f"TOMDJ is set up the way the USB tab suggests, which should work but hasn't been tried on a real player yet. {TRY_IT}"]),
         ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which some players may not read. {ERASE}"]),
         ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which some players may not read. {ERASE}"]),
         ({"content": "Windows_FAT_16", "file_system": "FAT16"}, [f"TOMDJ is set up in a way not yet tried on a real player. {TRY_IT}"]),
