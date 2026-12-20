@@ -21,7 +21,7 @@ group("quitting", () => {
     [{ unsaved: true }, "You have unsaved changes. Save them before you go?"],
     [
       { stick: "TOMDJ" },
-      "TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+      "TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
     ],
     [{ mixing: true }, "A mix is still being made. If you quit now, you'll need to make it again."],
     [
@@ -30,7 +30,7 @@ group("quitting", () => {
     ],
     [
       { unsaved: true, stick: "TOMDJ" },
-      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
     ],
     [{}, "Quit Crate?"],
   ])("warns about %o before quitting", (losing, message) => {

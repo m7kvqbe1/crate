@@ -12,7 +12,7 @@ function losses(losing: Losing): Loss[] {
       losing.stick !== null,
       {
         reason: "a stick being written",
-        warning: `${losing.stick} is still being written. If you quit now, it keeps the crates it had before this write.`,
+        warning: `${losing.stick} is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.`,
       },
     ],
     [

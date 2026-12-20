@@ -3496,7 +3496,7 @@ group("quitting", () => {
     await user.keyboard("{Alt>}c{/Alt}{F10}");
     const dialog = screen.getByRole("dialog", { name: "Quit" });
     expect(dialog).toHaveTextContent(
-      "TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+      "TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
     );
     await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
     expect(invoke).toHaveBeenCalledWith("quit");
@@ -3519,7 +3519,7 @@ group("quitting", () => {
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
     await user.keyboard("{F10}");
     expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
-      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it keeps the crates it had before this write.",
+      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
     );
   });
 
