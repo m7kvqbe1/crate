@@ -31,7 +31,7 @@ from crate.mix.model import (
 if TYPE_CHECKING:
     from torch.nn import Module
 
-VOCAL_MODEL = "htdemucs_ft-vocals-04573f0d.safetensors"
+VOCAL_MODEL = models.VOCALS
 VOCAL_MODEL_URL = (
     "https://huggingface.co/adefossez/HTDemucs-ft/resolve/d74ac89c3a1e874fc78f152555cf4d8533f06cd4/04573f0d.safetensors"
 )

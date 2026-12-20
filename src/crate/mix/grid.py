@@ -15,7 +15,7 @@ from crate.mix.keys import fold_bpm
 from crate.mix.model import BEATS_PER_BAR, CLEAR_DOWNBEAT, KICK_BLOCK_BEATS, QA_RATE, Grid
 from crate.mix.onsets import ON_BEAT, PEAK_PERCENTILE, nearest, onset_envelope
 
-CHECKPOINT = "beat_this-final0.ckpt"
+CHECKPOINT = models.BEATS
 FPS = 50
 MIN_BEATS = 16
 TOLERANCE = 0.15

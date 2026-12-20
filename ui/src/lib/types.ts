@@ -225,7 +225,7 @@ export type Download = {
 export type SetupStatus = {
   roots: MusicFolder[];
   discogs: { configured: boolean; masked: string | null };
-  models: { ready: boolean; files: ModelFile[]; job: Download };
+  models: { ready: boolean; analysis_ready: boolean; files: ModelFile[]; job: Download };
   ffmpeg: { ready: boolean; missing: string[]; message: string };
   library: { tracks: number; analysed: number; playlists: boolean };
   first_run: boolean;

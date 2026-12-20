@@ -147,7 +147,7 @@ def nothing_set_up(setup: dict) -> dict:
 def ready_to_build(setup: dict) -> dict:
     files = [{**file, "present": True, "bytes": file["bytes"] or 514_101} for file in setup["models"]["files"]]
     roots = [{"path": f"{SOMEONE}/Music", "exists": True, "tracks": 0}]
-    return {**nothing_set_up(setup), "roots": roots, "models": {**setup["models"], "ready": True, "files": files}}
+    return {**nothing_set_up(setup), "roots": roots, "models": {**setup["models"], "ready": True, "analysis_ready": True, "files": files}}
 
 
 def at_home(library: dict) -> dict:

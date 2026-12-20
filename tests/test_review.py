@@ -548,6 +548,7 @@ def test_describes_a_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         "discogs": {"configured": False, "masked": None},
         "models": {
             "ready": False,
+            "analysis_ready": False,
             "files": [{"name": name, "present": False, "bytes": None} for name in models.FILES],
             "job": {"state": "idle", "done": 0, "total": 0, "current": None, "error": None},
         },
@@ -779,23 +780,21 @@ def test_downloads_the_missing_models_in_the_background(tmp_path: Path) -> None:
     def fetch(models_dir: Path, name: str) -> Path:
         release.wait(5)
         fetched.append(name)
-        models_dir.mkdir(parents=True, exist_ok=True)
-        for suffix in models.SUFFIXES:
-            (models_dir / f"{name}{suffix}").write_bytes(b"weights")
-        return models_dir / f"{name}.onnx"
+        return fakes.model(models_dir, name)
 
     with serving(config, review.Jobs(unused), helpers=setup.Helpers(downloads=setup.Downloads(fetch))) as port:
         started = post_json(port, "/api/setup/models", {})
         again = post_json(port, "/api/setup/models", {})
         release.set()
         finished = settled_setup(port)
-    first = {"state": "running", "done": 0, "total": len(models.SOURCES), "current": models.EXTRACTOR, "error": None}
+    every = [*models.SOURCES, *models.MIXING]
+    first = {"state": "running", "done": 0, "total": len(every), "current": models.EXTRACTOR, "error": None}
     assert [(status, found["models"]["job"]) for status, found in (started, again)] == [(202, first), (409, first)]
     assert (finished["models"]["ready"], finished["models"]["job"]) == (
         True,
-        {"state": "done", "done": len(models.SOURCES), "total": len(models.SOURCES), "current": None, "error": None},
+        {"state": "done", "done": len(every), "total": len(every), "current": None, "error": None},
     )
-    assert fetched == list(models.SOURCES)
+    assert fetched == every
 
 
 class Commands:

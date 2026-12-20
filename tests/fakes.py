@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from crate import models
+
 STICK: dict[str, object] = {
     "MountPoint": "/Volumes/TOMDJ",
     "VolumeName": "TOMDJ",
@@ -65,9 +67,16 @@ def contents(folder: Path) -> dict[str, str]:
     return {str(path.relative_to(folder)): path.read_text() for path in sorted(folder.rglob("*")) if path.is_file()}
 
 
+def model(models_dir: Path, name: str) -> Path:
+    files = [name] if name in models.MIXING else [f"{name}{suffix}" for suffix in models.SUFFIXES]
+    models_dir.mkdir(parents=True, exist_ok=True)
+    for file in files:
+        (models_dir / file).write_bytes(b"weights")
+    return models_dir / files[0]
+
+
 def beat_model(folder: Path, monkeypatch: pytest.MonkeyPatch, size: int = 2_000_000) -> list[str]:
     inference = pytest.importorskip("beat_this.inference")
-    from crate import models
     from crate.mix import grid
 
     weights = bytes(size)
