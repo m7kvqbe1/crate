@@ -2,20 +2,13 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
+  import { CLIP_LENGTHS } from "../lib/format";
   import { prefs } from "../lib/prefs.svelte";
   import { store } from "../lib/store.svelte";
-  import type { ClipLength } from "../lib/types";
 
   type Props = { onclose: () => void };
   type Flag = "auto" | "textMouse";
 
-  const CLIPS: [ClipLength, string][] = [
-    [15, "15 seconds"],
-    [30, "30 seconds"],
-    [60, "1 minute"],
-    [120, "2 minutes"],
-    ["full", "Full track"],
-  ];
   const FLAGS: [Flag, string][] = [
     ["auto", "Auto-advance to the next track"],
     ["textMouse", "Text-mode mouse cursor"],
@@ -34,7 +27,7 @@
 <Dialog title="Setup" onconfirm={apply} oncancel={onclose}>
   <div class="label" id="clip-label"><u>C</u>lip length</div>
   <div class="opts" role="radiogroup" aria-labelledby="clip-label">
-    {#each CLIPS as [value, label] (value)}
+    {#each CLIP_LENGTHS as [value, label] (value)}
       <Choice
         kind="radio"
         name="clip"
