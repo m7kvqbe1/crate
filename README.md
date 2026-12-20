@@ -14,12 +14,12 @@
 Crate listens to your library using neural networks and sorts it into crates of tracks that sound alike. It also mixes them for you: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
 - **Crates**: grouped by sound, style and mood, and yours to edit
-- **Roles**: warm-up, peak-time and closing playlists for each style you own
-- **Mixes**: pick a style, length and energy arc; vocals never clash
+- **Roles**: warm-up, peak-time and closing playlists for each dance family you have at least 40 tracks of
+- **Mixes**: pick a family, length and energy arc; where two vocals would clash, one is taken out
 - **What goes next**: tracks that mix well after any track
 - **To the decks**: rekordbox, or a USB stick CDJs and XDJs read directly
 
-A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac: your music never leaves it, and the only service it talks to is Discogs, with your own token.
+A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac and your music never leaves it. The only service told anything about your library is Discogs, with your own token and only if you turn the lookup on. Crate also downloads its engine and models; [Licence and privacy](https://m7kvqbe1.github.io/crate/docs/help/licence.html) lists every host it reaches.
 
 ## How it works
 
