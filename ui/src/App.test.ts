@@ -16,6 +16,7 @@ import type {
   Zoom,
 } from "./lib/types";
 import help from "./lib/help.json";
+import { DAY_MS, HOUR_MS } from "./lib/news";
 import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
 import {
@@ -856,6 +857,8 @@ group("ordering tracks", () => {
     await user.keyboard("?");
     const help = within(screen.getByRole("dialog", { name: "Help" }));
     expect(await help.findByText("This is Crate 1.12.0.")).toBeInTheDocument();
+    expect(help.getByText("Version")).toBeInTheDocument();
+    expect(help.getByText("Manual")).toBeInTheDocument();
   });
 
   it("opens Help without a version when the engine can't say", async () => {
@@ -873,6 +876,8 @@ group("ordering tracks", () => {
     const help = within(screen.getByRole("dialog", { name: "Help" }));
     expect(help.getByRole("link", { name: "m7kvqbe1.github.io/crate/docs" })).toBeInTheDocument();
     expect(help.queryByText(/This is Crate/)).not.toBeInTheDocument();
+    expect(help.queryByText("Version")).not.toBeInTheDocument();
+    expect(help.getByText("Manual")).toBeInTheDocument();
   });
 
   it("lists the order keys in Help", async () => {
@@ -4222,6 +4227,509 @@ group("quitting", () => {
   it("does not offer quitting in a browser tab", async () => {
     await renderApp();
     expect(screen.getByRole("button", { name: /Quit/ })).toBeDisabled();
+  });
+});
+
+group("new versions", () => {
+  type Replies = Partial<Record<string, () => Promise<unknown>>>;
+
+  const AVAILABLE = { state: "available", version: "1.19.0", notes: null };
+  const LATEST = { state: "latest", version: "1.18.0" };
+  const SWITCH = "Check for a new version once a day";
+  const PRIVACY =
+    "Crate asks GitHub for the newest version. It doesn't say which version you have or anything about your library.";
+
+  function macApp(replies: Replies = {}) {
+    const answers: Replies = { new_version_check: replies.new_version, ...replies };
+    const invoke = vi.fn((command: string) => answers[command]?.() ?? Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    return invoke;
+  }
+
+  function asked(invoke: Mock, command: string): number {
+    return invoke.mock.calls.filter(([each]) => each === command).length;
+  }
+
+  function menuBar(): HTMLElement {
+    return screen.getByRole("navigation", { name: "Sections" });
+  }
+
+  function windowWidth(width: number): void {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(width);
+  }
+
+  const unchecked = () => Promise.resolve({ state: "unchecked" });
+
+  it.each<[string, Replies | null]>([
+    ["in a browser", null],
+    ["in an app built without a new-version key", { new_version: () => Promise.resolve({ state: "off" }) }],
+    ["when the app can't say", { new_version: () => Promise.reject(new Error("not allowed")) }],
+  ])("hides new versions %s", async (_, replies) => {
+    const invoke = replies ? macApp(replies) : null;
+    const saved = savedSettings();
+    const user = await openLibrary();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await user.keyboard("{F2}");
+    const setup = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(setup).queryByRole("checkbox", { name: SWITCH })).not.toBeInTheDocument();
+    expect(setup).not.toHaveTextContent(PRIVACY);
+    await user.click(within(setup).getByRole("button", { name: "Cancel" }));
+    await user.keyboard("{F1}");
+    expect(screen.queryByRole("button", { name: /Check for a new version/ })).not.toBeInTheDocument();
+    expect(invoke ? asked(invoke, "new_version_check") : 0).toBe(0);
+    expect(saved.newVersionChecked).toBeUndefined();
+  });
+
+  it("checks once a day unless told not to, and keeps the choice in Setup, not the Library tab", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings();
+    const user = await openLibrary();
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1));
+    expect(Date.parse(saved.newVersionChecked ?? "")).toBeGreaterThan(Date.now() - 60_000);
+    expect(saved.newVersions).toBeUndefined();
+    expect(screen.queryByText("Crate is up to date")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: SWITCH })).not.toBeInTheDocument();
+    await user.keyboard("{F2}");
+    const setup = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(setup).getByRole("checkbox", { name: SWITCH })).toBeChecked();
+    expect(setup).toHaveTextContent(PRIVACY);
+  });
+
+  it("turns the daily check off and on in Setup, and checks straight away when it goes on", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings({ newVersionChecked: new Date().toISOString() });
+    const user = await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("checkbox", { name: SWITCH }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(saved.newVersions).toBe(false));
+    await user.keyboard("{F2}");
+    const daily = screen.getByRole("checkbox", { name: SWITCH });
+    expect(daily).not.toBeChecked();
+    expect(asked(invoke, "new_version_check")).toBe(0);
+    await user.click(daily);
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(saved.newVersions).toBe(true));
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1));
+    expect(screen.queryByText("Crate is up to date")).not.toBeInTheDocument();
+  });
+
+  it("leaves the daily check as it was when Setup is cancelled", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings({ newVersions: false });
+    const user = await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await user.keyboard("{F2}");
+    const daily = screen.getByRole("checkbox", { name: SWITCH });
+    expect(daily).not.toBeChecked();
+    await user.click(daily);
+    expect(daily).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(saved.newVersions).toBe(false);
+    expect(asked(invoke, "new_version_check")).toBe(0);
+    await user.keyboard("{F2}");
+    expect(screen.getByRole("checkbox", { name: SWITCH })).not.toBeChecked();
+  });
+
+  it("keeps the clip length and the daily check when their saves come back out of order", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings({ newVersionChecked: new Date().toISOString() });
+    const clipSaved = signal();
+    server.use(
+      http.post("/api/settings", async ({ request }) => {
+        const changes = (await request.json()) as Partial<Settings>;
+        const reply = { ...Object.assign(saved, changes) };
+        if ("clip" in changes) {
+          await clipSaved.promise;
+        }
+        return HttpResponse.json(reply);
+      }),
+    );
+    const user = await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("radio", { name: /Full track/ }));
+    await user.click(screen.getByRole("checkbox", { name: SWITCH }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    clipSaved.fire();
+    await waitFor(() => expect(saved.newVersions).toBe(false));
+    await waitFor(() => expect(deck()).toHaveTextContent("full tracks"));
+    await user.keyboard("{F2}");
+    expect(screen.getByRole("checkbox", { name: SWITCH })).not.toBeChecked();
+  });
+
+  it("leaves the daily check off when Setup opened before the settings arrived", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings({ newVersions: false });
+    const arrived = signal();
+    const served = vi.fn();
+    server.use(
+      http.get("/api/settings", async () => {
+        await arrived.promise;
+        served();
+        return HttpResponse.json(saved);
+      }),
+    );
+    const user = await mountApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await user.keyboard("{F2}");
+    const setup = screen.getByRole("dialog", { name: "Setup" });
+    arrived.fire();
+    await waitFor(() => expect(served).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await user.click(within(setup).getByRole("button", { name: "OK" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(saved.newVersions).toBe(false);
+    expect(asked(invoke, "new_version_check")).toBe(0);
+  });
+
+  it("says when Setup couldn't save the daily check", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings({ newVersionChecked: new Date().toISOString() });
+    const user = await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    server.use(http.post("/api/settings", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("checkbox", { name: SWITCH }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Couldn't save the daily check for a new version: disk full",
+    );
+    expect(saved.newVersions).toBeUndefined();
+    await user.keyboard("{F2}");
+    expect(screen.getByRole("checkbox", { name: SWITCH })).toBeChecked();
+  });
+
+  it("leaves the daily check out of the Welcome screen and waits until set-up is over", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    server.use(http.get("/api/setup", () => HttpResponse.json(setupStatus({ first_run: true }))));
+    savedSettings();
+    const user = await mountApp();
+    const welcome = await screen.findByRole("region", { name: "Welcome to Crate" });
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(within(welcome).queryByRole("checkbox", { name: SWITCH })).not.toBeInTheDocument();
+    expect(asked(invoke, "new_version_check")).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Skip setup for now" }));
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1));
+  });
+
+  it("doesn't check by itself while the Welcome screen is still loading", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const setup = signal();
+    server.use(
+      http.get("/api/setup", async () => {
+        await setup.promise;
+        return HttpResponse.json(setupStatus({ first_run: true }));
+      }),
+    );
+    const saved = savedSettings();
+    await mountApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    setup.fire();
+    await screen.findByRole("region", { name: "Welcome to Crate" });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(asked(invoke, "new_version_check")).toBe(0);
+    expect(saved.newVersionChecked).toBeUndefined();
+  });
+
+  it.each<[string, Partial<Settings>, number]>([
+    ["when it never has", {}, 1],
+    ["a day after it last did", { newVersionChecked: "2026-01-01T09:00:00Z" }, 1],
+    ["within a day of the last time", { newVersionChecked: new Date().toISOString() }, 0],
+    ["when the daily check is on", { newVersions: true }, 1],
+    ["when the daily check is off", { newVersions: false }, 0],
+  ])("checks by itself %s", async (_, initial, checks) => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    savedSettings(initial);
+    await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(asked(invoke, "new_version_check")).toBe(checks);
+  });
+
+  it("checks again a day later while Crate stays open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    const saved = savedSettings();
+    await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1));
+    const first = saved.newVersionChecked;
+    await vi.advanceTimersByTimeAsync(23 * HOUR_MS);
+    expect(asked(invoke, "new_version_check")).toBe(1);
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(2));
+    expect(Date.parse(saved.newVersionChecked ?? "") - Date.parse(first ?? "")).toBeGreaterThanOrEqual(
+      DAY_MS,
+    );
+  });
+
+  it.each<[string, () => void]>([
+    [
+      "a mix to finish",
+      () =>
+        server.use(
+          http.get("/api/mixes/job", () =>
+            HttpResponse.json(idleJob({ state: "running", stage: "rendering" })),
+          ),
+        ),
+    ],
+    ["a stick write to finish", () => writing()],
+    ["a library update to finish", () => updating()],
+  ])("waits for %s before checking by itself", async (_, busy) => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    savedSettings();
+    busy();
+    await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(asked(invoke, "new_version_check")).toBe(0);
+  });
+
+  it("checks by itself once a stick write finishes", async () => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: () => Promise.resolve(LATEST) });
+    savedSettings();
+    writing();
+    await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(asked(invoke, "new_version_check")).toBe(0);
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus())));
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1), { timeout: 3000 });
+  });
+
+  it("shows a new version in the menu bar and Help, and restarts to install it", async () => {
+    const invoke = macApp({ new_version: () => Promise.resolve(AVAILABLE) });
+    const user = await renderApp();
+    expect(await within(menuBar()).findByText("Crate 1.19.0 is available")).toBeInTheDocument();
+    await user.keyboard("{F1}");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    expect(within(help).getByText("Crate 1.19.0 is available.")).toBeInTheDocument();
+    expect(within(help).getByRole("button", { name: "OK" })).toHaveFocus();
+    await user.click(within(help).getByRole("button", { name: "Restart to update" }));
+    expect(invoke).toHaveBeenCalledWith("new_version_install");
+  });
+
+  it("keeps showing a new version when a later daily check fails", async () => {
+    const invoke = macApp({
+      new_version: () => Promise.resolve(AVAILABLE),
+      new_version_check: () => Promise.resolve({ state: "failed", problem: "offline" }),
+    });
+    savedSettings();
+    await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version_check")).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(within(menuBar()).getByText("Crate 1.19.0 is available")).toBeInTheDocument();
+    expect(screen.queryByText("offline")).not.toBeInTheDocument();
+  });
+
+  it("installs only once when Restart to update is clicked twice", async () => {
+    const invoke = macApp({
+      new_version: () => Promise.resolve(AVAILABLE),
+      new_version_install: () => new Promise(() => {}),
+    });
+    const user = await renderApp();
+    await user.click(await within(menuBar()).findByRole("button", { name: "Restart to update" }));
+    await user.click(await within(menuBar()).findByRole("button", { name: "Installing…" }));
+    expect(asked(invoke, "new_version_install")).toBe(1);
+  });
+
+  it("won't restart for a new version while changes are unsaved, and says why", async () => {
+    windowWidth(1120);
+    const invoke = macApp({ new_version: () => Promise.resolve(AVAILABLE) });
+    const user = await renderApp();
+    await user.keyboard("{F7}");
+    await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
+    const restart = await within(menuBar()).findByRole("button", { name: "Restart to update" });
+    const why = "Crate can't restart yet, because of unsaved changes.";
+    expect(restart).toHaveAttribute("aria-disabled", "true");
+    expect(restart).toHaveAttribute("title", why);
+    await user.click(restart);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Can't restart yet: unsaved changes$/);
+    expect(screen.getByRole("status")).toHaveAttribute("title", why);
+    expect(within(menuBar()).queryByText(/is available/)).not.toBeInTheDocument();
+    expect(within(menuBar()).getByRole("button", { name: "Restart to update" })).toBe(restart);
+    await user.keyboard("{F1}");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    expect(within(help).getByRole("button", { name: "Restart to update" })).toBeDisabled();
+    expect(within(help).getByText(why)).toBeInTheDocument();
+    expect(asked(invoke, "new_version_install")).toBe(0);
+  });
+
+  function guards(invoke: Mock): unknown[] {
+    return invoke.mock.calls.filter(([command]) => command === "guard").map(([, args]) => args);
+  }
+
+  const writing = () =>
+    server.use(
+      http.get("/api/usb", () =>
+        HttpResponse.json(
+          usbStatus({ job: usbJob({ state: "running", target: "/Volumes/TOMDJ", format: "aiff" }) }),
+        ),
+      ),
+    );
+  const updating = () =>
+    server.use(http.get("/api/pipeline", () => HttpResponse.json(pipelineStatus({ state: "running" }))));
+
+  it.each<[string, string, () => void]>([
+    ["a stick is being written", "a stick being written", writing],
+    ["the library is being updated", "a library update", updating],
+  ])("won't restart for a new version while %s, without opening its tab", async (_, reason, busy) => {
+    busy();
+    const invoke = macApp({ new_version: () => Promise.resolve(AVAILABLE) });
+    const user = await renderApp();
+    const restart = await within(menuBar()).findByRole("button", { name: "Restart to update" });
+    const why = `Crate can't restart yet, because of ${reason}.`;
+    await waitFor(() => expect(restart).toHaveAttribute("title", why));
+    expect(restart).toHaveAttribute("aria-disabled", "true");
+    expect(guards(invoke).at(-1)).toEqual({ reason });
+    await user.click(restart);
+    expect(screen.getByRole("status")).toHaveTextContent(`Can't restart yet: ${reason}`);
+    expect(screen.getByRole("status")).toHaveAttribute("title", why);
+    expect(asked(invoke, "new_version_install")).toBe(0);
+  });
+
+  it.each<[number, number]>([
+    [1120, 1],
+    [960, 0],
+  ])("shows why it can't restart yet whole at %i pixels", async (width, buttons) => {
+    windowWidth(width);
+    writing();
+    macApp({ new_version: () => Promise.resolve(AVAILABLE) });
+    const user = await renderApp();
+    const restart = await within(menuBar()).findByRole("button", { name: "Restart to update" });
+    await waitFor(() => expect(restart).toHaveAttribute("aria-disabled", "true"));
+    await user.click(restart);
+    expect(screen.getByRole("status")).toHaveTextContent("Can't restart yet: a stick being written");
+    expect(within(menuBar()).queryAllByRole("button", { name: "Restart to update" })).toHaveLength(buttons);
+  });
+
+  it("looks again at what's running before it restarts for a new version", async () => {
+    const invoke = macApp({ new_version: () => Promise.resolve(AVAILABLE) });
+    const user = await renderApp();
+    const restart = await within(menuBar()).findByRole("button", { name: "Restart to update" });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(restart).toHaveAttribute("aria-disabled", "false");
+    writing();
+    await user.click(restart);
+    await waitFor(() => expect(guards(invoke).at(-1)).toEqual({ reason: "a stick being written" }));
+    expect(screen.getByRole("status")).toHaveAttribute(
+      "title",
+      "Crate can't restart yet, because of a stick being written.",
+    );
+    expect(asked(invoke, "new_version_install")).toBe(0);
+  });
+
+  it("says up front when Crate can't install a new version from where it runs", async () => {
+    const blocked =
+      "Crate is running from a disk image or another disk, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
+    const invoke = macApp({ new_version: () => Promise.resolve({ ...AVAILABLE, blocked }) });
+    const user = await renderApp();
+    expect(await within(menuBar()).findByText("Crate 1.19.0 is available")).toHaveAttribute("title", blocked);
+    expect(within(menuBar()).queryByRole("button", { name: "Restart to update" })).not.toBeInTheDocument();
+    await user.keyboard("{F1}");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    expect(within(help).getByText("Crate 1.19.0 is available.")).toBeInTheDocument();
+    expect(within(help).getByText(blocked)).toBeInTheDocument();
+    expect(within(help).queryByRole("button", { name: "Restart to update" })).not.toBeInTheDocument();
+    expect(asked(invoke, "new_version_install")).toBe(0);
+  });
+
+  it("says why a new version couldn't be installed", async () => {
+    const problem =
+      "Crate is running from a disk image or another disk, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
+    macApp({
+      new_version: () => Promise.resolve(AVAILABLE),
+      new_version_install: () => Promise.reject(problem),
+    });
+    const user = await renderApp();
+    await user.click(await within(menuBar()).findByRole("button", { name: "Restart to update" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't update to 1.19.0 · F1 says why"),
+    );
+    expect(screen.getByRole("status")).toHaveAttribute("title", problem);
+    await user.keyboard("{F1}");
+    expect(within(screen.getByRole("dialog", { name: "Help" })).getByRole("alert")).toHaveTextContent(
+      problem,
+    );
+  });
+
+  it.each<[string, Replies, string]>([
+    [
+      "a failed install",
+      {
+        new_version: () => Promise.resolve(AVAILABLE),
+        new_version_install: () => Promise.reject("Couldn't install Crate 1.19.0: cancelled"),
+      },
+      "Restart to update",
+    ],
+    [
+      "a failed check",
+      {
+        new_version: unchecked,
+        new_version_check: () => Promise.resolve({ state: "failed", problem: "Couldn't check: offline" }),
+      },
+      "Check for a new version",
+    ],
+  ])("says what went wrong under the button in Help after %s", async (_, replies, name) => {
+    macApp(replies);
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    const button = await within(help).findByRole("button", { name });
+    await user.click(button);
+    const alert = await within(help).findByRole("alert");
+    expect(button.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each<[string, object, string, string | null, "ok" | "error"]>([
+    ["no newer version", LATEST, "Crate is up to date", null, "ok"],
+    [
+      "a failed check",
+      { state: "failed", problem: "Couldn't check for a new version: offline" },
+      "Couldn't check · F1 says why",
+      "Couldn't check for a new version: offline",
+      "error",
+    ],
+  ])("shows what Check for New Version… found: %s", async (_, news, text, full, tone) => {
+    macApp({ new_version: unchecked });
+    await renderApp();
+    await waitFor(() => expect(window.crate?.newVersion).toBeDefined());
+    await act(() => window.crate?.newVersion(news));
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(text);
+    expect(status.getAttribute("title")).toBe(full);
+    expect(status).toHaveClass(tone);
+  });
+
+  it("shows a new version Check for New Version… found", async () => {
+    macApp({ new_version: unchecked });
+    await renderApp();
+    await waitFor(() => expect(window.crate?.newVersion).toBeDefined());
+    await act(() => window.crate?.newVersion(AVAILABLE));
+    expect(within(menuBar()).getByText("Crate 1.19.0 is available")).toBeInTheDocument();
+  });
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    ["is up to date", () => Promise.resolve(LATEST), "Crate is up to date."],
+    [
+      "can't reach GitHub",
+      () => Promise.resolve({ state: "failed", problem: "Couldn't check for a new version: offline" }),
+      "Couldn't check for a new version: offline",
+    ],
+    ["can't ask the app", () => Promise.reject(new Error("gone")), "Couldn't check for a new version."],
+  ])("checks from Help and says when Crate %s", async (_, reply, text) => {
+    const invoke = macApp({ new_version: unchecked, new_version_check: reply });
+    const user = await renderApp();
+    await waitFor(() => expect(asked(invoke, "new_version")).toBe(1));
+    await user.keyboard("{F1}");
+    const help = screen.getByRole("dialog", { name: "Help" });
+    await user.click(await within(help).findByRole("button", { name: "Check for a new version" }));
+    expect(await within(help).findByText(text)).toBeInTheDocument();
   });
 });
 

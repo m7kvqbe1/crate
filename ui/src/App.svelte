@@ -27,6 +27,8 @@
   import { crateName } from "./lib/format";
   import { combo, keys, PRIORITY, type KeyMap } from "./lib/keys";
   import { mixes } from "./lib/mixes.svelte";
+  import { newVersion } from "./lib/newversion.svelte";
+  import { HOUR_MS, isNews } from "./lib/news";
   import { updater } from "./lib/pipeline.svelte";
   import { sources } from "./lib/sources.svelte";
   import { prefs } from "./lib/prefs.svelte";
@@ -77,6 +79,16 @@
     }
     return store.pinned;
   });
+  const offer = $derived(
+    newVersion.version
+      ? {
+          version: newVersion.version,
+          blocked: newVersion.blocked,
+          waiting: newVersion.waiting,
+          installing: newVersion.installing,
+        }
+      : null,
+  );
   const dialog = $derived(store.dialog);
   const editing = $derived(
     dialog?.kind === "edit-crate" ? store.crates.find((crate) => crate.id === dialog.id) : undefined,
@@ -203,7 +215,15 @@
     };
     window.addEventListener("keydown", listen);
     window.addEventListener("beforeunload", guard);
-    window.crate = { quit, zoom: (step) => void zoom(step) };
+    window.crate = {
+      quit,
+      zoom: (step) => void zoom(step),
+      newVersion: (news) => {
+        if (isNews(news)) {
+          newVersion.hear(news, true);
+        }
+      },
+    };
     return () => {
       forget();
       remove();
@@ -215,6 +235,14 @@
   });
 
   $effect(() => guardQuit(quitReason(losing())));
+
+  $effect(() => {
+    void newVersion.load();
+    const timer = setInterval(() => newVersion.daily(), HOUR_MS);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => newVersion.daily());
 
   $effect(() => {
     const open = store.dialog;
@@ -240,7 +268,14 @@
 </script>
 
 <div class="screen">
-  <MenuBar tab={sources.welcome ? null : store.tab} onselect={selectTab} {status} zoom={shown.zoom ?? 1} />
+  <MenuBar
+    tab={sources.welcome ? null : store.tab}
+    onselect={selectTab}
+    {status}
+    zoom={shown.zoom ?? 1}
+    {offer}
+    onrestart={() => void newVersion.install()}
+  />
   <main class="desk" inert={dialog !== null}>
     {#if sources.welcome}
       <Welcome />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offerShape, room, type Offer, type Shown } from "../lib/offer";
   import { shortcut, TABS, type Tab } from "../lib/store.svelte";
   import type { Zoom } from "../lib/types";
   import { percent } from "../lib/zoom";
@@ -6,12 +7,15 @@
   type Props = {
     tab: Tab | null;
     onselect: (tab: Tab) => void;
-    status: { text: string; tone: "ok" | "error" | "dirty" } | null;
+    status: Shown | null;
     zoom: Zoom;
+    offer?: Offer | null;
+    onrestart?: () => void;
   };
 
-  const { tab, onselect, status, zoom }: Props = $props();
+  const { tab, onselect, status, zoom, offer = null, onrestart }: Props = $props();
   const now = $state({ value: new Date() });
+  const viewport = $state({ width: window.innerWidth });
 
   $effect(() => {
     const timer = setInterval(() => {
@@ -23,7 +27,11 @@
   const stamp = $derived(
     `${now.value.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })} ${now.value.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`,
   );
+  const clock = $derived(`Crate │ ${stamp}`);
+  const shape = $derived(offer ? offerShape(offer, room(viewport.width, clock, zoom), status) : null);
 </script>
+
+<svelte:window bind:innerWidth={viewport.width} />
 
 <nav class="menu" aria-label="Sections">
   {#each TABS as item (item.id)}
@@ -41,12 +49,26 @@
   {/each}
   <span class="gap"></span>
   {#if status}
-    <span class="status {status.tone}" role="status">{status.text}</span>
+    <span class="status {status.tone}" role="status" title={status.full}>{status.text}</span>
+  {/if}
+  {#if offer && shape?.text}
+    <span class="news" title={offer.blocked ?? `Crate ${offer.version} is available`}>{shape.text}</span>
+  {/if}
+  {#if offer && shape?.button}
+    <button
+      type="button"
+      class="restart"
+      aria-disabled={offer.installing || offer.waiting !== null}
+      title={offer.waiting ?? undefined}
+      onclick={() => onrestart?.()}
+    >
+      {shape.button}
+    </button>
   {/if}
   {#if zoom !== 1}
     <span class="zoom" title="Zoom {percent(zoom)} · ⌘0 goes back to 100%">{percent(zoom)}</span>
   {/if}
-  <span class="clock">Crate │ {stamp}</span>
+  <span class="clock">{clock}</span>
 </nav>
 
 <style>
@@ -93,6 +115,33 @@
   .status.error {
     background: var(--black);
     color: var(--yellow);
+  }
+
+  .news,
+  .restart,
+  .zoom,
+  .clock {
+    flex-shrink: 0;
+  }
+
+  .news {
+    padding: 0 1ch;
+  }
+
+  .restart {
+    padding: 0 1ch;
+    background: var(--black);
+    color: var(--lcyan);
+  }
+
+  .restart:hover,
+  .restart:focus-visible {
+    color: var(--white);
+  }
+
+  .restart[aria-disabled="true"] {
+    color: var(--dgrey);
+    cursor: default;
   }
 
   .zoom {

@@ -3,6 +3,7 @@
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
   import { CLIP_LENGTHS } from "../lib/format";
+  import { newVersion } from "../lib/newversion.svelte";
   import { prefs } from "../lib/prefs.svelte";
   import { store } from "../lib/store.svelte";
 
@@ -15,11 +16,19 @@
   ];
 
   const { onclose }: Props = $props();
-  const draft = $state({ clip: store.settings.clip, ...prefs });
+  const opened = newVersion.everyDay;
+  const draft = $state({ clip: store.settings.clip, ...prefs, newVersions: opened });
+
+  async function save(): Promise<void> {
+    await store.saveClip(draft.clip);
+    if (draft.newVersions !== opened) {
+      await newVersion.keep(draft.newVersions);
+    }
+  }
 
   function apply(): void {
     store.savePrefs({ auto: draft.auto, textMouse: draft.textMouse });
-    void store.saveClip(draft.clip);
+    void save();
     onclose();
   }
 </script>
@@ -43,7 +52,21 @@
     {#each FLAGS as [key, label] (key)}
       <Choice kind="check" {label} checked={draft[key]} onchange={() => (draft[key] = !draft[key])} />
     {/each}
+    {#if newVersion.shown}
+      <Choice
+        kind="check"
+        label="Check for a new version once a day"
+        checked={draft.newVersions}
+        onchange={() => (draft.newVersions = !draft.newVersions)}
+      />
+    {/if}
   </div>
+  {#if newVersion.shown}
+    <div class="opts hint">
+      Crate asks GitHub for the newest version. It doesn't say which version you have or anything about your
+      library.
+    </div>
+  {/if}
   {#snippet buttons()}
     <Button label="   OK   " primary onclick={apply} />
     <Button label=" Cancel " onclick={onclose} />

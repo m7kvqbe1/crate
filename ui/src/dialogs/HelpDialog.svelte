@@ -4,6 +4,8 @@
   import { api } from "../lib/api";
   import help from "../lib/help.json";
   import type { KeyMap } from "../lib/keys";
+  import { newVersion } from "../lib/newversion.svelte";
+  import { UP_TO_DATE } from "../lib/news";
   import { desktop } from "../lib/session.svelte";
 
   type Props = { onclose: () => void };
@@ -35,9 +37,48 @@
 </script>
 
 <Dialog title="Help" width={64} onconfirm={onclose} oncancel={onclose} extraKeys={linkKeys}>
+  {#if installed.version || newVersion.shown}
+    <div class="label">Version</div>
+  {/if}
   {#if installed.version}
     <p class="manual">This is Crate {installed.version}.</p>
   {/if}
+  {#if newVersion.shown}
+    <section class="news" aria-label="New version">
+      {#if newVersion.version}
+        <p class="manual">Crate {newVersion.version} is available.</p>
+        {#if newVersion.blocked}
+          <p class="manual hint">{newVersion.blocked}</p>
+        {:else}
+          <div class="row">
+            <Button
+              label={newVersion.installing ? " Installing… " : " Restart to update "}
+              disabled={newVersion.installing || newVersion.waiting !== null}
+              onclick={() => void newVersion.install()}
+            />
+          </div>
+          {#if newVersion.waiting}
+            <p class="manual hint">{newVersion.waiting}</p>
+          {/if}
+        {/if}
+      {:else if newVersion.news.state === "latest"}
+        <p class="manual">{UP_TO_DATE}.</p>
+      {/if}
+      {#if !newVersion.version}
+        <div class="row">
+          <Button
+            label={newVersion.checking ? " Checking… " : " Check for a new version "}
+            disabled={newVersion.checking}
+            onclick={() => void newVersion.check()}
+          />
+        </div>
+      {/if}
+      {#if newVersion.problem}
+        <p class="manual error" role="alert">{newVersion.problem}</p>
+      {/if}
+    </section>
+  {/if}
+  <div class="label">Manual</div>
   <p class="manual">
     The manual covers everything Crate does:
     <a href="https://{MANUAL}/" target="_blank" rel="noreferrer">{MANUAL}</a>
@@ -52,7 +93,7 @@
     </dl>
   {/each}
   {#snippet buttons()}
-    <Button label="   OK   " primary onclick={onclose} />
+    <Button label="   OK   " primary autofocus onclick={onclose} />
   {/snippet}
 </Dialog>
 
@@ -71,6 +112,14 @@
     background: var(--cyan);
     color: var(--black);
     outline: 0;
+  }
+
+  .news .hint {
+    color: var(--black);
+  }
+
+  .row {
+    padding: 8px 2ch;
   }
 
   dl {
