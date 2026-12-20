@@ -428,7 +428,7 @@
     onclose={close}
   />
 {:else if dialog?.kind === "make-mix"}
-  <MakeMixDialog onclose={close} />
+  <MakeMixDialog run={dialog.run} onclose={close} />
 {:else if dialog?.kind === "update-unsaved"}
   <ConfirmDialog
     title="Update"

@@ -41,7 +41,8 @@
       `${Math.round(mixLength(document) / 60)} min`,
       `${document.tracks.length} tracks`,
       options.family,
-      options.run ? "from a saved run" : options.arc && `${options.arc} arc`,
+      options.run && "from a saved run",
+      options.arc && `${options.arc} arc`,
       report && `${signed(report.lufs)} LUFS`,
       report && `peak ${signed(report.peak_dbtp)} dBTP`,
     ]

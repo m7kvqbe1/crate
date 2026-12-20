@@ -14,6 +14,7 @@ import {
   Mixes,
   offeredFamily,
   optionsFrom,
+  runOptions,
   type MixForm,
 } from "./mixes.svelte";
 import { store } from "./store.svelte";
@@ -93,6 +94,15 @@ group("making mixes", () => {
       name: null,
     });
     expect(optionsFrom(form({ seed: 7.9, name: " Sunday " }))).toMatchObject({ seed: 7, name: "Sunday" });
+  });
+
+  it.each([
+    ["  ", { run: "run-1", arc: "peak", seed: 0, preview: true, name: null }],
+    [" Sunday ", { run: "run-1", arc: "peak", seed: 0, preview: true, name: "Sunday" }],
+  ])("sends only the options a run leaves open, named %j", (name, expected) => {
+    expect(runOptions(form({ seed: -2.5, preview: true, start: "/music/a.mp3" }), "run-1", name)).toEqual(
+      expected,
+    );
   });
 
   it.each([
