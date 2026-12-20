@@ -256,10 +256,14 @@ export function libraryStatus(overrides: Partial<LibraryStatus> = {}): LibrarySt
     releases: 1850,
     releases_with_styles: 1620,
     analysed: 3390,
-    analysis_errors: 22,
+    analysis_errors: 2,
     playlists: true,
     last_export: "2026-12-15T19:00:00",
     rekordbox: "~/Music/crate/rekordbox.xml",
+    analysis_failures: [
+      { path: "/music/Loose/01 Intro.flac", error: "shorter than 10 seconds" },
+      { path: "/music/Loose/02 Broken.m4a", error: "decoder crashed" },
+    ],
     ...overrides,
   };
 }

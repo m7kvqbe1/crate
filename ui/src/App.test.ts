@@ -2314,12 +2314,36 @@ group("library", () => {
     expect(facts()).toEqual({
       Tracks: "3,412",
       Analysed: "3,390",
-      "Couldn't analyse": "22",
+      "Couldn't analyse": "2",
       Releases: "1,850",
       "With Discogs styles": "1,620",
       Crates: "Built",
       "rekordbox library": "15 Dec, 19:00",
     });
+  });
+
+  it.each([
+    [2, []],
+    [5, ["…and 3 more"]],
+  ])("names the tracks that couldn't be analysed, of %i", async (errors, more) => {
+    server.use(http.get("/api/status", () => HttpResponse.json(libraryStatus({ analysis_errors: errors }))));
+    await openLibrary();
+    const failed = screen.getByRole("list", { name: "Couldn't analyse" });
+    expect(
+      within(failed)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["01 Intro.flac shorter than 10 seconds", "02 Broken.m4a decoder crashed", ...more]);
+    expect(within(failed).getByText("01 Intro.flac")).toHaveAttribute("title", "/music/Loose/01 Intro.flac");
+    expect(within(failed).getByText("decoder crashed")).toHaveAttribute("title", "decoder crashed");
+  });
+
+  it("leaves out the tracks that couldn't be analysed when an older crate doesn't name them", async () => {
+    const { analysis_failures, ...older } = libraryStatus();
+    server.use(http.get("/api/status", () => HttpResponse.json(older)));
+    await openLibrary();
+    expect(analysis_failures).toHaveLength(2);
+    expect(screen.queryByRole("list", { name: "Couldn't analyse" })).not.toBeInTheDocument();
   });
 
   it("says where rekordbox finds the library", async () => {

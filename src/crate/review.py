@@ -8,6 +8,7 @@ import re
 import signal
 import socket
 import socketserver
+import sqlite3
 import subprocess
 import threading
 import traceback
@@ -40,6 +41,7 @@ SNIPPET_CACHE_BYTES = 1024**3
 SNIPPET_NAME = re.compile(r"[0-9a-f]{40}\.mp3")
 SNIPPET_TRIM = threading.Lock()
 TRANSCODE_SECONDS = 60
+FAILURES_SHOWN = 100
 BROWSER_TYPES = {".mp3": "audio/mpeg", ".flac": "audio/flac", ".wav": "audio/wav"}
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 MIX_FILES = {"mix.mp3": "audio/mpeg", "mix.cue": "text/plain; charset=utf-8", "tracklist.txt": "text/plain; charset=utf-8"}
@@ -154,12 +156,19 @@ def shown(path: Path) -> str:
     return f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else str(path)
 
 
+def analysis_failures(connection: sqlite3.Connection) -> list[Json]:
+    rows = connection.execute("SELECT path, error FROM analysis WHERE error IS NOT NULL ORDER BY path LIMIT ?", (FAILURES_SHOWN,))
+    return [{"path": row["path"], "error": row["error"]} for row in rows]
+
+
 def library_status(config: Config) -> dict[str, Json]:
+    connection = db.connect(config.database_path)
     return {
-        **db.counts(db.connect(config.database_path)),
+        **db.counts(connection),
         "playlists": config.playlists_path.exists(),
         "last_export": modified(config.rekordbox_xml_path),
         "rekordbox": shown(config.rekordbox_xml_path),
+        "analysis_failures": analysis_failures(connection),
     }
 
 

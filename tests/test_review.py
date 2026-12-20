@@ -1326,8 +1326,27 @@ def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
         "playlists": False,
         "last_export": None,
         "rekordbox": str(config.rekordbox_xml_path),
+        "analysis_failures": [],
     }
     assert (after["playlists"], exported.timestamp(), exported.utcoffset() is not None) == (True, 1765836000, True)
+
+
+@pytest.mark.parametrize(
+    ("shown", "failures"),
+    [
+        (100, [{"path": "/music/b.flac", "error": "decoder crashed"}, {"path": "/music/d.wav", "error": "shorter than 10 seconds"}]),
+        (1, [{"path": "/music/b.flac", "error": "decoder crashed"}]),
+    ],
+)
+def test_names_the_first_tracks_that_could_not_be_analysed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shown: int, failures: list[Json]) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.database(config.database_path)
+    connection = db.connect(config.database_path)
+    connection.execute("UPDATE analysis SET error = 'decoder crashed' WHERE path = '/music/b.flac'")
+    connection.commit()
+    monkeypatch.setattr(review, "FAILURES_SHOWN", shown)
+    with serving(config, review.Jobs(unused)) as port:
+        assert get_json(port, "/api/status")["analysis_failures"] == failures
 
 
 @pytest.mark.parametrize(
