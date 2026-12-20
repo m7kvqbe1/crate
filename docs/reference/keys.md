@@ -3,7 +3,7 @@ title: Keys and mouse
 summary: Every key Crate answers to, what the function-key bar holds in each tab, and what you can do with the mouse instead.
 ---
 
-The first tables are the list the app shows when you press <kbd>?</kbd> or <kbd>F1</kbd>. The sections after them cover the function-key bar, and the keys and mouse actions that list leaves out. Letters are mostly shown as capitals, as the app shows them. Press them without <kbd>Shift</kbd> unless <kbd>Shift</kbd> is shown, and with Caps Lock off: Crate tells <kbd>S</kbd> from <kbd>Shift</kbd>+<kbd>S</kbd> by the letter's case.
+The first tables are the list the app shows when you press <kbd>?</kbd> or <kbd>F1</kbd>. The sections after them cover the function-key bar, and the keys and mouse actions that list leaves out. Letters are mostly shown as capitals, as the app shows them. Press them without <kbd>Shift</kbd> unless <kbd>Shift</kbd> is shown. Caps Lock makes no difference: Crate tells <kbd>S</kbd> from <kbd>Shift</kbd>+<kbd>S</kbd> by whether you hold <kbd>Shift</kbd>.
 
 <!-- crate:keys -->
 
