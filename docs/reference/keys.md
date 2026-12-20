@@ -38,7 +38,7 @@ The keys in between change with the tab:
 | Label | What it does | When you can use it |
 | --- | --- | --- |
 | Next | Opens What goes next for the highlighted track | The highlighted track is in your library |
-| Edit | Changes the open crate's name or folder | A crate is open |
+| Edit | Changes the open crate's name or folder | Any crate but Unsorted is open |
 | Merge | Merges the open crate into one you pick | A crate is open |
 | Move | Moves the marked tracks, or the highlighted one, to a crate you pick | A track is highlighted |
 | New | Makes a crate from the marked tracks, or the highlighted one | A track is highlighted |
