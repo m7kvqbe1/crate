@@ -103,6 +103,10 @@ export type MixOptions = {
   seed: number;
   name: string | null;
   preview: boolean;
+  plan_only: boolean;
+  stems: boolean;
+  loudness: number;
+  save_run: boolean;
 };
 
 export type MixTrack = {

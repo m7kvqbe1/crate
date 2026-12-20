@@ -11,6 +11,7 @@
     defaultName,
     jobLine,
     jobShare,
+    LOUDNESS,
     mixes,
     MINUTES,
     type MixedRun,
@@ -247,6 +248,39 @@
       checked={form.preview}
       onchange={() => (form.preview = !form.preview)}
     />
+    <Choice
+      kind="check"
+      label="Plan only: tracklist and transitions, no audio"
+      checked={form.planOnly}
+      onchange={() => (form.planOnly = !form.planOnly)}
+    />
+    <Choice
+      kind="check"
+      label="Take a vocal out where two vocals would clash"
+      checked={form.stems}
+      onchange={() => (form.stems = !form.stems)}
+    />
+    {#if !run}
+      <Choice
+        kind="check"
+        label="Save the tracklist as a run on the Runs tab"
+        checked={form.saveRun}
+        onchange={() => (form.saveRun = !form.saveRun)}
+      />
+    {/if}
+  </div>
+  <div class="row-fields loudness">
+    <label class="label" for="mix-loudness">L<u>o</u>udness</label>
+    <input
+      id="mix-loudness"
+      class="field seed"
+      type="number"
+      min={LOUDNESS.min}
+      max={LOUDNESS.max}
+      step="0.5"
+      bind:value={form.loudness}
+    />
+    <span class="unit">LUFS, from −24 to −6</span>
   </div>
   {#if mixes.problem}
     <div class="error" role="alert">{mixes.problem}</div>
@@ -354,6 +388,14 @@
 
   .seed {
     text-align: right;
+  }
+
+  .loudness {
+    grid-template-columns: auto 10ch 1fr;
+  }
+
+  .unit {
+    color: var(--dgrey);
   }
 
   .hint {

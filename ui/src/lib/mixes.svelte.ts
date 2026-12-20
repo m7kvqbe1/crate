@@ -25,6 +25,7 @@ export const ARCS: [Arc, string][] = [
   ["flat", "Flat: hold the start track's energy"],
 ];
 export const MINUTES = { min: 20, max: 120, step: 10 } as const;
+export const LOUDNESS = { min: -24, max: -6, usual: -14 } as const;
 const POLL_MS = 2000;
 
 export type MixedRun = Pick<Playlist, "id" | "name">;
@@ -37,6 +38,10 @@ export type MixForm = {
   seed: number;
   name: string;
   preview: boolean;
+  planOnly: boolean;
+  stems: boolean;
+  loudness: number;
+  saveRun: boolean;
 };
 
 const IDLE: MixJob = { state: "idle", stage: "", share: 0, mix: null, error: null };
@@ -58,6 +63,20 @@ function tidySeed(seed: number): number {
   return Math.max(Math.trunc(seed) || 0, 0);
 }
 
+function tidyLoudness(loudness: number): number {
+  const rounded = Number.isFinite(loudness) ? Math.round(loudness * 10) / 10 : LOUDNESS.usual;
+  return Math.min(Math.max(rounded, LOUDNESS.min), LOUDNESS.max);
+}
+
+function rendering(form: MixForm): Pick<MixOptions, "preview" | "plan_only" | "stems" | "loudness"> {
+  return {
+    preview: form.preview,
+    plan_only: form.planOnly,
+    stems: form.stems,
+    loudness: tidyLoudness(form.loudness),
+  };
+}
+
 export function optionsFrom(form: MixForm): Partial<MixOptions> {
   return {
     family: form.family,
@@ -65,7 +84,8 @@ export function optionsFrom(form: MixForm): Partial<MixOptions> {
     arc: form.arc,
     start: form.start,
     seed: tidySeed(form.seed),
-    preview: form.preview,
+    ...rendering(form),
+    save_run: form.saveRun,
     name: form.name.trim() || null,
   };
 }
@@ -75,7 +95,7 @@ export function runOptions(form: MixForm, run: string, name: string): Partial<Mi
     run,
     arc: form.arc,
     seed: tidySeed(form.seed),
-    preview: form.preview,
+    ...rendering(form),
     name: name.trim() || null,
   };
 }
@@ -158,9 +178,14 @@ export class Mixes {
     seed: 0,
     name: "",
     preview: false,
+    planOnly: false,
+    stems: true,
+    loudness: LOUDNESS.usual,
+    saveRun: false,
   });
   #poller: ReturnType<typeof setTimeout> | undefined;
   #started = false;
+  #savesRun = false;
 
   get busy(): boolean {
     return this.job.state === "running";
@@ -277,6 +302,9 @@ export class Mixes {
     this.making = "";
     this.problem = null;
     store.flash(message.text, message.tone, "mixes");
+    if (this.#savesRun && job.state === "done") {
+      await store.loadRuns();
+    }
     if (made && this.current === NEW_MIX) {
       await this.open(made.id);
     }
@@ -286,6 +314,7 @@ export class Mixes {
     this.problem = null;
     this.making = label;
     this.current = NEW_MIX;
+    this.#savesRun = Boolean(options.save_run);
     try {
       this.job = await api.startMix(options);
       void this.poll();
