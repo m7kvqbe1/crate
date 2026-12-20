@@ -11,7 +11,7 @@ import {
   UNSORTED,
   type CrateFields,
 } from "./crates";
-import { crateName } from "./format";
+import { clipLabel, crateName } from "./format";
 import { describeOrder, ordered, type Order } from "./order";
 import { shifted } from "./runs";
 import { changedPrefs, forgetLegacyPrefs, hasPrefs, legacyPrefs, prefs, validPrefs } from "./prefs.svelte";
@@ -633,7 +633,7 @@ export class Store {
       this.flash(
         clip === "full"
           ? "Tracks play in full from the next one"
-          : `Clips play for ${clip} seconds from the next track`,
+          : `Clips play for ${clipLabel(clip)} from the next track`,
       );
     } catch (error) {
       this.flash(failure(error, "Couldn't save the clip length"), "error");

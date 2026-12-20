@@ -3200,6 +3200,19 @@ group("setup", () => {
     expect(deck()).toHaveTextContent("full tracks");
   });
 
+  it.each([
+    ["15 seconds", "Clips play for 15 seconds from the next track"],
+    ["1 minute", "Clips play for 1 minute from the next track"],
+    ["2 minutes", "Clips play for 2 minutes from the next track"],
+  ])("confirms a %s clip with the label Setup offers", async (label, message) => {
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    await user.click(within(dialog).getByRole("radio", { name: label }));
+    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));
+  });
+
   it("turns auto-advance off and on from the Deck or with C", async () => {
     const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");

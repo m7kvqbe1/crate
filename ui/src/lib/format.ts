@@ -1,4 +1,4 @@
-import type { Playlist, Track, Verdict } from "./types";
+import type { ClipLength, Playlist, Track, Verdict } from "./types";
 
 const DIGITS: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
@@ -20,6 +20,14 @@ const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
 const FOLDER_LABELS: Record<string, string> = { Mix: "Tempo" };
 const SEPARATORS: Record<string, string> = { ":": ": ", ",": ", ", "": " " };
 
+export const CLIP_LENGTHS: [ClipLength, string][] = [
+  [15, "15 seconds"],
+  [30, "30 seconds"],
+  [60, "1 minute"],
+  [120, "2 minutes"],
+  ["full", "Full track"],
+];
+
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 
 function pad(value: number, width = 2): string {
@@ -32,6 +40,10 @@ function hms(seconds: number, round: (value: number) => number): string {
   const minutes = Math.floor((whole % 3600) / 60);
   const rest = `${pad(minutes)}:${pad(whole % 60)}`;
   return hours ? `${hours}:${rest}` : rest;
+}
+
+export function clipLabel(clip: ClipLength): string {
+  return CLIP_LENGTHS.find(([value]) => value === clip)?.[1] ?? "";
 }
 
 export function sentence(text: string): string {
