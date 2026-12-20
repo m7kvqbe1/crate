@@ -1924,6 +1924,17 @@ group("mixes", () => {
     expect(binned).toEqual([{ id: "20261102-2100-techno-peak" }, { id: "20261215-0556-house-journey" }]);
   });
 
+  it("says the first mix from a family takes longest", async () => {
+    server.use(http.get("/api/mixes", () => HttpResponse.json([])));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}m{/Alt}");
+    expect(
+      await screen.findByText(
+        "New tracks are analysed once and cached, so the first mix from a family takes longest.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("offers to make a mix once the last one is in the Bin", async () => {
     server.use(
       http.get("/api/mixes", () => HttpResponse.json(mixSummaries().slice(0, 1))),

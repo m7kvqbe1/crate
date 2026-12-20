@@ -431,7 +431,7 @@ COMMANDS: dict[str, Command] = {
     "next": Command("Suggest tracks to mix into after a given track", run_next, next_arguments),
     "mix": Command("Make a DJ mix from one dance family or a saved run", run_mix, mix_arguments),
     "mixes": Command("List the mixes made so far", run_mixes),
-    "prepare": Command("Analyse a crate's beat grids and structure ahead of mixing", run_prepare, prepare_arguments),
+    "prepare": Command("Analyse a family's beat grids and structure ahead of mixing", run_prepare, prepare_arguments),
     "grids": Command(
         "Find the beat grid of every track in your playlists, for the decks; takes hours, and carries on where it stopped",
         run_grids,
