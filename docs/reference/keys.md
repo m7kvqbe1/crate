@@ -29,8 +29,8 @@ The keys in between change with the tab:
 | Crates, the list of crates | Next | Edit | | Merge | New | Dissolve |
 | Crates, the tracks | Next | Edit | | Move | New | |
 | Tempo and Roles | Next | | | | | |
-| Runs, the list of runs | Next | Rename | Mix | | | Delete |
-| Runs, the tracks | Next | Rename | Mix | | | Remove |
+| Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
+| Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
 | Mixes | | | Mix | | | Delete |
 | Library | | | Update | | | Stop |
 | USB | | | Write | Check | Eject | Stop |
@@ -46,7 +46,8 @@ The keys in between change with the tab:
 | Rename | Renames the open run | A run is open |
 | Mix | On the Runs tab, makes a mix of the open run in its own order. On the Mixes tab, opens **Make a mix** | On the Runs tab, a run is open and no mix is being made |
 | Delete | On the Runs tab, deletes the open run. On the Mixes tab, moves the open mix to the Bin. Both ask first | A run or a mix is open |
-| Remove | Takes the marked tracks, or the highlighted one, out of the run | A track is highlighted |
+| Remove | Takes the marked tracks, or the highlighted one, out of the run. Taking out the last track deletes the run, after asking | A track is highlighted |
+| Undo | Puts back the tracks last taken out of a run | You've taken tracks out of a run since Crate started |
 | Update | Starts a library update | No update is running and no stick is being written |
 | Stop | On the Library tab, stops the update. On the USB tab, stops the write or the check | An update or a write is running |
 | Write | Writes your crates to the chosen stick, after asking | The chosen stick is ready |
