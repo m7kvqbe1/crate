@@ -13,7 +13,7 @@ The stick's library has one folder at the top, `Crate`. Inside it are the same f
 ```text
 Crate
 ├── Crates    your crates, in the folders they're filed under
-├── Mix       the playlists from the Tempo tab
+├── Tempo     the playlists from the Tempo tab
 ├── Roles     a folder for each dance family: Warm-up, Peak time, Closing
 └── Runs      your saved runs, each in the order you built it
 ```

@@ -23,7 +23,7 @@ command: usb
 
 ## What it does
 
-It writes your crates, mix and role playlists and saved runs onto the stick as a library the players read, with the audio beside it. It needs the playlists [crate cluster](cluster.md) makes, and baken to do the writing.
+It writes your crates, tempo and role playlists and saved runs onto the stick as a library the players read, with the audio beside it. It needs the playlists [crate cluster](cluster.md) makes, and baken to do the writing.
 
 - Only what changed is written. Audio already on the stick is kept, and a write that was stopped carries on when you run the same command again.
 - FLAC and ALAC go on as AIFF unless you choose `--format mp3`. [AIFF or MP3](../decks/aiff-or-mp3.md) explains the choice.

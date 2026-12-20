@@ -58,7 +58,7 @@ Looked up 48 releases: 40 found on Discogs
 [54/54] 4.6 min elapsed, ~0 min left
 Analysed 54 tracks
 == cluster
-Sorted 4,551 tracks into 62 crates, 14 mix playlists and 9 role playlists
+Sorted 4,551 tracks into 62 crates, 14 tempo playlists and 9 role playlists
 == export
 /Users/you/.crate/rekordbox.xml
 Wrote 4,551 tracks in 86 playlists for rekordbox

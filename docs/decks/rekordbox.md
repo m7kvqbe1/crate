@@ -35,7 +35,7 @@ Crate
 │   │   └── Techno · Minimal · 128-134
 │   └── Unsorted
 │       └── Unsorted
-├── Mix
+├── Tempo
 │   ├── 120-123 BPM
 │   └── 124-127 BPM
 ├── Roles
@@ -50,7 +50,7 @@ Crate
 | Folder | What's in it |
 | --- | --- |
 | `Crates` | Your crates, in the folders they're filed under on the **Crates** tab, with the folders in alphabetical order. Tracks that fitted no crate are in `Unsorted` |
-| `Mix` | The playlists from the **Tempo** tab: one for each tempo band, in key order |
+| `Tempo` | The playlists from the **Tempo** tab: one for each tempo band, in key order |
 | `Roles` | The playlists from the **Roles** tab, in a folder for each dance family. It's left out when you have none |
 | `Runs` | Your saved runs, each in the order you built it. It's left out when you have none |
 
