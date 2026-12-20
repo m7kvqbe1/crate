@@ -48,7 +48,7 @@ Crates are filed in folders. A crate whose leading style is electronic goes in a
 
 ### The name in the app
 
-The **Crates** tab lists each crate under its folder, so it leaves the folder's name off the front and shows the tempo beside the name instead of in it. The crate above appears under **Deep House** as `Tech House, Minimal`, with `120–126` beside it and the number of tracks at the end of the row.
+The **Crates** tab lists each crate under its folder, so it leaves the folder's name off the front and shows the tempo beside the name instead of in it. The crate above appears under **Deep House** as `Tech House, Minimal`, with `120–126` beside it and the number of tracks at the end of the row. A numbered crate keeps its number, so `Deep House · Tech House, Minimal · 120–126 (2)` appears as `Tech House, Minimal (2)`.
 
 The tempo beside the name is worked out from the tracks in the crate now, so it follows your changes. The full name, with the tempo it had when the crate was made, is the one rekordbox and your decks show.
 
