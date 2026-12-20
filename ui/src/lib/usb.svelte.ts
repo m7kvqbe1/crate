@@ -10,7 +10,7 @@ const UNITS = ["bytes", "KB", "MB", "GB", "TB"];
 
 export const FORMATS: { id: UsbFormat; label: string; about: string }[] = [
   { id: "aiff", label: "Lossless", about: "FLAC and ALAC become AIFF. Best sound, biggest stick." },
-  { id: "mp3", label: "Smaller", about: "FLAC and ALAC become 320 kbps MP3. About a third of the space." },
+  { id: "mp3", label: "Smaller", about: "Every track becomes a 320 kbps MP3. About a third of the space." },
 ];
 
 export function size(bytes: number): string {

@@ -3656,6 +3656,14 @@ group("usb sticks", () => {
     return user;
   }
 
+  it.each([
+    ["Lossless", "FLAC and ALAC become AIFF. Best sound, biggest stick."],
+    ["Smaller", "Every track becomes a 320 kbps MP3. About a third of the space."],
+  ])("says what %s puts on the stick", async (_sound, about) => {
+    await openUsb();
+    expect(screen.getByText(about)).toBeInTheDocument();
+  });
+
   it("opens the sticks plugged in with Alt+S and says what a write needs", async () => {
     await openUsb();
     expect(within(menu()).getByRole("button", { name: "USB", current: "page" })).toHaveAttribute(
