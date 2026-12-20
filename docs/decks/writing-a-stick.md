@@ -40,7 +40,7 @@ A FAT stick can still be laid out in a way some players may not read. Crate writ
 | `MYSTICK has no partition table, which some players may not read.` | Erase the whole stick |
 | `MYSTICK uses a GUID partition map, which some players may not read.` | Erase the whole stick |
 | `MYSTICK isn't the first partition on its stick, and players may read only the first.` | Erase the whole stick |
-| `MYSTICK is FAT32 the way a Mac sets it up, which should work.` | Try it in the deck |
+| `MYSTICK is set up the way the USB tab suggests, which should work but hasn't been tried on a real player yet.` | Try it in the deck |
 | `MYSTICK is set up in a way not yet tried on a real player.` | Try it in the deck |
 
 "Erase the whole stick" is, in full, `Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it).` "Try it in the deck" is `Try it in the deck before you rely on it.` A stick with none of these notes is laid out the one way that has been tried on a real player.
