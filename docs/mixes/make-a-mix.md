@@ -7,7 +7,7 @@ summary: Pick a family, a length and an energy arc. Crate chooses the tracks, or
 
 - Crate mixes one dance family at a time: House, Techno, Electro & Breaks, Drum & Bass, Trance, Hard Dance, Funk & Soul or Hip-Hop & R&B.
 - A family needs at least **40 tracks** in your library before Crate offers it.
-- The first mixes from a family take longest, because Crate finds the beats and bars of each track it picks before it can mix it. It keeps what it finds, so later mixes are quicker. [Preparing ahead](preparing.md) does that work in advance.
+- The first mixes from a family take longest, because Crate finds the beats and bars of each track it picks before it can mix it. It keeps what it finds, so later mixes are quicker. **Prepare** in the dialog does that work in advance: see [Preparing ahead](preparing.md).
 
 ## Make one
 
@@ -17,11 +17,14 @@ summary: Pick a family, a length and an energy arc. Crate chooses the tracks, or
 4. Choose an **Arc**, the shape the energy takes across the mix. [Energy arcs](energy-arcs.md) shows all six.
 5. If you like, search under **Start with** for the track to open on.
 6. If you like, give the mix a **Name**. Left empty, it takes the family and the arc, such as `House journey`.
-7. Press <kbd>Enter</kbd>, or choose **Make the mix**.
+7. If you like, change the options under **Seed**. [More options](#more-options) says what each does.
+8. Press <kbd>Enter</kbd>, or choose **Make the mix**.
 
-![The Make a mix dialog, with House chosen under Family, 60 min under Length and Journey under Arc, then Start with, Name, Seed and Quick preview](../img/make-a-mix-dialog.png "The Make a mix dialog")
+![The Make a mix dialog, with House chosen under Family, 60 min under Length and Journey under Arc, then Start with, Name, Seed, Quick preview, Plan only, the vocal and run options, Loudness and a Prepare House button](../img/make-a-mix-dialog.png "The Make a mix dialog")
 
 <kbd>+</kbd> and <kbd>-</kbd> change the length unless you're typing in a field. <kbd>Alt</kbd> with an underlined letter jumps to that part of the dialog, such as <kbd>Alt</kbd>+<kbd>A</kbd> for **Arc**.
+
+The dialog keeps what you chose until you quit Crate, so the next mix starts from the same settings.
 
 > [!NOTE]
 > Crate makes one mix at a time. While one is rendering, the dialog shows how far along it is, and you can start the next once it's done or stopped.
@@ -56,9 +59,19 @@ Don't like the tracklist? Change the **Seed** from 0 to 1 and make it again. Ano
 
 **Quick preview** uses a faster, lower-quality time-stretch. It's a good way to judge a tracklist before you make the one you'll keep.
 
+## More options
+
+| Option | What it does | To begin with |
+| --- | --- | --- |
+| **Quick preview** | Uses a faster, lower-quality time-stretch | Off |
+| **Plan only** | Chooses the tracks and plans every transition, then stops before rendering. The mix joins the list marked `[plan only]`, with its timeline and tracklist but no audio. It takes a fraction of the time | Off |
+| **Take a vocal out where two vocals would clash** | Where two vocals would overlap in a transition, takes one of them out. Off, both play, and the first mix needs no vocal model | On |
+| **Save the tracklist as a run on the Runs tab** | Once the mix is made, its tracks are saved as a run under the mix's name, ready to play, change or take to the decks. It shows on the **Runs** tab straight away | Off |
+| **Loudness** | How loud the mix is mastered, in LUFS, from −24 to −6. −14 suits listening at home and streaming; a louder figure, such as −9, sits closer to club tracks | −14 |
+
 ## What you get
 
-Each mix gets its own folder in `~/.crate/mixes`, named for the date, the time and the mix. The audio is a 320 kbps MP3 mastered to −14 LUFS, and where two vocals would clash, Crate takes one of them out.
+Each mix gets its own folder in `~/.crate/mixes`, named for the date, the time and the mix. The audio is a 320 kbps MP3 mastered to the **Loudness** you chose, −14 LUFS unless you changed it. A mix made with **Plan only** has no `mix.mp3` or `mix.cue`.
 
 ```text
 ~/.crate/mixes/20261219-1402-house-journey/
@@ -73,7 +86,7 @@ Each mix gets its own folder in `~/.crate/mixes`, named for the date, the time a
 ## Other ways to make one
 
 - To mix tracks you chose yourself, in your order, save them as a run and press <kbd>F5</kbd> on the **Runs** tab. The same dialog opens, with only the arc and the options below it to choose. See [Runs](../playing/runs.md).
-- [crate mix](../commands/mix.md) does everything the dialog does, and can also plan a mix without rendering it, leave vocals alone, set another loudness, take any length and save the tracklist as a run.
+- [crate mix](../commands/mix.md) does everything the dialog does, and can also take a length outside 20 to 120 minutes or a loudness outside −24 to −6 LUFS.
 
 ## See also
 
