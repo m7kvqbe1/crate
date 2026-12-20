@@ -64,7 +64,7 @@ PLAN = {
 SETTING_UP = {"phase": "starting", "line": "Setting up Crate: 412 MB downloaded so far"}
 FAILED = {
     "phase": "failed",
-    "problem": "The review server stopped before it was ready (exit code 2).",
+    "problem": "Crate stopped before it was ready (exit code 2).",
     "advice": "Its last lines are below and the full output is in the log. Press Try again to start it again.",
     "log": [
         "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.",

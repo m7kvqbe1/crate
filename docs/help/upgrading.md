@@ -89,7 +89,7 @@ If the paths change, open the **Library** tab, add the new folders under **Music
 
 ## Going back a version
 
-Once a newer Crate has upgraded the database, older versions refuse to open it. In the app the start screen shows `The review server stopped before it was ready (exit code 1).` with this among the last lines of the log, and the `crate` command prints the same line:
+Once a newer Crate has upgraded the database, older versions refuse to open it. In the app the start screen shows `Crate stopped before it was ready (exit code 1).` with this among the last lines of the log, and the `crate` command prints the same line:
 
 ```text
 This library was made by a newer Crate. Update Crate to open it.
