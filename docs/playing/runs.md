@@ -1,6 +1,6 @@
 ---
 title: Runs
-summary: A run is a chain of tracks that mix one into the next, in the order you'll play them. You build one with What goes next, save it to the Runs tab, and from there mix it or take it to the decks.
+summary: A run is a chain of tracks that mix one into the next, in the order you'll play them. You build one with What goes next, or from tracks you mark, save it to the Runs tab, and from there change it, mix it or take it to the decks.
 ---
 
 ## Build a run
@@ -22,9 +22,19 @@ Crate saves the run, switches to the **Runs** tab and opens it.
 > [!WARNING]
 > <kbd>Esc</kbd> closes the What goes next panel without saving. A run you haven't saved is gone, and Crate doesn't ask first.
 
+## Make a run from tracks you mark
+
+You can also make a run from any tracks, without What goes next.
+
+1. In the **Crates** or **Runs** tab, [mark](../crates/editing.md) the tracks. Or highlight one track in the **Crates**, **Tempo**, **Roles** or **Runs** tab.
+2. Press <kbd>U</kbd>. The **Add to** dialog opens, with **+ New run…** at the top.
+3. Press <kbd>Enter</kbd>. The **New run** dialog starts the **Name** as `Run from` and the title of the first track. Change it if you like and press <kbd>Enter</kbd>.
+
+Crate saves the run with the tracks in the order the list shows them, switches to the **Runs** tab and opens it. A run can have a single track.
+
 ## The Runs tab
 
-Open it with <kbd>Alt</kbd>+<kbd>U</kbd>. Your runs are listed on the left, each with its number of tracks. The tracks of the open run are on the right, in the order you built them, with the same columns as [a crate](../crates/browsing.md) and a **✕** at the end of each row.
+Open it with <kbd>Alt</kbd>+<kbd>U</kbd>. Your runs are listed on the left, each with its number of tracks. The tracks of the open run are on the right, in the run's order, with the same columns as [a crate](../crates/browsing.md) and a **✕** at the end of each row.
 
 ![The Runs tab with one run open: its tracks in the order they were built, under the Audition, Rename, Make a mix from this run and Delete buttons](../img/runs-tab.png "A run open on the Runs tab")
 
@@ -32,12 +42,24 @@ Moving around, filtering and listening work as they do in the Crates tab. <kbd>A
 
 Two things differ from the other tabs:
 
-- **A run keeps its order.** <kbd>O</kbd> and the column headings don't re-order it, and there is no way to move a track up or down or to add a track to a saved run. To change the order or carry a run on, build a new one.
+- **A run keeps its own order.** <kbd>O</kbd> and the column headings don't re-order it. To change the order, [move tracks up or down](#move-tracks-up-or-down).
 - **Changes save straight away.** You don't press <kbd>F9</kbd> for them, and <kbd>F7</kbd> [undoes them](#undo-a-change).
 
 ### Rename a run
 
 Press <kbd>F4</kbd> or <kbd>R</kbd>, or choose **Rename**. Type the new name in the **Rename run** dialog and press <kbd>Enter</kbd>.
+
+### Move tracks up or down
+
+Highlight a track, or mark several, and press <kbd>Alt</kbd>+<kbd>↑</kbd> or <kbd>Alt</kbd>+<kbd>↓</kbd>. Each press moves them one place, and marked tracks move together. The highlight stays on the same track.
+
+### Add tracks to a run
+
+1. In the **Crates** or **Runs** tab, mark the tracks to add. Or highlight one track in the **Crates**, **Tempo**, **Roles** or **Runs** tab.
+2. Press <kbd>U</kbd>. The **Add to** dialog lists your runs, with the number of tracks in each. On the Runs tab it leaves out the run you have open.
+3. Type to narrow the list, highlight a run and press <kbd>Enter</kbd>, or click it.
+
+The tracks go on the end of the run, in the order the list shows them. A track can be in a run only once, so Crate leaves out any the run already has. If it has all of them, the menu bar says so, for example `Friday opener already has these tracks`. Crate stays on the tab you're in.
 
 ### Take tracks out
 
@@ -52,9 +74,9 @@ A run can't be empty, so taking out its last track deletes it. Crate asks first,
 
 ### Undo a change
 
-Press <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> on the Runs tab to put back the tracks you last took out, even when that deleted the run. Press it again to go back a change further. Crate opens the run and saves it straight away.
+Press <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> on the Runs tab to undo the last change to a run's tracks: tracks you took out, even when that deleted the run, tracks you moved and tracks you added. Press it again to go back a change further. Crate opens the run and saves it straight away.
 
-Undo covers taking tracks out. It doesn't undo a rename, and it can't bring back a run you deleted with **Delete**. Crate forgets what it can undo when it closes.
+Undo doesn't cover a rename or a new run, and it can't bring back a run you deleted with **Delete**. Crate forgets what it can undo when it closes.
 
 ### Delete a run
 
@@ -73,6 +95,8 @@ Undo covers taking tracks out. It doesn't undo a rename, and it can't bring back
 | <kbd>F4</kbd> or <kbd>R</kbd> | Rename the open run | The same |
 | <kbd>F5</kbd> or <kbd>K</kbd> | Make a mix from the open run | The same |
 | <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> | Undo the last change to a run | The same |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the marked tracks up or down | |
+| <kbd>U</kbd> | Add the marked tracks to another run, or make a new one | |
 | <kbd>F8</kbd> | Take the marked tracks out | Delete the open run |
 | <kbd>D</kbd> | Delete the open run | The same |
 
@@ -88,7 +112,16 @@ Crate switches to the **Mixes** tab and starts on the mix straight away. There i
 
 Crate makes one mix at a time, so the key and the button wait while another mix is being made. [Make a mix](../mixes/make-a-mix.md) says what happens while it's made and what you get, and [Reading a mix](../mixes/reading-a-mix.md) covers the result.
 
-From the command line, `crate mix --run` followed by the run's name does the same, and `crate mix --save-run` goes the other way: it saves the tracklist of the mix it makes as a run, which shows in the Runs tab the next time Crate starts. See [crate mix](../commands/mix.md).
+From the command line, `crate mix --run` followed by the run's name does the same. See [crate mix](../commands/mix.md).
+
+## Save a mix as a run
+
+This goes the other way: it turns the tracklist of a mix into a run, so you can change it and mix it again.
+
+1. On the **Mixes** tab, open the mix and press <kbd>R</kbd>, or choose **Save as run**.
+2. The **Save as run** dialog says how many tracks go into it. The **Name** starts as the mix's name, with a number after it if a run already has that name. Press <kbd>Enter</kbd>.
+
+Crate saves the run in the mix's order, switches to the **Runs** tab and opens it. `crate mix --save-run` does the same as it makes a mix, and its run shows in the Runs tab the next time Crate starts.
 
 ## Runs on rekordbox and on a stick
 

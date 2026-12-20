@@ -15,7 +15,7 @@ Crate
 ├── Crates    your crates, in the folders they're filed under
 ├── Tempo     the playlists from the Tempo tab
 ├── Roles     a folder for each dance family: Warm-up, Peak time, Closing
-└── Runs      your saved runs, each in the order you built it
+└── Runs      your saved runs, each in its own order
 ```
 
 `Roles` and `Runs` are only there when you have some.

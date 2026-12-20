@@ -47,7 +47,7 @@ The keys in between change with the tab:
 | Mix | On the Runs tab, makes a mix of the open run in its own order. On the Mixes tab, opens **Make a mix** | On the Runs tab, a run is open and no mix is being made |
 | Delete | On the Runs tab, deletes the open run. On the Mixes tab, moves the open mix to the Bin. Both ask first | A run or a mix is open |
 | Remove | Takes the marked tracks, or the highlighted one, out of the run. Taking out the last track deletes the run, after asking | A track is highlighted |
-| Undo | Puts back the tracks last taken out of a run | You've taken tracks out of a run since Crate started |
+| Undo | Undoes the last change to a run's tracks: taking out, moving or adding | You've changed a run's tracks since Crate started |
 | Update | Starts a library update | No update is running and no stick is being written |
 | Stop | On the Library tab, stops the update. On the USB tab, stops the write or the check | An update or a write is running |
 | Write | Writes your crates to the chosen stick, after asking | The chosen stick is ready |
@@ -85,7 +85,7 @@ These work on the Crates, Tempo, Roles and Runs tabs.
 | <kbd>Esc</kbd> | In the filter: goes back to the list and keeps the filter. In the list: clears the filter |
 | <kbd>Del</kbd> or <kbd>Backspace</kbd> | Runs tab, in the tracks: takes the marked tracks, or the highlighted one, out of the run. On a Mac keyboard, <kbd>Backspace</kbd> is the <kbd>delete</kbd> key |
 
-Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works on the Crates, Tempo and Roles tabs: a run always keeps the order you built it in.
+Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works on the Crates, Tempo and Roles tabs: a run keeps its own order, which you change with <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>.
 
 ## More keys in What goes next
 
@@ -131,12 +131,13 @@ The letters, dialog by dialog:
 | Setup | <kbd>C</kbd> **Clip length** |
 | New crate, Edit crate | <kbd>N</kbd> **Name**, <kbd>F</kbd> **Folder** |
 | Move to, Merge into | <kbd>F</kbd> **Find a crate** |
-| Save run, Rename run | <kbd>N</kbd> **Name** |
+| Add to | <kbd>F</kbd> **Find a run** |
+| Save run, Rename run, New run, Save as run | <kbd>N</kbd> **Name** |
 | Make a mix | <kbd>F</kbd> **Family**, <kbd>L</kbd> **Length**, <kbd>A</kbd> **Arc**, <kbd>S</kbd> **Start with**, <kbd>N</kbd> **Name**, <kbd>E</kbd> **Seed** |
 
 Some dialogs have keys of their own:
 
-- **Move to** and **Merge into**: type to narrow the list of crates. <kbd>↑</kbd> and <kbd>↓</kbd> move through it, <kbd>PgUp</kbd> and <kbd>PgDn</kbd> move eight at a time and <kbd>Enter</kbd> picks the highlighted crate. Clicking a crate picks it straight away.
+- **Move to**, **Merge into** and **Add to**: type to narrow the list of crates or runs. <kbd>↑</kbd> and <kbd>↓</kbd> move through it, <kbd>PgUp</kbd> and <kbd>PgDn</kbd> move eight at a time and <kbd>Enter</kbd> picks the highlighted one. Clicking one picks it straight away.
 - **New crate** and **Edit crate**: click a folder's name under **Folder** to use it.
 - **Make a mix**: <kbd>+</kbd> and <kbd>-</kbd> change the length unless you're typing in a field. [Make a mix](../mixes/make-a-mix.md) has the keys for picking the opener.
 - **Quit**: when macOS asks Crate to quit, from the Dock or at a log out, the dialog opens with **Cancel** highlighted and <kbd>Enter</kbd> cancels.
