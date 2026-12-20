@@ -15,6 +15,8 @@ import type {
   UsbStatus,
   Zoom,
 } from "./lib/types";
+import help from "./lib/help.json";
+import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
 import {
   idleJob,
@@ -69,8 +71,9 @@ function signal(): { promise: Promise<void>; fire: () => void } {
 const cleanups: (() => void)[] = [];
 const clearRealTimeout = globalThis.clearTimeout;
 
-async function mountApp() {
+async function mountApp(before: () => Promise<void> = async () => {}) {
   vi.resetModules();
+  await before();
   const [{ render, cleanup }, { default: App }] = await Promise.all([
     import("@testing-library/svelte"),
     import("./App.svelte"),
@@ -154,6 +157,99 @@ group("menu bar", () => {
         .getAllByRole("button")
         .map((item) => item.getAttribute("aria-keyshortcuts")),
     ).toEqual(["Alt+C", "Alt+T", "Alt+R", "Alt+U", "Alt+M", "Alt+L", "Alt+S"]);
+  });
+});
+
+const KEY_NAMES: Record<string, string> = {
+  " ": "Space",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  PageUp: "PgUp",
+  PageDown: "PgDn",
+  Escape: "Esc",
+  Insert: "Ins",
+  Delete: "Del",
+};
+
+const SHOWN_AS: [RegExp, (key: string) => string][] = [
+  [/^Alt\+(.)$/, () => "Alt+letter"],
+  [/^Meta\+(.)$/, (key) => `⌘${key.toUpperCase()}`],
+  [/^Ctrl\+(.)$/, (key) => `Ctrl+${key.toUpperCase()}`],
+  [/^([A-Z])$/, (key) => `Shift+${key}`],
+  [/^([a-z])$/, (key) => key.toUpperCase()],
+  [/^Shift\+(.+)$/, (key) => `Shift+${KEY_NAMES[key] ?? key}`],
+  [/^(.*)$/, (key) => KEY_NAMES[key] ?? key],
+];
+
+function shown(name: string): string {
+  const rule = SHOWN_AS.find(([pattern]) => pattern.test(name));
+  return rule ? rule[1](rule[0].exec(name)?.[1] ?? "") : name;
+}
+
+function unlisted(names: Set<string>): string[] {
+  const listed = new Set(
+    help.sections.flatMap((section) => section.keys.flatMap((row) => row.keys.split(/\s+/))),
+  );
+  return [...new Set([...names].map(shown))].filter((key) => !listed.has(key)).sort();
+}
+
+async function watchKeys(): Promise<{ user: User; collect: () => void; names: Set<string> }> {
+  const maps: (() => KeyMap)[] = [];
+  const user = await mountApp(async () => {
+    const { keys, PRIORITY } = await import("./lib/keys");
+    const push = keys.push.bind(keys);
+    vi.spyOn(keys, "push").mockImplementation((map, priority, modal) => {
+      if (priority < PRIORITY.dialog) {
+        maps.push(map);
+      }
+      return push(map, priority, modal);
+    });
+  });
+  const names = new Set<string>();
+  const collect = () => maps.forEach((map) => Object.keys(map()).forEach((name) => names.add(name)));
+  return { user, collect, names };
+}
+
+group("help", () => {
+  it("lists every key the main window answers to", async () => {
+    const { user, collect, names } = await watchKeys();
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    const steps: [string, string][] = [
+      ["", "Crates"],
+      ["{Tab}", "Crates"],
+      ["{F3}", "What goes next"],
+      ["{Escape}{Alt>}u{/Alt}", "Runs"],
+      ["{Tab}", "Runs"],
+      ["{Alt>}m{/Alt}", "Mix"],
+      ["{Tab}", "Mix"],
+      ["{Alt>}l{/Alt}", "Library"],
+      ["{Alt>}s{/Alt}", "Sticks"],
+    ];
+    for (const [step, region] of steps) {
+      if (step) {
+        await user.keyboard(step);
+      }
+      await screen.findByRole("region", { name: region });
+      collect();
+    }
+    expect(unlisted(names)).toEqual([]);
+  });
+
+  it("lists the Welcome screen's keys", async () => {
+    server.use(
+      http.get("/api/setup", () => HttpResponse.json(setupStatus({ first_run: true }))),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "done", steps: [pipelineStep("cluster", { state: "done" })] }),
+        ),
+      ),
+    );
+    const { collect, names } = await watchKeys();
+    await screen.findByRole("button", { name: "Open my crates" });
+    collect();
+    expect(unlisted(names)).toEqual([]);
   });
 });
 
@@ -1018,7 +1114,7 @@ group("runs", () => {
       "What goes next after this track",
       "→  F",
       "Add the highlighted track to your run",
-      "←  B",
+      "←  B  Backspace",
       "Take the last track off your run",
       "S",
       "Save the run to the Runs tab",
@@ -1840,7 +1936,8 @@ group("mixes", () => {
     const user = await openMixes();
     await user.keyboard("?");
     const help = screen.getByRole("dialog", { name: "Help" });
-    expect(within(help).getByText("F8 D").nextElementSibling).toHaveTextContent(
+    const section = within(help).getByText("Mixes").nextElementSibling as HTMLElement;
+    expect(within(section).getByText("F8 D").nextElementSibling).toHaveTextContent(
       "Move the open mix to the Bin",
     );
   });

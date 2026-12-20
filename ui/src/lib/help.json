@@ -1,10 +1,35 @@
 {
   "sections": [
     {
+      "title": "Anywhere",
+      "keys": [
+        {
+          "keys": "F1  ?",
+          "does": "Open this help"
+        },
+        {
+          "keys": "F2  ,",
+          "does": "Open Setup"
+        },
+        {
+          "keys": "F9",
+          "does": "Save your changes"
+        },
+        {
+          "keys": "F10  ⌘Q",
+          "does": "Quit the Mac app"
+        },
+        {
+          "keys": "Alt+letter",
+          "does": "Open a section from the menu bar"
+        }
+      ]
+    },
+    {
       "title": "Moving around",
       "keys": [
         {
-          "keys": "Tab",
+          "keys": "Tab  Shift+Tab",
           "does": "Switch between the list and the tracks"
         },
         {
@@ -16,12 +41,20 @@
           "does": "Jump to the top or bottom"
         },
         {
+          "keys": "→  Enter",
+          "does": "Go from the list to its tracks"
+        },
+        {
+          "keys": "←",
+          "does": "Go back from the tracks to the list"
+        },
+        {
           "keys": "/",
           "does": "Filter the list"
         },
         {
-          "keys": "Alt+letter",
-          "does": "Open a section from the menu bar"
+          "keys": "Esc",
+          "does": "Leave the filter, or clear it"
         },
         {
           "keys": "O",
@@ -45,7 +78,7 @@
           "does": "Play or pause"
         },
         {
-          "keys": "n  p",
+          "keys": "N  P",
           "does": "Next or previous track"
         },
         {
@@ -61,8 +94,12 @@
           "does": "Shuffle the rest of the list, or play it in order"
         },
         {
-          "keys": "-  +  0",
+          "keys": "-  +  =  0",
           "does": "Volume down, up, or mute"
+        },
+        {
+          "keys": "F",
+          "does": "Show the highlighted track in Finder"
         }
       ]
     },
@@ -78,7 +115,7 @@
           "does": "Add the highlighted track to your run"
         },
         {
-          "keys": "←  B",
+          "keys": "←  B  Backspace",
           "does": "Take the last track off your run"
         },
         {
@@ -99,11 +136,11 @@
           "does": "Mark or unmark a track"
         },
         {
-          "keys": "Shift+↑ ↓",
+          "keys": "Shift+↑ Shift+↓",
           "does": "Mark as you move"
         },
         {
-          "keys": "Ctrl+A",
+          "keys": "⌘A  Ctrl+A",
           "does": "Mark or unmark everything"
         },
         {
@@ -119,37 +156,54 @@
           "does": "Mark up to the track you click"
         },
         {
+          "keys": "F4  E",
+          "does": "Change the crate's name or folder"
+        },
+        {
           "keys": "F6",
           "does": "Move marked tracks, or merge a crate"
+        },
+        {
+          "keys": "M",
+          "does": "Merge the crate into another"
         },
         {
           "keys": "F7",
           "does": "New crate from the marked tracks"
         },
         {
-          "keys": "F9",
-          "does": "Save your changes"
+          "keys": "F8  D",
+          "does": "Dissolve the crate into Unsorted"
         }
       ]
     },
     {
-      "title": "Mixes and the library",
+      "title": "Runs",
       "keys": [
         {
-          "keys": "F5",
-          "does": "Make a mix, or update the library"
+          "keys": "F4  R",
+          "does": "Rename the run"
         },
         {
-          "keys": "F8",
-          "does": "Stop a library update"
+          "keys": "F5  K",
+          "does": "Make a mix from the run"
         },
         {
-          "keys": "A",
-          "does": "Add a music folder (Library tab)"
+          "keys": "D  F8",
+          "does": "Delete the run (F8 in the list)"
         },
         {
-          "keys": "F",
-          "does": "Show the highlighted track or the open mix in Finder"
+          "keys": "F8  Del  Backspace",
+          "does": "In the tracks: take the marked tracks out of the run"
+        }
+      ]
+    },
+    {
+      "title": "Mixes",
+      "keys": [
+        {
+          "keys": "F5  M",
+          "does": "Make a mix"
         },
         {
           "keys": "W",
@@ -164,8 +218,37 @@
           "does": "Move the open mix to the Bin"
         },
         {
+          "keys": "F",
+          "does": "Show the open mix in Finder"
+        }
+      ]
+    },
+    {
+      "title": "The library",
+      "keys": [
+        {
+          "keys": "F5  U",
+          "does": "Update the library"
+        },
+        {
+          "keys": "F8",
+          "does": "Stop a library update"
+        },
+        {
+          "keys": "A",
+          "does": "Add a music folder"
+        },
+        {
           "keys": "D",
           "does": "Download the analysis models"
+        },
+        {
+          "keys": "B",
+          "does": "Build your crates, on the Welcome screen"
+        },
+        {
+          "keys": "O",
+          "does": "Open your crates, on the Welcome screen"
         }
       ]
     },
