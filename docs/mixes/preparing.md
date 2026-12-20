@@ -7,7 +7,7 @@ summary: Before Crate can mix a track it has to find its beats, bars and section
 
 You don't have to prepare anything. When you make a mix, Crate analyses the tracks it picked that it hasn't analysed before, as the **Analysing** step. A track that turns out not to be mixable is replaced, and the replacement is analysed too.
 
-So the first mixes from a family take longest, and each one leaves more of the family ready for the next. The **Mixes** tab says the same: `New tracks are analysed once and cached, so the first mix from a crate takes longest.`
+So the first mixes from a family take longest, and each one leaves more of the family ready for the next. The **Mixes** tab says the same: `New tracks are analysed once and cached, so the first mix from a family takes longest.`
 
 The app has no separate button for preparing. To do it ahead of time, use the command line.
 
