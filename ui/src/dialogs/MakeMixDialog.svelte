@@ -5,13 +5,23 @@
   import Dialog from "../components/Dialog.svelte";
   import { trackLabel } from "../lib/format";
   import type { KeyMap } from "../lib/keys";
-  import { ARCS, clampMinutes, defaultName, jobLine, jobShare, mixes, MINUTES } from "../lib/mixes.svelte";
+  import {
+    ARCS,
+    clampMinutes,
+    defaultName,
+    jobLine,
+    jobShare,
+    mixes,
+    MINUTES,
+    type MixedRun,
+  } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
 
-  type Props = { onclose: () => void };
+  type Props = { run?: MixedRun; onclose: () => void };
 
-  const { onclose }: Props = $props();
+  const { run, onclose }: Props = $props();
   const search = $state({ query: "" });
+  const named = $state({ run: "" });
   mixes.offerFamilies();
   const form = mixes.form;
   const picks = $derived.by(() => {
@@ -75,9 +85,30 @@
     if (running) {
       return;
     }
-    if (await mixes.makeFromForm()) {
+    if (await (run ? mixes.makeFromRun(run, named.run) : mixes.makeFromForm())) {
       onclose();
     }
+  }
+
+  function nameOf(): string {
+    return run ? named.run : form.name;
+  }
+
+  function rename(value: string): void {
+    if (run) {
+      named.run = value;
+      return;
+    }
+    form.name = value;
+  }
+
+  function lengthKeys(): KeyMap {
+    return run
+      ? {}
+      : {
+          "+": () => nudgeMinutes(MINUTES.step),
+          "-": () => nudgeMinutes(-MINUTES.step),
+        };
   }
 </script>
 
@@ -87,115 +118,121 @@
   onconfirm={() => void make()}
   oncancel={onclose}
   extraKeys={() => ({
-    "+": () => nudgeMinutes(MINUTES.step),
-    "-": () => nudgeMinutes(-MINUTES.step),
+    ...lengthKeys(),
     ...pickerKeys(),
   })}
 >
-  <div class="columns">
-    <div>
-      <div class="label" id="family-label"><u>F</u>amily</div>
-      <div class="opts" role="radiogroup" aria-labelledby="family-label">
-        {#each store.families as family (family)}
-          <Choice
-            kind="radio"
-            name="family"
-            label={family}
-            checked={form.family === family}
-            onchange={() => (form.family = family)}
-          />
-        {:else}
-          <div class="hint">None of your dance families has enough tracks to mix yet.</div>
-        {/each}
+  {#if run}
+    <div class="label">From the run</div>
+    <div class="opts">{run.name}, in its own order</div>
+  {:else}
+    <div class="columns">
+      <div>
+        <div class="label" id="family-label"><u>F</u>amily</div>
+        <div class="opts" role="radiogroup" aria-labelledby="family-label">
+          {#each store.families as family (family)}
+            <Choice
+              kind="radio"
+              name="family"
+              label={family}
+              checked={form.family === family}
+              onchange={() => (form.family = family)}
+            />
+          {:else}
+            <div class="hint">None of your dance families has enough tracks to mix yet.</div>
+          {/each}
+        </div>
+      </div>
+      <div>
+        <div class="label" id="length-label"><u>L</u>ength</div>
+        <div class="spinner" role="group" aria-labelledby="length-label">
+          <button
+            type="button"
+            class="spin"
+            aria-label="Shorter"
+            disabled={form.minutes <= MINUTES.min}
+            onclick={() => nudgeMinutes(-MINUTES.step)}
+          >
+            ◄
+          </button>
+          <output class="minutes" aria-live="polite">{form.minutes} min</output>
+          <button
+            type="button"
+            class="spin"
+            aria-label="Longer"
+            disabled={form.minutes >= MINUTES.max}
+            onclick={() => nudgeMinutes(MINUTES.step)}
+          >
+            ►
+          </button>
+        </div>
       </div>
     </div>
-    <div>
-      <div class="label" id="length-label"><u>L</u>ength</div>
-      <div class="spinner" role="group" aria-labelledby="length-label">
-        <button
-          type="button"
-          class="spin"
-          aria-label="Shorter"
-          disabled={form.minutes <= MINUTES.min}
-          onclick={() => nudgeMinutes(-MINUTES.step)}
-        >
-          ◄
-        </button>
-        <output class="minutes" aria-live="polite">{form.minutes} min</output>
-        <button
-          type="button"
-          class="spin"
-          aria-label="Longer"
-          disabled={form.minutes >= MINUTES.max}
-          onclick={() => nudgeMinutes(MINUTES.step)}
-        >
-          ►
-        </button>
-      </div>
-    </div>
-  </div>
+  {/if}
   <div class="label" id="arc-label"><u>A</u>rc</div>
   <div class="opts" role="radiogroup" aria-labelledby="arc-label">
     {#each ARCS as [arc, label] (arc)}
       <Choice kind="radio" name="arc" {label} checked={form.arc === arc} onchange={() => (form.arc = arc)} />
     {/each}
   </div>
-  <label class="label" for="mix-start"><u>S</u>tart with</label>
-  {#if form.start}
-    <div class="chosen">
-      <span>{opener}</span>
-      <button
-        id="mix-unpick"
-        type="button"
-        class="unpick"
-        aria-label="Let the arc choose the opener"
-        onclick={() => void choose(null)}
-      >
-        ✕
-      </button>
-    </div>
-  {:else}
-    <div class="picker">
-      <input
-        id="mix-start"
-        class="field"
-        type="search"
-        aria-label="Search the library for an opener"
-        placeholder="Optional: search for an opener…"
-        bind:value={search.query}
-        spellcheck="false"
-        autocomplete="off"
-      />
-      {#if picks.length}
-        <div class="picks" role="listbox" aria-label="Openers">
-          {#each picks as [path, track] (path)}
-            <button
-              type="button"
-              class="pick"
-              role="option"
-              aria-selected="false"
-              onclick={() => void choose(path)}
-            >
-              <span class="ar">{track.artist}</span> — {track.title}
-              <span class="facts">
-                {track.bpm.toFixed(1)} BPM · {track.key ?? "?"}{track.family ? ` · ${track.family}` : ""} · {track.folder}
-              </span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-      {#if search.query.trim() && !picks.length}
-        <div class="picks none" role="status">No tracks match. Esc clears the search.</div>
-      {/if}
-    </div>
+  {#if !run}
+    <label class="label" for="mix-start"><u>S</u>tart with</label>
+    {#if form.start}
+      <div class="chosen">
+        <span>{opener}</span>
+        <button
+          id="mix-unpick"
+          type="button"
+          class="unpick"
+          aria-label="Let the arc choose the opener"
+          onclick={() => void choose(null)}
+        >
+          ✕
+        </button>
+      </div>
+    {:else}
+      <div class="picker">
+        <input
+          id="mix-start"
+          class="field"
+          type="search"
+          aria-label="Search the library for an opener"
+          placeholder="Optional: search for an opener…"
+          bind:value={search.query}
+          spellcheck="false"
+          autocomplete="off"
+        />
+        {#if picks.length}
+          <div class="picks" role="listbox" aria-label="Openers">
+            {#each picks as [path, track] (path)}
+              <button
+                type="button"
+                class="pick"
+                role="option"
+                aria-selected="false"
+                onclick={() => void choose(path)}
+              >
+                <span class="ar">{track.artist}</span> — {track.title}
+                <span class="facts">
+                  {track.bpm.toFixed(1)} BPM · {track.key ?? "?"}{track.family ? ` · ${track.family}` : ""} · {track.folder}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if search.query.trim() && !picks.length}
+          <div class="picks none" role="status">No tracks match. Esc clears the search.</div>
+        {/if}
+      </div>
+    {/if}
   {/if}
   <div class="row-fields">
     <label class="label" for="mix-name"><u>N</u>ame</label>
     <input
       id="mix-name"
       class="field"
-      bind:value={form.name}
-      placeholder={defaultName(form)}
+      bind:value={nameOf, rename}
+      placeholder={run?.name ?? defaultName(form)}
       spellcheck="false"
       autocomplete="off"
     />

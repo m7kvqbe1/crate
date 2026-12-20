@@ -77,7 +77,7 @@ export type Dialog =
   | { kind: "add-to-run"; paths: string[] }
   | { kind: "new-run"; paths: string[] }
   | { kind: "mix-run"; name: string; tracks: string[] }
-  | { kind: "make-mix" }
+  | { kind: "make-mix"; run?: Pick<Playlist, "id" | "name"> }
   | { kind: "delete-mix"; id: string }
   | { kind: "update-unsaved"; retry: boolean }
   | { kind: "write-usb"; target: string; stick: string; name: string; dropping: number }

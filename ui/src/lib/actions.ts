@@ -100,13 +100,11 @@ export function reorder(order: Order): void {
   }
 }
 
-async function mixFromRun(): Promise<void> {
+function mixFromRun(): void {
   const run = store.playlist;
-  if (!run || mixes.busy) {
-    return;
+  if (run && !mixes.busy) {
+    store.dialog = { kind: "make-mix", run: { id: run.id, name: run.name } };
   }
-  store.setTab("mixes");
-  await mixes.start({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
 }
 
 export function takeOut(id: string, paths: string[]): void {
@@ -201,7 +199,7 @@ const COMMANDS: Record<Command, () => void> = {
   rename: () => openFor(runId(), (id) => (store.dialog = { kind: "rename-run", id })),
   mix: () => {
     const routes: Partial<Record<typeof store.tab, () => void>> = {
-      runs: () => void mixFromRun(),
+      runs: mixFromRun,
       mixes: () => (store.dialog = { kind: "make-mix" }),
     };
     (routes[store.tab] ?? (() => store.setTab("mixes")))();

@@ -1627,6 +1627,21 @@ group("mixes", () => {
     expect(screen.getByText(/bass swap, 16 bars/)).toHaveTextContent(/good.*A's outro starts after the swap/);
   });
 
+  it("gives the arc of a mix made from a saved run", async () => {
+    const mix = mixDocument();
+    server.use(
+      http.get("/api/mixes/:id", () =>
+        HttpResponse.json({ ...mix, options: { ...mix.options, family: null, run: "run-1", arc: "peak" } }),
+      ),
+    );
+    await openMixes();
+    expect(
+      screen.getByText(
+        "15 Dec, 05:56 · 8 min · 2 tracks · from a saved run · peak arc · −14.2 LUFS · peak −0.9 dBTP",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says on each row when the mix was made, with its length and tracks on hover", async () => {
     await openMixes();
     const house = within(mixList()).getByRole("option", { name: /House journey/ });
@@ -1951,6 +1966,7 @@ group("mixes", () => {
     expect(screen.getByRole("button", { name: "Make a mix from this run" })).toBeDisabled();
     await user.keyboard("k{F5}");
     await user.click(screen.getByRole("button", { name: "Make a mix from this run" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Runs", current: "page" })).toBeInTheDocument();
     expect(started).toEqual([]);
   });
@@ -2313,16 +2329,32 @@ group("mixes", () => {
     expect(screen.getByRole("dialog", { name: "Save as run" })).toBeInTheDocument();
   });
 
-  it("makes a mix from a saved run", async () => {
+  it("makes a mix from a saved run along the arc you choose", async () => {
     const started = capture<Partial<MixOptions>>("post", "/api/mixes", () =>
       idleJob({ state: "running", stage: "planning" }),
     );
-    const user = await renderApp();
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    await user.type(within(screen.getByRole("dialog")).getByLabelText("Name"), "Sunday");
+    await user.keyboard("{Escape}{Alt>}u{/Alt}");
     server.use(
       http.get("/api/mixes/job", () => HttpResponse.json(idleJob({ state: "running", stage: "planning" }))),
     );
-    await user.keyboard("{Alt>}u{/Alt}{F5}");
-    await waitFor(() => expect(started).toEqual([{ run: "run-1", minutes: 600 }]));
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    expect(dialog).toHaveTextContent("Run from Shades of Jae, in its own order");
+    expect(within(dialog).queryByRole("radiogroup", { name: "Family" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("group", { name: "Length" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Name")).toHaveAttribute("placeholder", "Run from Shades of Jae");
+    await user.click(within(dialog).getByRole("radio", { name: /^Peak/ }));
+    expect(screen.getByRole("button", { name: "Runs", current: "page" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ run: "run-1", arc: "peak", seed: 0, preview: false, name: null }]),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const said = await screen.findByText("Making a mix of “Run from Shades of Jae” · Planning");
     expect(said).toHaveAttribute("role", "status");
     expect(said.parentElement).toHaveTextContent("Making a mix of “Run from Shades of Jae” · Planning · 0%");

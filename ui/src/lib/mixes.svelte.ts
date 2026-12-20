@@ -3,7 +3,17 @@ import { api, ApiError } from "./api";
 import { neighbour } from "./crates";
 import { problemText } from "./sources.svelte";
 import { store, type Note } from "./store.svelte";
-import type { Arc, Check, MixDocument, MixJob, MixOptions, MixSummary, MixTrack, Transition } from "./types";
+import type {
+  Arc,
+  Check,
+  MixDocument,
+  MixJob,
+  MixOptions,
+  MixSummary,
+  MixTrack,
+  Playlist,
+  Transition,
+} from "./types";
 
 export const NEW_MIX = "new";
 export const ARCS: [Arc, string][] = [
@@ -16,6 +26,8 @@ export const ARCS: [Arc, string][] = [
 ];
 export const MINUTES = { min: 20, max: 120, step: 10 } as const;
 const POLL_MS = 2000;
+
+export type MixedRun = Pick<Playlist, "id" | "name">;
 
 export type MixForm = {
   family: string;
@@ -42,15 +54,29 @@ export function clampMinutes(minutes: number): number {
   return Math.min(Math.max(rounded, MINUTES.min), MINUTES.max);
 }
 
+function tidySeed(seed: number): number {
+  return Math.max(Math.trunc(seed) || 0, 0);
+}
+
 export function optionsFrom(form: MixForm): Partial<MixOptions> {
   return {
     family: form.family,
     minutes: clampMinutes(form.minutes),
     arc: form.arc,
     start: form.start,
-    seed: Math.max(Math.trunc(form.seed) || 0, 0),
+    seed: tidySeed(form.seed),
     preview: form.preview,
     name: form.name.trim() || null,
+  };
+}
+
+export function runOptions(form: MixForm, run: string, name: string): Partial<MixOptions> {
+  return {
+    run,
+    arc: form.arc,
+    seed: tidySeed(form.seed),
+    preview: form.preview,
+    name: name.trim() || null,
   };
 }
 
@@ -289,6 +315,17 @@ export class Mixes {
   makeFromForm(): Promise<boolean> {
     const name = this.form.name.trim();
     return this.start(optionsFrom(this.form), name || defaultName(this.form));
+  }
+
+  async makeFromRun(run: MixedRun, name: string): Promise<boolean> {
+    const made = await this.start(
+      runOptions(this.form, run.id, name),
+      name.trim() || `a mix of “${run.name}”`,
+    );
+    if (made) {
+      store.setTab("mixes");
+    }
+    return made;
   }
 
   pickStart(path: string | null): void {
