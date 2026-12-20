@@ -27,7 +27,7 @@ While the chooser is open the button reads **Choosing…**. A chooser left open 
 
 The rules:
 
-- You can have from 1 to 20 folders. A twenty-first is refused with `Roots must be a list of 1 to 20 different absolute folder paths`.
+- You can have from 1 to 20 folders. A twenty-first is refused with `Crate can use up to 20 music folders`.
 - A folder has to exist when you add it.
 - You can't add the same folder twice. Crate says `That folder is already in the list.`
 - Crate looks in every folder inside the one you add, so a folder inside another one on the list adds nothing. If you add one anyway, Crate still counts each track once. To swap a folder for the bigger folder that holds it, add the bigger one, then remove the smaller one.
