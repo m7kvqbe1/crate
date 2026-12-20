@@ -191,7 +191,7 @@ impl Shell {
         matching.then(|| running.take()).flatten().map(|current| self.stop(current.server))
     }
 
-    fn stop_running(&self, reason: &str) {
+    pub fn stop_running(&self, reason: &str) {
         let mut running = lock(&self.running);
         if let Some(current) = running.take() {
             self.note(reason);
@@ -423,6 +423,20 @@ mod tests {
         assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false, false]);
         assert!(failure(&rig.screen.shown()).is_none());
         assert!(rig.log().contains("shell  Starting the engine again"));
+    }
+
+    #[test]
+    fn stops_the_engine_without_a_failure_and_can_start_it_again() {
+        let rig = Rig::script("echo 'Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)'; sleep 30");
+        rig.screen.wait_until(|shown| ready(shown) == 1);
+        rig.shell.stop_running("Stopping the engine to install Crate 1.19.0");
+        let alive_after_stopping: Vec<bool> = rig.groups().into_iter().map(group_alive).collect();
+        rig.shell.start();
+        rig.screen.wait_until(|shown| ready(shown) == 2);
+        rig.shell.shut_down();
+        assert_eq!(alive_after_stopping, [false]);
+        assert!(failure(&rig.screen.shown()).is_none());
+        assert!(rig.log().contains("shell  Stopping the engine to install Crate 1.19.0"));
     }
 
     #[test]

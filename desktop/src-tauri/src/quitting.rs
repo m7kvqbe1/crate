@@ -24,24 +24,65 @@ pub enum Reply {
     Now = 1,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum Heard {
+    #[default]
+    Nothing,
+    Clear,
+    Losing(String),
+}
+
+impl Heard {
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Losing(why) => Some(why),
+            Self::Nothing | Self::Clear => None,
+        }
+    }
+}
+
 #[derive(Default)]
-pub struct Guard(Mutex<Option<String>>);
+pub struct Guard(Mutex<Heard>);
 
 impl Guard {
     pub fn set(&self, reason: Option<String>) -> Option<String> {
+        self.hear(reason.map_or(Heard::Clear, Heard::Losing))
+    }
+
+    pub fn forget(&self) -> Option<String> {
+        self.hear(Heard::Nothing)
+    }
+
+    fn hear(&self, heard: Heard) -> Option<String> {
         let mut held = lock(&self.0);
-        if *held == reason {
-            return None;
-        }
-        held.clone_from(&reason);
-        Some(reason.map_or_else(
-            || "Quitting no longer asks the review page first".to_owned(),
-            |why| format!("Quitting asks the review page first, for {why}"),
-        ))
+        let changed = held.reason() != heard.reason();
+        let line = changed.then(|| {
+            heard.reason().map_or_else(
+                || "Quitting no longer asks the review page first".to_owned(),
+                |why| format!("Quitting asks the review page first, for {why}"),
+            )
+        });
+        *held = heard;
+        line
     }
 
     pub fn step(&self, on_boot_page: bool) -> Quit {
-        if lock(&self.0).is_some() && !on_boot_page { Quit::AskPage } else { Quit::Now }
+        if lock(&self.0).reason().is_some() && !on_boot_page { Quit::AskPage } else { Quit::Now }
+    }
+
+    pub fn may_restart(&self, on_boot_page: bool) -> Result<(), String> {
+        restart(&lock(&self.0), on_boot_page)
+    }
+}
+
+fn restart(heard: &Heard, on_boot_page: bool) -> Result<(), String> {
+    match (on_boot_page, heard) {
+        (true, _) => Err("Crate is still starting. Try again once your library is open.".to_owned()),
+        (false, Heard::Nothing) => {
+            Err("Crate couldn't tell whether anything is in progress, so it won't restart yet. Try again in a moment.".to_owned())
+        }
+        (false, Heard::Losing(why)) => Err(format!("Crate won't restart for the new version yet, because of {why}.")),
+        (false, Heard::Clear) => Ok(()),
     }
 }
 
@@ -107,6 +148,42 @@ mod tests {
     #[test]
     fn answers_macos_with_its_terminate_reply_values() {
         assert_eq!([Reply::Cancel as usize, Reply::Now as usize], [0, 1]);
+    }
+
+    #[test]
+    fn restarts_only_once_the_review_page_has_said_nothing_would_be_lost() {
+        let cases = [
+            (Heard::Clear, false, Ok(())),
+            (Heard::Clear, true, Err("Crate is still starting. Try again once your library is open.")),
+            (
+                Heard::Nothing,
+                false,
+                Err("Crate couldn't tell whether anything is in progress, so it won't restart yet. Try again in a moment."),
+            ),
+            (
+                Heard::Losing("unsaved changes and a mix being made".to_owned()),
+                false,
+                Err("Crate won't restart for the new version yet, because of unsaved changes and a mix being made."),
+            ),
+            (Heard::Losing("a stick being written".to_owned()), true, Err("Crate is still starting. Try again once your library is open.")),
+        ];
+        for (heard, on_boot_page, expected) in cases {
+            assert_eq!(restart(&heard, on_boot_page), expected.map_err(str::to_owned), "{heard:?} {on_boot_page}");
+        }
+    }
+
+    #[test]
+    fn forgets_what_the_review_page_said_when_it_loads_again() {
+        let guard = Guard::default();
+        assert!(guard.may_restart(false).is_err());
+        guard.set(None);
+        assert_eq!(guard.may_restart(false), Ok(()));
+        guard.set(Some("a library update".to_owned()));
+        assert!(guard.may_restart(false).is_err());
+        assert_eq!(guard.forget().as_deref(), Some("Quitting no longer asks the review page first"));
+        assert_eq!(guard.step(false), Quit::Now);
+        assert!(guard.may_restart(false).is_err());
+        assert_eq!(guard.forget(), None);
     }
 
     #[test]
