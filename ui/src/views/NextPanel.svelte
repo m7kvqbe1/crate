@@ -142,6 +142,7 @@
     <span class="th">Title</span>
     <span class="th r">BPM</span>
     <span class="th">Key</span>
+    <span class="th r">Score</span>
     <span class="th r">Alike</span>
     <span class="th">Key move</span>
     <span class="th">Tempo</span>
@@ -193,6 +194,7 @@
           <span class="ti">{track?.title ?? item.path}</span>
           <span class="bp">{track?.bpm.toFixed(1) ?? ""}</span>
           <span class="ky">{track?.key ?? ""}</span>
+          <span class="sc">{item.score.toFixed(2)}</span>
           <span class="al">{Math.round(item.sound * 100)}%</span>
           <span class="mv">{item.key}</span>
           <span class="tp">{item.tempo}</span>
@@ -308,7 +310,7 @@
   .grid {
     display: grid;
     grid-template-columns:
-      4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 4ch 6ch minmax(9ch, 13ch) minmax(7ch, 18ch)
+      4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 4ch 6ch 6ch minmax(9ch, 13ch) minmax(7ch, 18ch)
       7ch;
     padding-right: 1ch;
   }
@@ -326,6 +328,7 @@
 
   .r,
   .bp,
+  .sc,
   .al {
     text-align: right;
   }
@@ -356,7 +359,8 @@
     color: var(--lcyan);
   }
 
-  .bp {
+  .bp,
+  .sc {
     color: var(--white);
   }
 
