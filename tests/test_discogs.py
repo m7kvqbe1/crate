@@ -123,6 +123,36 @@ def test_stops_asking_once_discogs_cannot_help(config: Config, reason: discogs.R
     assert [release(config, key)["looked_up_at"] for key in ("folder:anton zap - pepper exchange ep", "tags:a|b")] == [None, None]
 
 
+def turned_down(params: dict[str, str], code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(f"https://api.discogs.com/database/search?{params}", code, "turned down", Message(), None)
+
+
+@pytest.mark.parametrize("code", [400, 404, 422])
+def test_counts_a_release_discogs_turns_the_search_down_for_as_not_found(config: Config, code: int) -> None:
+    found = fake_search({json.dumps({"artist": "Anton Zap", "catno": "ES 001"}, sort_keys=True): [DEEP]}, [])
+
+    def search(params: dict[str, str]) -> list[SearchResult]:
+        if params.get("artist") == "Christopher Ledger":
+            raise turned_down(params, code)
+        return found(params)
+
+    assert discogs.lookup(config, search=search) == {"looked up": 2, "matched": 1}
+    assert (release(config, "folder:anton zap - pepper exchange ep")["discogs_id"], release(config, "tags:a|b")["lookup"]) == (1, "none")
+
+
+def test_tries_the_next_search_when_discogs_turns_one_down(config: Config) -> None:
+    calls: list[dict[str, str]] = []
+    found = fake_search({json.dumps({"catno": "ES 001", "label": "Ethereal Sound"}, sort_keys=True): [DEEP]}, calls)
+
+    def search(params: dict[str, str]) -> list[SearchResult]:
+        if "artist" in params and "catno" in params:
+            raise turned_down(params, 422)
+        return found(params)
+
+    discogs.lookup(config, search=search)
+    assert release(config, "folder:anton zap - pepper exchange ep")["lookup"] == "catno+label"
+
+
 def linked_by_tag(config: Config) -> None:
     connection = db.connect(config.database_path)
     connection.execute("UPDATE releases SET discogs_id = 77, lookup = 'tag' WHERE key = 'tags:a|b'")
