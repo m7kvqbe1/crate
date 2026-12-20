@@ -111,7 +111,7 @@
         <Button label="&Make a mix…" primary onclick={onmake} disabled={running} />
       </div>
       <p class="hint">
-        New tracks are analysed once and cached, so the first mix from a crate takes longest.
+        New tracks are analysed once and cached, so the first mix from a family takes longest.
       </p>
     </div>
   </Window>

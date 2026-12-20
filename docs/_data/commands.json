@@ -278,7 +278,7 @@
     "options": []
   },
   "prepare": {
-    "help": "Analyse a crate's beat grids and structure ahead of mixing",
+    "help": "Analyse a family's beat grids and structure ahead of mixing",
     "usage": [
       "[--family FAMILY]",
       "[--limit LIMIT]"

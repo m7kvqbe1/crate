@@ -81,6 +81,11 @@ def test_parses_prepare_arguments(argv: list[str], family: str | None, limit: in
     assert (parsed.family, parsed.limit) == (family, limit)
 
 
+@pytest.mark.parametrize(("command", "said"), [("prepare", "Analyse a family's beat grids and structure ahead of mixing")])
+def test_describes_each_command_in_the_help(command: str, said: str) -> None:
+    assert f"{command} {said}" in " ".join(cli.parser().format_help().split())
+
+
 @pytest.mark.parametrize(
     ("command", "argv", "said"),
     [
