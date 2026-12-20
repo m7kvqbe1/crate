@@ -7,7 +7,7 @@ summary: What a new version does to your library, what Crate backs up by itself,
 
 Crate doesn't update itself and doesn't tell you when a new version is out. [What's new](whats-new.md) lists the releases, and [Install](../start/install.md) has the steps for replacing the app.
 
-To see which version you have, look in [the log](troubleshooting.md#the-log) for the newest line that reads `Crate 1.11.1 is starting`, with your own version number.
+To see which version you have, press <kbd>F1</kbd> or <kbd>?</kbd>. **Help** opens with a line such as `This is Crate 1.11.1.`, with your own version number. If Crate won't start, look in [the log](troubleshooting.md#the-log) for the newest line that reads `Crate 1.11.1 is starting`.
 
 ## What a new version changes
 

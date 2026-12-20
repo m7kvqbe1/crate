@@ -139,7 +139,7 @@ If the text is too small, zoom the whole window in.
 
 ## Help and Setup
 
-<kbd>F1</kbd> or <kbd>?</kbd> opens **Help**, which lists every key under ten headings: Anywhere, Moving around, Listening, Building runs, Sorting crates, Runs, Mixes, The library, USB sticks and Zoom. Scroll it with <kbd>↑</kbd> and <kbd>↓</kbd> or <kbd>PgUp</kbd> and <kbd>PgDn</kbd>, and close it with <kbd>Enter</kbd> or <kbd>Esc</kbd>. [Keys and mouse](../reference/keys.md) has the same list.
+<kbd>F1</kbd> or <kbd>?</kbd> opens **Help**. It starts by naming the version of Crate you're running, such as `This is Crate 1.11.1.`, then lists every key under ten headings: Anywhere, Moving around, Listening, Building runs, Sorting crates, Runs, Mixes, The library, USB sticks and Zoom. Scroll it with <kbd>↑</kbd> and <kbd>↓</kbd> or <kbd>PgUp</kbd> and <kbd>PgDn</kbd>, and close it with <kbd>Enter</kbd> or <kbd>Esc</kbd>. [Keys and mouse](../reference/keys.md) has the same list.
 
 <kbd>F2</kbd> or <kbd>,</kbd> opens **Setup**, with the clip length and two options: **Auto-advance to the next track** and **Text-mode mouse cursor**. See [Settings](../reference/settings.md).
 
