@@ -15,7 +15,7 @@ Replacing the app leaves your library alone. Your music folders, crates, runs, m
 
 Two things happen the first time you open a new version.
 
-- **The engine is set up again.** The window shows the same `Setting up Crate for the first time` line as a first launch. Crate reuses what it already downloaded, then removes the old engine.
+- **The engine is set up again.** The window says `Setting up the new version of Crate`. Crate reuses what it already downloaded, then removes the old engine.
 - **The database may be upgraded.** Crate keeps what it knows about your tracks in `~/.crate/state.db`. When a new version needs to change how that file is laid out, it changes it the first time it opens it.
 
 ### The copy made before a database upgrade

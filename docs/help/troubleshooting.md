@@ -21,7 +21,7 @@ The first launch downloads Crate's engine. Under **Starting…** the window says
 
 If the number hasn't moved for a long while, check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
 
-You see the same lines the first time you open a new version, because each version sets its engine up again. It reuses what an earlier version downloaded.
+The first time you open a new version, the first line is `Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.` instead, because each version sets its engine up again. It reuses what an earlier version downloaded, and the count starts from nothing.
 
 ### The review server went quiet for 3 minutes before it was ready.
 
