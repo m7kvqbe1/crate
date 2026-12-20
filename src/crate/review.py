@@ -582,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(deck.save(self.config.deck_path, payload))
 
     def save_roots(self, payload: Json) -> None:
-        problems = setup.root_problems(payload)
+        problems = setup.root_problems(payload, settings.load(self.config.settings_path).get("roots"))
         if problems:
             self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
             return

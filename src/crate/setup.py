@@ -198,11 +198,15 @@ def token_in(payload: object) -> str | None:
     return token if TOKEN.fullmatch(token) else None
 
 
-def root_problems(payload: object) -> list[str]:
+def root_problems(payload: object, saved: list[str] | None) -> list[str]:
     if not isinstance(payload, dict) or "roots" not in payload:
         return [ROOTS_SHAPE]
     roots = payload["roots"]
-    return settings.problems({"roots": roots}) or [f"can't find the folder {root}" for root in roots or [] if not os.path.isdir(root)]
+    problems = settings.problems({"roots": roots})
+    if problems or roots is None:
+        return problems
+    kept = set(roots_from(saved))
+    return [f"can't find the folder {root}" for root in roots if Path(root) not in kept and not os.path.isdir(root)]
 
 
 def save_roots(config: Config, roots: list[str] | None) -> None:
