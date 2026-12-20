@@ -58,7 +58,7 @@ A FAT stick can still be laid out in a way some players may not read. Crate writ
 
 Below **Sound**, one line says how much room the write needs and how much the stick has, such as `Needs about 1.2 GB · MYSTICK has 28 GB free`. It adds `· not enough room` when the music won't fit, and reads `No new music to copy (writing still updates the playlists)` when every track is already there.
 
-If you have unsaved changes, the confirmation asks `You have unsaved changes. Save them first so MYSTICK gets them?` and its button is **Save and write**.
+If you have unsaved changes, the confirmation asks `You have unsaved changes. Save them first so MYSTICK gets them?` and its button is **Save and write**. When the write would also take files off the stick, it starts `You have unsaved changes: Crate saves them first so MYSTICK gets them.`, goes on as in [Going ahead anyway](#going-ahead-anyway), and its button is **Save, remove and write**.
 
 ## What the check shows
 
