@@ -67,22 +67,29 @@ fn given(value: Option<&OsStr>) -> bool {
     value.is_some_and(|value| !value.is_empty())
 }
 
+fn waiting_to_move(old: &Path, new: &Path) -> bool {
+    fs::symlink_metadata(old).is_ok_and(|metadata| metadata.is_dir()) && fs::symlink_metadata(new).is_err()
+}
+
+fn library(home: &Path) -> PathBuf {
+    let (old, new) = (home.join(".crate-sort"), home.join(".crate"));
+    if waiting_to_move(&old, &new) { old } else { new }
+}
+
 pub fn move_old_home(crate_home: Option<&OsStr>, crate_sort_home: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
     if given(crate_home) || given(crate_sort_home) {
         return None;
     }
     let home = PathBuf::from(home.filter(|value| !value.is_empty())?);
     let (old, new) = (home.join(".crate-sort"), home.join(".crate"));
-    let unmoved = fs::symlink_metadata(&old).is_ok_and(|metadata| metadata.is_dir()) && fs::symlink_metadata(&new).is_err();
-    (unmoved && fs::rename(&old, &new).is_ok()).then_some(new)
+    (waiting_to_move(&old, &new) && fs::rename(&old, &new).is_ok()).then_some(new)
 }
 
-pub fn location(crate_home: Option<OsString>, crate_sort_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
-    let home = home.filter(|_| !given(crate_sort_home.as_deref()));
+pub fn location(crate_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
     let folder = crate_home
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .or_else(|| home.filter(|value| !value.is_empty()).map(|home| PathBuf::from(home).join(".crate")))
+        .or_else(|| home.filter(|value| !value.is_empty()).map(|home| library(Path::new(&home))))
         .unwrap_or_else(env::temp_dir);
     folder.join(FILE_NAME)
 }
@@ -167,24 +174,37 @@ mod tests {
 
     #[test]
     fn keeps_the_log_in_crate_home() {
-        let chosen = location(Some("/music/state".into()), None, Some("/Users/dj".into()));
-        let default = location(None, None, Some("/Users/dj".into()));
-        let blank = location(Some("".into()), None, Some("/Users/dj".into()));
+        let chosen = location(Some("/music/state".into()), Some("/Users/dj".into()));
+        let default = location(None, Some("/Users/dj".into()));
+        let blank = location(Some("".into()), Some("/Users/dj".into()));
         assert_eq!(chosen, PathBuf::from("/music/state/app.log"));
         assert_eq!(default, PathBuf::from("/Users/dj/.crate/app.log"));
         assert_eq!(blank, default);
     }
 
     #[test]
-    fn keeps_the_log_out_of_the_home_folder_while_only_crate_sort_home_is_set() {
-        let cases = [
-            (None, Some("/Users/dj/.crate-sort"), env::temp_dir().join(FILE_NAME)),
-            (Some(""), Some("/music/scratch"), env::temp_dir().join(FILE_NAME)),
-            (Some("/music/state"), Some("/music/scratch"), PathBuf::from("/music/state/app.log")),
-            (None, Some(""), PathBuf::from("/Users/dj/.crate/app.log")),
-        ];
-        for (chosen, old, expected) in cases {
-            assert_eq!(location(chosen.map(OsString::from), old.map(OsString::from), Some("/Users/dj".into())), expected);
+    fn keeps_the_log_with_a_library_still_waiting_to_move_from_crate_sort() {
+        let cases: [(&[&str], &str); 4] =
+            [(&[], ".crate"), (&[".crate"], ".crate"), (&[".crate-sort"], ".crate-sort"), (&[".crate-sort", ".crate"], ".crate")];
+        for (before, folder) in cases {
+            let home = tempfile::tempdir().expect("temporary folder");
+            before.iter().for_each(|name| fs::create_dir(home.path().join(name)).expect("folder"));
+            assert_eq!(location(None, Some(home.path().into())), home.path().join(folder).join(FILE_NAME));
         }
+    }
+
+    #[test]
+    fn still_moves_crate_sort_to_crate_after_logging() {
+        let home = tempfile::tempdir().expect("temporary folder");
+        fs::create_dir(home.path().join(".crate-sort")).expect("folder");
+        AppLog::new(location(None, Some(home.path().into())), ROTATE_AFTER).write("shell", "Crate is starting");
+        assert_eq!(move_old_home(None, None, Some(home.path().as_os_str())), Some(home.path().join(".crate")));
+        assert_eq!(last_words(&home.path().join(".crate").join(FILE_NAME)), ["starting"]);
+    }
+
+    #[test]
+    fn keeps_the_log_in_the_temporary_folder_only_without_a_home_folder() {
+        assert_eq!(location(None, None), env::temp_dir().join(FILE_NAME));
+        assert_eq!(location(Some("".into()), Some("".into())), env::temp_dir().join(FILE_NAME));
     }
 }
