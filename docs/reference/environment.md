@@ -29,7 +29,7 @@ If `CRATE_SORT_HOME` is set and `CRATE_HOME` isn't, the `crate` command stops be
 - `unset CRATE_SORT_HOME` means it pointed at the old default, `~/.crate-sort`. Unset it. If that folder still holds your library and there's no `~/.crate` yet, Crate moves it to `~/.crate` the next time it runs.
 - `set CRATE_HOME instead` means it points at a folder Crate won't move for you. Set `CRATE_HOME` to that folder and unset the old name.
 
-The Mac app's engine stops the same way, so the app can't start while the old name is set on its own. In that case the app writes its log to the system's temporary folder, not the library folder. **Open log** on the start-up screen still opens it.
+The Mac app's engine stops the same way, so the app can't start while the old name is set on its own. The app still writes its log to `~/.crate/app.log`, and **Open log** on the start-up screen opens it. If your library is still in `~/.crate-sort` waiting to be moved, the log goes in there instead, and moves to `~/.crate` with the rest of the library.
 
 ## Set by the Mac app
 
