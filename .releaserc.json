@@ -15,6 +15,18 @@
             "label": "Crate ${nextRelease.version} for Apple silicon Macs (DMG)"
           },
           {
+            "path": "desktop/src-tauri/target/release/bundle/macos/Crate.app.tar.gz",
+            "label": "Crate ${nextRelease.version} for the app to install as a new version"
+          },
+          {
+            "path": "desktop/src-tauri/target/release/bundle/macos/Crate.app.tar.gz.sig",
+            "label": "Signature of Crate.app.tar.gz"
+          },
+          {
+            "path": "desktop/build/latest.json",
+            "label": "Where the app looks for a new version"
+          },
+          {
             "path": "desktop/build/ffmpeg/ffmpeg-*.tar.xz",
             "label": "Source of the FFmpeg the app includes (LGPL-2.1-or-later)"
           },
