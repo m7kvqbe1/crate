@@ -35,7 +35,11 @@ it.each([
   ],
   [
     context({ pane: "lists", unsorted: true }),
-    ["1Help", "2Setup", "3Next", "4Edit", "", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Edit-", "", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
+  ],
+  [
+    context({ unsorted: true }),
+    ["1Help", "2Setup", "3Next", "4Edit-", "", "6Move", "7New", "", "9Save-", "10Quit"],
   ],
   [
     context({ pane: "lists", hasTrack: false, playable: false }),

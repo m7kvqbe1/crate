@@ -152,7 +152,7 @@
       <div class="buttons">
         <Button label="&Audition" onclick={() => onaction("audition")} disabled={!store.playable.length} />
         {#if tab === "crates"}
-          <Button label="&Edit" onclick={() => onaction("edit")} />
+          <Button label="&Edit" onclick={() => onaction("edit")} disabled={playlist.id === UNSORTED} />
           <Button label="&Merge into…" onclick={() => onaction("merge")} />
           <Button
             label="&Dissolve"
