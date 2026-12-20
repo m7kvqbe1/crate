@@ -72,6 +72,7 @@ If you have unsaved changes, the confirmation asks `You have unsaved changes. Sa
 | **Already on the stick** | Tracks that haven't changed since the last write, which stay as they are |
 | **Remove from the stick** | Tracks that have left your playlists, and files in the stick's `Contents` folder that Crate didn't put there |
 | **Back up the old library** | How much Crate copies to your Mac first. Shown when the stick already has a library. See [Backups of a stick](backups.md) |
+| **Clear rekordbox's copy** | How many files of rekordbox's OneLibrary copy the write takes off the stick. They go into the backup first. Shown when the stick has that copy. See [Players](players.md#onelibrary-players) |
 
 After a check, the room line drops its "about": the figure is now measured for this stick. Lines marked `!` under the list are warnings, such as a track Crate can't read or how many tracks have no beat grid.
 
