@@ -145,10 +145,10 @@ Files elsewhere on the stick, outside `Contents` and `PIONEER`, are left alone. 
 
 ### Going ahead anyway
 
-Do what the tab says under the message: `Press F5 to write anyway and take them off MYSTICK.` The confirmation counts the tracks and files together and asks once more:
+Do what the tab says under the message: `Press F5 to write anyway and take them off MYSTICK.` The confirmation counts the tracks and the other files together, calls them all files, and asks once more:
 
 ```text
-This write takes 224 tracks off MYSTICK, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac. Write anyway?
+This write takes 224 files off MYSTICK, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac, but not of the files it takes off. Write anyway?
 ```
 
 Its button is **Remove and write**. Your go-ahead covers that many removals. If more would go by the time Crate writes, it stops and asks again.
