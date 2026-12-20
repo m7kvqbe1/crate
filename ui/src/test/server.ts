@@ -57,6 +57,7 @@ export const handlers = [
   http.post("/api/pipeline/stop", () => HttpResponse.json(pipelineStatus({ state: "stopped" }))),
   http.get("/api/setup", () => HttpResponse.json(setupStatus())),
   http.get("/api/usb", () => HttpResponse.json(usbStatus())),
+  http.get("/api/version", () => HttpResponse.json({ version: "1.11.1" })),
   http.post("/api/usb", async ({ request }) => {
     const body = (await request.json()) as { target: string; format: UsbFormat; check: boolean };
     return HttpResponse.json(usbJob({ state: "running", ...body }), { status: 202 });

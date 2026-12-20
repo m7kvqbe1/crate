@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
+  import { api } from "../lib/api";
   import help from "../lib/help.json";
   import type { KeyMap } from "../lib/keys";
   import { desktop } from "../lib/session.svelte";
@@ -16,6 +17,17 @@
 
   const { onclose }: Props = $props();
 
+  const installed = $state<{ version: string | null }>({ version: null });
+
+  $effect(() => {
+    api
+      .version()
+      .then(({ version }) => {
+        installed.version = version;
+      })
+      .catch(() => undefined);
+  });
+
   function linkKeys(): KeyMap {
     const focused = document.activeElement;
     return focused instanceof HTMLAnchorElement ? { Enter: () => focused.click() } : {};
@@ -23,6 +35,9 @@
 </script>
 
 <Dialog title="Help" width={64} onconfirm={onclose} oncancel={onclose} extraKeys={linkKeys}>
+  {#if installed.version}
+    <p class="manual">This is Crate {installed.version}.</p>
+  {/if}
   <p class="manual">
     The manual covers everything Crate does:
     <a href="https://{MANUAL}/" target="_blank" rel="noreferrer">{MANUAL}</a>

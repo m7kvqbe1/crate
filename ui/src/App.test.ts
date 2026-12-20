@@ -849,6 +849,31 @@ group("ordering tracks", () => {
     expect(screen.getByRole("dialog", { name: "Help" })).toBeInTheDocument();
   });
 
+  it("names the installed version in Help", async () => {
+    server.use(http.get("/api/version", () => HttpResponse.json({ version: "1.12.0" })));
+    const user = await renderApp();
+    await user.keyboard("?");
+    const help = within(screen.getByRole("dialog", { name: "Help" }));
+    expect(await help.findByText("This is Crate 1.12.0.")).toBeInTheDocument();
+  });
+
+  it("opens Help without a version when the engine can't say", async () => {
+    const asked = signal();
+    server.use(
+      http.get("/api/version", () => {
+        asked.fire();
+        return HttpResponse.json({ error: "gone" }, { status: 500 });
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("?");
+    await asked.promise;
+    await act(async () => {});
+    const help = within(screen.getByRole("dialog", { name: "Help" }));
+    expect(help.getByRole("link", { name: "m7kvqbe1.github.io/crate/docs" })).toBeInTheDocument();
+    expect(help.queryByText(/This is Crate/)).not.toBeInTheDocument();
+  });
+
   it("lists the order keys in Help", async () => {
     const user = await renderApp();
     await user.keyboard("?");
