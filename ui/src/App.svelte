@@ -176,6 +176,7 @@
     void mixes.poll();
     const forget = rememberDeck();
     const remove = keys.push(appKeys, PRIORITY.app);
+    const unwatch = keys.watch(window);
     const listen = (event: KeyboardEvent) => {
       zoomIn(event);
       keys.handle(event);
@@ -191,6 +192,7 @@
     return () => {
       forget();
       remove();
+      unwatch();
       window.removeEventListener("keydown", listen);
       window.removeEventListener("beforeunload", guard);
       Reflect.deleteProperty(window, "crate");
