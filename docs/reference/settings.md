@@ -16,12 +16,13 @@ summary: Every setting Crate remembers, where you change it and the values it ta
 | Zoom | 100%, 125%, 150%, 175% or 200% | 100% | <kbd>⌘</kbd>+<kbd>=</kbd>, <kbd>⌘</kbd>+<kbd>-</kbd> and <kbd>⌘</kbd>+<kbd>0</kbd> in the Mac app |
 | Music folders | 1 to 20 folders | None | The Library tab and the Welcome screen |
 | Discogs lookup | On or off | Off. Saving a token turns it on | **Look up styles on Discogs** on the Library tab and the Welcome screen |
+| Daily check for a new version | On or off | On | The Setup dialog, in a Mac app that can install new versions |
 
 Crate saves a setting as soon as you change it. There's nothing to save by hand, and <kbd>F9</kbd> isn't involved.
 
 ## The Setup dialog
 
-Press <kbd>F2</kbd> or <kbd>,</kbd> in any tab. The dialog holds **Clip length** and, under **Options**, two tick boxes: **Auto-advance to the next track** and **Text-mode mouse cursor**. <kbd>Enter</kbd> or **OK** applies your choices. <kbd>Esc</kbd> or **Cancel** leaves everything as it was.
+Press <kbd>F2</kbd> or <kbd>,</kbd> in any tab. The dialog holds **Clip length** and, under **Options**, two tick boxes: **Auto-advance to the next track** and **Text-mode mouse cursor**. In a Mac app that can install new versions, a third, **Check for a new version once a day**, follows them, with a line saying it doesn't tell GitHub which version you have or anything about your library. <kbd>Enter</kbd> or **OK** applies your choices. <kbd>Esc</kbd> or **Cancel** leaves everything as it was.
 
 ![The Setup dialog, with Clip length choices from 15 seconds to Full track, and tick boxes for Auto-advance to the next track and Text-mode mouse cursor](../img/setup-dialog.png "The Setup dialog")
 
@@ -67,6 +68,10 @@ The folders Crate scans for music. Add one with **Add a folder…** or <kbd>A</k
 
 Whether updates look up each release's styles on Discogs. It's off to begin with, and saving a Discogs token turns it on. [Discogs](../library/discogs.md#turn-the-lookup-on-and-off) says what changes when it's off.
 
+## Daily check for a new version
+
+Whether the Mac app asks GitHub once a day if there's a newer Crate. It's on to begin with: untick **Check for a new version once a day** in Setup and press **OK** to stop it, and tick it again to ask straight away. It never installs anything by itself: a new version waits for you to choose **Restart to update**. Crate keeps the time it last asked, so it asks at most once a day however often you open it. It's only in Setup in a copy of Crate that can install new versions, and never in a browser. [Getting a new version](../help/upgrading.md#getting-a-new-version) covers the rest, and [Licence and privacy](../help/licence.md#what-leaves-your-mac) what checking sends.
+
 ## What Crate doesn't keep
 
 These go back to where they began each time you open Crate:
@@ -110,6 +115,8 @@ Settings are saved in `settings.json` in your library folder, which is `~/.crate
 | `zoom` | Zoom | `1`, `1.25`, `1.5`, `1.75` or `2` |
 | `shuffle` | Shuffle | `true` or `false` |
 | `discogs` | Discogs lookup | `true` or `false` |
+| `newVersions` | Daily check for a new version. Left out, it's on | `true` or `false` |
+| `newVersionChecked` | When the daily check last asked. Crate writes it | A date and time with a time zone, such as `"2026-12-20T09:30:00Z"` |
 
 A setting you've never changed may not be in the file. You shouldn't need to edit it by hand. If you do, quit Crate first, because the app reads the file when it opens. Crate ignores any name or value that doesn't fit the table, uses the starting value in its place, and drops the entry the next time it saves a setting.
 

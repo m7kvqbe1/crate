@@ -35,6 +35,7 @@ The tab keys don't act while a dialog is open or while you're typing in a field 
 The right-hand end of the menu bar shows, from left to right:
 
 - **A message.** What Crate last did, such as "Library updated" or "Shuffle on". A message stays for six seconds. When there is no newer message and you have crate edits you haven't saved, this spot reads "◆ Unsaved changes · F9 saves". If a run couldn't be saved, it reads "Runs not saved · F9 tries again".
+- **A new version**, when Crate has found one: `Crate 1.19.0 is available`, then **Restart to update**. The button is dimmed while restarting would lose something, and says why. When a message needs the room, this shortens to `Crate 1.19.0`. If that isn't enough, **Restart to update** and then the version step aside until the message goes. If Crate can't restart yet or the update fails, a message says so in a few words, such as `Can't restart yet: unsaved changes`, and **Help** has the whole sentence. See [Getting a new version](../help/upgrading.md#getting-a-new-version).
 - **The zoom level**, when it isn't 100%.
 - **The clock.** The word Crate, then the date and time.
 
@@ -139,9 +140,9 @@ If the text is too small, zoom the whole window in.
 
 ## Help and Setup
 
-<kbd>F1</kbd> or <kbd>?</kbd> opens **Help**. It starts by naming the version of Crate you're running, such as `This is Crate 1.11.1.`, then lists every key under ten headings: Anywhere, Moving around, Listening, Building runs, Sorting crates, Runs, Mixes, The library, USB sticks and Zoom. Scroll it with <kbd>↑</kbd> and <kbd>↓</kbd> or <kbd>PgUp</kbd> and <kbd>PgDn</kbd>, and close it with <kbd>Enter</kbd> or <kbd>Esc</kbd>. [Keys and mouse](../reference/keys.md) has the same list.
+<kbd>F1</kbd> or <kbd>?</kbd> opens **Help**. Under **Version** it names the version of Crate you're running, such as `This is Crate 1.11.1.`, then, in a copy of Crate that can install new versions, says whether there's a newer one, with **Check for a new version** or **Restart to update**. Under **Manual** it links to these docs. Then it lists every key under ten headings: Anywhere, Moving around, Listening, Building runs, Sorting crates, Runs, Mixes, The library, USB sticks and Zoom. Scroll it with <kbd>↑</kbd> and <kbd>↓</kbd> or <kbd>PgUp</kbd> and <kbd>PgDn</kbd>, and close it with <kbd>Enter</kbd> or <kbd>Esc</kbd>. [Keys and mouse](../reference/keys.md) has the same list.
 
-<kbd>F2</kbd> or <kbd>,</kbd> opens **Setup**, with the clip length and two options: **Auto-advance to the next track** and **Text-mode mouse cursor**. See [Settings](../reference/settings.md).
+<kbd>F2</kbd> or <kbd>,</kbd> opens **Setup**, with the clip length and two options: **Auto-advance to the next track** and **Text-mode mouse cursor**. In a copy of Crate that can install new versions it also has **Check for a new version once a day**, which is on to begin with. See [Settings](../reference/settings.md).
 
 In any dialog, <kbd>Enter</kbd> confirms and <kbd>Esc</kbd> cancels.
 

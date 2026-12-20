@@ -13,7 +13,7 @@ Crate isn't notarised by Apple yet, so macOS won't open it the first time. Click
 $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 ```
 
-[Open it the first time](../start/install.md#open-it-the-first-time) has the steps in full.
+[Open it the first time](../start/install.md#open-it-the-first-time) has the steps in full. A version that Crate installed itself shouldn't need them.
 
 ### The window stays on Starting…
 
@@ -252,6 +252,24 @@ After a write, `3 tracks were left off MYSTICK.` means fewer tracks reached the 
 - **A newer player finds no library.** The CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD and OMNIS-DUO need OneLibrary. Connect the stick to rekordbox 7.3 or later once after writing.
 - **A track shows no BPM until it plays, and sync or quantise ignore it.** It has no beat grid on the stick. After a write, Crate warns how many tracks `have no beat grid in the XML (no TEMPO)`. [Beat grids](../decks/beat-grids.md) explains which tracks get one and how `crate grids` adds them.
 - **Something else is missing.** See [On the deck](../decks/on-the-deck.md).
+
+## New versions
+
+Only a copy of Crate whose **Crate** menu has **Check for New Version…** can check for and install a new version. [Getting a new version](upgrading.md#getting-a-new-version) explains how. Each problem below leaves the version you have running, so you can always install the new one [by hand](upgrading.md#by-hand) instead. The menu bar shortens these messages to a few words, such as `Can't restart yet: a stick being written` or `Couldn't update to 1.19.0 · F1 says why`. Point at it, or open **Help** with <kbd>F1</kbd>, to read the whole message.
+
+| Message | What happened | What to do |
+| --- | --- | --- |
+| `Couldn't check for a new version: Crate couldn't reach GitHub. …` | The Mac is offline, or something between it and GitHub stopped the request | Check your connection and try again |
+| `Couldn't check for a new version: GitHub didn't send the newest version's details. …` or `… Crate couldn't read GitHub's answer. …` | GitHub didn't have the details of the newest release, or sent something else | Try again later |
+| `Crate can't restart yet, because of unsaved changes.`, or `Crate won't restart for the new version yet, because of …` | Restarting now would lose what the line names: unsaved changes, a stick being written, a mix being made or a library update | Save, or let it finish, then choose **Restart to update** again |
+| `Crate couldn't tell whether anything is in progress, so it won't restart yet. Try again in a moment.` | The window was still loading when you chose **Restart to update** | Try again in a moment |
+| `Crate is running from a disk image or another disk, so it can't install a new version. …` | Crate was opened straight from the DMG or from another disk. **Help** says this in place of **Restart to update** | Drag Crate into Applications, quit, open it from Applications and try again |
+| `macOS is running Crate from a temporary copy, so it can't install a new version. …` | macOS opened Crate from a copy it moved aside, as it can for an app it hasn't let run from where it is. **Help** says this in place of **Restart to update** | Move Crate into Applications if it isn't there, open it from there and try again |
+| `Couldn't download Crate 1.19.0: …` | Crate couldn't reach GitHub, GitHub didn't send the file, or the download didn't finish. The rest of the line says which | Try again later. If it keeps happening, install the DMG by hand |
+| `Crate 1.19.0 wasn't signed with Crate's release key, so Crate didn't install it. …` | The file GitHub sent wasn't the release Crate's key signed, so Crate threw it away | Try again later, or install the DMG by hand |
+| `Couldn't install Crate 1.19.0: …` | macOS didn't let Crate replace the app, for example because you cancelled the password prompt. Crate starts its engine again on the version you have | Try again, or install the DMG by hand |
+
+If the new version couldn't be put in place and the old one couldn't be put back either, Crate leaves the old app beside where it was, or in your home folder, as `Crate (previous version).app`. Drag it back into Applications and rename it `Crate`, or install the DMG.
 
 ## The command line
 
