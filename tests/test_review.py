@@ -1114,6 +1114,14 @@ def test_runs_the_pipeline_from_the_page(tmp_path: Path) -> None:
         }
 
 
+@pytest.mark.parametrize(("body", "log"), [({"steps": ["analyse"]}, ["analyse"]), ({"steps": ["analyse"], "retry": True}, ["analyse --retry-errors"])])
+def test_retries_failed_tracks_from_the_page_when_asked(tmp_path: Path, body: Json, log: list[str]) -> None:
+    pipeline = Pipeline(lambda name: [sys.executable, "-c", "import sys; print(*sys.argv[1:])", name], clock=lambda: STAMP)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline) as port:
+        assert post(port, body, "/api/pipeline")[0] == 202
+        assert watched(port, lambda status: status["state"] != "running")["log"] == log
+
+
 def test_stops_the_pipeline_from_the_page(tmp_path: Path) -> None:
     pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER, "discogs": printing("never")})
     with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline) as port:
@@ -1150,6 +1158,7 @@ CHOOSE_STEPS = "choose one or more steps: scan, discogs, analyse, cluster, expor
         ("/api/pipeline", b'["scan"]', "application/json", 400, CHOOSE_STEPS),
         ("/api/pipeline", b'{"steps": ["scan", "tidy"]}', "application/json", 400, 'unknown step "tidy"'),
         ("/api/pipeline", b'{"steps": ["scan", "scan"]}', "application/json", 400, "scan is listed more than once"),
+        ("/api/pipeline", b'{"steps": ["analyse"], "retry": "yes"}', "application/json", 400, "retry must be true or false"),
         ("/api/pipeline", b'{"steps": ', "application/json", 400, "send a JSON body"),
         ("/api/pipeline", b'{"steps": ["scan"]}', "text/plain", 415, "send JSON"),
         ("/api/pipeline/stop", b"", "application/json", 400, "send a JSON body"),

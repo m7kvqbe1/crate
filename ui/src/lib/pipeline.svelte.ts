@@ -93,6 +93,10 @@ export class Updater {
     return STEPS.map((step) => step.name).filter((name) => this.chosen[name]);
   }
 
+  get retrySteps(): StepName[] {
+    return STEPS.map((step) => step.name).filter((name) => name === "analyse" || this.chosen[name]);
+  }
+
   toggle(name: StepName): void {
     this.picked = { ...this.picked, [name]: !this.chosen[name] };
   }
@@ -164,10 +168,12 @@ export class Updater {
     }
   }
 
-  async start(): Promise<boolean> {
+  async start(retry = false): Promise<boolean> {
     this.problem = null;
     try {
-      this.status = await api.startPipeline(this.steps);
+      this.status = retry
+        ? await api.startPipeline(this.retrySteps, true)
+        : await api.startPipeline(this.steps);
       void this.poll();
       return true;
     } catch (error) {

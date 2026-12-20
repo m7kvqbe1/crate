@@ -2444,6 +2444,58 @@ group("library", () => {
     expect(saved).toHaveLength(1);
   });
 
+  it.each([
+    ["R", async (user: User) => user.keyboard("r")],
+    ["F6", async (user: User) => user.keyboard("{F6}")],
+    ["the button", async (user: User) => user.click(screen.getByRole("button", { name: "Retry them" }))],
+  ])(
+    "retries the tracks that couldn't be analysed with %s, analysing even when Analyse is unticked",
+    async (_, retry) => {
+      const started = capture<{ steps: StepName[]; retry?: boolean }>("post", "/api/pipeline", (body) =>
+        pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+      );
+      const user = await openLibrary();
+      await user.click(screen.getByRole("checkbox", { name: "Analyse" }));
+      await user.click(screen.getByRole("checkbox", { name: "Export" }));
+      await retry(user);
+      await waitFor(() => expect(started).toEqual([{ steps: ["scan", "analyse", "cluster"], retry: true }]));
+    },
+  );
+
+  it("can't retry when every track was analysed", async () => {
+    const started = capture<{ steps: StepName[] }>("post", "/api/pipeline", () => pipelineStatus());
+    server.use(
+      http.get("/api/status", () =>
+        HttpResponse.json(libraryStatus({ analysis_errors: 0, analysis_failures: [] })),
+      ),
+    );
+    const user = await openLibrary();
+    expect(screen.getByRole("button", { name: "6Retry" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Retry them" })).not.toBeInTheDocument();
+    await user.keyboard("r{F6}");
+    expect(started).toEqual([]);
+  });
+
+  it("offers to save crate changes before retrying the tracks that couldn't be analysed", async () => {
+    capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const started = capture<{ steps: StepName[]; retry?: boolean }>("post", "/api/pipeline", (body) =>
+      pipelineStatus({ state: "running", steps: body.steps.map((name) => pipelineStep(name)) }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Tab}{F8}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Dissolve" })).getByRole("button", { name: "Dissolve" }),
+    );
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    await user.keyboard("r");
+    const dialog = screen.getByRole("dialog", { name: "Update" });
+    await user.click(within(dialog).getByRole("button", { name: "Save and update" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ steps: ["scan", "analyse", "cluster", "export"], retry: true }]),
+    );
+  });
+
   it("stops an update", async () => {
     const stopped = capture<object>("post", "/api/pipeline/stop", () => pipelineStatus({ state: "stopped" }));
     const user = await openLibrary();

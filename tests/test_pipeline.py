@@ -81,6 +81,13 @@ def test_runs_steps_in_pipeline_order_whatever_order_they_are_asked_for() -> Non
     assert fake_steps.settled(runner).log == ("scan", "cluster", "export")
 
 
+@pytest.mark.parametrize(("retry", "log"), [(False, ("scan", "analyse")), (True, ("scan", "analyse --retry-errors"))])
+def test_asks_the_analysis_to_retry_failed_tracks_only_when_told_to(retry: bool, log: tuple[str, ...]) -> None:
+    runner = Pipeline(lambda name: [sys.executable, "-c", "import sys; print(*sys.argv[1:])", name], clock=lambda: STAMP)
+    runner.start(["scan", "analyse"], retry)
+    assert fake_steps.settled(runner).log == log
+
+
 def test_a_failing_step_fails_the_run_and_skips_the_rest() -> None:
     runner = fake_steps.pipeline(
         {
@@ -295,5 +302,21 @@ def test_refuses_steps_it_cannot_run(steps: object, error: str) -> None:
     runner = Pipeline(fake_steps.unexpected)
     with pytest.raises(pipeline.InvalidSteps) as refused:
         runner.start(steps)
+    assert str(refused.value) == error
+    assert runner.status() == Status()
+
+
+@pytest.mark.parametrize(
+    ("steps", "retry", "error"),
+    [
+        (["analyse"], "yes", "retry must be true or false"),
+        (["analyse"], 1, "retry must be true or false"),
+        ([], None, f"{CHOOSE}; retry must be true or false"),
+    ],
+)
+def test_refuses_a_retry_that_is_not_true_or_false(steps: object, retry: object, error: str) -> None:
+    runner = Pipeline(fake_steps.unexpected)
+    with pytest.raises(pipeline.InvalidSteps) as refused:
+        runner.start(steps, retry)
     assert str(refused.value) == error
     assert runner.status() == Status()

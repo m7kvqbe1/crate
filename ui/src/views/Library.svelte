@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import Button from "../components/Button.svelte";
   import Window from "../components/Window.svelte";
   import { run } from "../lib/actions";
   import { dated } from "../lib/format";
@@ -32,6 +33,7 @@
     keys.push(
       () => ({
         u: () => run("update"),
+        r: () => run("retry"),
       }),
       PRIORITY.view,
     ),
@@ -88,6 +90,13 @@
               <li class="why">…and {count.format(unlisted)} more</li>
             {/if}
           </ul>
+          <div class="buttons">
+            <Button
+              label="&Retry them"
+              disabled={updater.running || usb.running}
+              onclick={() => run("retry")}
+            />
+          </div>
         </section>
       {/if}
     </div>
@@ -164,6 +173,10 @@
 
   .label {
     color: var(--yellow);
+  }
+
+  .buttons {
+    padding: 8px 0 0 2ch;
   }
 
   .failures {

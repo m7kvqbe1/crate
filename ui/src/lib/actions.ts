@@ -118,21 +118,21 @@ export function takeOut(id: string, paths: string[]): void {
   void store.removeFromRun(id, paths);
 }
 
-export async function startUpdate(): Promise<void> {
-  if (await updater.start()) {
+export async function startUpdate(retry = false): Promise<void> {
+  if (await updater.start(retry)) {
     usb.outdate();
   }
 }
 
-function update(): void {
+function update(retry = false): void {
   if (updater.running || usb.running) {
     return;
   }
   if (store.dirty && updater.rebuildsCrates) {
-    store.dialog = { kind: "update-unsaved" };
+    store.dialog = { kind: "update-unsaved", retry };
     return;
   }
-  void startUpdate();
+  void startUpdate(retry);
 }
 
 export function quit({ unprompted = false }: QuitRequest = {}): void {
@@ -253,7 +253,12 @@ const COMMANDS: Record<Command, () => void> = {
       void store.saveChanges();
     }
   },
-  update,
+  update: () => update(),
+  retry: () => {
+    if (updater.facts?.analysis_errors) {
+      update(true);
+    }
+  },
   stop: () => void (store.tab === "usb" ? usb.stop() : updater.stop()),
   write: () => {
     const volume = usb.volume;
