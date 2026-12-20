@@ -9,8 +9,17 @@ staging="$build/python"
 target="${CARGO_TARGET_DIR:-$repo/desktop/src-tauri/target}"
 
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+signing_key=${TAURI_SIGNING_PRIVATE_KEY:-}
+signing_password=${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}
+unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 
-rm -rf "$engine" "$staging" "$target/release/engine" "$target/release/bundle"
+new_version() {
+  TAURI_SIGNING_PRIVATE_KEY="$signing_key" uv run --quiet --no-project "$repo/scripts/new-version.py" "$@"
+}
+
+config=$(new_version config "$version")
+
+rm -rf "$engine" "$staging" "$target/release/engine" "$target/release/bundle" "$build/latest.json"
 mkdir -p "$engine/bin" "$engine/lib" "$engine/licences/baken" "$engine/licences/crate" "$engine/licences/uv" "$staging"
 
 npm --prefix "$repo/ui" ci
@@ -39,5 +48,5 @@ install -m 0644 "$build/baken/LICENSE" "$build/baken/THIRD_PARTY_LICENSES.md" "$
 cat "$engine"/crate-*.whl "$engine/requirements.txt" | shasum -a 256 | cut -c1-16 > "$engine/stamp"
 
 npm --prefix "$repo/desktop" ci
-CI=true npm --prefix "$repo/desktop" run build -- --bundles app,dmg \
-  --config "{\"version\":\"$version\",\"bundle\":{\"resources\":{\"../build/engine/\":\"engine/\"}}}"
+TAURI_SIGNING_PRIVATE_KEY="$signing_key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$signing_password" CI=true npm --prefix "$repo/desktop" run build -- --bundles app,dmg --config "$config"
+new_version feed "$version" "$target/release/bundle/macos" "$build/latest.json"
