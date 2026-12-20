@@ -21,7 +21,7 @@ Everything is in the library folder, `~/.crate`, unless `CRATE_HOME` points some
 | Backups | `backups/`: the last 10 saves of `curated.json` and `runs.json`, put back automatically if either is damaged |
 | rekordbox library | `rekordbox.xml` |
 | Mixes | `mixes/<date>-<time>-<name>/`: `mix.json`, `tracklist.txt`, and once rendered `mix.mp3` and `mix.cue` |
-| USB sticks | `device/<volume id>/`: what Crate wrote to that stick (`sent.json`), the library handed to baken (`collection.xml`), FLAC and ALAC files converted to AIFF while writing (`aiff/`), the stick's analysis handed back to baken while writing (`analysis/`), and `backups/` with the last 10 libraries it replaced there. `device/last.json` records the last write. A `--stage` folder gets `device/folder-<hash>/` |
+| USB sticks | `device/<volume id>/`: what Crate wrote to that stick (`sent.json`), the library handed to baken for the last write (`collection.xml`) and for the last check (`preview.xml`), working space emptied as a write goes (`aiff/` for converted tracks, `analysis/` for reused waveforms), `lock`, which stops two writes to one stick at once, and `backups/` with the newest 10 libraries it replaced there, plus the newest that holds rekordbox's own copy. A stick an older Crate wrote may also have `manifest.json`, which Crate reads but no longer writes. `device/last.json` records the last write. A stick with no volume ID, or a `--stage` folder, gets `device/folder-<hash>/` |
 | Models | `models/`: the analysis and mixing models. The app's Download the models fetches them all; a step downloads any that's missing when it needs it |
 | Audition clips | `snippets/` (a cache) |
 | Log | `app.log` (then `app.log.1`), written by the Mac app. The command line prints to the terminal instead |
@@ -36,18 +36,18 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | Command | Does |
 | --- | --- |
 | `crate status` | Counts: tracks, releases, releases with styles, analysed, analysis errors. Quick. Creates an empty library if the folder doesn't exist |
-| `crate scan` | Finds tracks in the music folders and notices removed ones. Seconds |
-| `crate discogs [--retry-missing]` | Looks up genres and styles per release; needs the token, up to about 50 searches a minute (Discogs allows 60) |
-| `crate analyse [--workers N] [--limit N] [--retry-errors]` | BPM, key, energy, style and embeddings for new or changed tracks. Roughly half an hour per few thousand tracks |
-| `crate cluster` | Rebuilds crates, Tempo and Roles playlists, keeping the user's crate edits. Seconds |
-| `crate export` | Writes `rekordbox.xml`. Seconds |
+| `crate scan` | Finds tracks in the music folders and notices removed ones. Reads every file's tags each run |
+| `crate discogs [--retry-missing]` | Looks up genres and styles per release; needs the token. Crate spaces its requests to stay inside the limit Discogs reports: about 48 a minute at the usual 60, and a release can take several |
+| `crate analyse [--workers N] [--limit N] [--retry-errors]` | BPM, key, energy, style and embeddings for new or changed tracks. The long step: it prints `~N min left` every ten tracks (about half an hour for 4,000 tracks on a 10-core Mac) |
+| `crate cluster` | Rebuilds crates, Tempo and Roles playlists, keeping the user's crate edits |
+| `crate export` | Writes `rekordbox.xml` |
 | `crate all` | `scan`, `discogs`, `analyse`, `cluster`, `export` in turn, printing `== <step>` before each; skips `discogs` unless the lookup is on (`"discogs": true` in `settings.json`) |
 | `crate usb TARGET` / `crate usb --stage DIR` | Writes the playlists and audio to a stick, or the same layout into a plain folder. Flags: `--dry-run`, `--format aiff\|mp3`, `--workers N`, `--prune`. `--backups` lists the libraries kept for that stick; `--restore [TIME]` puts the newest (or the one at TIME) back |
 | `crate next WORDS… [--count N]` | Tracks that mix well after the best match for the words, with score, key move, tempo shift and energy |
 | `crate mix [options]` | Makes a mix (below). Long-running |
 | `crate mixes` | Lists mixes: date, name, length, tracks, quality verdict and id |
 | `crate prepare [--family F] [--limit N]` | Analyses beat grids and structure ahead of mixing; also gives USB exports their beat grids |
-| `crate grids [--workers N]` | Finds the beat grid of every playlisted track that has none, so every track on a stick or in rekordbox.xml gets one. Hours for a few thousand tracks (about 20 s a track per worker; default a third of the cores). Ctrl-C finishes the tracks in progress; run it again to carry on |
+| `crate grids [--workers N]` | Finds the beat grid of every playlisted track that has none, so every track on a stick or in rekordbox.xml gets one. Hours for a big library: on an M1 Pro, with the default of a third of the cores (3 workers), it estimated 3 hours for 5,500 tracks, and it prints its pace every ten tracks. Ctrl-C finishes the tracks in progress; run it again to carry on |
 | `crate review [--port N]` | Serves the interface until stopped. Interactive and for the user |
 
 `crate mix` options: `--family F` (one the library has at least 40 tracks of: House, Techno, "Electro & Breaks", "Drum & Bass", Trance, "Hard Dance", "Funk & Soul" or "Hip-Hop & R&B"; default the start track's, else House, else the biggest), `--minutes N` (60), `--arc journey|rise|peak|warm-up|closing|flat`, `--start WORDS…` or `--run NAME` (not both), `--seed N`, `--name NAME`, `--plan-only`, `--preview`, `--no-stems`, `--loudness LUFS` (-14), `--save-run`.
