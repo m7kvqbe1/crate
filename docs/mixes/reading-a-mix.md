@@ -158,7 +158,7 @@ Up to three reasons, strongest first.
 | `drums only for the warm-up` | A drum blend in the warm-up |
 | `echo out suits breaks`, `cut suits breaks` | An echo out or a cut in Electro & Breaks |
 | `no clean blend fits` | An echo out or a cut because no blend could be made to work |
-| `two relaxed transitions in a row`, `two drops in a row`, `a drop straight after a rolling blend`, `eases off after a rolling blend`, `eases off after a drop` | How this transition follows the one before. A rolling blend is a bass swap or a long EQ blend, and a relaxed transition is a filter handover or a drum blend. Crate treats rolling blends as the norm, so the others have to earn their place |
+| `two relaxed transitions in a row`, `two drops in a row`, `a drop straight after a rolling blend`, `a drop straight after a relaxed transition`, `eases off after a rolling blend`, `eases off after a drop` | How this transition follows the one before. A rolling blend is a bass swap or a long EQ blend, and a relaxed transition is a filter handover or a drum blend. Crate treats rolling blends as the norm, so the others have to earn their place |
 
 [How mixing works](how-mixing-works.md#transitions) describes each kind of transition.
 
