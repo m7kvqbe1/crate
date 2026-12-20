@@ -17,6 +17,7 @@ from datetime import datetime
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import metadata
 from pathlib import Path
 from typing import Literal, Union, get_args, get_origin, get_type_hints
 
@@ -435,6 +436,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
             "/api/status": lambda: self.send_json(library_status(self.config)),
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
+            "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),

@@ -1282,6 +1282,12 @@ def test_counts_the_library_like_crate_status(tmp_path: Path, monkeypatch: pytes
     assert {name: counted[name] for name in printed} == printed == seeded.COUNTS
 
 
+def test_names_the_installed_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(review.metadata, "version", {"crate": "1.12.0"}.__getitem__)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused)) as port:
+        assert get_json(port, "/api/version") == {"version": "1.12.0"}
+
+
 def test_reports_playlists_and_the_last_export(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     with serving(config, review.Jobs(unused)) as port:

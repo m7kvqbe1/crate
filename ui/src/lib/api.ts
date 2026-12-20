@@ -115,6 +115,7 @@ export const api = {
   pickFolder: () => post<PickedFolder>("/api/pick-folder", {}),
   reveal: (path: string) => post<{ revealed: string }>("/api/reveal", { path }),
   usb: () => get<UsbStatus>("/api/usb"),
+  version: () => get<{ version: string }>("/api/version"),
   startUsb: (target: string, format: UsbFormat, check: boolean, prune: number, stick: string | null) =>
     post<UsbJob>("/api/usb", { target, format, check, prune, stick }),
   stopUsb: () => post<UsbJob>("/api/usb/stop", {}),
