@@ -69,17 +69,9 @@ Click a tab's name in the menu bar, or hold <kbd>Alt</kbd> and press its highlig
 | <kbd>Alt</kbd>+<kbd>L</kbd> | Library |
 | <kbd>Alt</kbd>+<kbd>S</kbd> | USB |
 
-## More keys that work everywhere
+## More zoom keys
 
-| Key | What it does |
-| --- | --- |
-| <kbd>?</kbd> | Opens Help, like <kbd>F1</kbd> |
-| <kbd>,</kbd> | Opens Setup, like <kbd>F2</kbd> |
-| <kbd>=</kbd> | Volume up, like <kbd>+</kbd> |
-| <kbd>⌘</kbd>+<kbd>Q</kbd> | Quits the Mac app, like <kbd>F10</kbd> |
-| <kbd>⌘</kbd>+<kbd>+</kbd> | Zooms in, like <kbd>⌘</kbd>+<kbd>=</kbd> |
-
-The Mac app's **View** menu has the zoom keys as **Zoom In**, **Zoom Out** and **Actual Size**.
+In the Mac app, <kbd>⌘</kbd>+<kbd>+</kbd> zooms in too, like <kbd>⌘</kbd>+<kbd>=</kbd>. The Mac app's **View** menu has the zoom keys as **Zoom In**, **Zoom Out** and **Actual Size**.
 
 ## More keys in the lists
 
@@ -87,19 +79,10 @@ These work on the Crates, Tempo, Roles and Runs tabs.
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Shift</kbd>+<kbd>Tab</kbd> | Switches between the list and the tracks, like <kbd>Tab</kbd> |
-| <kbd>→</kbd> or <kbd>Enter</kbd> | In the list: goes to the tracks |
-| <kbd>←</kbd> | In the tracks: goes back to the list |
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | In the list: moves ten at a time |
 | <kbd>↑</kbd> <kbd>↓</kbd> | While you type in the filter: still move through the list |
 | <kbd>Esc</kbd> | In the filter: goes back to the list and keeps the filter. In the list: clears the filter |
-| <kbd>⌘</kbd>+<kbd>A</kbd> | Marks or unmarks everything, like <kbd>Ctrl</kbd>+<kbd>A</kbd> |
-| <kbd>E</kbd> | Crates tab: **Edit**, like <kbd>F4</kbd> |
-| <kbd>M</kbd> | Crates tab: **Merge into…** |
-| <kbd>D</kbd> | Crates tab: **Dissolve**. Runs tab: **Delete** |
-| <kbd>R</kbd> | Runs tab: **Rename**, like <kbd>F4</kbd> |
-| <kbd>K</kbd> | Runs tab: **Make a mix from this run**, like <kbd>F5</kbd> |
-| <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Runs tab, in the tracks: takes the marked tracks, or the highlighted one, out of the run |
+| <kbd>Del</kbd> or <kbd>Backspace</kbd> | Runs tab, in the tracks: takes the marked tracks, or the highlighted one, out of the run. On a Mac keyboard, <kbd>Backspace</kbd> is the <kbd>delete</kbd> key |
 
 Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works on the Crates, Tempo and Roles tabs: a run always keeps the order you built it in.
 
@@ -111,7 +94,6 @@ Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works
 | <kbd>Home</kbd> <kbd>End</kbd> | Jump to the first or last suggestion |
 | <kbd>Enter</kbd> | Plays the highlighted suggestion |
 | <kbd>Space</kbd> | With nothing on the Deck: plays the suggestions from the top |
-| <kbd>Backspace</kbd> | Takes the last track off your run, like <kbd>←</kbd> and <kbd>B</kbd> |
 
 <kbd>←</kbd> and <kbd>S</kbd> need a run of at least two tracks. With the mouse, click a track under **Your run** to go back to it.
 
@@ -119,25 +101,16 @@ Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works
 
 | Key | What it does |
 | --- | --- |
-| <kbd>M</kbd> | Opens **Make a mix**, like <kbd>F5</kbd> |
 | <kbd>Enter</kbd> | On **+ Make a mix**: opens the dialog. On a mix: goes to its tracks. On a track: plays the mix from that track |
-| <kbd>→</kbd> <kbd>←</kbd> | Go to the open mix's tracks, or back to the list |
-| <kbd>Shift</kbd>+<kbd>Tab</kbd> | Switches between the list and the tracks, like <kbd>Tab</kbd> |
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | In the list: move ten mixes at a time |
 | <kbd>Esc</kbd> | In the list or the filter: clears the filter |
 | <kbd>Space</kbd> | Plays or pauses the open mix |
 | <kbd>N</kbd> | While a mix plays: jumps to its next track |
 | <kbd>P</kbd> | While a mix plays: goes back to the start of the track, or to the track before if you're within its first 3 seconds |
 
-## More keys in the Library tab and the Welcome screen
+## Buttons and fields
 
-| Key | What it does |
-| --- | --- |
-| <kbd>U</kbd> | Library tab: **Update the library**, like <kbd>F5</kbd> |
-| <kbd>B</kbd> | Welcome screen: **Build my crates** |
-| <kbd>O</kbd> | Welcome screen: **Open my crates**, once they're built |
-
-On these two screens and the USB tab, <kbd>Tab</kbd> moves between the buttons, tick boxes and fields, <kbd>Enter</kbd> presses a button and <kbd>Space</kbd> ticks a box. On these screens, once <kbd>Tab</kbd> has put a button in focus, <kbd>Space</kbd> presses that button instead of playing or pausing. Click in an **Output** box and the arrow keys, <kbd>PgUp</kbd>, <kbd>PgDn</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> scroll it.
+On the Library tab, the Welcome screen and the USB tab, <kbd>Tab</kbd> moves between the buttons, tick boxes and fields, <kbd>Enter</kbd> presses a button and <kbd>Space</kbd> ticks a box. On these screens, once <kbd>Tab</kbd> has put a button in focus, <kbd>Space</kbd> presses that button instead of playing or pausing. Click in an **Output** box and the arrow keys, <kbd>PgUp</kbd>, <kbd>PgDn</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> scroll it.
 
 ## In dialogs
 
