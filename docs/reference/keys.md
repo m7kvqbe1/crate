@@ -31,7 +31,7 @@ The keys in between change with the tab:
 | Tempo and Roles | Next | | | | | |
 | Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
 | Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
-| Mixes | | | Mix | | | Delete |
+| Mixes | | | Mix | Stop | | Delete |
 | Library | | | Update | Retry | | Stop |
 | USB | | | Write | Check | Eject | Stop |
 
@@ -50,7 +50,7 @@ The keys in between change with the tab:
 | Undo | Undoes the last change to a run's tracks: taking out, moving or adding | You've changed a run's tracks since Crate started |
 | Update | Starts a library update | No update is running and no stick is being written |
 | Retry | Updates the library and analyses the tracks that couldn't be analysed again. See [Try failed tracks again](../library/formats.md#try-failed-tracks-again) | Some tracks couldn't be analysed, no update is running and no stick is being written |
-| Stop | On the Library tab, stops the update. On the USB tab, stops the write or the check | An update or a write is running |
+| Stop | On the Library tab, stops the update. On the Mixes tab, stops the mix being made. On the USB tab, stops the write or the check | An update, a mix or a write is running |
 | Write | Writes your crates to the chosen stick, after asking | The chosen stick is ready |
 | Check | Shows what a write would do, without writing | The chosen stick is ready |
 | Eject | Ejects the chosen stick | A stick is chosen and nothing is being written to it |

@@ -24,13 +24,15 @@ summary: Pick a family, a length and an energy arc. Crate chooses the tracks, or
 <kbd>+</kbd> and <kbd>-</kbd> change the length unless you're typing in a field. <kbd>Alt</kbd> with an underlined letter jumps to that part of the dialog, such as <kbd>Alt</kbd>+<kbd>A</kbd> for **Arc**.
 
 > [!NOTE]
-> Crate makes one mix at a time. While one is rendering, the dialog shows how far along it is, and you can start the next once it's done.
+> Crate makes one mix at a time. While one is rendering, the dialog shows how far along it is, and you can start the next once it's done or stopped.
 
 ## While it's being made
 
 The dialog closes and the **+ Make a mix** row at the top of the list shows how far along the mix is. With that row selected, the pane beside it names the step Crate is on: choosing tracks, analysing them, planning transitions, rendering, checking, then writing.
 
-When it's done the mix joins the list, marked **new**, and opens if you're still on the **+ Make a mix** row. If it fails, that row says **failed** and the pane gives the reason. Quitting Crate stops a mix that's still being made, and nothing of it is kept.
+When it's done the mix joins the list, marked **new**, and opens if you're still on the **+ Make a mix** row. If it fails, that row says **failed** and the pane gives the reason.
+
+To stop a mix part way, press <kbd>F6</kbd> on the **Mixes** tab, or choose **Stop** beside **Make a mix…**. The step changes to **Stopping** until Crate reaches a point where it can stop, which can take a moment while tracks are rendering. Nothing of the mix is kept, unless it was already written when you pressed **Stop**: then it joins the list as usual. Either way, you can make the next one straight away. Quitting Crate stops a mix that's still being made in the same way.
 
 A mix can come out shorter than you asked when Crate runs out of tracks that follow on well. If nothing at all follows the opener, the mix fails and the reason names that track.
 
