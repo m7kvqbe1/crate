@@ -6,6 +6,7 @@ import fakes
 import pytest
 from fake_pdb import Album, DeviceAudio, DeviceTrack, Library, Named
 
+from crate import ffmpeg
 from crate.config import Config
 from crate.device import backups, baken, restore, usb
 from crate.device.usb import Destination, Options
@@ -160,6 +161,18 @@ def test_lists_and_restores_backups_without_baken(
     monkeypatch.setenv(baken.VARIABLE, str(tmp_path / "no baken"))
     assert restore.listing(config, place.root, Options(stage=True)).splitlines()[1].startswith(f"  {older.name}  ")
     assert restore.restore(config, place.root, Options(stage=True)).backup.path == older
+
+
+def test_lists_and_restores_backups_without_ffmpeg(
+    config: Config, place: Destination, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    older = backed_up(place)
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    assert restore.listing(config, place.root, Options(stage=True)).splitlines()[1].startswith(f"  {older.name}  ")
+    assert restore.restore(config, place.root, Options(stage=True)).backup.path == older
+    with pytest.raises(usb.ExportError) as raised:
+        usb.export(config, place.root, Options(stage=True))
+    assert ffmpeg.message() in raised.value.problems
 
 
 def test_undoes_a_restore_by_restoring_the_backup_it_took(config: Config, place: Destination) -> None:

@@ -17,7 +17,7 @@ from itertools import groupby
 from operator import attrgetter
 from pathlib import Path, PurePosixPath
 
-from crate import db, rekordbox, tree
+from crate import db, ffmpeg, rekordbox, tree
 from crate.config import Config
 from crate.device import backups, baken, media, reuse, verify, volume
 from crate.device.destination import (
@@ -145,7 +145,8 @@ def located(config: Config, target: Path, options: Options) -> Destination:
 
 def destination(config: Config, target: Path, options: Options) -> Destination:
     place = located(config, target, options)
-    missing = [baken.message()] if baken.binary() is None else []
+    tools = ((ffmpeg.missing(), ffmpeg.message()), (baken.binary() is None, baken.message()))
+    missing = [message for absent, message in tools if absent]
     return replace(place, refusals=(*place.refusals, *music_refusals(config.roots, place.root, place.label), *missing))
 
 
