@@ -594,6 +594,7 @@ def test_forgets_the_music_folders_when_asked(tmp_path: Path) -> None:
         ({"roots": ["{tmp}/Tunes", "{tmp}/Tunes/"]}, "roots must be a list of 1 to 20 different absolute folder paths"),
         ({"roots": "{tmp}/Tunes"}, "roots must be a list of 1 to 20 different absolute folder paths"),
         ({"roots": [42]}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"roots": [f"{{tmp}}/{number}" for number in range(21)]}, "Crate can use up to 20 music folders"),
         ({"folders": ["{tmp}/Tunes"]}, 'send the music folders as {"roots": [...]}'),
         (["{tmp}/Tunes"], 'send the music folders as {"roots": [...]}'),
     ],
