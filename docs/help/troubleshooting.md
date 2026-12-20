@@ -89,7 +89,7 @@ The Scan step ends with `312 more in folders Crate couldn't read, so check Syste
 
 You see this under **Music folders** when the folder you're adding isn't there any more, usually because its drive was unplugged after you picked it. Plug the drive in and add the folder again.
 
-### Roots must be a list of 1 to 20 different absolute folder paths
+### Crate can use up to 20 music folders
 
 Crate takes up to 20 music folders, and always needs one. Remove a folder before you add another, or add a folder that contains several of them.
 
