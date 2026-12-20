@@ -54,8 +54,6 @@ Above the tracks:
 - A chart of the crate's styles, up to five. Each bar is that style's strength against the leading style, which is 100%.
 - A line such as `48 tracks, mid energy · 120–126 BPM`. The energy is low, mid or high, compared with the rest of your library.
 
-A crate you saved before the latest update has no chart and no energy level: see [what a rebuild keeps](how-crates-are-made.md#what-a-rebuild-keeps).
-
 Each track has these columns:
 
 | Column | What it shows |
