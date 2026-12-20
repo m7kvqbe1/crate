@@ -392,6 +392,18 @@ group("crates", () => {
     expect(screen.getByRole("button", { name: "9Save" })).toBeEnabled();
   });
 
+  it("dims New in the list of crates when the open crate has no tracks", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Control>}a{/Control}{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move 3 tracks to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}{Tab}");
+    expect(screen.getByText("No tracks here.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "7New" })).toBeDisabled();
+  });
+
   it("dissolves a crate into Unsorted once you confirm", async () => {
     const user = await renderApp();
     await user.keyboard("{Tab}{F8}");
