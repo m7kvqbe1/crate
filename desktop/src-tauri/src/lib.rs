@@ -2,6 +2,7 @@ mod applog;
 mod boot;
 mod downloads;
 mod launch;
+mod new_version;
 mod opener;
 mod quitting;
 #[cfg(target_os = "macos")]
@@ -28,6 +29,7 @@ use tauri::{App, AppHandle, LogicalSize, Manager, RunEvent, State, WebviewWindow
 use crate::applog::AppLog;
 use crate::downloads::Downloads;
 use crate::launch::Plan;
+use crate::new_version::{NewVersions, News};
 use crate::quitting::{Asked, QUIT_ITEM, Reply};
 use crate::shell::{Shell, Timing};
 use crate::window::MainWindow;
@@ -40,6 +42,7 @@ const QUIT_ITEM_MISSING: &str = if cfg!(target_os = "macos") {
     "Couldn't find the Quit menu item, so ⌘Q quits without asking the review page first"
 };
 const VIEW_MENU_MISSING: &str = "Couldn't find the View menu, so zooming has no menu items or keys";
+const APP_MENU_MISSING: &str = "Couldn't find the app menu, so checking for a new version has no menu item";
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -72,6 +75,16 @@ fn zoom(level: f64, main: State<'_, Arc<MainWindow>>) -> Result<f64, String> {
     main.zoom(level)
 }
 
+#[tauri::command]
+async fn new_version(versions: State<'_, Arc<NewVersions>>) -> Result<News, String> {
+    Ok(versions.news())
+}
+
+#[tauri::command]
+async fn new_version_check(app: AppHandle, versions: State<'_, Arc<NewVersions>>) -> Result<News, String> {
+    Ok(versions.check(&app).await)
+}
+
 fn ask_page_first(app: &AppHandle, asked: Asked) -> Reply {
     app.try_state::<Arc<MainWindow>>().map_or(Reply::Now, |main| main.ask_before_quitting(asked))
 }
@@ -82,6 +95,9 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         && let Some(main) = app.try_state::<Arc<MainWindow>>()
     {
         main.ask_to_zoom(step);
+    }
+    if id == new_version::MENU_ITEM {
+        new_version::check_from_menu(app);
     }
     if id == QUIT_ITEM && ask_page_first(app, Asked::InCrate) == Reply::Now {
         app.exit(0);
@@ -114,7 +130,7 @@ fn ask_page_when_macos_quits(app: &AppHandle, log: &Arc<AppLog>) {
     }
 }
 
-fn app_menu(app: &AppHandle, log: &AppLog) -> tauri::Result<Menu<Wry>> {
+fn app_menu(app: &AppHandle, log: &AppLog, new_versions: bool) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
     let swapped = match menu.items()?.first() {
         Some(MenuItemKind::Submenu(first)) => swap_quit(app, first)?,
@@ -126,7 +142,18 @@ fn app_menu(app: &AppHandle, log: &AppLog) -> tauri::Result<Menu<Wry>> {
     if !add_zoom(app, &menu)? {
         log.write("shell", VIEW_MENU_MISSING);
     }
+    if new_versions && !add_new_version(app, &menu)? {
+        log.write("shell", APP_MENU_MISSING);
+    }
     Ok(menu)
+}
+
+fn add_new_version(app: &AppHandle, menu: &Menu<Wry>) -> tauri::Result<bool> {
+    let Some(MenuItemKind::Submenu(first)) = menu.items()?.into_iter().next() else {
+        return Ok(false);
+    };
+    first.insert(&MenuItem::with_id(app, new_version::MENU_ITEM, new_version::MENU_TEXT, true, None::<&str>)?, 1)?;
+    Ok(true)
 }
 
 fn add_zoom(app: &AppHandle, menu: &Menu<Wry>) -> tauri::Result<bool> {
@@ -167,18 +194,21 @@ pub fn run() {
     if let Some(folder) = moved {
         log.write("shell", &format!("Moved the library from ~/.crate-sort to {}", folder.display()));
     }
+    let context = tauri::generate_context!();
+    let new_versions = new_version::configured(&context.config().plugins);
     let menu_log = Arc::clone(&log);
-    let built = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(Arc::clone(&log))
-        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard, zoom])
-        .menu(move |app| app_menu(app, &menu_log))
+        .manage(Arc::new(NewVersions::new(new_versions, Arc::clone(&log))))
+        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard, zoom, new_version, new_version_check])
+        .menu(move |app| app_menu(app, &menu_log, new_versions))
         .on_menu_event(on_menu)
         .on_window_event(on_window)
         .setup(move |app| {
             open(app, &log);
             Ok(())
-        })
-        .build(tauri::generate_context!());
+        });
+    let built = if new_versions { builder.plugin(tauri_plugin_updater::Builder::new().build()) } else { builder }.build(context);
     match built {
         Ok(app) => app.run(stop_on_exit),
         Err(error) => {

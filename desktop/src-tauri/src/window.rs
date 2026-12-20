@@ -65,6 +65,16 @@ impl MainWindow {
         }
     }
 
+    pub fn on_review_page(&self) -> bool {
+        !self.on_boot_page.load(Ordering::SeqCst)
+    }
+
+    pub fn tell_page(&self, script: &str) {
+        if let Err(error) = self.window.eval(script) {
+            self.log.write("shell", &format!("Couldn't tell the review page: {error}"));
+        }
+    }
+
     pub fn ask_to_zoom(&self, step: zoom::Step) {
         if let Err(error) = self.window.eval(zoom::ask_page(step)) {
             self.log.write("shell", &format!("Couldn't ask the review page to zoom: {error}"));
