@@ -133,7 +133,10 @@ def run_export(config: Config, _: argparse.Namespace) -> None:
 
 def run_review(config: Config, args: argparse.Namespace) -> None:
     db.connect(config.database_path).close()
-    review.serve(config, args.port, sys.stdin.fileno() if args.stop_with_stdin else None)
+    try:
+        review.serve(config, args.port, sys.stdin.fileno() if args.stop_with_stdin else None)
+    except review.PortInUse:
+        sys.exit(f"Port {args.port} is in use: choose another with --port")
 
 
 def review_arguments(command: argparse.ArgumentParser) -> None:
