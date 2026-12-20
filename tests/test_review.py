@@ -1085,6 +1085,55 @@ def test_stopping_cancels_a_running_mix_and_waits_for_it_to_clean_up(mixes: Conf
     assert (jobs.status().state, jobs.status().error) == ("failed", "the review server stopped")
 
 
+def test_stops_the_mix_being_made_when_asked_and_makes_the_next_one(mixes: Config) -> None:
+    started = threading.Event()
+    unwound = threading.Event()
+
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        if options.name == "next":
+            return config.mixes_dir / "20261215-0100-next"
+        started.set()
+        try:
+            while True:
+                progress("rendering 1/15", 0.4)
+                time.sleep(0.01)
+        finally:
+            unwound.set()
+
+    with serving(mixes, review.Jobs(runner)) as port:
+        assert post(port, {"family": "House"})[0] == 202
+        assert started.wait(5)
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.4, "mix": None, "error": None})
+        assert settled(port) == {"state": "stopped", "stage": "stopping", "share": 0.4, "mix": None, "error": None}
+        assert unwound.is_set()
+        assert post(port, {"name": "next"})[0] == 202
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-next", "error": None}
+
+
+def test_keeps_a_mix_that_was_written_before_the_stop_arrived(mixes: Config) -> None:
+    written = threading.Event()
+    asked = threading.Event()
+
+    def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
+        progress("writing the tracklist", 0.95)
+        written.set()
+        assert asked.wait(5)
+        progress("done", 1.0)
+        return config.mixes_dir / "20261215-0100-house-journey"
+
+    with serving(mixes, review.Jobs(runner)) as port:
+        assert post(port, {"family": "House"})[0] == 202
+        assert written.wait(5)
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.95, "mix": None, "error": None})
+        asked.set()
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-house-journey", "error": None}
+
+
+def test_stopping_when_no_mix_is_being_made_changes_nothing(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None})
+
+
 def step(name: str, label: str, state: str = "waiting", **fields: Json) -> dict[str, Json]:
     blank: dict[str, Json] = {"share": None, "message": None, "summary": None, "started": None, "finished": None}
     return {"name": name, "label": label, "state": state, **blank, **fields}

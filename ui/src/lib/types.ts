@@ -68,7 +68,7 @@ export type DeckState =
   | { kind: "track"; path: string; queue: string[]; clip: ClipLength; at: number }
   | { kind: "mix"; id: string; at: number };
 
-export type JobState = "idle" | "running" | "done" | "failed";
+export type JobState = "idle" | "running" | "done" | "failed" | "stopped";
 
 export type MixJob = {
   state: JobState;

@@ -2030,6 +2030,54 @@ group("mixes", () => {
     expect(started).toHaveLength(1);
   });
 
+  it.each<[string, (user: User) => Promise<void>]>([
+    ["F6", (user) => user.keyboard("{F6}")],
+    ["the Stop button", (user) => user.click(screen.getByRole("button", { name: "Stop" }))],
+  ])("stops the mix being made with %s", async (_label, stop) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = { now: idleJob({ state: "running", stage: "rendering", share: 0.5 }) };
+    const stopped = capture<object>("post", "/api/mixes/stop", () => {
+      job.now = { ...job.now, stage: "stopping" };
+      return job.now;
+    });
+    const user = await openMixes();
+    expect(screen.getByRole("button", { name: "6Stop" })).toBeDisabled();
+    server.use(http.get("/api/mixes/job", () => HttpResponse.json(job.now)));
+    await user.keyboard("{F5}{Enter}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "6Stop" })).toBeEnabled());
+    await stop(user);
+    await waitFor(() => expect(stopped).toEqual([{}]));
+    expect(await screen.findByText("Making House journey · Stopping")).toHaveAttribute("role", "status");
+    job.now = { ...job.now, state: "stopped" };
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("status")).toHaveTextContent("Stopped making House journey");
+    });
+    expect(screen.getByRole("button", { name: "6Stop" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    expect(within(mixList()).getByRole("option", { name: /Make a mix/ })).not.toHaveTextContent(/failed|%/);
+  });
+
+  it("still shows a mix that finished just before Stop was pressed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = { now: idleJob({ state: "running", stage: "rendering", share: 0.9 }) };
+    const made = { list: mixSummaries() };
+    const stopped = capture<object>("post", "/api/mixes/stop", () => job.now);
+    const user = await openMixes();
+    server.use(
+      http.get("/api/mixes/job", () => HttpResponse.json(job.now)),
+      http.get("/api/mixes", () => HttpResponse.json(made.list)),
+    );
+    await user.keyboard("{F5}{Enter}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "6Stop" })).toBeEnabled());
+    job.now = idleJob({ state: "done", mix: SUNDAY.id });
+    made.list = [SUNDAY, ...mixSummaries()];
+    await user.keyboard("{F6}");
+    await waitFor(() => expect(stopped).toEqual([{}]));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Made “Sunday”"));
+    expect(within(mixList()).getByRole("option", { name: /Sunday/ })).toBeInTheDocument();
+  });
+
   it("scrubs through the mix by dragging along the timeline", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const user = await openMixes();

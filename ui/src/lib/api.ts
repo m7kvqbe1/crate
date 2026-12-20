@@ -103,6 +103,7 @@ export const api = {
   mix: (id: string) => get<MixDocument>(`/api/mixes/${encodeURIComponent(id)}`),
   mixJob: () => get<MixJob>("/api/mixes/job"),
   startMix: (options: Partial<MixOptions>) => post<MixJob>("/api/mixes", options),
+  stopMix: () => post<MixJob>("/api/mixes/stop", {}),
   deleteMix: (id: string) => post<DeletedMix>("/api/mixes/delete", { id }),
   status: () => get<LibraryStatus>("/api/status"),
   pipeline: () => get<PipelineStatus>("/api/pipeline"),

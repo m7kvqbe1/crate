@@ -218,6 +218,10 @@
           "does": "Make a mix"
         },
         {
+          "keys": "F6",
+          "does": "Stop making a mix"
+        },
+        {
           "keys": "W",
           "does": "Show why each track in a mix was picked, or its phase"
         },

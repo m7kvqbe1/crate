@@ -259,7 +259,13 @@ const COMMANDS: Record<Command, () => void> = {
       update(true);
     }
   },
-  stop: () => void (store.tab === "usb" ? usb.stop() : updater.stop()),
+  stop: () => {
+    const stops: Partial<Record<typeof store.tab, () => Promise<void>>> = {
+      usb: () => usb.stop(),
+      mixes: () => mixes.stop(),
+    };
+    void (stops[store.tab] ?? (() => updater.stop()))();
+  },
   write: () => {
     const volume = usb.volume;
     if (usb.ready && volume) {

@@ -109,6 +109,9 @@
       {/if}
       <div class="buttons">
         <Button label="&Make a mix…" primary onclick={onmake} disabled={running} />
+        {#if running}
+          <Button label=" Stop " onclick={() => run("stop")} />
+        {/if}
       </div>
       <p class="hint">
         New tracks are analysed once and cached, so the first mix from a family takes longest.
