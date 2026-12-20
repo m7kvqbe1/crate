@@ -112,6 +112,10 @@ def args(runs: Path, run: int = 0) -> list[str]:
     return (runs / str(run) / "args").read_text().splitlines()
 
 
+def dry(runs: Path) -> Path:
+    return runs.with_name("dry-runs")
+
+
 def location(track: dict[str, str]) -> Path:
     return Path(urllib.parse.unquote(track["Location"].removeprefix("file://localhost")))
 
@@ -702,6 +706,20 @@ def test_stops_baken_when_asked(config: Config, tmp_path: Path, fake: Path, monk
     assert record(config) == {}
 
 
+def test_stops_the_room_check_when_asked(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_SLOW_DRY_RUN", "1")
+    stop = threading.Event()
+    stick = tmp_path / "stick"
+    (stick / usb.PDB_PATH).parent.mkdir(parents=True)
+    (stick / usb.PDB_PATH).write_bytes(b"old library")
+    started = time.monotonic()
+    with pytest.raises(Stopped) as raised:
+        usb.export(config, stick, Options(stage=True), lambda progress: stop.set(), stop)
+    assert time.monotonic() - started < 15
+    assert str(raised.value) == f"stopped while planning, so {usb.AGAIN}"
+    assert not fake.exists() and not list(config.home.glob("device/*/backups/*"))
+
+
 @pytest.mark.parametrize(
     ("needed", "refusal"),
     [("1.5 MB", None), ("3.1 GB", "needs 3.1 GB but has 2.0 GB free"), ("1999.5 MB", "needs 2.0 GB but has 2.0 GB free")],
@@ -712,12 +730,25 @@ def test_previews_with_a_baken_dry_run(
 ) -> None:
     monkeypatch.setenv("FAKE_NEEDED", needed)
     found = usb.preview(config, tmp_path / "stick", Options(stage=True))
-    assert args(fake)[-1] == "--dry-run"
-    assert collection(fake)["Eple"]["Location"].endswith("/music/Eple.flac")
+    assert args(dry(fake))[-1] == "--dry-run"
+    assert collection(dry(fake))["Eple"]["Location"].endswith("/music/Eple.flac")
     assert (found.layout.tracks, found.layout.converting, found.layout.free) == (3, 2, 2_000_000_000)
     assert found.layout.skipped == ("3 of them have no beat grid in the XML (no TEMPO)",)
     assert [text.split(" ", 1)[1] for text in found.refusals] == ([refusal] if refusal else [])
     assert not list(config.home.glob("device/*/aiff"))
+
+
+def test_refuses_a_write_that_wont_fit_on_the_stick(config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_NEEDED", "3.1 GB")
+    stick = tmp_path / "stick"
+    (stick / usb.PDB_PATH).parent.mkdir(parents=True)
+    (stick / usb.PDB_PATH).write_bytes(b"old library")
+    with pytest.raises(ExportError) as raised:
+        usb.export(config, stick, Options(stage=True))
+    assert [text.split(" ", 1)[1] for text in raised.value.problems] == ["needs 3.1 GB but has 2.0 GB free"]
+    assert "--dry-run" in args(dry(fake))
+    assert not fake.exists() and not (stick / "Contents").exists()
+    assert not list(config.home.glob("device/*/backups/*"))
 
 
 def grown(source: Path) -> None:
@@ -770,8 +801,8 @@ def test_previews_without_touching_the_xml_a_write_hands_to_baken(config: Config
     changed = config.roots[0] / "Eple.flac"
     os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 60))
     usb.preview(config, stick, Options(stage=True))
-    assert collection(fake, 1)["Eple"]["Location"].endswith("/music/Eple.flac")
-    assert (Path(args(fake, 1)[1]) != written, written.read_bytes() == kept) == (True, True)
+    assert collection(dry(fake), 1)["Eple"]["Location"].endswith("/music/Eple.flac")
+    assert (Path(args(dry(fake), 1)[1]) != written, written.read_bytes() == kept) == (True, True)
 
 
 @pytest.mark.parametrize(

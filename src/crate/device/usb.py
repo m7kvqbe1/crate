@@ -661,6 +661,27 @@ def untouched(found: Layout) -> Layout:
     return replace(found, removed=(), foreign=(), refusals=(), dropping=0)
 
 
+def measured(
+    config: Config, connection: sqlite3.Connection, plan: Plan, options: Options, report: Report, stop: threading.Event | None = None
+) -> Layout:
+    place = plan.place
+    originals = {item.source: Sent(item.source, item.plan.source.size) for item in plan.sending.pending}
+    xml = xml_writer(config, connection, place, plan.sources, "preview.xml")({**plan.sending.sent, **originals})
+    finished = ran(arguments(xml, place, options, ["--dry-run"]), "planning", report, stop)
+    if finished.code != 0:
+        raise ExportError(["baken couldn't plan the export:", *finished.errors])
+    shown = planned(finished.lines)
+    needed = shown["needed"] + sum(size_of(item) - item.plan.source.size for item in plan.sending.pending)
+    short = [f"{place.label} needs {size_text(needed)} but has {size_text(shown['free'])} free"] if needed > shown["free"] else []
+    return replace(
+        plan.layout,
+        needed=needed,
+        free=shown["free"],
+        skipped=(*plan.layout.skipped, *said(finished.lines, "⚠")),
+        refusals=(*plan.layout.refusals, *short),
+    )
+
+
 def preview(config: Config, target: Path, options: Options, report: Report = quiet) -> Preview:
     place = destination(config, target, options)
     with closing(db.connect(config.database_path)) as connection:
@@ -669,22 +690,7 @@ def preview(config: Config, target: Path, options: Options, report: Report = qui
             holds_music = bool(music_refusals(config.roots, place.root, place.label))
             return Preview(place, untouched(plan.layout) if holds_music else plan.layout)
         place.root.mkdir(parents=True, exist_ok=True)
-        originals = {item.source: Sent(item.source, item.plan.source.size) for item in plan.sending.pending}
-        xml = xml_writer(config, connection, place, plan.sources, "preview.xml")({**plan.sending.sent, **originals})
-    finished = ran(arguments(xml, place, options, ["--dry-run"]), "planning", report, None)
-    if finished.code != 0:
-        raise ExportError(["baken couldn't plan the export:", *finished.errors])
-    shown = planned(finished.lines)
-    needed = shown["needed"] + sum(size_of(item) - item.plan.source.size for item in plan.sending.pending)
-    short = [f"{place.label} needs {size_text(needed)} but has {size_text(shown['free'])} free"] if needed > shown["free"] else []
-    found = replace(
-        plan.layout,
-        needed=needed,
-        free=shown["free"],
-        skipped=(*plan.layout.skipped, *said(finished.lines, "⚠")),
-        refusals=(*plan.layout.refusals, *short),
-    )
-    return Preview(place, found)
+        return Preview(place, measured(config, connection, plan, options, report))
 
 
 def gridless(xml: Path, rows: Sequence[verify.TrackRow]) -> int:
@@ -734,8 +740,9 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
     with locked(place.workspace), closing(db.connect(config.database_path)) as connection:
         place.root.mkdir(parents=True, exist_ok=True)
         plan = layout(place, options, connection, library(config), report)
-        if plan.layout.refusals:
-            raise ExportError(plan.layout.refusals, plan.layout.dropping)
+        refused = plan.layout.refusals or measured(config, connection, plan, options, report, stop).refusals
+        if refused:
+            raise ExportError(refused, plan.layout.dropping)
         shutil.rmtree(cache_folder(place), ignore_errors=True)
         shutil.rmtree(analysis_folder(place), ignore_errors=True)
         write = xml_writer(config, connection, place, plan.sources)

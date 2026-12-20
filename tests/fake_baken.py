@@ -118,11 +118,14 @@ def main(args: list[str]) -> int:
     if args == ["--version"]:
         print(os.environ.get("FAKE_BAKEN_VERSION", "baken 4.20.0"))
         return 0
-    run = numbered(Path(os.environ["FAKE_RUNS"]))
+    runs = Path(os.environ["FAKE_RUNS"])
+    run = numbered(runs.with_name("dry-runs") if "--dry-run" in args else runs)
     (run / "args").write_text("\n".join(args) + "\n")
     shutil.copyfile(args[1], run / "collection.xml")
     device = Path(args[args.index("--device") + 1])
     if "--dry-run" in args:
+        if os.environ.get("FAKE_SLOW_DRY_RUN"):
+            time.sleep(30)
         print("▸ Tracks: 3 (no rekordbox analysis directory)")
         print(f"▸ Space: up to {os.environ.get('FAKE_NEEDED', '1.5 MB')} to write, 2.0 GB free")
         print("⚠ 3 of them have no beat grid in the XML (no TEMPO)")
