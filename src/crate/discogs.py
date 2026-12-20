@@ -100,12 +100,19 @@ def best_match(results: list[SearchResult], release: sqlite3.Row, method: str) -
     return Match(top["id"], top.get("genre", []), top.get("style", []), method)
 
 
+def searched(search: Search, params: dict[str, str]) -> list[SearchResult]:
+    try:
+        return search(params)
+    except urllib.error.HTTPError:
+        return []
+
+
 def find(release: sqlite3.Row, search: Search) -> Match | None:
     return next(
         (
             match
             for method, params in queries(release)
-            if (match := best_match(search(params), release, method)) is not None
+            if (match := best_match(searched(search, params), release, method)) is not None
         ),
         None,
     )
