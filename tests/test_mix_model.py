@@ -1,5 +1,6 @@
 import json
-from dataclasses import replace
+import re
+from dataclasses import fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,9 @@ import synth
 from scipy.io import wavfile
 
 from crate.mix import audio
-from crate.mix.model import Analysis, Grid, Lane, MixOptions, Point, Section, Structure, Transition, decode, encode
+from crate.mix.model import Analysis, Grid, Lane, MixOptions, Point, Section, Structure, Transition, TransitionCheck, decode, encode
+
+UI_TYPES = Path(__file__).resolve().parent.parent / "ui" / "src" / "lib" / "types.ts"
 
 
 def analysis() -> Analysis:
@@ -135,3 +138,13 @@ def test_decodes_stereo_and_measures_loudness(tmp_path: Path) -> None:
     assert np.allclose(decoded, made.audio, atol=1e-4)
     assert -20 < audio.integrated_lufs(decoded) < -5
     assert audio.true_peak_db(decoded) == pytest.approx(20 * np.log10(0.8), abs=1.0)
+
+
+def ui_type(name: str) -> set[str]:
+    body = re.search(rf"^export type {name} = \{{\n(.*?)^\}};", UI_TYPES.read_text(), re.M | re.S)
+    assert body
+    return set(re.findall(r"^  (\w+)\??:", body.group(1), re.M))
+
+
+def test_the_interface_types_every_field_of_a_transition_check() -> None:
+    assert ui_type("Check") == {item.name for item in fields(TransitionCheck) if item.repr}
