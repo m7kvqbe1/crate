@@ -81,7 +81,7 @@ def test_trusts_the_record_that_matches_the_library_on_the_stick(
     tmp_path: Path, on_mac: Manifest | None, on_stick: Manifest | None, expected: Manifest
 ) -> None:
     place = stick(tmp_path, b"library")
-    for path, found in ((place.manifest_path, on_mac), (place.root / manifest.RECORD_PATH, on_stick)):
+    for path, found in ((manifest.on_mac(place), on_mac), (place.root / manifest.RECORD_PATH, on_stick)):
         if found is not None:
             saved(path, found)
     assert manifest.recorded(place) == expected
