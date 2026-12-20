@@ -231,7 +231,7 @@ BUILDING = (("/api/setup", ready_to_build), ("/api/pipeline", FIRST_BUILD), *PLA
 SCENES: dict[str, Scene] = {
     "screen-overview": Scene("library", playing, changes=MASKED),
     "crates-tab": Scene("library", tracks_pane, changes=MASKED),
-    "track-list-analysis": Scene("library", tracks_pane, clip=(388, 136, 732, 384), changes=MASKED),
+    "track-list-analysis": Scene("library", tracks_pane, clip=(388, 184, 732, 336), changes=MASKED),
     "function-key-bar": Scene("library", marked, clip=(0, 560, 1120, 140), changes=MASKED),
     "move-dialog": Scene("library", moving, changes=MASKED),
     "what-goes-next": Scene("library", next_up, changes=MASKED),
