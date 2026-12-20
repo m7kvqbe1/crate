@@ -19,7 +19,7 @@ It writes `~/.crate/rekordbox.xml`, replacing the one from last time. The new fi
 ```text
 Crate
 ├── Crates   your crates, grouped in folders by style
-├── Mix      the mix playlists, by tempo band
+├── Tempo    the tempo playlists, by tempo band
 ├── Roles    warm-up, peak time and closing, in a folder for each family
 └── Runs     your saved runs
 ```
@@ -48,7 +48,7 @@ The path of the file, then one line that sums it up:
 Wrote 4,551 tracks in 86 playlists for rekordbox
 ```
 
-The playlist count is the crates, mix playlists, role playlists and runs added together.
+The playlist count is the crates, tempo playlists, role playlists and runs added together.
 
 ## Errors
 

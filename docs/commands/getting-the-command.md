@@ -54,7 +54,7 @@ The other pages in this section write `crate` for short. Type `uv run crate` in 
 | [crate scan](scan.md) | Find the tracks in your music folders |
 | [crate discogs](discogs.md) | Look up Discogs genres and styles for each release |
 | [crate analyse](analyse.md) | Analyse BPM, key, energy, style predictions and embeddings |
-| [crate cluster](cluster.md) | Build the crates, and the mix and role playlists |
+| [crate cluster](cluster.md) | Build the crates, and the tempo and role playlists |
 | [crate review](review.md) | Serve Crate's interface in the browser |
 | [crate export](export.md) | Write the playlists to `rekordbox.xml` |
 | [crate usb](usb.md) | Export the playlists and their audio to a USB stick for Pioneer CDJ and XDJ players |

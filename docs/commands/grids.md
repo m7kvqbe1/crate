@@ -16,7 +16,7 @@ The default for `--workers` is a third of your Mac's processor cores, and never 
 
 ## What it does
 
-A deck needs a track's beat grid to show its BPM as soon as it loads, and for sync and quantise to work. `crate grids` finds the grid of every track in your crates, mix and role playlists and saved runs that doesn't have one yet. It needs the playlists [crate cluster](cluster.md) makes.
+A deck needs a track's beat grid to show its BPM as soon as it loads, and for sync and quantise to work. `crate grids` finds the grid of every track in your crates, tempo and role playlists and saved runs that doesn't have one yet. It needs the playlists [crate cluster](cluster.md) makes.
 
 - The grids are kept in your library. [crate export](export.md) writes them into `rekordbox.xml`, and [crate usb](usb.md) puts them on the stick, for every track whose beat is steady.
 - Tracks already analysed for a mix, or by [crate prepare](prepare.md), have theirs and are skipped. The work it does is the same, so a track it has been through is ready for mixing too.

@@ -13,7 +13,7 @@ To change what's in them, change your library and update it. To keep a hand-pick
 
 ## The Tempo tab
 
-Open it with <kbd>Alt</kbd>+<kbd>T</kbd>. It lists playlists under **By tempo**, each named for its tempo band, such as `120–123 BPM`. Every track Crate has sorted is in one of them, so this is the place to find everything you own at a given speed.
+Open it with <kbd>Alt</kbd>+<kbd>T</kbd>. It lists playlists under **Tempo**, each named for its tempo band, such as `120–123 BPM`. Every track Crate has sorted is in one of them, so this is the place to find everything you own at a given speed.
 
 ![The Tempo tab, with the list of tempo bands on the left and the tracks of one band on the right, in Camelot key order](../img/tempo-tab.png "A tempo band open on the Tempo tab")
 
@@ -34,7 +34,7 @@ That keeps the tracks in one key together, with the keys either side of it on th
 
 ### Tempo playlists on your decks
 
-In rekordbox and on a USB stick, these playlists are in **Crate › Mix**. See [rekordbox](../decks/rekordbox.md) and [On the deck](../decks/on-the-deck.md).
+In rekordbox and on a USB stick, these playlists are in **Crate › Tempo**. See [rekordbox](../decks/rekordbox.md) and [On the deck](../decks/on-the-deck.md).
 
 ## The Roles tab
 
