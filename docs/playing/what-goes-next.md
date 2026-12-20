@@ -10,7 +10,7 @@ summary: Highlight any track and press F3. Crate lists the tracks from your whol
 
 The **What goes next** panel opens over the tracks. Under **Your run** it shows the track you started from, then a line such as `After Artist — Title · 124.0 BPM · 8A`, then up to 12 suggestions.
 
-![The What goes next panel over the Crates tab: Your run holds three tracks, and the list under it shows each suggestion's Alike, Key move, Tempo and Energy](../img/what-goes-next.png "What goes next, three tracks into a run")
+![The What goes next panel over the Crates tab: Your run holds three tracks, and the list under it shows each suggestion's Score, Alike, Key move, Tempo and Energy](../img/what-goes-next.png "What goes next, three tracks into a run")
 
 While Crate works them out, the panel reads `Listening through the library…`. The first time after Crate starts, and the first time after the library changes, takes longer than the rest.
 
@@ -35,7 +35,7 @@ Crate gives each suggestion a score out of 1 and lists the highest first. The sc
 
 So the list is mostly about sound. Key, tempo and energy settle the order among tracks that sound much alike.
 
-The panel doesn't show the score. [crate next](../commands/next.md) prints it beside each suggestion.
+The **Score** column shows it, so you can tell a close call from a clear winner. [crate next](../commands/next.md) prints it too.
 
 ## What the columns mean
 
@@ -46,6 +46,7 @@ The panel doesn't show the score. [crate next](../commands/next.md) prints it be
 | **Artist**, **Title** | The suggested track |
 | **BPM** | Its tempo |
 | **Key** | Its key as a Camelot code |
+| **Score** | Its score out of 1, as worked out [above](#how-they-re-ranked). Higher mixes better |
 | **Alike** | How close it is to the track you're on in sound and styles, as a percentage |
 | **Key move** | How its key relates to the key of the track you're on |
 | **Tempo** | How much faster (`+`) or slower (`-`) it is than the track you're on, as a percentage |
