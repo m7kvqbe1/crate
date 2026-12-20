@@ -12,7 +12,7 @@ import { usb } from "./usb.svelte";
 import type { MixDocument, Zoom } from "./types";
 import { percent, stepZoom, type ZoomStep } from "./zoom";
 
-export type Command = Action | "audition" | "reveal" | "auto" | "shuffle";
+export type Command = Action | "audition" | "reveal" | "auto" | "shuffle" | "add" | "save-run";
 
 export function playListed(path: string): void {
   player.playTrack(path, store.playable, store.listRef);
@@ -230,6 +230,17 @@ const COMMANDS: Record<Command, () => void> = {
     const id = runId();
     if (id && store.targets.length) {
       takeOut(id, store.targets);
+    }
+  },
+  add: () => {
+    if (store.listTab && store.targets.length) {
+      store.dialog = { kind: "add-to-run", paths: store.targets };
+    }
+  },
+  "save-run": () => {
+    const mix = store.tab === "mixes" ? mixes.document : null;
+    if (mix?.tracks.length) {
+      store.dialog = { kind: "mix-run", name: mix.name, tracks: mix.tracks.map((track) => track.path) };
     }
   },
   undo: () => {

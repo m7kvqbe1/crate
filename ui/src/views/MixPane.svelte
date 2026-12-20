@@ -162,6 +162,11 @@
           download="{mix.name}.txt"
           title="Download the tracklist (T)"
         />
+        <Button
+          label="Save as &run"
+          title="Save this mix's tracklist as a run (R)"
+          onclick={() => run("save-run")}
+        />
         <Button label="Show in &Finder" onclick={() => run("reveal")} />
         <Button label="&Delete" title="Move this mix to the Bin (D)" onclick={() => run("delete")} />
       </div>

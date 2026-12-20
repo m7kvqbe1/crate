@@ -13,6 +13,7 @@ import {
 } from "./crates";
 import { crateName } from "./format";
 import { describeOrder, ordered, type Order } from "./order";
+import { shifted } from "./runs";
 import { changedPrefs, forgetLegacyPrefs, hasPrefs, legacyPrefs, prefs, validPrefs } from "./prefs.svelte";
 import type { ClipLength, Library, Playlist, Prefs, Run, Settings, Suggestion, Track } from "./types";
 
@@ -73,6 +74,9 @@ export type Dialog =
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
   | { kind: "empty-run"; id: string; paths: string[] }
+  | { kind: "add-to-run"; paths: string[] }
+  | { kind: "new-run"; paths: string[] }
+  | { kind: "mix-run"; name: string; tracks: string[] }
   | { kind: "make-mix" }
   | { kind: "delete-mix"; id: string }
   | { kind: "update-unsaved" }
@@ -127,6 +131,8 @@ export class Store {
   settings = $state<Settings>({ clip: 30 });
   readonly marked = new SvelteSet<string>();
   #deletedRuns: readonly string[] = [];
+  #runsRequest = 0;
+  #runsSaving: Promise<void> = Promise.resolve();
   #runChanges = $state.raw<readonly RunChange[]>([]);
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
   #prefsLoaded = $state(false);
@@ -414,24 +420,40 @@ export class Store {
     }
   }
 
-  async #persistRuns(runs: Playlist[], deleted: string[], message: string): Promise<void> {
+  #persistRuns(runs: Playlist[], deleted: string[], message: string): Promise<void> {
     this.runs = runs;
-    const sending = [...this.#deletedRuns, ...deleted.filter((id) => !this.#deletedRuns.includes(id))].filter(
-      (id) => !runs.some((run) => run.id === id),
-    );
-    this.#deletedRuns = sending;
+    this.#deletedRuns = [
+      ...this.#deletedRuns,
+      ...deleted.filter((id) => !this.#deletedRuns.includes(id)),
+    ].filter((id) => !runs.some((run) => run.id === id));
+    this.#runsRequest += 1;
+    const request = this.#runsRequest;
+    this.#runsSaving = this.#runsSaving.then(() => this.#sendRuns(request, message));
+    return this.#runsSaving;
+  }
+
+  async #sendRuns(request: number, message: string): Promise<void> {
+    if (request !== this.#runsRequest) {
+      return;
+    }
+    const runs = this.runs;
+    const sending = this.#deletedRuns.filter((id) => !runs.some((run) => run.id === id));
     try {
       const result = await api.saveRuns(
         runs.map(({ id, name, tracks }) => ({ id, name, tracks })),
         sending,
       );
       this.#deletedRuns = this.#deletedRuns.filter((id) => !sending.includes(id));
-      this.runs = result.runs.map(describeRun);
-      this.runsUnsaved = false;
-      this.flash(message);
+      if (request === this.#runsRequest) {
+        this.runs = result.runs.map(describeRun);
+        this.runsUnsaved = false;
+        this.flash(message);
+      }
     } catch (error) {
-      this.runsUnsaved = true;
-      this.flash(failure(error, "Couldn't save your runs"), "error");
+      if (request === this.#runsRequest) {
+        this.runsUnsaved = true;
+        this.flash(failure(error, "Couldn't save your runs"), "error");
+      }
     }
   }
 
@@ -462,10 +484,48 @@ export class Store {
     const after = tracks.length
       ? this.runs.map((each) => (each.id === run.id ? describeRun({ ...run, tracks }) : each))
       : this.runs.filter((each) => each.id !== run.id);
-    this.current.runs = tracks.length ? run.id : neighbour(this.runs, after, run.id);
+    if (!tracks.length) {
+      this.current.runs = neighbour(this.runs, after, run.id);
+    }
     this.runs = after;
     this.moveCursor(this.cursor);
-    return this.#persistRuns(after, tracks.length ? [] : [run.id], `${message} · F7 undoes it`);
+    const undoing = this.tab === "runs" ? " · F7 undoes it" : "";
+    return this.#persistRuns(after, tracks.length ? [] : [run.id], `${message}${undoing}`);
+  }
+
+  moveInRun(id: string, paths: string[], offset: -1 | 1): Promise<void> {
+    const run = this.runs.find((each) => each.id === id);
+    const tracks = run ? shifted(run.tracks, paths, offset) : [];
+    if (!run || tracks.every((path, index) => path === run.tracks[index])) {
+      return Promise.resolve();
+    }
+    const path = this.cursorPath;
+    const direction = offset < 0 ? "up" : "down";
+    const saving = this.#changeRun(
+      run,
+      tracks,
+      `Moved ${plural(paths.length, "track")} ${direction} in ${run.name}`,
+    );
+    this.moveCursor(path ? this.paths.indexOf(path) : this.cursor);
+    return saving;
+  }
+
+  addToRun(id: string, paths: string[]): Promise<void> {
+    const run = this.runs.find((each) => each.id === id);
+    if (!run) {
+      return Promise.resolve();
+    }
+    const adding = paths.filter((path) => !run.tracks.includes(path));
+    this.marked.clear();
+    if (!adding.length) {
+      this.flash(`${run.name} already has ${paths.length === 1 ? "this track" : "these tracks"}`, "error");
+      return Promise.resolve();
+    }
+    return this.#changeRun(
+      run,
+      [...run.tracks, ...adding],
+      `Added ${plural(adding.length, "track")} to ${run.name}`,
+    );
   }
 
   removeFromRun(id: string, paths: string[]): Promise<void> {
@@ -502,9 +562,20 @@ export class Store {
     return this.#persistRuns(after, [], `Undid the last change to ${(kept ?? run).name}`);
   }
 
+  nameFrom(path: string | undefined): string {
+    return `Run from ${this.tracks[path ?? ""]?.title || "here"}`;
+  }
+
   get trailName(): string {
-    const first = this.tracks[this.next?.trail[0] ?? ""];
-    return `Run from ${first?.title || "here"}`;
+    return this.nameFrom(this.next?.trail[0]);
+  }
+
+  #addRun(name: string, tracks: string[]): Promise<void> {
+    const run = describeRun({ id: `run-${Date.now()}`, name: name.trim(), tracks });
+    this.setTab("runs");
+    this.open(run.id);
+    this.pane = "tracks";
+    return this.#persistRuns([...this.runs, run], [], `Saved ${run.name}`);
   }
 
   saveTrailAsRun(name: string): Promise<void> {
@@ -512,12 +583,18 @@ export class Store {
     if (trail.length < 2 || !name.trim()) {
       return Promise.resolve();
     }
-    const run = describeRun({ id: `run-${Date.now()}`, name: name.trim(), tracks: [...trail] });
     this.next = null;
-    this.setTab("runs");
-    this.open(run.id);
-    this.pane = "tracks";
-    return this.#persistRuns([...this.runs, run], [], `Saved ${run.name}`);
+    return this.#addRun(name, [...trail]);
+  }
+
+  saveRun(name: string, tracks: string[]): Promise<void> {
+    if (!tracks.length || !name.trim()) {
+      return Promise.resolve();
+    }
+    return this.#addRun(
+      name,
+      tracks.filter((path, index) => tracks.indexOf(path) === index),
+    );
   }
 
   async explore(trail: string[]): Promise<void> {
