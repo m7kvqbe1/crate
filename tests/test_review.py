@@ -592,6 +592,8 @@ def test_forgets_the_music_folders_when_asked(tmp_path: Path) -> None:
         ({"roots": []}, "roots must be a list of 1 to 20 different absolute folder paths"),
         ({"roots": ["Music/Tunes"]}, "roots must be a list of 1 to 20 different absolute folder paths"),
         ({"roots": ["{tmp}/Tunes", "{tmp}/Tunes/"]}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"roots": "{tmp}/Tunes"}, "roots must be a list of 1 to 20 different absolute folder paths"),
+        ({"roots": [42]}, "roots must be a list of 1 to 20 different absolute folder paths"),
         ({"folders": ["{tmp}/Tunes"]}, 'send the music folders as {"roots": [...]}'),
         (["{tmp}/Tunes"], 'send the music folders as {"roots": [...]}'),
     ],
@@ -605,6 +607,43 @@ def test_refuses_to_save_music_folders_it_cannot_use(tmp_path: Path, payload: Js
         status, _, answer = request(port, "/api/setup/roots", "POST", body, {"Content-Type": "application/json"})
     assert (status, json.loads(answer)) == (400, {"error": error.replace("{tmp}", str(tmp_path))})
     assert not config.settings_path.exists()
+
+
+@pytest.mark.parametrize(
+    ("saved", "posted"),
+    [
+        (["Unplugged", "Tunes"], ["Unplugged", "Tunes", "Crates"]),
+        (["Unplugged", "Tunes", "Crates"], ["Unplugged", "Tunes"]),
+        (["Unplugged", "Gone"], ["Unplugged", "Gone", "Tunes"]),
+        (["Unplugged"], ["Unplugged", "Tunes"]),
+        (["Tunes/Gone"], ["Tunes/Gone", "Tunes"]),
+    ],
+    ids=[
+        "adding one",
+        "removing another",
+        "adding one while two are missing",
+        "adding one beside the only folder",
+        "adding the folder that holds the missing one",
+    ],
+)
+def test_changes_the_music_folders_while_one_is_missing(tmp_path: Path, saved: list[str], posted: list[str]) -> None:
+    config = setup_config(tmp_path)
+    (tmp_path / "Tunes").mkdir()
+    (tmp_path / "Crates").mkdir()
+    settings.update(config.settings_path, {"roots": [str(tmp_path / name) for name in saved]})
+    with serving(config, review.Jobs(unused)) as port:
+        status, _ = post_json(port, "/api/setup/roots", {"roots": [str(tmp_path / name) for name in posted]})
+    assert (status, settings.load(config.settings_path)["roots"]) == (200, [str(tmp_path / name) for name in posted])
+
+
+def test_still_refuses_to_add_a_folder_it_cannot_find_while_another_is_missing(tmp_path: Path) -> None:
+    config = setup_config(tmp_path)
+    unplugged, gone = str(tmp_path / "Unplugged"), str(tmp_path / "Gone")
+    settings.update(config.settings_path, {"roots": [unplugged]})
+    with serving(config, review.Jobs(unused)) as port:
+        refused = post_json(port, "/api/setup/roots", {"roots": [unplugged, gone]})
+    assert refused == (400, {"error": f"can't find the folder {gone}"})
+    assert settings.load(config.settings_path)["roots"] == [unplugged]
 
 
 UNREACHABLE = ["{locked}/Music", "/" + "a" * 2000]
