@@ -106,19 +106,26 @@
     return dropping === 1 ? "1 file" : `${count.format(dropping)} files`;
   }
 
+  function removing(name: string, dropping: number): string {
+    return `This write takes ${files(dropping)} off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. ${keepsBackup}, but not of the files it takes off. Write anyway?`;
+  }
+
   function writeMessage({ name, dropping }: Writing): string {
+    if (store.unsaved && dropping) {
+      return `You have unsaved changes: Crate saves them first so ${name} gets them. ${removing(name, dropping)}`;
+    }
     if (store.unsaved) {
       return `You have unsaved changes. Save them first so ${name} gets them?`;
     }
     if (dropping) {
-      return `This write takes ${files(dropping)} off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. ${keepsBackup}, but not of the files it takes off. Write anyway?`;
+      return removing(name, dropping);
     }
     return `Write your crates, tempo playlists, roles and runs to ${name}? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. ${keepsBackup}.`;
   }
 
   function writeLabel({ dropping }: Writing): string {
     if (store.unsaved) {
-      return " Save and write ";
+      return dropping ? " Save, remove and write " : " Save and write ";
     }
     return dropping ? " Remove and write " : " Write ";
   }
@@ -127,12 +134,10 @@
     close();
     if (store.unsaved) {
       await store.saveChanges();
-      if (!store.unsaved) {
-        void usb.start(false, 0, target, stick);
-      }
-      return;
     }
-    void usb.start(false, dropping, target, stick);
+    if (!store.unsaved) {
+      void usb.start(false, dropping, target, stick);
+    }
   }
 
   function close(): void {

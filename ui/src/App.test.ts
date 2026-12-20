@@ -4349,6 +4349,37 @@ group("usb sticks", () => {
     expect(saved).toHaveLength(1);
   });
 
+  it("keeps the go-ahead to take files off when it saves before writing", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      error: GUARD,
+      dropping: 480,
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const saved = capture<Saved>("post", "/api/save", (body) => ({ saved: body.vibes.length }));
+    const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
+    const user = await renderApp();
+    await user.keyboard("{Tab}{F8}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Dissolve" })).getByRole("button", { name: "Dissolve" }),
+    );
+    await user.keyboard("{Alt>}s{/Alt}");
+    await screen.findByText("Press F5 to write anyway and take them off TOMDJ.");
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
+    expect(dialog).toHaveTextContent(
+      "You have unsaved changes: Crate saves them first so TOMDJ gets them. This write takes 480 files off TOMDJ,",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save, remove and write" }));
+    await waitFor(() => expect(started).toHaveLength(1));
+    expect(saved).toHaveLength(1);
+    expect(started).toEqual([
+      { target: "/Volumes/TOMDJ", format: "aiff", check: false, prune: 480, stick: "6E5F-1A2B" },
+    ]);
+  });
+
   it("stops the stick being written with F8, and leaves the library update alone", async () => {
     const stopped = capture<object>("post", "/api/usb/stop", () => usbJob({ ...WRITING, step: "Stopping" }));
     const updateStopped = capture<object>("post", "/api/pipeline/stop", () =>
