@@ -370,3 +370,28 @@ def test_an_unreadable_mp3_gets_no_grid(tmp_path: Path) -> None:
     broken = tmp_path / "broken.mp3"
     broken.write_bytes(b"not audio")
     assert rekordbox.lead(str(broken)) is None
+
+
+def test_leaves_the_last_rekordbox_xml_whole_when_writing_the_new_one_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text('{"vibes": [], "mixes": [], "roles": []}')
+    config.rekordbox_xml_path.write_text("<DJ_PLAYLISTS>last time</DJ_PLAYLISTS>")
+
+    def cut_short(self: ET.ElementTree, target: Path, **_: object) -> None:
+        Path(target).write_text("<DJ_PLAYLISTS")
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(rekordbox.ET.ElementTree, "write", cut_short)
+    with pytest.raises(OSError):
+        rekordbox.export(config)
+    assert config.rekordbox_xml_path.read_text() == "<DJ_PLAYLISTS>last time</DJ_PLAYLISTS>"
+    assert [path.name for path in tmp_path.glob("*.xml")] == ["rekordbox.xml"]
+
+
+def test_replaces_rekordbox_xml_with_the_new_library(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text('{"vibes": [], "mixes": [], "roles": []}')
+    config.rekordbox_xml_path.write_text("<DJ_PLAYLISTS>last time</DJ_PLAYLISTS>")
+    rekordbox.export(config)
+    assert ET.parse(config.rekordbox_xml_path).getroot().find("PRODUCT").get("Name") == "rekordbox"
+    assert [path.name for path in tmp_path.glob("*.xml")] == ["rekordbox.xml"]

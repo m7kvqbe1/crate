@@ -15,6 +15,7 @@ from crate.analyse import MAX_SECONDS, style_classes
 from crate.cluster import Playlist
 from crate.config import Config
 from crate.device import timeline
+from crate.files import staged
 from crate.mix import analysis
 from crate.mix.model import BEATS_PER_BAR, KICK_BLOCK_BEATS, Grid
 from crate.notes import Note
@@ -220,7 +221,8 @@ def export(config: Config) -> dict[str, int]:
     beats = timings(config, [row["path"] for row in rows])
     report(0.7, "writing rekordbox.xml")
     xml = document(playlists["vibes"], playlists["mixes"], playlists.get("roles", []), saved, rows, deck, beats)
-    xml.write(config.rekordbox_xml_path, encoding="UTF-8", xml_declaration=True)
+    with staged(config.rekordbox_xml_path, ".xml") as temporary:
+        xml.write(temporary, encoding="UTF-8", xml_declaration=True)
     report(1.0, "done")
     print(config.rekordbox_xml_path)
     return {
