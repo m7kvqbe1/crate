@@ -64,6 +64,7 @@ def test_counts_older_export_pdb_copies_as_backups_of_export_pdb_alone(tmp_path:
         backup(tmp_path, day, ".DS_Store")
     (tmp_path / ".DS_Store").write_bytes(b"finder")
     (tmp_path / f"{TEMP_PREFIX}abc").mkdir()
+    (tmp_path / ".crate-sort-def").mkdir()
     backups.prune(tmp_path)
     older = [f"export-{stamp(day)}.pdb" for day in range(3, 7)]
     assert sorted(path.name for path in tmp_path.iterdir()) == [".DS_Store", *(stamp(day) for day in range(7, 13)), *older]

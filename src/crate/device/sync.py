@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
-TEMP_PREFIX = ".crate-sort-"
+TEMP_PREFIX = ".crate-"
 CHUNK = 1 << 20
 
 
