@@ -77,6 +77,7 @@ UNBUILT = (
     "</body></html>"
 ).encode()
 STOPPED = "the review server stopped"
+STOPPING = "stopping"
 UPDATING = "your library is being updated: try again once that's done"
 STARTING = threading.Lock()
 TYPE_CHECKS: dict[object, Callable[[object], bool]] = {
@@ -92,7 +93,7 @@ OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "seed": (lambda value: isinstance(value, int) and value >= 0, "seed must be 0 or more"),
 }
 
-JobState = Literal["idle", "running", "done", "failed"]
+JobState = Literal["idle", "running", "done", "failed", "stopped"]
 Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
 
@@ -341,6 +342,7 @@ class Jobs:
         self.lock = threading.Lock()
         self.job = Job()
         self.cancelled = threading.Event()
+        self.halted = threading.Event()
         self.worker: threading.Thread | None = None
 
     def status(self) -> Job:
@@ -355,6 +357,7 @@ class Jobs:
         with self.lock:
             if self.job.state == "running":
                 return None
+            self.halted.clear()
             self.job = Job("running", "starting")
             started = self.job
             self.worker = threading.Thread(target=self.work, args=(config, options), name="mix-job", daemon=True)
@@ -362,10 +365,17 @@ class Jobs:
         return started
 
     def progress(self, stage: str, share: float) -> None:
-        if self.cancelled.is_set():
+        if stage != "done" and (self.cancelled.is_set() or self.halted.is_set()):
             raise Cancelled(STOPPED)
         level = round(min(max(float(share), 0.0), 1.0), 3)
         self.update(lambda job: replace(job, stage=stage, share=level) if job.state == "running" else job)
+
+    def halt(self) -> Job:
+        with self.lock:
+            if self.job.state == "running":
+                self.halted.set()
+                self.job = replace(self.job, stage=STOPPING)
+            return self.job
 
     def stop(self) -> None:
         self.cancelled.set()
@@ -378,7 +388,7 @@ class Jobs:
         try:
             folder = self.runner(config, options, self.progress)
         except Cancelled:
-            self.update(lambda job: replace(job, state="failed", error=STOPPED))
+            self.update(self.interrupted)
             return
         except Exception as error:
             traceback.print_exc()
@@ -386,6 +396,9 @@ class Jobs:
             self.update(lambda job: replace(job, state="failed", error=message))
             return
         self.update(lambda _: Job("done", "done", 1.0, Path(folder).name))
+
+    def interrupted(self, job: Job) -> Job:
+        return replace(job, state="failed", error=STOPPED) if self.cancelled.is_set() else replace(job, state="stopped")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -686,6 +699,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
             "/api/mixes/delete": self.delete_mix,
+            "/api/mixes/stop": lambda _: self.send_json(encode(self.jobs.halt())),
             "/api/settings": self.save_settings,
             "/api/deck": self.save_deck,
             "/api/setup/roots": self.save_roots,

@@ -61,11 +61,15 @@ it.each([
   ],
   [
     context({ tab: "mixes", desktop: false }),
-    ["1Help", "2Setup", "", "", "5Mix", "", "", "8Delete", "9Save-", "10Quit-"],
+    ["1Help", "2Setup", "", "", "5Mix", "6Stop-", "", "8Delete", "9Save-", "10Quit-"],
   ],
   [
     context({ tab: "mixes", hasMix: false }),
-    ["1Help", "2Setup", "", "", "5Mix", "", "", "8Delete-", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "", "", "5Mix", "6Stop-", "", "8Delete-", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "mixes", mixing: true }),
+    ["1Help", "2Setup", "", "", "5Mix", "6Stop", "", "8Delete", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "library" }),

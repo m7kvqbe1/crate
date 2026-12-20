@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 import { api, ApiError } from "./api";
 import { neighbour } from "./crates";
 import { problemText } from "./sources.svelte";
-import { store } from "./store.svelte";
+import { store, type Note } from "./store.svelte";
 import type { Arc, Check, MixDocument, MixJob, MixOptions, MixSummary, MixTrack, Transition } from "./types";
 
 export const NEW_MIX = "new";
@@ -239,16 +239,18 @@ export class Mixes {
   async #finish(job: MixJob): Promise<void> {
     await this.refresh();
     const made = this.list.find((mix) => mix.id === job.mix);
-    const messages: Record<MixJob["state"], string> = {
-      done: made ? `Made “${made.name}”` : "The mix is ready",
-      failed: "The mix failed: see Mixes",
-      idle: "Crate restarted before the mix was finished",
-      running: "",
+    const messages: Record<MixJob["state"], Note> = {
+      done: { text: made ? `Made “${made.name}”` : "The mix is ready", tone: "ok" },
+      failed: { text: "The mix failed: see Mixes", tone: "error" },
+      idle: { text: "Crate restarted before the mix was finished", tone: "error" },
+      stopped: { text: `Stopped making ${this.making || "the mix"}`, tone: "ok" },
+      running: { text: "", tone: "ok" },
     };
+    const message = messages[job.state];
     this.fresh = made?.id ?? this.fresh;
     this.making = "";
     this.problem = null;
-    store.flash(messages[job.state], job.state === "done" ? "ok" : "error", "mixes");
+    store.flash(message.text, message.tone, "mixes");
     if (made && this.current === NEW_MIX) {
       await this.open(made.id);
     }
@@ -270,6 +272,18 @@ export class Mixes {
       }
       return false;
     }
+  }
+
+  async stop(): Promise<void> {
+    if (!this.busy) {
+      return;
+    }
+    try {
+      await api.stopMix();
+    } catch (error) {
+      store.flash(problemText(error), "error");
+    }
+    await this.poll();
   }
 
   makeFromForm(): Promise<boolean> {

@@ -126,7 +126,7 @@ const MIXES: (Slot | null)[] = [
   null,
   null,
   { label: "Mix", action: "mix" },
-  null,
+  { label: "Stop", action: "stop", enabled: (context) => context.mixing },
   null,
   { label: "Delete", action: "delete", enabled: (context) => context.hasMix },
   SAVE,
