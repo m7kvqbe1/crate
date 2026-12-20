@@ -92,6 +92,7 @@ Crate keeps a folder in `device` for every stick it has checked or written, name
 | `preview.xml` | The same, for the last check, or for the room check a write makes before it starts |
 | `aiff/` and `analysis/` | Working space during a write: converted tracks on their way to the stick, and waveforms being reused. Both are emptied as the write goes |
 | `lock` | Stops two writes to the same stick at once |
+| `manifest.json` | Only for a stick an older Crate wrote before it used baken: that version's record of the stick. Crate reads it so the files that version put there still count as its own, and never writes it now |
 
 `device/last.json` records the last write: which stick, when, how many tracks and which sound format. The USB tab shows it as "Last written to".
 
