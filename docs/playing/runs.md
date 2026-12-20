@@ -33,7 +33,7 @@ Moving around, filtering and listening work as they do in the Crates tab. <kbd>A
 Two things differ from the other tabs:
 
 - **A run keeps its order.** <kbd>O</kbd> and the column headings don't re-order it, and there is no way to move a track up or down or to add a track to a saved run. To change the order or carry a run on, build a new one.
-- **Changes save straight away.** You don't press <kbd>F9</kbd> for them.
+- **Changes save straight away.** You don't press <kbd>F9</kbd> for them, and <kbd>F7</kbd> [undoes them](#undo-a-change).
 
 ### Rename a run
 
@@ -46,10 +46,15 @@ Press <kbd>F4</kbd> or <kbd>R</kbd>, or choose **Rename**. Type the new name in 
 | One track | Click the **✕** at the end of its row, or highlight it and press <kbd>Delete</kbd>, <kbd>Backspace</kbd> or <kbd>F8</kbd> with the tracks pane active |
 | Several tracks | [Mark them](../crates/editing.md), then press <kbd>Delete</kbd>, <kbd>Backspace</kbd> or <kbd>F8</kbd> |
 
-The tracks stay in your library and in their crates. Taking the last track out deletes the run.
+The tracks stay in your library and in their crates. The message in the menu bar says how many came out, for example `Took 2 tracks out of Friday opener · F7 undoes it`.
 
-> [!WARNING]
-> Crate takes tracks out of a run without asking, and there is no undo.
+A run can't be empty, so taking out its last track deletes it. Crate asks first, for example `Taking out its last track deletes Friday opener. F7 puts it back. Take it out?` Choose **Delete run**, or **Cancel** to keep it.
+
+### Undo a change
+
+Press <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> on the Runs tab to put back the tracks you last took out, even when that deleted the run. Press it again to go back a change further. Crate opens the run and saves it straight away.
+
+Undo covers taking tracks out. It doesn't undo a rename, and it can't bring back a run you deleted with **Delete**. Crate forgets what it can undo when it closes.
 
 ### Delete a run
 
@@ -67,6 +72,7 @@ The tracks stay in your library and in their crates. Taking the last track out d
 | <kbd>F3</kbd> | What goes next after the highlighted track | The same |
 | <kbd>F4</kbd> or <kbd>R</kbd> | Rename the open run | The same |
 | <kbd>F5</kbd> or <kbd>K</kbd> | Make a mix from the open run | The same |
+| <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> | Undo the last change to a run | The same |
 | <kbd>F8</kbd> | Take the marked tracks out | Delete the open run |
 | <kbd>D</kbd> | Delete the open run | The same |
 
