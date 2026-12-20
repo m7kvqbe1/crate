@@ -43,7 +43,7 @@ While it works, the window shows **Starting…** with a line underneath that say
 Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.
 ```
 
-The line changes as setup goes on. Every five seconds it says how many megabytes this setup has downloaded so far, and when the engine is in place it says `Crate is set up`. With a new library, the Welcome screen opens next. [First launch](first-launch.md) takes you through it: your music folders, a Discogs token, the analysis models and building your crates.
+The line changes as setup goes on. Every five seconds it says how many megabytes this setup has downloaded so far, and when the engine is in place it says `Crate is set up`. With a new library, the Welcome screen opens next. [First launch](first-launch.md) takes you through it: your music folders, a Discogs token, the models and building your crates.
 
 ![A box titled Crate that says Starting, with the line Setting up Crate: 412 MB downloaded so far](../img/boot-setting-up.png "The first launch, while the engine downloads")
 

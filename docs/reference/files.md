@@ -29,7 +29,7 @@ The library folder is `~/.crate`, in your home folder. Its name starts with a do
 ├── rekordbox.xml     the library rekordbox imports
 ├── mixes/            a folder for each mix
 ├── device/           a folder for each USB stick
-├── models/           the analysis models
+├── models/           the analysis and mixing models
 ├── snippets/         audition clips
 ├── deck.json         what was on the Deck when you last used the app
 ├── app.log           the Mac app's log
@@ -99,7 +99,7 @@ Crate keeps a folder in `device` for every stick it has checked or written, name
 
 ### Models
 
-`models` holds the files Crate analyses music with. The Welcome screen and the Library tab download the 16 analysis model files. Two more arrive the first time they're needed: `beat_this-final0.ckpt`, which finds beats and bars, and `htdemucs_ft-vocals-04573f0d.safetensors`, which finds vocals for mixes. [Listening](../library/listening.md) says what each is for.
+`models` holds the files Crate analyses and mixes music with. **Download the models**, on the Welcome screen and the Library tab, fetches all 18: the 16 analysis model files, `beat_this-final0.ckpt`, which finds beats and bars, and `htdemucs_ft-vocals-04573f0d.safetensors`, which finds vocals for mixes. A step that needs a file that's missing downloads it then. [Listening](../library/listening.md) says what each is for.
 
 While a file downloads it has a name that starts with a dot and ends in `.part`. Crate checks every finished download against a known checksum and throws away one that doesn't match.
 

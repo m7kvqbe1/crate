@@ -116,7 +116,7 @@ A release that ends in `no match` isn't looked up again by later updates. `crate
 
 ### The download failed
 
-Under **Analysis models** you see, for example, `The download failed: discogs-effnet-bsdynamic-1.onnx didn't arrive (…). Try again later.` The words in brackets are the network's reason. When the network is at fault, Crate tries a file up to three times before it gives up.
+Under **Models** you see, for example, `The download failed: discogs-effnet-bsdynamic-1.onnx didn't arrive (…). Try again later.` The words in brackets are the network's reason. When the network is at fault, Crate tries a file up to three times before it gives up.
 
 Check your connection and choose **Download the models** again. Files that already arrived are kept.
 
@@ -124,7 +124,7 @@ Check your connection and choose **Download the models** again. Files that alrea
 
 Crate checks every model file against the checksum it expects and deletes any file that doesn't match. The file arrived damaged, or the copy on the server has changed. Try again later.
 
-The models a mix needs download the first time a mix needs them, and fail with the same two messages. There the file is `beat_this-final0.ckpt` or `htdemucs_ft-vocals-04573f0d.safetensors`. Make the mix again once you're back online.
+**Download the models** fetches the models a mix needs too. If they're missing, a mix downloads them when it needs them and fails with the same two messages. There the file is `beat_this-final0.ckpt` or `htdemucs_ft-vocals-04573f0d.safetensors`. Make the mix again once you're back online.
 
 ## Updating the library
 

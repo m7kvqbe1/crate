@@ -27,7 +27,7 @@ Each tab has one highlighted letter. Hold <kbd>Alt</kbd>, the key also marked Op
 | **Roles** | <kbd>Alt</kbd>+<kbd>R</kbd> | Warm-up, peak time and closing playlists. |
 | **Runs** | <kbd>Alt</kbd>+<kbd>U</kbd> | Chains of tracks you build with What goes next. See [Runs](../playing/runs.md). |
 | **Mixes** | <kbd>Alt</kbd>+<kbd>M</kbd> | The DJ mixes you've made. See [Make a mix](../mixes/make-a-mix.md) and [Reading a mix](../mixes/reading-a-mix.md). |
-| **Library** | <kbd>Alt</kbd>+<kbd>L</kbd> | Your music folders, the Discogs token, the analysis models and the update. See [Update your library](../library/updating.md). |
+| **Library** | <kbd>Alt</kbd>+<kbd>L</kbd> | Your music folders, the Discogs token, the models and the update. See [Update your library](../library/updating.md). |
 | **USB** | <kbd>Alt</kbd>+<kbd>S</kbd> | Writing your crates to a USB stick. See [Writing a stick](../decks/writing-a-stick.md). |
 
 The tab keys don't act while a dialog is open or while you're typing in a field such as **Filter**. Press <kbd>Esc</kbd> to leave the field first.

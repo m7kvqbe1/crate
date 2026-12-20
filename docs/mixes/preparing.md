@@ -75,9 +75,9 @@ A track is analysed again only when a library update finds that its file has cha
 
 ## Models
 
-The analysis uses a model that finds beats and one that hears vocals. Crate downloads any it doesn't have the first time it needs them, into `~/.crate/models`. Lines that begin `downloading the beat model` show that one arriving.
+The analysis uses a model that finds beats and one that hears vocals. **Download the models** on the **Library** tab fetches both. If one is missing, Crate downloads it the first time it needs it, into `~/.crate/models`. Lines that begin `downloading the beat model` show that one arriving.
 
-Taking a vocal out of a transition uses a further model. That one is downloaded the first time a mix needs it, not when you prepare.
+Taking a vocal out of a transition uses a further model. **Download the models** fetches that one too. If it's missing, the first mix that needs it downloads it, not the prepare.
 
 ## Beat grids for your decks
 

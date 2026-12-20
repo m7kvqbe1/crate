@@ -138,7 +138,7 @@ Where two vocals would clash, Crate takes one out. A separate model splits the v
 - before the swap, B's vocal is held back, so you hear A's
 - from the swap, A's vocal is taken out, so you hear B's
 
-Each change is made over the bar before the swap. The model is downloaded the first time a mix needs it.
+Each change is made over the bar before the swap. The model comes with **Download the models**. If it's missing, the first mix that needs it downloads it.
 
 With `crate mix --no-stems` nothing is removed. Crate then avoids overlapping vocals much more strongly when it chooses transitions.
 

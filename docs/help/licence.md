@@ -14,9 +14,9 @@ Crate's own code goes online for three things only: Discogs, its engine and its 
 | A Discogs lookup, if you've saved a token and the lookup is on | `api.discogs.com` | For each release: the artist, title, label and catalogue number read from your tags, file names and folder names, or the release's Discogs number if a tag holds one. Your token goes with every request |
 | Saving a Discogs token | `api.discogs.com` | The token, to check that Discogs accepts it |
 | Setting up the engine, on the first launch and the first launch of each new version | `pypi.org` and `files.pythonhosted.org`, for the Python libraries. uv, the installer inside the app, also fetches Python 3.12 from `releases.astral.sh` or `github.com`, whichever that version of uv uses | Download requests only |
-| Downloading the analysis models | `essentia.upf.edu` | Download requests only |
-| The first time Crate finds a track's beats: for a mix, when preparing a family, or with `crate grids` | `cloud.cp.jku.at`, for the beat model | Download requests only |
-| The first mix that has to take a vocal out | `huggingface.co`, for the stem model | Download requests only |
+| Downloading the models | `essentia.upf.edu`, for the analysis models, `cloud.cp.jku.at`, for the beat model, and `huggingface.co`, for the stem model | Download requests only |
+| The first time Crate finds a track's beats, if the beat model isn't there yet: for a mix, when preparing a family, or with `crate grids` | `cloud.cp.jku.at`, for the beat model | Download requests only |
+| The first mix that has to take a vocal out, if the stem model isn't there yet | `huggingface.co`, for the stem model | Download requests only |
 
 Without a Discogs token, or with the lookup turned off, Crate sends nothing about your library to anyone. [Discogs](../library/discogs.md) explains what the lookups add.
 
@@ -34,7 +34,7 @@ Crate is under the AGPL because it builds on [Essentia](https://essentia.upf.edu
 
 ## The models
 
-The models aren't part of Crate's code or its releases. Crate downloads them the first time it needs them and keeps them in `~/.crate/models`. Each has its own licence.
+The models aren't part of Crate's code or its releases. Crate downloads them when you choose **Download the models**, or the first time it needs one that's missing, and keeps them in `~/.crate/models`. Each has its own licence.
 
 | Model | What Crate uses it for | From | Licence |
 | --- | --- | --- | --- |

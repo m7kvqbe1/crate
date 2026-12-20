@@ -9,14 +9,14 @@ Once the engine is set up (see [Install](install.md)), Crate opens on **Welcome 
 
 1. **Music folders**
 2. **Discogs**
-3. **Analysis models**
+3. **Models**
 4. **Build your crates**
 
-You can do the first three in any order. The build waits until you have a music folder and the models.
+You can do the first three in any order. The build waits until you have a music folder and the analysis models.
 
 While Welcome is showing, the Deck is hidden and the function-key bar only has **Help**, **Setup** and **Quit**. The letter keys on this screen (<kbd>A</kbd>, <kbd>D</kbd>, <kbd>B</kbd> and <kbd>O</kbd>) don't act while you're typing in the token field.
 
-![Welcome to Crate, with its four numbered parts: Music folders, Discogs, Analysis models and Build your crates. Nothing is set up yet: Look up styles on Discogs is dimmed until a token is saved, and the build is waiting for a music folder and the models](../img/welcome-first-launch.png "Welcome on a brand-new library")
+![Welcome to Crate, with its four numbered parts: Music folders, Discogs, Models and Build your crates. Nothing is set up yet: Look up styles on Discogs is dimmed until a token is saved, and the build is waiting for a music folder and the models](../img/welcome-first-launch.png "Welcome on a brand-new library")
 
 ## 1. Music folders
 
@@ -53,20 +53,20 @@ Saving a token also ticks **Look up styles on Discogs**, which turns the lookup 
 
 You can leave this empty and add a token later on the **Library** tab. [Discogs](../library/discogs.md) explains what the token is used for and where it is kept.
 
-## 3. Analysis models
+## 3. Models
 
-Crate listens to each track with a set of models, which it downloads once. Until they're there, this part says how many of them are missing, such as `8 of 8 models missing`.
+Crate listens to each track and makes mixes with a set of models, which it downloads once. Until they're there, this part says how many of them are missing, such as `10 of 10 models missing`.
 
 1. Press <kbd>D</kbd>, or choose **Download the models**.
-2. Wait while the line counts through them, such as `Downloading 1 of 8`, with the name of the one it's on and a bar underneath.
+2. Wait while the line counts through them, such as `Downloading 1 of 10`, with the name of the one it's on and a bar underneath.
 
-When the line reads **√ Ready**, the models are in place. If it says "The download failed", with a reason, choose **Download the models** again: files that already arrived aren't fetched twice.
+When the line reads **√ Ready**, the models are in place. The two mixing models come last, and the build doesn't need them, so you can start it while they're still downloading. If it says "The download failed", with a reason, choose **Download the models** again: files that already arrived aren't fetched twice.
 
 [How Crate listens](../library/listening.md) says what the models are and where they're kept.
 
 ## 4. Build your crates
 
-Until you have a music folder and the models, a line says what the build is waiting for, such as "Waiting for a music folder that exists and the analysis models." A Discogs token is never on that list.
+Until you have a music folder and the analysis models, a line says what the build is waiting for, such as "Waiting for a music folder that exists and the models." A Discogs token is never on that list.
 
 Press <kbd>B</kbd>, or choose **Build my crates**. The build runs these steps:
 

@@ -27,7 +27,7 @@ In the app the first three happen together when you build your crates, and again
 ## What it needs
 
 - A Mac with Apple silicon, on macOS 15 or later.
-- An internet connection the first time you open it. Crate downloads its engine, about 1 GB, and then the models it listens with.
+- An internet connection the first time you open it. Crate downloads its engine, about 1 GB, and then the models it listens and mixes with.
 - Your music as files in folders on your Mac or a drive plugged into it: FLAC, MP3, AIFF, WAV or M4A. See [Audio formats](../library/formats.md).
 
 The app comes with everything else it uses. A Discogs token is optional.
