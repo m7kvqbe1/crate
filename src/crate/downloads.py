@@ -1,10 +1,12 @@
+import fcntl
 import hashlib
 import http.client
 import os
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 TIMEOUT_SECONDS = 60
@@ -64,9 +66,24 @@ def received(url: str, temp: Path, report: Report) -> str:
     return digest.hexdigest()
 
 
+@contextmanager
+def locked(folder: Path) -> Iterator[None]:
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
+
+
 def fetch(url: str, target: Path, sha256: str, report: Report = quiet, attempts: int = ATTEMPTS) -> Path:
-    temp = partial(target)
     target.parent.mkdir(parents=True, exist_ok=True)
+    with locked(target.parent):
+        return target if target.exists() else attempt(url, target, sha256, report, attempts)
+
+
+def attempt(url: str, target: Path, sha256: str, report: Report, attempts: int) -> Path:
+    temp = partial(target)
     try:
         if received(url, temp, report) != sha256:
             raise DownloadError(f"{target.name} didn't match its checksum, so it was thrown away. Try again later.")
@@ -74,7 +91,7 @@ def fetch(url: str, target: Path, sha256: str, report: Report = quiet, attempts:
     except NETWORK as error:
         if attempts > 1 and transient(error):
             time.sleep(RETRY_SECONDS)
-            return fetch(url, target, sha256, report, attempts - 1)
+            return attempt(url, target, sha256, report, attempts - 1)
         raise DownloadError(f"{target.name} didn't arrive ({reason(error)}). Try again later.") from error
     finally:
         temp.unlink(missing_ok=True)
