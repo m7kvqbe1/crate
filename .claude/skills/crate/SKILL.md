@@ -27,6 +27,7 @@ Everything is in the library folder, `~/.crate`, unless `CRATE_HOME` points some
 | Log | `app.log` (then `app.log.1`), written by the Mac app. The command line prints to the terminal instead |
 | Discogs token | `~/.config/discogs/token`, saved by the app's Library tab or Welcome screen (under Discogs) or written there by the user. Never read or print it |
 | The Mac app's engine | `~/Library/Application Support/Crate` (its own Python and `crate`, which the app runs as `crate review`) |
+| New versions | Only a Mac app built with Crate's release key can check GitHub for a new version and install it. It checks when the user chooses **Crate › Check for New Version…**, and once a day by itself unless the user turns that off in Setup (`"newVersions": false` in `settings.json`; a missing key means on, and `newVersionChecked` is the last time). It installs only after **Restart to update**, never during a stick write, mix or library update. The `crate` command never checks. Leave the setting to the user |
 | Review page | `crate review` serves the interface at `http://127.0.0.1:8765`. It's the user's; the Mac app runs its own on another port |
 
 ## Commands

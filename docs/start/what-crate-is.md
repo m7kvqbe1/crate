@@ -38,7 +38,7 @@ Everything runs on your Mac. Crate reads your music where it is and never upload
 
 The only service Crate tells anything about your library is Discogs. To look up a release's styles it sends details such as the artist, title, label and catalogue number, with your own token. Without a token, or with the lookup turned off, it sends nothing.
 
-Crate also downloads its own parts: the engine on the first launch, and the models it listens and mixes with.
+Crate also downloads its own parts: the engine on the first launch, the models it listens and mixes with, and a new version of Crate when you ask for one. A copy that can install new versions also asks GitHub once a day whether there is one, unless you turn that off in Setup.
 
 [Licence and privacy](../help/licence.md) has the detail, including the licences of the models.
 

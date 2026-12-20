@@ -5,9 +5,29 @@ summary: What a new version does to your library, what Crate backs up by itself,
 
 ## Getting a new version
 
-Crate doesn't update itself and doesn't tell you when a new version is out. [What's new](whats-new.md) lists the releases, and [Install](../start/install.md) has the steps for replacing the app.
+A copy of Crate that can install new versions looks for one once a day unless you turn that off. Any other copy never looks, so [What's new](whats-new.md) is where to find the releases.
 
 To see which version you have, press <kbd>F1</kbd> or <kbd>?</kbd>. **Help** opens with a line such as `This is Crate 1.11.1.`, with your own version number. If Crate won't start, look in [the log](troubleshooting.md#the-log) for the newest line that reads `Crate 1.11.1 is starting`.
+
+### From inside Crate
+
+If the **Crate** menu has **Check for New Version…**, your copy of Crate can install a new version itself. A copy without that menu item can't: get the new version [by hand](#by-hand).
+
+- **Crate › Check for New Version…** asks straight away. The menu bar then says `Crate is up to date`, or why it couldn't check, such as when the Mac is offline. **Help** has the same check as **Check for a new version**.
+- Crate also asks by itself, at most once a day. It waits while it sets up its engine, while the Welcome screen is open and while anything listed below would stop a restart. To stop it, untick **Check for a new version once a day** in Setup (<kbd>F2</kbd>) and press **OK**. Ticking it again asks straight away. With it off, the menu item and **Help** still check when you ask.
+- When there's a newer version, the menu bar says `Crate 1.19.0 is available`, with **Restart to update** beside it, and **Help** says the same. Crate offers only the newest version, never an older one, and nothing pops up.
+
+**Restart to update** downloads the new version, about 30 MB, and checks it was signed with Crate's release key. Then it stops Crate's engine, puts the new version in place of the app and opens it. Crate won't restart while you have unsaved changes, a stick is being written, a mix is being made or the library is being updated. The button is dimmed while any of those is going on, and says why, such as `Crate can't restart yet, because of unsaved changes.` Save, or let it finish, and try again.
+
+Crate can't put a new version in place of itself while it runs straight from the DMG or another disk, or from a copy macOS moved aside. Then the menu bar has no **Restart to update**, and **Help** asks you to move Crate to Applications, open it from there and try again. If macOS asks for an administrator's password to replace the app, cancelling leaves the version you have.
+
+macOS shouldn't ask you to click **Open Anyway** for a version Crate installed itself. Until Crate is signed by Apple, though, macOS treats each new version as a new app, so it may ask again for access to your music folders and USB sticks. Allow it as you did before.
+
+[Licence and privacy](licence.md#what-leaves-your-mac) says what checking sends and where.
+
+### By hand
+
+Download the DMG and replace the app in Applications. [Install](../start/install.md#getting-a-new-version) has the steps. This always works, and it's how to go back to an older version, which Crate never installs itself.
 
 ## What a new version changes
 

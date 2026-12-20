@@ -44,6 +44,8 @@ This is off until the signing key is set up. While `desktop/new-version.pub` is 
 
 To try it locally, generate a throwaway key the same way and run `TAURI_SIGNING_PRIVATE_KEY="$(cat key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=… sh desktop/scripts/bundle.sh 0.0.1` with the throwaway public key in `desktop/new-version.pub`; the files land in `desktop/src-tauri/target/release/bundle/macos/` and `desktop/build/latest.json`. Don't commit a throwaway key.
 
+The app shows the rest of the feature only when it was built with a key: **Check for New Version…** in the Crate menu, **Check for a new version once a day** in Setup, and the new-version lines in the menu bar and Help. The page learns this from the shell's `new_version` command, so `crate review` in a browser never shows them.
+
 ## Website and docs
 
 The website lives in `site/` and the docs in `docs/`: one Markdown file a page, in the order `docs/nav.json` gives. `scripts/site-docs.py` copies the site into `_site/` and renders the docs into `_site/docs/`, and stops with a list of what's wrong if a link, heading or picture is missing. The site deploys to GitHub Pages whenever either folder changes on `main`, and again after each release, so the What's new page keeps up. [docs/_writing.md](_writing.md) says how a page is written.

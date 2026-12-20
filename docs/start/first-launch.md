@@ -14,6 +14,8 @@ Once the engine is set up (see [Install](install.md)), Crate opens on **Welcome 
 
 You can do the first three in any order. The build waits until you have a music folder and the analysis models.
 
+A copy of Crate that can install new versions checks for one once a day, but never while Welcome is open: the first check comes after you leave it. To turn it off, untick **Check for a new version once a day** in Setup (<kbd>F2</kbd>). [Getting a new version](../help/upgrading.md#getting-a-new-version) explains it.
+
 While Welcome is showing, the Deck is hidden and the function-key bar only has **Help**, **Setup** and **Quit**. The letter keys on this screen (<kbd>A</kbd>, <kbd>D</kbd>, <kbd>B</kbd> and <kbd>O</kbd>) don't act while you're typing in the token field.
 
 ![Welcome to Crate, with its four numbered parts: Music folders, Discogs, Models and Build your crates. Nothing is set up yet: Look up styles on Discogs is dimmed until a token is saved, and the build is waiting for a music folder and the models](../img/welcome-first-launch.png "Welcome on a brand-new library")

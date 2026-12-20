@@ -27,6 +27,8 @@ Crate isn't notarised by Apple yet, so macOS won't open it the first time.
 2. Open System Settings › Privacy & Security, scroll down to Security and click **Open Anyway**, then confirm. The button only appears after you've tried to open Crate.
 3. Open Crate again. If macOS asks once more, click **Open Anyway**.
 
+macOS may ask for **Open Anyway** again when you install a new version from a DMG, but it shouldn't for a version Crate installs itself. See [Getting a new version](#getting-a-new-version).
+
 If macOS still refuses, or blocks part of Crate while it sets up, run this in Terminal and try again:
 
 ```console
@@ -55,7 +57,9 @@ Once the engine is set up, Crate starts straight away. It doesn't download the e
 
 ## Getting a new version
 
-Crate doesn't update itself, and it doesn't tell you when a new version is out. [What's new](../help/whats-new.md) lists the releases, and **Help** (<kbd>F1</kbd>) names the version you have.
+If the **Crate** menu has **Check for New Version…**, Crate looks for a new version once a day, unless you turn that off in Setup, and installs it when you ask it to, and macOS shouldn't ask for **Open Anyway** again. [Upgrading](../help/upgrading.md#from-inside-crate) explains it. Otherwise Crate doesn't look for new versions: [What's new](../help/whats-new.md) lists the releases, and **Help** (<kbd>F1</kbd>) names the version you have.
+
+To install a new version by hand:
 
 1. Quit Crate.
 2. Download [Crate for Mac](https://github.com/m7kvqbe1/crate/releases/latest/download/Crate_aarch64.dmg) again.

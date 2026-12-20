@@ -5,9 +5,9 @@ summary: Crate is free software under the AGPL and runs entirely on your Mac. Th
 
 ## What leaves your Mac
 
-Your music never does. Crate scans, analyses, sorts and mixes on your Mac, and the window talks only to Crate's own engine on the same Mac. There are no accounts, no usage reports and no check for new versions.
+Your music never does. Crate scans, analyses, sorts and mixes on your Mac, and the window talks only to Crate's own engine on the same Mac. There are no accounts and no usage reports. A copy of Crate that can install new versions asks GitHub once a day whether there's a newer one, without saying which version you have or anything about your library; you can turn that off in Setup.
 
-Crate's own code goes online for three things only: Discogs, its engine and its models.
+Crate's own code goes online for four things only: Discogs, its engine, its models and new versions of itself.
 
 | When | Where | What is sent |
 | --- | --- | --- |
@@ -17,10 +17,12 @@ Crate's own code goes online for three things only: Discogs, its engine and its 
 | Downloading the models | `essentia.upf.edu`, for the analysis models, `cloud.cp.jku.at`, for the beat model, and `huggingface.co`, for the stem model | Download requests only |
 | The first time Crate finds a track's beats, if the beat model isn't there yet: for a mix, when preparing a family, or with `crate grids` | `cloud.cp.jku.at`, for the beat model | Download requests only |
 | The first mix that has to take a vocal out, if the stem model isn't there yet | `huggingface.co`, for the stem model | Download requests only |
+| Checking for a new version: once a day unless you untick **Check for a new version once a day** in Setup, and whenever you choose **Check for New Version…** or **Check for a new version** | `github.com`, for `latest.json`, which names the newest version. GitHub sends the file on from `release-assets.githubusercontent.com` | A request for that one file. It doesn't say which version you have or anything about your library. Like any download, GitHub sees your IP address and the time, and the request names the software asking, `tauri-plugin-updater` |
+| **Restart to update** | `github.com`, which sends the download on from `release-assets.githubusercontent.com` | A download request for the new version, about 30 MB |
 
 Without a Discogs token, or with the lookup turned off, Crate sends nothing about your library to anyone. [Discogs](../library/discogs.md) explains what the lookups add.
 
-A new version of Crate is a DMG you download yourself from GitHub. The app doesn't fetch it.
+The app never fetches a new version unless you choose **Restart to update**, and it installs only a version signed with Crate's release key. Otherwise a new version is a DMG you download yourself. [Upgrading](upgrading.md#getting-a-new-version) explains both, and which copies of Crate can check.
 
 Crate checks every model file it downloads against a checksum it already holds, and deletes any file that doesn't match.
 

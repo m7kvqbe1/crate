@@ -11,11 +11,11 @@ No. Crate scans, analyses, sorts and mixes on your Mac. The only thing it sends 
 
 ### Does Crate need the internet?
 
-Only to fetch things: its engine on the first launch, the models when you download them or the first time one is needed, and Discogs lookups if you use them. Everything else works offline. With no connection, the Discogs step of an update says `Couldn't reach Discogs` and the rest carries on.
+Only to fetch things: its engine on the first launch, the models when you download them or the first time one is needed, Discogs lookups if you use them, a daily check for a new version if your copy of Crate can install one, and the new version itself when you ask for it. Everything else works offline. With no connection, the Discogs step of an update says `Couldn't reach Discogs` and the rest carries on.
 
-### Does Crate report how I use it, or check for updates?
+### Does Crate report how I use it, or check for a new version?
 
-No. There are no accounts, no usage reports and no update check. [What's new](whats-new.md) lists the releases.
+There are no accounts and no usage reports. If the Crate menu has **Check for New Version…**, Crate asks GitHub for the newest version when you choose it, and by itself once a day. To stop the daily check, untick **Check for a new version once a day** in Setup (<kbd>F2</kbd>). The check doesn't say which version you have or anything about your library; [What leaves your Mac](licence.md#what-leaves-your-mac) says exactly what it sends. [What's new](whats-new.md) lists the releases.
 
 ### Where is my Discogs token kept?
 
