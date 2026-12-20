@@ -11,7 +11,7 @@ No. Crate scans, analyses, sorts and mixes on your Mac. The only thing it sends 
 
 ### Does Crate need the internet?
 
-Only to fetch things: its engine on the first launch, each model the first time it's needed, and Discogs lookups if you use them. Everything else works offline. With no connection, the Discogs step of an update says `Couldn't reach Discogs` and the rest carries on.
+Only to fetch things: its engine on the first launch, the models when you download them or the first time one is needed, and Discogs lookups if you use them. Everything else works offline. With no connection, the Discogs step of an update says `Couldn't reach Discogs` and the rest carries on.
 
 ### Does Crate report how I use it, or check for updates?
 

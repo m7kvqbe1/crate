@@ -57,15 +57,15 @@ Tempo, key, loudness and length need no model.
 
 ### Download them
 
-1. Open the **Library** tab (<kbd>Alt</kbd>+<kbd>L</kbd>) and find **Analysis models** in the left-hand window.
+1. Open the **Library** tab (<kbd>Alt</kbd>+<kbd>L</kbd>) and find **Models** in the left-hand window.
 2. Press <kbd>D</kbd>, or choose **Download the models**.
 
 The line under the heading says where things stand.
 
 | The line reads | What it means |
 | --- | --- |
-| `8 of 8 models missing` | Nothing is downloaded yet. The first number is lower when some models are already there. A model counts as missing until both its files are there |
-| `Downloading 1 of 8: discogs-effnet-bsdynamic-1` | A download is running, with a bar under it |
+| `10 of 10 models missing` | Nothing is downloaded yet. The first number is lower when some models are already there. An analysis model counts as missing until both its files are there |
+| `Downloading 1 of 10: discogs-effnet-bsdynamic-1` | A download is running, with a bar under it |
 | `√ Ready` | Every file is there |
 | `The download failed:` and a reason | A file didn't arrive or didn't pass its check. Choose **Download the models** again |
 
@@ -75,7 +75,7 @@ The models download once. If you update the library without them, the steps that
 
 ### Other models
 
-Mixes and beat grids use two more models, one that finds beats and one that takes vocals out. Crate downloads each into the same folder the first time it's needed. [How mixing works](../mixes/how-mixing-works.md) and [Beat grids](../decks/beat-grids.md) cover them.
+Mixes and beat grids use two more models, one that finds beats and one that takes vocals out. **Download the models** fetches them too, after the analysis models, so you can make mixes offline once it reads **√ Ready**. If one is missing when a mix, a prepare or `crate grids` needs it, Crate downloads it into the same folder then. [How mixing works](../mixes/how-mixing-works.md) and [Beat grids](../decks/beat-grids.md) cover them.
 
 ## Licence
 

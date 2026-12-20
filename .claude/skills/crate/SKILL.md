@@ -22,7 +22,7 @@ Everything is in the library folder, `~/.crate`, unless `CRATE_HOME` points some
 | rekordbox library | `rekordbox.xml` |
 | Mixes | `mixes/<date>-<time>-<name>/`: `mix.json`, `tracklist.txt`, and once rendered `mix.mp3` and `mix.cue` |
 | USB sticks | `device/<volume id>/`: what Crate wrote to that stick (`sent.json`), the library handed to baken (`collection.xml`), FLAC and ALAC files converted to AIFF while writing (`aiff/`), the stick's analysis handed back to baken while writing (`analysis/`), and `backups/` with the last 10 libraries it replaced there. `device/last.json` records the last write. A `--stage` folder gets `device/folder-<hash>/` |
-| Models | `models/`: analysis models, downloaded the first time they're needed |
+| Models | `models/`: the analysis and mixing models. The app's Download the models fetches them all; a step downloads any that's missing when it needs it |
 | Audition clips | `snippets/` (a cache) |
 | Log | `app.log` (then `app.log.1`), written by the Mac app. The command line prints to the terminal instead |
 | Discogs token | `~/.config/discogs/token`, saved by the app's Library tab or Welcome screen (under Discogs) or written there by the user. Never read or print it |

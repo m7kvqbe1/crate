@@ -41,7 +41,7 @@ Your library in `~/.crate` and your Discogs token stay. Install Crate again and 
 | `state.db`, and any `state.db.bak-v1` beside it | What Crate found by scanning, looking up and analysing your tracks. It can be rebuilt, but the analysis takes time |
 | `playlists.json`, `rekordbox.xml` | The crates and playlists as last built, and the file rekordbox reads. An update makes them again |
 | `settings.json`, `deck.json` | Your music folders and settings, and what was on the deck |
-| `models` | The analysis models. Crate downloads them again |
+| `models` | The analysis and mixing models. Crate downloads them again |
 | `snippets` | Clips made for playing. Crate remakes them |
 | `app.log`, `app.log.1` | The log |
 

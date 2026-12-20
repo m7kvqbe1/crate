@@ -22,7 +22,7 @@ Before Crate can mix a track it has to find its beats and bars, how the track is
 
 The results are kept in your library. Tracks that were analysed before, by this command, by a mix or by [crate grids](grids.md), are skipped. The beat grids it finds are also used by [crate export](export.md) and [crate usb](usb.md).
 
-The first run downloads the beat and voice models into `~/.crate/models`.
+The first run downloads the beat and voice models into `~/.crate/models`, unless **Download the models** in the app already has.
 
 ## Examples
 

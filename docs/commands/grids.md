@@ -21,7 +21,7 @@ A deck needs a track's beat grid to show its BPM as soon as it loads, and for sy
 - The grids are kept in your library. [crate export](export.md) writes them into `rekordbox.xml`, and [crate usb](usb.md) puts them on the stick, for every track whose beat is steady.
 - Tracks already analysed for a mix, or by [crate prepare](prepare.md), have theirs and are skipped. The work it does is the same, so a track it has been through is ready for mixing too.
 - A track that takes longer than 10 minutes, or crashes the analysis, is tried again the next time you run it. A track that can't be analysed is not tried again until its file changes.
-- The first run downloads the beat and voice models into `~/.crate/models`.
+- The first run downloads the beat and voice models into `~/.crate/models`, unless **Download the models** in the app already has.
 
 [Beat grids](../decks/beat-grids.md) explains what a grid does on the deck.
 
