@@ -79,7 +79,7 @@ export type Dialog =
   | { kind: "mix-run"; name: string; tracks: string[] }
   | { kind: "make-mix" }
   | { kind: "delete-mix"; id: string }
-  | { kind: "update-unsaved" }
+  | { kind: "update-unsaved"; retry: boolean }
   | { kind: "write-usb"; target: string; stick: string; name: string; dropping: number }
   | { kind: "quit"; unprompted: boolean };
 

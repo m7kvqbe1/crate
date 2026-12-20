@@ -247,6 +247,10 @@
           "does": "Update the library"
         },
         {
+          "keys": "F6  R",
+          "does": "Retry the tracks that couldn't be analysed"
+        },
+        {
           "keys": "F8",
           "does": "Stop a library update"
         },

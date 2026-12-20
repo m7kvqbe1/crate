@@ -656,11 +656,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"revealed": path})
 
     def start_pipeline(self, payload: Json) -> None:
-        steps = payload.get("steps") if isinstance(payload, dict) else None
+        steps, retry = (payload.get("steps"), payload.get("retry", False)) if isinstance(payload, dict) else (None, False)
         try:
             with STARTING:
                 stick = self.usb.current()
-                started = None if stick.state == "running" else self.pipeline.start(steps)
+                started = None if stick.state == "running" else self.pipeline.start(steps, retry)
         except InvalidSteps as error:
             self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
             return

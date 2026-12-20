@@ -17,6 +17,7 @@ from crate import progress
 
 STEPS = {"scan": "Scan", "discogs": "Discogs", "analyse": "Analyse", "cluster": "Cluster", "export": "Export"}
 STAGES = (("scan",), ("discogs", "analyse"), ("cluster",), ("export",))
+RETRIES = {"analyse": ["--retry-errors"]}
 LOG_LINES = 400
 LINE_CHARS = 500
 GRACE_SECONDS = 5.0
@@ -168,6 +169,7 @@ class Pipeline:
         self.stopping = threading.Event()
         self.processes: dict[int, subprocess.Popen[str]] = {}
         self.worker: threading.Thread | None = None
+        self.retry = False
 
     def status(self) -> Status:
         with self.lock:
@@ -177,8 +179,8 @@ class Pipeline:
         with self.lock:
             self.current = change(self.current)
 
-    def start(self, steps: object) -> Status | None:
-        found = problems(steps)
+    def start(self, steps: object, retry: object = False) -> Status | None:
+        found = [*problems(steps), *([] if isinstance(retry, bool) else ["retry must be true or false"])]
         if found:
             raise InvalidSteps("; ".join(found))
         chosen = [name for name in STEPS if isinstance(steps, list) and name in steps]
@@ -186,6 +188,7 @@ class Pipeline:
             if self.current.state == "running":
                 return None
             self.stopping.clear()
+            self.retry = retry is True
             self.current = Status("running", tuple(Step(name, STEPS[name]) for name in chosen))
             self.worker = threading.Thread(target=self.work, name="pipeline", daemon=True)
             self.worker.start()
@@ -203,8 +206,9 @@ class Pipeline:
         with self.lock:
             if self.stopping.is_set():
                 return None
+            name = self.current.steps[index].name
             process = subprocess.Popen(
-                self.command(self.current.steps[index].name),
+                [*self.command(name), *(RETRIES.get(name, []) if self.retry else [])],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

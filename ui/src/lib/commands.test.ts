@@ -20,6 +20,7 @@ function context(overrides: Partial<Context> = {}): Context {
     stickReady: true,
     writing: false,
     undoable: false,
+    failed: false,
     ...overrides,
   };
 }
@@ -66,7 +67,14 @@ it.each([
     context({ tab: "mixes", hasMix: false }),
     ["1Help", "2Setup", "", "", "5Mix", "", "", "8Delete-", "9Save-", "10Quit"],
   ],
-  [context({ tab: "library" }), ["1Help", "2Setup", "", "", "5Update", "", "", "8Stop-", "9Save-", "10Quit"]],
+  [
+    context({ tab: "library" }),
+    ["1Help", "2Setup", "", "", "5Update", "6Retry-", "", "8Stop-", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "library", failed: true }),
+    ["1Help", "2Setup", "", "", "5Update", "6Retry", "", "8Stop-", "9Save-", "10Quit"],
+  ],
   [context({ welcome: true }), ["1Help", "2Setup", "", "", "", "", "", "", "", "10Quit"]],
   [
     context({ tab: "runs", exploring: true, dirty: true }),
@@ -77,12 +85,12 @@ it.each([
     ["1Help", "2Setup", "3Next", "", "", "", "", "", "9Save", "10Quit"],
   ],
   [
-    context({ tab: "library", updating: true }),
-    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop", "9Save-", "10Quit"],
+    context({ tab: "library", updating: true, failed: true }),
+    ["1Help", "2Setup", "", "", "5Update-", "6Retry-", "", "8Stop", "9Save-", "10Quit"],
   ],
   [
-    context({ tab: "library", writing: true }),
-    ["1Help", "2Setup", "", "", "5Update-", "", "", "8Stop-", "9Save-", "10Quit"],
+    context({ tab: "library", writing: true, failed: true }),
+    ["1Help", "2Setup", "", "", "5Update-", "6Retry-", "", "8Stop-", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "usb" }),

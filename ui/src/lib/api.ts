@@ -106,7 +106,8 @@ export const api = {
   deleteMix: (id: string) => post<DeletedMix>("/api/mixes/delete", { id }),
   status: () => get<LibraryStatus>("/api/status"),
   pipeline: () => get<PipelineStatus>("/api/pipeline"),
-  startPipeline: (steps: StepName[]) => post<PipelineStatus>("/api/pipeline", { steps }),
+  startPipeline: (steps: StepName[], retry = false) =>
+    post<PipelineStatus>("/api/pipeline", retry ? { steps, retry } : { steps }),
   stopPipeline: () => post<PipelineStatus>("/api/pipeline/stop", {}),
   setup: () => get<SetupStatus>("/api/setup"),
   saveRoots: (roots: string[]) => post<SetupStatus>("/api/setup/roots", { roots }),

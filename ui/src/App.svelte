@@ -62,6 +62,7 @@
       stickReady: usb.ready,
       writing: usb.running,
       undoable: store.undoable,
+      failed: Boolean(updater.facts?.analysis_errors),
     }),
   );
   const status = $derived.by(() => {
@@ -434,10 +435,11 @@
     message="You have unsaved changes to your crates. Save them first so the update keeps them?"
     confirm=" Save and update "
     onconfirm={async () => {
+      const { retry } = dialog;
       close();
       await store.save();
       if (!store.dirty) {
-        void startUpdate();
+        void startUpdate(retry);
       }
     }}
     onclose={close}

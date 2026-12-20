@@ -16,6 +16,7 @@ export type Action =
   | "undo"
   | "save"
   | "update"
+  | "retry"
   | "stop"
   | "write"
   | "check"
@@ -42,6 +43,7 @@ export type Context = {
   stickReady: boolean;
   writing: boolean;
   undoable: boolean;
+  failed: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -137,7 +139,11 @@ const LIBRARY: (Slot | null)[] = [
   null,
   null,
   { label: "Update", action: "update", enabled: (context) => !context.updating && !context.writing },
-  null,
+  {
+    label: "Retry",
+    action: "retry",
+    enabled: (context) => context.failed && !context.updating && !context.writing,
+  },
   null,
   { label: "Stop", action: "stop", enabled: (context) => context.updating },
   SAVE,
