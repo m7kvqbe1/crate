@@ -26,7 +26,7 @@ Crate
 
 `Roles` and `Runs` are left out when there are none. Every track in any of those playlists is written once, with its BPM and key, and with a beat grid when [crate grids](grids.md) or a mix has found a steady one for it.
 
-The first run downloads the model Crate uses to mark vocal tracks, into `~/.crate/models`.
+The first run downloads the model Crate uses to mark vocal tracks, into `~/.crate/models`, and the list of styles too if it's missing.
 
 Run it again whenever the crates or runs change, then import again in rekordbox. [rekordbox](../decks/rekordbox.md) has the steps.
 

@@ -85,7 +85,7 @@ You don't need to copy `~/Library/Application Support/Crate`. The new Mac downlo
 | --- | --- |
 | `state.db`, `curated.json`, `runs.json`, `playlists.json`, `settings.json`, `deck.json`, `rekordbox.xml`, `backups`, `mixes` | Yes. This is your library and your work |
 | `device` | Yes, if you want the stick backups and want Crate to remember what's already on each stick. Without it, the first write to each stick stops at `files Crate didn't put there`, and once you let it go ahead it converts the lossless tracks again |
-| `models` | Optional. Without them, choose **Download the models** on the **Library** tab before anything else: until they're back Crate can't show your crates, sort, export or make a mix |
+| `models` | Optional. Without them, choose **Download the models** on the **Library** tab. Until then your crates open without the styles Crate heard or the dance families, and each step that needs a model downloads it as it goes |
 | `snippets` | No. Crate remakes clips as you play |
 | `app.log`, `app.log.1` | No |
 

@@ -24,7 +24,7 @@ Crates you have edited in the app are kept as you left them. New tracks join the
 
 When your library holds the same recording more than once, only one copy is sorted, so the count can be lower than the number of tracks [crate scan](scan.md) found. Tracks that failed analysis are left out too.
 
-The first run downloads the mood models it needs into `~/.crate/models`.
+The first run downloads the mood models it needs into `~/.crate/models`, and the list of styles too if it's missing.
 
 ## Examples
 
