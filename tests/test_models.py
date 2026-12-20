@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import re
 from pathlib import Path
 
@@ -112,6 +113,21 @@ def test_downloads_only_the_files_a_model_is_missing(tmp_path: Path, network: Ne
     analyse.download(tmp_path, "mood_sad-discogs-effnet-1")
     assert network.requested == [f"{ESSENTIA}/classification-heads/mood_sad/mood_sad-discogs-effnet-1.json"]
     assert (tmp_path / "mood_sad-discogs-effnet-1.onnx").read_bytes() == b"weights"
+
+
+def test_fetches_the_style_list_a_step_needs_when_it_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = json.dumps({"classes": ["Electronic---House", "Electronic---Techno"]}).encode()
+    trust(monkeypatch, models.EXTRACTOR, body)
+    requested: list[str] = []
+
+    def published(url: str, timeout: float) -> Published:
+        requested.append(url)
+        return Published(body, len(body))
+
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", published)
+    assert analyse.style_classes(tmp_path / "models") == ["Electronic---House", "Electronic---Techno"]
+    assert analyse.style_classes(tmp_path / "models") == ["Electronic---House", "Electronic---Techno"]
+    assert requested == [f"{ESSENTIA}/feature-extractors/discogs-effnet/{models.EXTRACTOR}.json"]
 
 
 def test_refuses_to_download_a_model_that_is_not_listed(tmp_path: Path, network: Network) -> None:
