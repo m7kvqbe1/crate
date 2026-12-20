@@ -249,16 +249,12 @@ def run_mixes(config: Config, _: argparse.Namespace) -> None:
     print("\n".join(mix_line(item) for item in found) if found else "No mixes yet: make one with crate mix")
 
 
-def prepare_line(tallied: dict[str, int]) -> str:
-    return f"{sum(tallied.values())} tracks: " + ", ".join(f"{number} {note}" for note, number in tallied.items())
-
-
 def run_prepare(config: Config, args: argparse.Namespace) -> None:
     try:
         prepared = generate.prepare(config, args.family, args.limit, print_progress)
     except generate.MixError as error:
         sys.exit(f"Couldn't prepare the tracks: {error}")
-    print(prepare_line(generate.tally(prepared)))
+    print(generate.tally_line(generate.tally(prepared)))
 
 
 def prepare_arguments(command: argparse.ArgumentParser) -> None:
