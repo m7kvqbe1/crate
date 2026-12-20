@@ -101,6 +101,12 @@ def stick_busy(job: sticks.Job) -> str:
     return f"a stick is being {'checked' if job.check else 'written'}: try again once that's done"
 
 
+def heard(track: Track, classes: list[str]) -> list[str]:
+    if not classes:
+        return []
+    return list(dict.fromkeys(classes[i].split("---")[-1] for i in np.argsort(track.activations)[::-1][:6]))[:3]
+
+
 def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
     energy = cluster.energies(tracks)
     return {
@@ -112,7 +118,7 @@ def track_info(tracks: list[Track], classes: list[str], durations: dict[str, flo
             "energy": round(float(level), 2),
             "styles": list(track.styles),
             "style_source": track.style_source,
-            "heard": list(dict.fromkeys(classes[i].split("---")[-1] for i in np.argsort(track.activations)[::-1][:6]))[:3],
+            "heard": heard(track, classes),
             "family": roles.family(track, classes),
             "folder": Path(track.path).parent.name,
             "duration": durations.get(track.path, 0),

@@ -240,6 +240,15 @@ def test_offers_the_families_the_library_has_enough_tracks_of(
     assert (found["families"], found["default_family"]) == (families, default)
 
 
+def test_lists_the_tracks_while_the_style_model_is_missing(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.analysed(config, range(3))
+    found = review.library(config)
+    assert [(info["heard"], info["family"]) for info in found["tracks"].values()] == [([], None)] * 3
+    assert (found["families"], found["default_family"]) == ([], None)
+    assert not config.models_dir.exists()
+
+
 def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
     assert review.mix_list(tmp_path / "mixes") == []
 
