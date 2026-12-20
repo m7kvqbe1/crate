@@ -57,7 +57,7 @@ function form(overrides: Partial<MixForm> = {}): MixForm {
 }
 
 function job(overrides: Partial<MixJob>): MixJob {
-  return { state: "running", stage: "", share: 0, mix: null, error: null, ...overrides };
+  return { state: "running", stage: "", share: 0, mix: null, error: null, kind: "mix", ...overrides };
 }
 
 group("making mixes", () => {
@@ -154,6 +154,12 @@ group("making mixes", () => {
       "The last mix failed while rendering: disk full",
     ],
     [job({ state: "failed" }), "", "The last mix failed while starting: unknown error"],
+    [job({ stage: "analysing 3/40", kind: "prepare" }), "Techno", "Preparing Techno · Analysing 3/40"],
+    [
+      job({ state: "failed", stage: "loading the library", error: "too few", kind: "prepare" }),
+      "",
+      "Preparing failed while loading the library: too few",
+    ],
     [job({ state: "done" }), "Techno peak", ""],
     [job({ state: "idle" }), "", ""],
   ])("describes %j", (state, making, expected) => {
@@ -211,7 +217,7 @@ group("finding a mix on disk", () => {
 group("following a mix while it's made", () => {
   it.each([
     [idleJob({ state: "done", mix: MADE }), "Made “House journey”"],
-    [idleJob(), "Crate restarted before the mix was finished"],
+    [idleJob(), "Crate restarted before it finished making House journey"],
   ])("keeps checking after a status request fails, then reports %j", async (after, message) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const left = replies(HttpResponse.error(), HttpResponse.json(after));
@@ -222,6 +228,25 @@ group("following a mix while it's made", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await vi.waitFor(() => expect(store.message?.text).toBe(message));
     expect(mixes.job.state).toBe(after.state);
+  });
+
+  it("says Crate restarted before it finished preparing a family", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.post("/api/mixes/prepare", () =>
+        HttpResponse.json(idleJob({ state: "running", stage: "starting", kind: "prepare" }), { status: 202 }),
+      ),
+    );
+    const left = replies(
+      HttpResponse.json(idleJob({ state: "running", stage: "analysing 1/40", kind: "prepare" })),
+    );
+    const mixes = new Mixes();
+    expect(await mixes.prepare("House")).toBe(true);
+    await vi.waitFor(() => expect(left).toHaveLength(0));
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.waitFor(() =>
+      expect(store.message?.text).toBe("Crate restarted before it finished preparing House"),
+    );
   });
 
   it("forgets that another mix was busy once that mix finishes", async () => {

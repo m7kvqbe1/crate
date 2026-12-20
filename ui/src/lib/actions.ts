@@ -51,7 +51,12 @@ function cuedMix(): MixDocument | null {
 }
 
 export function losing(): Losing {
-  return { unsaved: store.unsaved, stick: usb.writing, mixing: mixes.busy, updating: updater.running };
+  return {
+    unsaved: store.unsaved,
+    stick: usb.writing,
+    mixing: mixes.busy && mixes.job.kind === "mix",
+    updating: updater.running,
+  };
 }
 
 export function keysDriveDeck(): boolean {

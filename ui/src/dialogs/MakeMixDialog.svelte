@@ -91,6 +91,12 @@
     }
   }
 
+  async function prepare(): Promise<void> {
+    if (!running && (await mixes.prepare(form.family))) {
+      onclose();
+    }
+  }
+
   function nameOf(): string {
     return run ? named.run : form.name;
   }
@@ -293,6 +299,14 @@
   {/if}
   {#snippet buttons()}
     <Button label=" Make the mix " primary disabled={running} onclick={() => void make()} />
+    {#if !run}
+      <Button
+        label={` Prepare ${form.family} `}
+        title="Analyse the family's tracks now, so its mixes start sooner"
+        disabled={running}
+        onclick={() => void prepare()}
+      />
+    {/if}
     <Button label=" Cancel " onclick={onclose} />
   {/snippet}
 </Dialog>

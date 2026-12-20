@@ -1867,6 +1867,30 @@ group("mixes", () => {
     ).toBeInTheDocument();
   });
 
+  it("prepares the chosen family ahead and says what it found", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = { now: idleJob({ state: "running", stage: "analysing 3/40", share: 0.05, kind: "prepare" }) };
+    const prepared = capture<{ family: string | null }>("post", "/api/mixes/prepare", () =>
+      idleJob({ state: "running", stage: "starting", kind: "prepare" }),
+    );
+    const user = await openMixes();
+    server.use(http.get("/api/mixes/job", () => HttpResponse.json(job.now)));
+    await user.keyboard("{F5}");
+    const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+    await user.click(within(dialog).getByRole("radio", { name: "Techno" }));
+    await user.click(within(dialog).getByRole("button", { name: "Prepare Techno" }));
+    expect(prepared).toEqual([{ family: "Techno" }]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByText("Preparing Techno · Analysing 3/40")).toHaveAttribute("role", "status");
+    job.now = idleJob({ state: "done", stage: "40 tracks: 38 ready, 2 unsteady", share: 1, kind: "prepare" });
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Prepared Techno · 40 tracks: 38 ready, 2 unsteady",
+      );
+    });
+  });
+
   it("offers only the library's families and opens on its usual one", async () => {
     server.use(
       http.get("/api/library", () =>
@@ -2387,6 +2411,7 @@ group("mixes", () => {
     expect(within(dialog).getByLabelText("Name")).toHaveValue("");
     expect(within(dialog).getByLabelText("Name")).toHaveAttribute("placeholder", "Run from Shades of Jae");
     expect(within(dialog).queryByRole("checkbox", { name: /Save the tracklist/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Prepare/ })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: /^Peak/ }));
     expect(screen.getByRole("button", { name: "Runs", current: "page" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Make the mix" }));
@@ -4093,6 +4118,22 @@ group("quitting", () => {
       "A mix is still being made. If you quit now, you'll need to make it again.",
     );
     await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
+    expect(invoke).toHaveBeenCalledWith("quit");
+  });
+
+  it("quits the desktop app without asking while a family is only being prepared", async () => {
+    const invoke = vi.fn(() => Promise.resolve());
+    Object.assign(window, { __TAURI__: { core: { invoke } } });
+    server.use(
+      http.get("/api/mixes/job", () =>
+        HttpResponse.json(idleJob({ state: "running", stage: "analysing 3/40", kind: "prepare" })),
+      ),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}m{/Alt}");
+    await screen.findByText("Analysing 3/40");
+    await user.keyboard("{F10}");
+    expect(screen.queryByRole("dialog", { name: "Quit" })).not.toBeInTheDocument();
     expect(invoke).toHaveBeenCalledWith("quit");
   });
 

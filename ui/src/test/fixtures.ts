@@ -142,7 +142,7 @@ export function suggestions(): Suggestion[] {
 }
 
 export function idleJob(overrides: Partial<MixJob> = {}): MixJob {
-  return { state: "idle", stage: "", share: 0, mix: null, error: null, ...overrides };
+  return { state: "idle", stage: "", share: 0, mix: null, error: null, kind: "mix", ...overrides };
 }
 
 export function mixSummaries(): MixSummary[] {

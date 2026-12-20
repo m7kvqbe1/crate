@@ -30,6 +30,7 @@ from crate import cli, cluster, db, discogs, models, review, roles, runs, settin
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device.usb import ExportError, Options
+from crate.mix import generate
 from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Status
 
@@ -327,17 +328,17 @@ def test_runs_one_mix_job_at_a_time(mixes: Config) -> None:
         return config.mixes_dir / "20261215-0100-techno-rise"
 
     with serving(mixes, review.Jobs(runner)) as port:
-        assert get_json(port, "/api/mixes/job") == {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None}
+        assert get_json(port, "/api/mixes/job") == {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None, "kind": "mix"}
         assert post(port, {"family": "Techno", "minutes": 30, "arc": "rise"}) == (
             202,
-            {"state": "running", "stage": "starting", "share": 0.0, "mix": None, "error": None},
+            {"state": "running", "stage": "starting", "share": 0.0, "mix": None, "error": None, "kind": "mix"},
         )
         assert reported.wait(5)
-        running = {"state": "running", "stage": "rendering 3/15", "share": 0.5, "mix": None, "error": None}
+        running = {"state": "running", "stage": "rendering 3/15", "share": 0.5, "mix": None, "error": None, "kind": "mix"}
         assert get_json(port, "/api/mixes/job") == running
         assert post(port, {"family": "House"}) == (409, running)
         release.set()
-        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-techno-rise", "error": None}
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-techno-rise", "error": None, "kind": "mix"}
         assert post(port, {"run": "run-1734210000000", "minutes": 600})[0] == 202
         assert settled(port)["state"] == "done"
     assert received == [(mixes, MixOptions(family="Techno", minutes=30.0, arc="rise")), (mixes, MixOptions(run="run-1734210000000", minutes=600.0))]
@@ -351,7 +352,14 @@ def test_reports_a_failed_mix_job(mixes: Config) -> None:
 
     with serving(mixes, review.Jobs(runner)) as port:
         assert post(port, {"family": "House", "start": "/music/a.flac", "seed": 3, "preview": True, "name": "Friday"})[0] == 202
-        assert settled(port) == {"state": "failed", "stage": "analysing 2/15", "share": 0.12, "mix": None, "error": "no House tracks left to mix"}
+        assert settled(port) == {
+            "state": "failed",
+            "stage": "analysing 2/15",
+            "share": 0.12,
+            "mix": None,
+            "error": "no House tracks left to mix",
+            "kind": "mix",
+        }
         assert post(port, {})[0] == 202
         assert settled(port)["state"] == "failed"
 
@@ -1103,11 +1111,68 @@ def test_stops_the_mix_being_made_when_asked_and_makes_the_next_one(mixes: Confi
     with serving(mixes, review.Jobs(runner)) as port:
         assert post(port, {"family": "House"})[0] == 202
         assert started.wait(5)
-        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.4, "mix": None, "error": None})
-        assert settled(port) == {"state": "stopped", "stage": "stopping", "share": 0.4, "mix": None, "error": None}
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.4, "mix": None, "error": None, "kind": "mix"})
+        assert settled(port) == {"state": "stopped", "stage": "stopping", "share": 0.4, "mix": None, "error": None, "kind": "mix"}
         assert unwound.is_set()
         assert post(port, {"name": "next"})[0] == 202
-        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-next", "error": None}
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-next", "error": None, "kind": "mix"}
+
+
+def test_prepares_a_family_ahead_as_a_job_that_can_be_stopped(mixes: Config) -> None:
+    received: list[tuple[Config, str | None]] = []
+    reported = threading.Event()
+
+    def preparer(config: Config, family: str | None, progress: review.Progress) -> str:
+        received.append((config, family))
+        if family == "Techno":
+            progress("analysing 2/40", 0.05)
+            return "40 tracks: 38 ready, 2 unsteady"
+        reported.set()
+        while True:
+            progress("analysing 1/40", 0.0)
+            time.sleep(0.01)
+
+    with serving(mixes, review.Jobs(unused, preparer)) as port:
+        assert post(port, {"family": "Techno"}, "/api/mixes/prepare") == (
+            202,
+            {"state": "running", "stage": "starting", "share": 0.0, "mix": None, "error": None, "kind": "prepare"},
+        )
+        assert settled(port) == {"state": "done", "stage": "40 tracks: 38 ready, 2 unsteady", "share": 1.0, "mix": None, "error": None, "kind": "prepare"}
+        assert post(port, {"family": None}, "/api/mixes/prepare")[0] == 202
+        assert reported.wait(5)
+        assert post(port, {"family": "House"}, "/api/mixes/prepare")[0] == 409
+        assert post(port, {}, "/api/mixes/stop")[0] == 200
+        assert settled(port)["state"] == "stopped"
+    assert received == [(mixes, "Techno"), (mixes, None)]
+
+
+def test_prepares_the_family_asked_for_and_sums_up_what_it_found(mixes: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[tuple[str | None, int | None]] = []
+    heard: list[str] = []
+
+    def prepare(config: Config, family: str | None, limit: int | None, progress: review.Progress) -> dict[str, None]:
+        asked.append((family, limit))
+        progress("analysing 1/2", 0.0)
+        return {"/music/a.mp3": None, "/music/b.mp3": None}
+
+    monkeypatch.setattr(generate, "prepare", prepare)
+    assert review.prepare_family(mixes, "House", lambda stage, _: heard.append(stage)) == "2 tracks: 2 unanalysable"
+    assert (asked, heard) == ([("House", None)], ["analysing 1/2"])
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        ({"family": "Jazz"}, f"family must be one of {', '.join(roles.FAMILIES)}"),
+        ({"family": 3}, "family can't be 3"),
+        ([1], "send the family to prepare as a JSON object"),
+    ],
+)
+def test_rejects_a_family_it_cannot_prepare(mixes: Config, payload: Json, error: str) -> None:
+    jobs = review.Jobs(unused)
+    with serving(mixes, jobs) as port:
+        assert post(port, payload, "/api/mixes/prepare") == (400, {"error": error})
+    assert jobs.status() == review.Job()
 
 
 def test_keeps_a_mix_that_was_written_before_the_stop_arrived(mixes: Config) -> None:
@@ -1124,14 +1189,14 @@ def test_keeps_a_mix_that_was_written_before_the_stop_arrived(mixes: Config) -> 
     with serving(mixes, review.Jobs(runner)) as port:
         assert post(port, {"family": "House"})[0] == 202
         assert written.wait(5)
-        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.95, "mix": None, "error": None})
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.95, "mix": None, "error": None, "kind": "mix"})
         asked.set()
-        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-house-journey", "error": None}
+        assert settled(port) == {"state": "done", "stage": "done", "share": 1.0, "mix": "20261215-0100-house-journey", "error": None, "kind": "mix"}
 
 
 def test_stopping_when_no_mix_is_being_made_changes_nothing(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
-        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None})
+        assert post(port, {}, "/api/mixes/stop") == (200, {"state": "idle", "stage": "", "share": 0.0, "mix": None, "error": None, "kind": "mix"})
 
 
 def step(name: str, label: str, state: str = "waiting", **fields: Json) -> dict[str, Json]:

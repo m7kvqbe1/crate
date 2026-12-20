@@ -94,8 +94,11 @@ OPTION_RULES: dict[str, tuple[Callable[[object], bool], str]] = {
 }
 
 JobState = Literal["idle", "running", "done", "failed", "stopped"]
+JobKind = Literal["mix", "prepare"]
 Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
+Preparer = Callable[[Config, str | None, Progress], str]
+Task = Callable[[Progress], "Job"]
 
 
 def stick_busy(job: sticks.Job) -> str:
@@ -324,6 +327,7 @@ class Job:
     share: float = 0.0
     mix: str | None = None
     error: str | None = None
+    kind: JobKind = "mix"
 
 
 def generate_mix(config: Config, options: MixOptions, progress: Progress) -> Path:
@@ -332,13 +336,31 @@ def generate_mix(config: Config, options: MixOptions, progress: Progress) -> Pat
     return generate(config, options, progress)
 
 
+def prepare_family(config: Config, family: str | None, progress: Progress) -> str:
+    from crate.mix.generate import prepare, tally, tally_line
+
+    return tally_line(tally(prepare(config, family, None, progress)))
+
+
+def family_of(payload: Json) -> str | None:
+    family = payload.get("family") if isinstance(payload, dict) else None
+    return family if isinstance(family, str) else None
+
+
+def prepare_problem(payload: Json) -> str | None:
+    if not isinstance(payload, dict):
+        return "send the family to prepare as a JSON object"
+    return option_problem("family", payload.get("family"), get_type_hints(MixOptions)["family"])
+
+
 class Cancelled(Exception):
     pass
 
 
 class Jobs:
-    def __init__(self, runner: Runner = generate_mix) -> None:
+    def __init__(self, runner: Runner = generate_mix, preparer: Preparer = prepare_family) -> None:
         self.runner = runner
+        self.preparer = preparer
         self.lock = threading.Lock()
         self.job = Job()
         self.cancelled = threading.Event()
@@ -354,13 +376,19 @@ class Jobs:
             self.job = change(self.job)
 
     def start(self, config: Config, options: MixOptions) -> Job | None:
+        return self.begin("mix", lambda progress: Job("done", "done", 1.0, Path(self.runner(config, options, progress)).name))
+
+    def prepare(self, config: Config, family: str | None) -> Job | None:
+        return self.begin("prepare", lambda progress: Job("done", self.preparer(config, family, progress), 1.0, kind="prepare"))
+
+    def begin(self, kind: JobKind, task: Task) -> Job | None:
         with self.lock:
             if self.job.state == "running":
                 return None
             self.halted.clear()
-            self.job = Job("running", "starting")
+            self.job = Job("running", "starting", kind=kind)
             started = self.job
-            self.worker = threading.Thread(target=self.work, args=(config, options), name="mix-job", daemon=True)
+            self.worker = threading.Thread(target=self.work, args=(task,), name="mix-job", daemon=True)
         self.worker.start()
         return started
 
@@ -384,9 +412,9 @@ class Jobs:
         if worker is not None:
             worker.join()
 
-    def work(self, config: Config, options: MixOptions) -> None:
+    def work(self, task: Task) -> None:
         try:
-            folder = self.runner(config, options, self.progress)
+            finished = task(self.progress)
         except Cancelled:
             self.update(self.interrupted)
             return
@@ -395,7 +423,7 @@ class Jobs:
             message = str(error) or type(error).__name__
             self.update(lambda job: replace(job, state="failed", error=message))
             return
-        self.update(lambda _: Job("done", "done", 1.0, Path(folder).name))
+        self.update(lambda _: finished)
 
     def interrupted(self, job: Job) -> Job:
         return replace(job, state="failed", error=STOPPED) if self.cancelled.is_set() else replace(job, state="stopped")
@@ -560,6 +588,14 @@ class Handler(BaseHTTPRequestHandler):
         started = self.jobs.start(self.config, decode(MixOptions, payload))
         self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
 
+    def prepare_mixes(self, payload: Json) -> None:
+        problem = prepare_problem(payload)
+        if problem:
+            self.send_json({"error": problem}, HTTPStatus.BAD_REQUEST)
+            return
+        started = self.jobs.prepare(self.config, family_of(payload))
+        self.send_json(encode(started or self.jobs.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
     def delete_mix(self, payload: Json) -> None:
         found = deletable(self.config.mixes_dir, payload.get("id") if isinstance(payload, dict) else None)
         if isinstance(found, HTTPStatus):
@@ -700,6 +736,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/mixes": self.start_mix,
             "/api/mixes/delete": self.delete_mix,
             "/api/mixes/stop": lambda _: self.send_json(encode(self.jobs.halt())),
+            "/api/mixes/prepare": self.prepare_mixes,
             "/api/settings": self.save_settings,
             "/api/deck": self.save_deck,
             "/api/setup/roots": self.save_roots,
