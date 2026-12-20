@@ -52,7 +52,7 @@
     ]
   },
   "cluster": {
-    "help": "Propose crates, mix and set-role playlists",
+    "help": "Propose crates, tempo and role playlists",
     "usage": [],
     "options": []
   },

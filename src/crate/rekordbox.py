@@ -228,7 +228,7 @@ def export(config: Config) -> dict[str, int]:
     return {
         "tracks": len(xml.getroot().findall("COLLECTION/TRACK")),
         "crates": len(playlists["vibes"]),
-        "mix playlists": len(playlists["mixes"]),
+        "tempo playlists": len(playlists["mixes"]),
         "role playlists": len(playlists.get("roles", [])),
         "runs": len(saved),
         "vocal tracks": sum(note.vocal for note in deck.values()),

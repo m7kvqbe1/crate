@@ -81,7 +81,7 @@ def analysis_line(analysed: dict[str, int]) -> str:
 def cluster_line(proposed: dict[str, int]) -> str:
     if not proposed["tracks"]:
         return "No tracks to sort yet"
-    playlists = f"{plural(proposed['mix playlists'], 'mix playlist')} and {plural(proposed['role playlists'], 'role playlist')}"
+    playlists = f"{plural(proposed['tempo playlists'], 'tempo playlist')} and {plural(proposed['role playlists'], 'role playlist')}"
     if not proposed["crates"]:
         return f"No crates yet, as too few tracks sound alike; made {playlists}"
     unsorted = f"; {plural(proposed['unsorted'], 'track')} left unsorted" if proposed["unsorted"] else ""
@@ -89,7 +89,7 @@ def cluster_line(proposed: dict[str, int]) -> str:
 
 
 def export_line(exported: dict[str, int]) -> str:
-    playlists = sum(exported[kind] for kind in ("crates", "mix playlists", "role playlists", "runs"))
+    playlists = sum(exported[kind] for kind in ("crates", "tempo playlists", "role playlists", "runs"))
     return f"Wrote {plural(exported['tracks'], 'track')} in {plural(playlists, 'playlist')} for rekordbox"
 
 
@@ -424,7 +424,7 @@ COMMANDS: dict[str, Command] = {
     "scan": Command("Find the tracks in your music folders", run_scan),
     "discogs": Command("Look up Discogs genres and styles for each release", run_discogs, discogs_arguments),
     "analyse": Command("Analyse BPM, key, energy, style predictions and embeddings", run_analyse, analyse_arguments),
-    "cluster": Command("Propose crates, mix and set-role playlists", run_cluster),
+    "cluster": Command("Propose crates, tempo and role playlists", run_cluster),
     "review": Command("Review and edit playlists in the browser", run_review, review_arguments),
     "export": Command("Write the playlists to rekordbox.xml", run_export),
     "usb": Command("Export the playlists and their audio to a USB stick for Pioneer CDJ and XDJ players", run_usb, usb_arguments),
