@@ -299,7 +299,10 @@ def run_usb(config: Config, args: argparse.Namespace) -> None:
         return
     try:
         if args.dry_run:
-            print(usb.describe(usb.preview(config, target, options, usb_progress)))
+            found = usb.preview(config, target, options, usb_progress)
+            print(usb.describe(found))
+            if found.refusals:
+                sys.exit(1)
             return
         with interruptible() as stop:
             summary = usb.export(config, target, options, usb_progress, stop)
