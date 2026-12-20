@@ -23,7 +23,7 @@ export type OrderTab = Exclude<ListTab, "runs">;
 export type ListRef = { tab: OrderTab; id: string };
 export type Pane = "lists" | "tracks";
 export type Tone = "ok" | "error";
-export type Note = { text: string; tone: Tone };
+export type Note = { text: string; tone: Tone; full?: string; restart?: boolean };
 
 export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] = [
   { id: "crates", label: "Crates", hotkey: 0 },
@@ -104,7 +104,7 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-function failure(error: unknown, fallback: string): string {
+export function failure(error: unknown, fallback: string): string {
   return error instanceof ApiError && error.status
     ? `${fallback}: ${error.message}`
     : `${fallback}. Is Crate still running?`;
@@ -276,9 +276,14 @@ export class Store {
     }
   }
 
-  flash(text: string, tone: Tone = "ok", until: Tab | null = null): void {
+  flash(
+    text: string,
+    tone: Tone = "ok",
+    until: Tab | null = null,
+    more: Omit<Note, "text" | "tone"> = {},
+  ): void {
     clearTimeout(this.#messageTimer);
-    this.message = { text, tone };
+    this.message = { text, tone, ...more };
     if (until && until !== this.tab) {
       this.pinned = { text, tone, until };
     }
