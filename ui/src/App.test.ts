@@ -3936,7 +3936,24 @@ group("usb sticks", () => {
     expect(screen.getByText("7 in 1 playlist")).toBeInTheDocument();
   });
 
-  it("asks before a write takes a lot of tracks off the stick", async () => {
+  it("counts a single file a write takes off the stick as one file", async () => {
+    const refused = usbJob({
+      state: "failed",
+      target: "/Volumes/TOMDJ",
+      format: "aiff",
+      error:
+        "TOMDJ holds 1 file Crate didn't put there, which writing would remove: use another stick, or move them off it",
+      dropping: 1,
+    });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
+    const user = await openUsb();
+    await user.keyboard("{F5}");
+    expect(screen.getByRole("dialog", { name: "Write to TOMDJ" })).toHaveTextContent(
+      "This write takes 1 file off TOMDJ,",
+    );
+  });
+
+  it("asks before a write takes a lot of files off the stick", async () => {
     const checked = usbJob({
       state: "done",
       check: true,
@@ -3952,7 +3969,7 @@ group("usb sticks", () => {
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "This write takes 480 tracks off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac. Write anyway?",
+      "This write takes 480 files off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac, but not of the files it takes off. Write anyway?",
     );
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
@@ -3962,7 +3979,7 @@ group("usb sticks", () => {
     );
   });
 
-  it("offers to take the tracks off after a write was refused for them", async () => {
+  it("offers to take the files off after a write was refused for them", async () => {
     const refused = usbJob({
       state: "failed",
       target: "/Volumes/TOMDJ",
@@ -3987,7 +4004,7 @@ group("usb sticks", () => {
     );
   });
 
-  it("keeps a refused write's offer to take tracks off with the stick it was refused for", async () => {
+  it("keeps a refused write's offer to take files off with the stick it was refused for", async () => {
     const refused = usbJob({
       state: "failed",
       target: "/Volumes/TOMDJ",

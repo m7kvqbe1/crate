@@ -100,16 +100,20 @@
 
   type Writing = Extract<Dialog, { kind: "write-usb" }>;
 
-  const keepsBackup = "It keeps a copy of the old library, rekordbox's copy included, on your Mac.";
+  const keepsBackup = "It keeps a copy of the old library, rekordbox's copy included, on your Mac";
+
+  function files(dropping: number): string {
+    return dropping === 1 ? "1 file" : `${count.format(dropping)} files`;
+  }
 
   function writeMessage({ name, dropping }: Writing): string {
     if (store.unsaved) {
       return `You have unsaved changes. Save them first so ${name} gets them?`;
     }
     if (dropping) {
-      return `This write takes ${count.format(dropping)} tracks off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. ${keepsBackup} Write anyway?`;
+      return `This write takes ${files(dropping)} off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. ${keepsBackup}, but not of the files it takes off. Write anyway?`;
     }
-    return `Write your crates, tempo playlists, roles and runs to ${name}? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. ${keepsBackup}`;
+    return `Write your crates, tempo playlists, roles and runs to ${name}? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. ${keepsBackup}.`;
   }
 
   function writeLabel({ dropping }: Writing): string {
