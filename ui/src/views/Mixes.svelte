@@ -4,11 +4,12 @@
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
   import { mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
-  import { store } from "../lib/store.svelte";
+  import { store, type Pane } from "../lib/store.svelte";
   import MixList from "./MixList.svelte";
   import MixPane from "./MixPane.svelte";
 
   const ROW = 16;
+  const PANES: Record<Pane, string> = { lists: ".list-scroll", tracks: ".tracks-grid" };
   const visible = $derived(mixes.visible);
   const ids = $derived([NEW_MIX, ...visible.map((mix) => mix.id)]);
 
@@ -46,6 +47,11 @@
     }
   }
 
+  function focusPane(pane: Pane): void {
+    document.querySelector<HTMLElement>(PANES[pane])?.focus();
+    store.pane = pane;
+  }
+
   function listKeys(): KeyMap {
     return {
       ArrowDown: () => stepMix(1),
@@ -54,7 +60,7 @@
       PageUp: () => stepMix(-10),
       Home: () => stepMix(-Infinity),
       End: () => stepMix(Infinity),
-      Enter: () => (mixes.current === NEW_MIX ? make() : (store.pane = "tracks")),
+      Enter: () => (mixes.current === NEW_MIX ? make() : focusPane("tracks")),
       ArrowRight: () => {
         if (mixes.document) {
           store.pane = "tracks";
@@ -90,7 +96,7 @@
   });
 
   $effect(() => {
-    const selector = store.pane === "lists" ? ".list-scroll" : ".tracks-grid";
+    const selector = PANES[store.pane];
     const settled = store.dialog === null && (mixes.document !== null || store.pane === "lists");
     if (settled && document.activeElement?.id !== "filter") {
       document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });

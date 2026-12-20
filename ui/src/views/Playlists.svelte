@@ -2,7 +2,7 @@
   import { playListed, reorder, run } from "../lib/actions";
   import { keys, PRIORITY, type KeyMap } from "../lib/keys";
   import { flipped, following } from "../lib/order";
-  import { store, type ListTab } from "../lib/store.svelte";
+  import { store, type ListTab, type Pane } from "../lib/store.svelte";
   import ListPane from "./ListPane.svelte";
   import NextPanel from "./NextPanel.svelte";
   import TrackPane from "./TrackPane.svelte";
@@ -10,6 +10,7 @@
   type Props = { tab: ListTab };
 
   const ROW = 16;
+  const PANES: Record<Pane, string> = { lists: ".list-scroll", tracks: ".tracks-grid" };
   const { tab }: Props = $props();
 
   function pageSize(): number {
@@ -82,6 +83,11 @@
     };
   }
 
+  function focusPane(pane: Pane): void {
+    document.querySelector<HTMLElement>(PANES[pane])?.focus();
+    store.pane = pane;
+  }
+
   function listKeys(): KeyMap {
     return {
       ArrowDown: () => store.step(1),
@@ -90,12 +96,11 @@
       PageUp: () => store.step(-10),
       Home: () => store.step(-Infinity),
       End: () => store.step(Infinity),
-      Enter: () => (store.pane = "tracks"),
+      Enter: () => focusPane("tracks"),
       ArrowRight: () => (store.pane = "tracks"),
       Escape: () => {
         if (document.activeElement instanceof HTMLInputElement) {
-          document.querySelector<HTMLElement>(".list-scroll")?.focus();
-          store.pane = "lists";
+          focusPane("lists");
           return;
         }
         store.filter = "";
@@ -112,7 +117,7 @@
   }
 
   $effect(() => {
-    const selector = store.pane === "lists" ? ".list-scroll" : ".tracks-grid";
+    const selector = PANES[store.pane];
     const settled = store.next === null && store.dialog === null && store.playlist !== null;
     const typing = document.activeElement?.id === "filter";
     if (settled && !typing) {
