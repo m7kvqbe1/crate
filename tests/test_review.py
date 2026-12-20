@@ -419,6 +419,30 @@ def test_keeps_each_clip_length_apart_in_the_cache(tmp_path: Path, monkeypatch: 
     assert [b"-t 60" in clip.read_bytes() for clip in clips.values()] == [False, True, False]
 
 
+def test_clears_the_clips_played_longest_ago_once_the_cache_is_full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    monkeypatch.setattr(review, "SNIPPET_CACHE_BYTES", 35)
+    monkeypatch.setattr(review.subprocess, "run", lambda command, **_: Path(command[-1]).write_bytes(b"0123456789"))
+    sources = {name: tmp_path / f"{name}.flac" for name in "abcd"}
+    for source in sources.values():
+        source.write_bytes(b"audio")
+    clips = {name: review.snippet(config, str(source), 300.0) for name, source in sources.items() if name != "d"}
+    for stamp, clip in enumerate(clips.values(), 1):
+        os.utime(clip, (stamp, stamp))
+    review.snippet(config, str(sources["a"]), 300.0)
+    clips["d"] = review.snippet(config, str(sources["d"]), 300.0)
+    assert {name for name, clip in clips.items() if clip.exists()} == {"a", "c", "d"}
+
+
+def test_keeps_a_clip_bigger_than_the_whole_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    monkeypatch.setattr(review, "SNIPPET_CACHE_BYTES", 5)
+    monkeypatch.setattr(review.subprocess, "run", lambda command, **_: Path(command[-1]).write_bytes(b"0123456789"))
+    source = tmp_path / "tune.flac"
+    source.write_bytes(b"audio")
+    assert review.snippet(config, str(source), 300.0, "full").read_bytes() == b"0123456789"
+
+
 @pytest.mark.parametrize(("name", "content_type", "cached"), [("tune.wav", "audio/wav", 0), ("tune.aiff", "audio/mpeg", 1)])
 def test_plays_whole_tracks_from_disk_when_the_browser_can(tmp_path: Path, name: str, content_type: str, cached: int) -> None:
     config = Config(home=tmp_path, roots=())
