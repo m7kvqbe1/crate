@@ -70,7 +70,10 @@ export type DeckState =
 
 export type JobState = "idle" | "running" | "done" | "failed" | "stopped";
 
+export type JobKind = "mix" | "prepare";
+
 export type MixJob = {
+  kind: JobKind;
   state: JobState;
   stage: string;
   share: number;

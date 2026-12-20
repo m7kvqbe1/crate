@@ -6,6 +6,7 @@ import { store, type Note } from "./store.svelte";
 import type {
   Arc,
   Check,
+  JobKind,
   MixDocument,
   MixJob,
   MixOptions,
@@ -44,7 +45,16 @@ export type MixForm = {
   saveRun: boolean;
 };
 
-const IDLE: MixJob = { state: "idle", stage: "", share: 0, mix: null, error: null };
+const IDLE: MixJob = { state: "idle", stage: "", share: 0, mix: null, error: null, kind: "mix" };
+const WORDS: Record<JobKind, { doing: string; subject: string; failed: string; lastFailed: string }> = {
+  mix: { doing: "Making", subject: "the mix", failed: "The mix failed", lastFailed: "The last mix failed" },
+  prepare: {
+    doing: "Preparing",
+    subject: "the tracks",
+    failed: "Preparing failed",
+    lastFailed: "Preparing failed",
+  },
+};
 
 export function defaultName(form: Pick<MixForm, "family" | "arc">): string {
   return `${form.family} ${form.arc}`;
@@ -139,14 +149,33 @@ function stageLabel(job: MixJob): string {
 
 export function jobLine(job: MixJob, making: string): string {
   const lines: Partial<Record<MixJob["state"], () => string>> = {
-    running: () => `${making ? `Making ${making} · ` : ""}${stageLabel(job)}`,
-    failed: () => `The last mix failed while ${job.stage || "starting"}: ${job.error ?? "unknown error"}`,
+    running: () => `${making ? `${WORDS[job.kind].doing} ${making} · ` : ""}${stageLabel(job)}`,
+    failed: () =>
+      `${WORDS[job.kind].lastFailed} while ${job.stage || "starting"}: ${job.error ?? "unknown error"}`,
   };
   return lines[job.state]?.() ?? "";
 }
 
 export function jobShare(job: MixJob): string {
   return `${Math.round(job.share * 100)}%`;
+}
+
+function finished(job: MixJob, kind: JobKind, made: MixSummary | undefined, making: string): Note {
+  const words = WORDS[kind];
+  const subject = making || words.subject;
+  const doing = words.doing.toLowerCase();
+  const done: Record<JobKind, string> = {
+    mix: made ? `Made “${made.name}”` : "The mix is ready",
+    prepare: `Prepared ${subject} · ${job.stage}`,
+  };
+  const messages: Record<MixJob["state"], Note> = {
+    done: { text: done[kind], tone: "ok" },
+    failed: { text: `${words.failed}: see Mixes`, tone: "error" },
+    idle: { text: `Crate restarted before it finished ${doing} ${subject}`, tone: "error" },
+    stopped: { text: `Stopped ${doing} ${subject}`, tone: "ok" },
+    running: { text: "", tone: "ok" },
+  };
+  return messages[job.state];
 }
 
 function startProblem(error: unknown): string {
@@ -268,15 +297,15 @@ export class Mixes {
 
   async poll(): Promise<void> {
     clearTimeout(this.#poller);
-    const before = untrack(() => this.job.state);
+    const before = untrack(() => this.job);
     try {
       this.job = await api.mixJob();
     } catch {
       this.#pollAgain();
       return;
     }
-    if (before === "running" && this.job.state !== "running") {
-      await this.#finish(this.job);
+    if (before.state === "running" && this.job.state !== "running") {
+      await this.#finish(this.job, before.kind);
     }
     this.#pollAgain();
   }
@@ -287,17 +316,10 @@ export class Mixes {
     }
   }
 
-  async #finish(job: MixJob): Promise<void> {
+  async #finish(job: MixJob, kind: JobKind): Promise<void> {
     await this.refresh();
     const made = this.list.find((mix) => mix.id === job.mix);
-    const messages: Record<MixJob["state"], Note> = {
-      done: { text: made ? `Made “${made.name}”` : "The mix is ready", tone: "ok" },
-      failed: { text: "The mix failed: see Mixes", tone: "error" },
-      idle: { text: "Crate restarted before the mix was finished", tone: "error" },
-      stopped: { text: `Stopped making ${this.making || "the mix"}`, tone: "ok" },
-      running: { text: "", tone: "ok" },
-    };
-    const message = messages[job.state];
+    const message = finished(job, kind, made, this.making);
     this.fresh = made?.id ?? this.fresh;
     this.making = "";
     this.problem = null;
@@ -310,13 +332,22 @@ export class Mixes {
     }
   }
 
-  async start(options: Partial<MixOptions>, label: string): Promise<boolean> {
+  start(options: Partial<MixOptions>, label: string): Promise<boolean> {
+    this.#savesRun = Boolean(options.save_run);
+    return this.#launch(() => api.startMix(options), label);
+  }
+
+  prepare(family: string): Promise<boolean> {
+    this.#savesRun = false;
+    return this.#launch(() => api.prepareMixes(family), family);
+  }
+
+  async #launch(request: () => Promise<MixJob>, label: string): Promise<boolean> {
     this.problem = null;
     this.making = label;
     this.current = NEW_MIX;
-    this.#savesRun = Boolean(options.save_run);
     try {
-      this.job = await api.startMix(options);
+      this.job = await request();
       void this.poll();
       return true;
     } catch (error) {
