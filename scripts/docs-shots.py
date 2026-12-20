@@ -28,6 +28,7 @@ SETTLE_MS = 350
 SOMEONE = "/Users/you"
 FOLDERS = ("Digital", "Promos", "Edits")
 TOKEN_END = "x4Kq"
+UNANALYSED = (("Intro.flac", "shorter than 10 seconds"), ("Side B.m4a", "decoder crashed"), ("Dub.mp3", "took longer than 600 seconds"))
 APP_WINDOW = "window.__TAURI__ = { core: { invoke: async (command) => (command === 'zoom' ? 1 : null) } }"
 LIST = ".list-scroll"
 TRACKS = ".tracks-grid"
@@ -150,7 +151,9 @@ def ready_to_build(setup: dict) -> dict:
 
 
 def at_home(library: dict) -> dict:
-    return {**library, "rekordbox": f"{SOMEONE}/.crate/rekordbox.xml"}
+    shown = UNANALYSED[: len(library.get("analysis_failures", []))]
+    failures = [{"path": f"{made_up(0)}/{name}", "error": error} for name, error in shown]
+    return {**library, "rekordbox": f"{SOMEONE}/.crate/rekordbox.xml", "analysis_failures": failures}
 
 
 def no_stick(usb: dict) -> dict:
