@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "review",
-  "description": "The review page served by crate review may only ask the app to quit, which its F10 key does, say what quitting would lose, so that ⌘Q and closing the window ask it first, zoom the window to the level it keeps in its settings, and check for a new version of Crate, which the app does only when it was built with a new-version key.",
+  "description": "The review page served by crate review may only ask the app to quit, which its F10 key does, say what quitting would lose, so that ⌘Q and closing the window ask it first, zoom the window to the level it keeps in its settings, and check for and install a new version of Crate, which the app does only when it was built with a new-version key and nothing would be lost.",
   "local": false,
   "remote": {
     "urls": ["http://127.0.0.1:*"]
@@ -12,6 +12,7 @@
     "allow-guard",
     "allow-zoom",
     "allow-new-version",
-    "allow-new-version-check"
+    "allow-new-version-check",
+    "allow-new-version-install"
   ]
 }

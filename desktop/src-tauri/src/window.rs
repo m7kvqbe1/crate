@@ -50,7 +50,7 @@ impl MainWindow {
         let on_boot_page = same_site(payload.url(), &self.boot);
         self.on_boot_page.store(on_boot_page, Ordering::SeqCst);
         match payload.event() {
-            PageLoadEvent::Started => self.guard(None),
+            PageLoadEvent::Started => self.note(self.quitting.forget()),
             PageLoadEvent::Finished => self.log.write("shell", &format!("The window loaded {}", payload.url())),
         }
         let latest = lock(&self.latest).clone();
@@ -60,9 +60,17 @@ impl MainWindow {
     }
 
     pub fn guard(&self, reason: Option<String>) {
-        if let Some(line) = self.quitting.set(reason) {
+        self.note(self.quitting.set(reason));
+    }
+
+    fn note(&self, line: Option<String>) {
+        if let Some(line) = line {
             self.log.write("shell", &line);
         }
+    }
+
+    pub fn may_restart(&self) -> Result<(), String> {
+        self.quitting.may_restart(self.on_boot_page.load(Ordering::SeqCst))
     }
 
     pub fn on_review_page(&self) -> bool {

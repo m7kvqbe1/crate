@@ -85,6 +85,16 @@ async fn new_version_check(app: AppHandle, versions: State<'_, Arc<NewVersions>>
     Ok(versions.check(&app).await)
 }
 
+#[tauri::command]
+async fn new_version_install(
+    app: AppHandle,
+    versions: State<'_, Arc<NewVersions>>,
+    main: State<'_, Arc<MainWindow>>,
+    shell: State<'_, Arc<Shell>>,
+) -> Result<(), String> {
+    versions.install(&app, &main, &shell).await
+}
+
 fn ask_page_first(app: &AppHandle, asked: Asked) -> Reply {
     app.try_state::<Arc<MainWindow>>().map_or(Reply::Now, |main| main.ask_before_quitting(asked))
 }
@@ -200,7 +210,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(Arc::clone(&log))
         .manage(Arc::new(NewVersions::new(new_versions, Arc::clone(&log))))
-        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard, zoom, new_version, new_version_check])
+        .invoke_handler(tauri::generate_handler![retry, open_log, quit, guard, zoom, new_version, new_version_check, new_version_install])
         .menu(move |app| app_menu(app, &menu_log, new_versions))
         .on_menu_event(on_menu)
         .on_window_event(on_window)
