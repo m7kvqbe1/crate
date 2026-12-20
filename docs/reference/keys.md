@@ -137,7 +137,7 @@ Marking works on the Crates and Runs tabs only. Ordering with <kbd>O</kbd> works
 | <kbd>B</kbd> | Welcome screen: **Build my crates** |
 | <kbd>O</kbd> | Welcome screen: **Open my crates**, once they're built |
 
-On these two screens and the USB tab, <kbd>Tab</kbd> moves between the buttons, tick boxes and fields, <kbd>Enter</kbd> presses a button and <kbd>Space</kbd> ticks a box. Click in an **Output** box and the arrow keys, <kbd>PgUp</kbd>, <kbd>PgDn</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> scroll it.
+On these two screens and the USB tab, <kbd>Tab</kbd> moves between the buttons, tick boxes and fields, <kbd>Enter</kbd> presses a button and <kbd>Space</kbd> ticks a box. On these screens, once <kbd>Tab</kbd> has put a button in focus, <kbd>Space</kbd> presses that button instead of playing or pausing. Click in an **Output** box and the arrow keys, <kbd>PgUp</kbd>, <kbd>PgDn</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> scroll it.
 
 ## In dialogs
 
