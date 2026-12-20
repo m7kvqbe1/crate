@@ -19,11 +19,11 @@ $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 
 The first launch downloads Crate's engine. Under **Starting…** the window says `Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.`, and then every five seconds a line such as `Setting up Crate: 412 MB downloaded so far`. While that number climbs, Crate is working: leave it running.
 
-If the number stays the same for three minutes, Crate stops waiting and says it [went quiet](#the-review-server-went-quiet-for-3-minutes-before-it-was-ready). Check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
+If the number stays the same for three minutes, Crate stops waiting and says it [went quiet](#crate-went-quiet-for-3-minutes-before-it-was-ready). Check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
 
 The first time you open a new version, the first line is `Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.` instead, because each version sets its engine up again. It reuses what an earlier version downloaded, and the count starts from nothing.
 
-### The review server went quiet for 3 minutes before it was ready.
+### Crate went quiet for 3 minutes before it was ready.
 
 Crate heard nothing new from its engine for three minutes while it was starting, so it stopped it. A download whose figure stays the same for that long counts as nothing new.
 
@@ -33,7 +33,7 @@ Crate heard nothing new from its engine for three minutes while it was starting,
 
 ![The start screen after a failed start: the problem, some advice, a box with the last lines of the log, and Try again and Open log buttons](../img/boot-failed.png "When Crate can't start")
 
-### The review server stopped before it was ready (exit code 1).
+### Crate stopped before it was ready (exit code 1).
 
 The engine stopped while it was starting. The exit code can be another number. The box headed **Last lines of the log** on the same screen shows the last 20 lines, and the cause is usually among them.
 
@@ -45,7 +45,7 @@ The engine stopped while it was starting. The exit code can be another number. T
 
 If the lines don't explain it, [read the log](#the-log).
 
-### The review server stopped unexpectedly (exit code 1).
+### Crate stopped unexpectedly (exit code 1).
 
 The engine stopped while you were using Crate. The window goes back to the start screen and shows this message with the last lines of the log. The part in brackets can also name a signal, such as `signal 9`.
 
@@ -57,7 +57,7 @@ Press **Try again**. If it keeps happening, quit Crate and open it again.
 
 ### uv isn't installed, or Can't find the checkout
 
-`uv isn't installed, so the review server can't start.` and `Can't find the checkout at …` only appear in a copy of the app built from the source code. The app from the DMG carries its own engine and never shows them. If you built the app yourself, follow the advice on the screen.
+`uv isn't installed, so Crate can't start.` and `Can't find the checkout at …` only appear in a copy of the app built from the source code. The app from the DMG carries its own engine and never shows them. If you built the app yourself, follow the advice on the screen.
 
 ## Crate stops answering
 
@@ -290,14 +290,14 @@ Each line has the time, who wrote it, and what was said.
 
 ```text
 2026-12-15 19:30:01.123 shell  Crate 1.11.1 is starting
-2026-12-15 19:30:01.208 shell  Starting the review server: /bin/sh /Applications/Crate.app/Contents/Resources/engine/start.sh
+2026-12-15 19:30:01.208 shell  Starting the engine: /bin/sh /Applications/Crate.app/Contents/Resources/engine/start.sh
 2026-12-15 19:30:03.512 server Review page: http://127.0.0.1:53211/  (Ctrl+C to stop)
 ```
 
 - `shell` lines come from the app: starting, stopping, quitting, zooming, saving a download.
 - `server` lines come from the engine: its start-up, and any error it reports.
 
-Read from the bottom. The last `server` lines before a `shell` line such as `The review server stopped (exit code 1)` usually name the problem. A Python traceback ends with the line that matters.
+Read from the bottom. The last `server` lines before a `shell` line such as `The engine stopped (exit code 1)` usually name the problem. A Python traceback ends with the line that matters.
 
 When the log passes 5 MB, Crate renames it `app.log.1` and starts a new one. It keeps one older file.
 
