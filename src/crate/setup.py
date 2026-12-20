@@ -17,6 +17,7 @@ from crate.config import Config, roots_from
 MASK = "••••"
 SHOWN = 4
 ROOTS_SHAPE = 'send the music folders as {"roots": [...]}'
+TOO_MANY_ROOTS = f"Crate can use up to {settings.MAX_ROOTS} music folders"
 TOKEN = re.compile(r"[!-~]+")
 NOT_A_TOKEN = "that doesn't look like a Discogs token"
 REJECTED = "Discogs didn't accept that token"
@@ -202,6 +203,8 @@ def root_problems(payload: object, saved: list[str] | None) -> list[str]:
     if not isinstance(payload, dict) or "roots" not in payload:
         return [ROOTS_SHAPE]
     roots = payload["roots"]
+    if isinstance(roots, list) and len(roots) > settings.MAX_ROOTS:
+        return [TOO_MANY_ROOTS]
     problems = settings.problems({"roots": roots})
     if problems or roots is None:
         return problems
