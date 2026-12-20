@@ -36,6 +36,10 @@ If both folders exist, Crate uses `~/.crate` and leaves the old one where it is.
 
 Crate used to look up every release on Discogs whenever a token was saved. Now the lookup is off until you tick **Look up styles on Discogs** on the **Library** tab, even if a token is already saved. Until you do, updates start with the **Discogs** step unticked and `crate all` skips it. [Turn the lookup on and off](../library/discogs.md#turn-the-lookup-on-and-off) has the details.
 
+### If you imported the Mix folder into rekordbox
+
+The Tempo playlists used to go to rekordbox and USB sticks in a folder called `Mix`. Now they're in `Crate › Tempo`. A stick picks up the new name at its next write. In rekordbox, import the playlists again as [rekordbox](../decks/rekordbox.md#after-you-change-things) describes, then delete the `Mix` folder you imported before.
+
 ## What Crate backs up by itself
 
 | What | Where the copies go | How many are kept |
