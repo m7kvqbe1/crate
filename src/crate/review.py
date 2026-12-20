@@ -1,6 +1,7 @@
 import contextlib
 import errno
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -35,6 +36,9 @@ from crate.pipeline import InvalidSteps, Pipeline, stamp
 from crate.settings import DEFAULT_LENGTH, LENGTHS, Length
 
 SNIPPET_START = 0.35
+SNIPPET_CACHE_BYTES = 1024**3
+SNIPPET_NAME = re.compile(r"[0-9a-f]{40}\.mp3")
+SNIPPET_TRIM = threading.Lock()
 TRANSCODE_SECONDS = 60
 BROWSER_TYPES = {".mp3": "audio/mpeg", ".flac": "audio/flac", ".wav": "audio/wav"}
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
@@ -192,12 +196,25 @@ def transcode(path: str, duration: float, target: Path, length: Length) -> None:
         )
 
 
+def trim_snippets(folder: Path, kept: Path) -> None:
+    with SNIPPET_TRIM:
+        clips = [(clip.stat(), clip) for clip in folder.iterdir() if SNIPPET_NAME.fullmatch(clip.name) and clip != kept]
+        newest = sorted(clips, key=lambda found: found[0].st_mtime_ns, reverse=True)
+        room = SNIPPET_CACHE_BYTES - kept.stat().st_size
+        for (_, clip), total in zip(newest, itertools.accumulate(stat.st_size for stat, _ in newest)):
+            if total > room:
+                clip.unlink(missing_ok=True)
+
+
 def snippet(config: Config, path: str, duration: float, length: Length = DEFAULT_LENGTH) -> Path:
     config.snippets_dir.mkdir(parents=True, exist_ok=True)
     stat = Path(path).stat()
     target = config.snippets_dir / f"{hashlib.sha1(f'{path}:{stat.st_mtime}:{length}'.encode()).hexdigest()}.mp3"
-    if not target.exists():
-        transcode(path, duration, target, length)
+    if target.exists():
+        os.utime(target)
+        return target
+    transcode(path, duration, target, length)
+    trim_snippets(config.snippets_dir, target)
     return target
 
 
