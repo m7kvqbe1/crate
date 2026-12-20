@@ -134,6 +134,9 @@ export type Check = {
   beat_rms_ms: number | null;
   verdict: Verdict | null;
   notes: string[];
+  bass_hole_bars?: number;
+  heard_bars?: number;
+  key_clash?: number | null;
 };
 
 export type Transition = {
