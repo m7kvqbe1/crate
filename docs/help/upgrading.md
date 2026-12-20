@@ -85,7 +85,7 @@ You don't need to copy `~/Library/Application Support/Crate`. The new Mac downlo
 | `snippets` | No. Crate remakes clips as you play |
 | `app.log`, `app.log.1` | No |
 
-If the paths change, the **Library** tab can't help: it won't save a folder list while an old folder is missing. Quit Crate, change `roots` in `~/.crate/settings.json` to the new folders (see [Settings](../reference/settings.md)), then open Crate and update. Crate treats the tracks as new, analyses them again and sorts crates from scratch. Your crate edits, runs and mixes name the old paths, so they don't carry over.
+If the paths change, open the **Library** tab, add the new folders under **Music folders**, then remove the old ones, which show `missing`, and update. Crate treats the tracks as new, analyses them again and sorts crates from scratch. Your crate edits, runs and mixes name the old paths, so they don't carry over.
 
 ## Going back a version
 

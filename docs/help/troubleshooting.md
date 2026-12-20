@@ -87,12 +87,7 @@ The Scan step ends with `312 more in folders Crate couldn't read, so check Syste
 
 ### Can't find the folder …
 
-You see this under **Music folders** when you add or remove a folder while another folder in the list is missing. Crate checks every folder in the list each time the list changes.
-
-Plug the missing drive back in, then make your change.
-
-> [!WARNING]
-> You can remove the missing folder instead, but the next update then forgets its tracks and their analysis.
+You see this under **Music folders** when the folder you're adding isn't there any more, usually because its drive was unplugged after you picked it. Plug the drive in and add the folder again.
 
 ### Roots must be a list of 1 to 20 different absolute folder paths
 
