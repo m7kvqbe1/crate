@@ -837,3 +837,10 @@ def test_plans_with_the_real_baken(config: Config, tmp_path: Path, monkeypatch: 
     assert (found.layout.tracks, found.layout.converting) == (3, 2)
     assert 0 < found.layout.needed < found.layout.free
     assert not (tmp_path / "stick" / "PIONEER").exists()
+
+
+@pytest.mark.parametrize(("batches", "said"), [(1, "1 batch"), (3, "3 batches")])
+def test_says_how_many_batches_a_dry_run_converts_in(tmp_path: Path, batches: int, said: str) -> None:
+    place = usb.Destination(root=tmp_path / "stick", workspace=tmp_path / "home", label="TOMDJ")
+    found = usb.Preview(place, usb.Layout(2, 2, (), 0, 0, (), (), cache=512_000_000, batches=batches))
+    assert f"  converts 512.0 MB in {said}, each cleared from your Mac once on the stick" in usb.describe(found).splitlines()

@@ -834,12 +834,13 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
 def describe(found: Preview) -> str:
     plan, place = found.layout, found.destination
     kind = f"{place.label}" if place.stick else "a staging folder"
+    batches = "batch" if plan.batches == 1 else "batches"
     head = [
         f"Export to {place.root} ({kind})",
         f"  {plan.tracks} tracks: keep {plan.kept}, copy {plan.copying}, convert {plan.converting}, remove {plan.removing}",
         f"  needs {size_text(plan.needed)}, {size_text(plan.free)} free",
         *(
-            [f"  converts {size_text(plan.cache)} in {plan.batches} batches, each cleared from your Mac once on the stick"]
+            [f"  converts {size_text(plan.cache)} in {plan.batches} {batches}, each cleared from your Mac once on the stick"]
             if plan.cache
             else []
         ),
