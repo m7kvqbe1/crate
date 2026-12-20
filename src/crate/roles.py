@@ -62,6 +62,8 @@ ROLES = {
 
 
 def family(track: Track, classes: list[str]) -> str | None:
+    if not classes:
+        return None
     return FAMILY_OF.get(classes[int(np.argmax(track.activations))])
 
 
