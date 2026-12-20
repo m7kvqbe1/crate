@@ -65,6 +65,7 @@ FADE_BEATS = 64.0
 SWEEP_BEATS = 32.0
 CLOSING_HIGHPASS = 250.0
 REASON_FLOOR = 0.5
+REASON_FLOORS: dict[str, float] = {"variety": 0.4}
 HALF_OVERLAP_BARS = 8
 MAX_REASONS = 3
 
@@ -718,7 +719,8 @@ def blockers(pair: Pair) -> tuple[str, ...]:
 
 
 def reasons(candidate: Candidate, pair: Pair, terms: dict[str, float]) -> tuple[str, ...]:
-    drivers = sorted((name for name, value in terms.items() if abs(value) >= REASON_FLOOR), key=lambda name: -abs(terms[name]))
+    shown = (name for name, value in terms.items() if abs(value) >= REASON_FLOORS.get(name, REASON_FLOOR))
+    drivers = sorted(shown, key=lambda name: -abs(terms[name]))
     blocked = blockers(pair) if candidate.overlap == 0 else ()
     notes = (*blocked, *(NOTES[name](candidate, pair, terms[name]) for name in drivers))
     return tuple(dict.fromkeys(note for note in notes if note))[:MAX_REASONS]

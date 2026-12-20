@@ -689,6 +689,24 @@ def test_variety_follows_the_previous_kind(previous: Kind | None, kind: Kind, co
 
 
 @pytest.mark.parametrize(
+    ("previous", "kind", "note"),
+    [
+        ("filter", "drum_blend", "two relaxed transitions in a row"),
+        ("drum_blend", "drop_swap", "a drop straight after a relaxed transition"),
+        ("blend", "filter", "eases off after a rolling blend"),
+        ("long_blend", "drop_swap", "a drop straight after a rolling blend"),
+        ("drop_swap", "filter", "eases off after a drop"),
+        ("drop_swap", "drop_swap", "two drops in a row"),
+    ],
+)
+def test_explains_every_flow_that_costs_variety(previous: Kind, kind: Kind, note: str) -> None:
+    overlap, swap = SHAPES[kind]
+    candidate = Candidate(kind, 56, 0, overlap, swap)
+    flowing = replace(pair(deck(structure()), deck(structure())), previous=previous)
+    assert transitions.reasons(candidate, flowing, {"variety": transitions.variety(previous, kind)}) == (note,)
+
+
+@pytest.mark.parametrize(
     ("bar_zero", "bpm", "opening"), [(0.1, 124.0, 0), (0.5, 120.0, 0), (0.6, 120.0, -1), (2.5, 120.0, -2), (4.1, 120.0, -3)]
 )
 def test_opens_from_the_start_of_the_file(bar_zero: float, bpm: float, opening: int) -> None:
