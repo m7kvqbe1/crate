@@ -2,7 +2,7 @@
   import Button from "../components/Button.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
-  import { styleTags, trackHover, trackLabel } from "../lib/format";
+  import { STYLE_SOURCES, styleTags, trackHover, trackLabel } from "../lib/format";
   import { keys, PRIORITY } from "../lib/keys";
   import { player } from "../lib/session.svelte";
   import { store, type Next } from "../lib/store.svelte";
@@ -210,11 +210,7 @@
       {#if styles.length}<span class="k">Styles</span>
         <span class="v">
           {#each styles as tag, tagIndex (tagIndex)}
-            <span
-              class="tag"
-              class:discogs={tag.discogs}
-              title={tag.discogs ? "From Discogs" : "Heard in the audio"}
-            >
+            <span class="tag" class:listed={tag.source !== "heard"} title={STYLE_SOURCES[tag.source]}>
               {tag.name}
             </span>
           {/each}
@@ -418,7 +414,7 @@
     color: var(--cyan);
   }
 
-  .discogs {
+  .listed {
     color: var(--white);
   }
 

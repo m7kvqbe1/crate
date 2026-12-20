@@ -103,6 +103,7 @@ def track_info(tracks: list[Track], classes: list[str], durations: dict[str, flo
             "key": track.key,
             "energy": round(float(level), 2),
             "styles": list(track.styles),
+            "style_source": track.style_source,
             "heard": list(dict.fromkeys(classes[i].split("---")[-1] for i in np.argsort(track.activations)[::-1][:6]))[:3],
             "family": roles.family(track, classes),
             "folder": Path(track.path).parent.name,

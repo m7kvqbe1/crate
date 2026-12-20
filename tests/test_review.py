@@ -13,6 +13,7 @@ import time
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -109,6 +110,12 @@ def test_names_each_heard_style_once() -> None:
     classes = ["Electronic---Electro", "Hip Hop---Electro", "Electronic---Freestyle", "Electronic---Techno"]
     info = review.track_info([track("/a", [0.9, 0.7, 0.5, 0.3])], classes, {})
     assert info["/a"]["heard"] == ["Electro", "Freestyle", "Techno"]
+
+
+@pytest.mark.parametrize("source", ["discogs", "genre"])
+def test_says_where_each_track_got_its_styles(source: cluster.StyleSource) -> None:
+    info = review.track_info([replace(track("/a", [0.9]), styles=("Electro",), style_source=source)], ["Electronic---Electro"], {})
+    assert (info["/a"]["styles"], info["/a"]["style_source"]) == (["Electro"], source)
 
 
 def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[str, Json]:
