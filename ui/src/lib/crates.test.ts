@@ -185,7 +185,7 @@ it.each([
 
 it.each([
   ["tempo", true],
-  ["by tempo 120", true],
+  ["tempo 120", true],
   ["mix 123", true],
   ["tempo 130", false],
 ])("matches %j against a tempo playlist by its folder label too", (filter, expected) => {

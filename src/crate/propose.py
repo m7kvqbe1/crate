@@ -15,7 +15,7 @@ def tally(tracks: int, vibes: list[Playlist], mixes: list[Playlist], sets: list[
         "tracks": tracks,
         "crates": len(vibes) - len(unsorted),
         "unsorted": sum(len(playlist["tracks"]) for playlist in unsorted),
-        "mix playlists": len(mixes),
+        "tempo playlists": len(mixes),
         "role playlists": len(sets),
     }
 
@@ -26,7 +26,7 @@ def proposals(config: Config, tracks: list[Track], report: progress.Report) -> P
     classes = style_classes(config.models_dir)
     report(0.3, "grouping vibes")
     vibes = cluster.vibe_playlists(tracks, classes, cluster.load_curated(config.curated_path, config.backups_dir))
-    report(0.7, "banding mixes")
+    report(0.7, "banding tempo playlists")
     mixes = cluster.mix_playlists(tracks)
     report(0.75, "finding roles")
     sets = roles.role_playlists(tracks, classes, roles.moods(config.models_dir, tracks))

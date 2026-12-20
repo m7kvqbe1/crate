@@ -81,7 +81,13 @@ def test_parses_prepare_arguments(argv: list[str], family: str | None, limit: in
     assert (parsed.family, parsed.limit) == (family, limit)
 
 
-@pytest.mark.parametrize(("command", "said"), [("prepare", "Analyse a family's beat grids and structure ahead of mixing")])
+@pytest.mark.parametrize(
+    ("command", "said"),
+    [
+        ("prepare", "Analyse a family's beat grids and structure ahead of mixing"),
+        ("cluster", "Propose crates, tempo and role playlists"),
+    ],
+)
 def test_describes_each_command_in_the_help(command: str, said: str) -> None:
     assert f"{command} {said}" in " ".join(cli.parser().format_help().split())
 
@@ -181,7 +187,7 @@ def test_shows_what_has_been_scanned_looked_up_and_analysed(
     ]
 
 
-CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "mix playlists": 3, "role playlists": 1}
+CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "tempo playlists": 3, "role playlists": 1}
 
 
 @pytest.mark.parametrize(
@@ -218,21 +224,21 @@ CRATES = {"tracks": 54, "crates": 6, "unsorted": 0, "mix playlists": 3, "role pl
         (cli.analysis_line, {"analysed": 54, "errors": 0}, "Analysed 54 tracks"),
         (cli.analysis_line, {"analysed": 1, "errors": 1}, "Analysed 1 track, 1 couldn't be read"),
         (cli.analysis_line, {"analysed": 0, "errors": 0}, "No new tracks to analyse"),
-        (cli.cluster_line, CRATES, "Sorted 54 tracks into 6 crates, 3 mix playlists and 1 role playlist"),
-        (cli.cluster_line, {**CRATES, "tracks": 0, "crates": 0, "mix playlists": 0, "role playlists": 0}, "No tracks to sort yet"),
+        (cli.cluster_line, CRATES, "Sorted 54 tracks into 6 crates, 3 tempo playlists and 1 role playlist"),
+        (cli.cluster_line, {**CRATES, "tracks": 0, "crates": 0, "tempo playlists": 0, "role playlists": 0}, "No tracks to sort yet"),
         (
             cli.cluster_line,
             {**CRATES, "tracks": 3, "crates": 0, "unsorted": 3},
-            "No crates yet, as too few tracks sound alike; made 3 mix playlists and 1 role playlist",
+            "No crates yet, as too few tracks sound alike; made 3 tempo playlists and 1 role playlist",
         ),
         (
             cli.cluster_line,
             {**CRATES, "unsorted": 5},
-            "Sorted 54 tracks into 6 crates, 3 mix playlists and 1 role playlist; 5 tracks left unsorted",
+            "Sorted 54 tracks into 6 crates, 3 tempo playlists and 1 role playlist; 5 tracks left unsorted",
         ),
         (
             cli.export_line,
-            {"tracks": 54, "crates": 6, "mix playlists": 3, "role playlists": 4, "runs": 1, "vocal tracks": 9},
+            {"tracks": 54, "crates": 6, "tempo playlists": 3, "role playlists": 4, "runs": 1, "vocal tracks": 9},
             "Wrote 54 tracks in 14 playlists for rekordbox",
         ),
     ],

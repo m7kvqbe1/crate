@@ -469,7 +469,7 @@ group("crates", () => {
     [
       "Tempo",
       "t",
-      "Tempo playlists (Crate › Mix in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
+      "Tempo playlists (Crate › Tempo in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
     ],
     [
       "Roles",
@@ -1106,8 +1106,8 @@ group("runs", () => {
   it("says where tempo playlists and runs live in rekordbox", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}t{/Alt}");
-    expect(screen.getByTitle("By tempo › 120–123 BPM")).toBeInTheDocument();
-    expect(screen.getByText(/\(Crate › Mix in rekordbox\)/)).toBeInTheDocument();
+    expect(screen.getByTitle("Tempo › 120–123 BPM")).toBeInTheDocument();
+    expect(screen.getByText(/\(Crate › Tempo in rekordbox\)/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
     expect(screen.getByText(/\(Crate › Runs in rekordbox\)/)).toHaveTextContent(
       "Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away.",

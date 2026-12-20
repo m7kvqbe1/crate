@@ -17,7 +17,7 @@ const HALVES: Record<string, string> = { "11": "█", "10": "▀", "01": "▄", 
 const BPM_RANGE = /^\d+(?:–\d+)?(?: (\(\d+\)))?$/;
 const STYLE_SHARE = /^(.*) (\d+)%$/;
 const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
-const FOLDER_LABELS: Record<string, string> = { Mix: "By tempo" };
+const FOLDER_LABELS: Record<string, string> = { Mix: "Tempo" };
 const SEPARATORS: Record<string, string> = { ":": ": ", ",": ", ", "": " " };
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";

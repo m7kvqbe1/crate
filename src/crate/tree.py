@@ -49,7 +49,7 @@ def crate(vibes: Sequence["Playlist"], mixes: Sequence["Playlist"], sets: Sequen
     ]
     sections = [
         folder("Crates", crates),
-        folder("Mix", map(playlist, mixes)),
+        folder("Tempo", map(playlist, mixes)),
         *([folder("Roles", families(sets))] if sets else []),
         *([folder("Runs", map(playlist, saved))] if saved else []),
     ]

@@ -28,7 +28,7 @@ def test_builds_the_crate_folder_tree() -> None:
         "Crate",
         [
             ("Crates", [("Acid", [("Acid’s", ["/c.mp3"])]), ("Deep House", [("Deep · 118–122", ["/eple.flac"])])]),
-            ("Mix", [("120–123 BPM", ["/c.mp3", "/eple.flac"])]),
+            ("Tempo", [("120–123 BPM", ["/c.mp3", "/eple.flac"])]),
             ("Roles", [("House", [("Warm-up", ["/eple.flac"]), ("Peak time", ["/c.mp3"])]), ("Techno", [("Peak time", ["/c.mp3"])])]),
             ("Runs", [("Friday", ["/eple.flac", "/loose.wav"])]),
         ],
@@ -36,7 +36,7 @@ def test_builds_the_crate_folder_tree() -> None:
 
 
 def test_leaves_out_empty_roles_and_runs() -> None:
-    assert [child.name for child in tree.crate(VIBES, MIXES, [], []).children] == ["Crates", "Mix"]
+    assert [child.name for child in tree.crate(VIBES, MIXES, [], []).children] == ["Crates", "Tempo"]
 
 
 def test_lists_tracks_in_tree_order() -> None:

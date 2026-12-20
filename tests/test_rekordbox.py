@@ -79,7 +79,7 @@ def test_encodes_locations_as_rekordbox_expects(path: str, location: str) -> Non
 
 def test_nests_crates_by_folder_and_mixes_under_crate(tree: ET.Element) -> None:
     root = tree.find("PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate']")
-    assert [node.get("Name") for node in root.iterfind("NODE")] == ["Crates", "Mix", "Roles", "Runs"]
+    assert [node.get("Name") for node in root.iterfind("NODE")] == ["Crates", "Tempo", "Roles", "Runs"]
     assert [node.get("Name") for node in root.iterfind("NODE[@Name='Crates']/NODE")] == ["Acid", "Deep House"]
     deep = root.find("NODE[@Name='Crates']/NODE[@Name='Deep House']/NODE")
     assert (deep.get("Name"), deep.get("Type"), deep.get("Entries")) == ("Deep · 118-122", "1", "1")
@@ -87,7 +87,7 @@ def test_nests_crates_by_folder_and_mixes_under_crate(tree: ET.Element) -> None:
 
 @pytest.mark.parametrize(
     ("parent", "names"),
-    [("NODE[@Name='Crates']/NODE[@Name='Deep House']", ["Deep · 118-122"]), ("NODE[@Name='Mix']", ["120-123 BPM"])],
+    [("NODE[@Name='Crates']/NODE[@Name='Deep House']", ["Deep · 118-122"]), ("NODE[@Name='Tempo']", ["120-123 BPM"])],
 )
 def test_writes_plain_hyphens_in_playlist_names_for_the_deck(tree: ET.Element, parent: str, names: list[str]) -> None:
     found = tree.find(f"PLAYLISTS/NODE[@Name='ROOT']/NODE[@Name='Crate']/{parent}")
@@ -152,9 +152,9 @@ def test_leaves_what_lays_out_the_stick_as_tagged(titled: ET.Element, path: str,
     assert (track.get("Artist"), track.get("Album")) == (artist, album)
 
 
-def test_keeps_mix_playlist_order(tree: ET.Element) -> None:
+def test_keeps_tempo_playlist_order(tree: ET.Element) -> None:
     ids = {track.get("Name"): track.get("TrackID") for track in tree.iterfind("COLLECTION/TRACK")}
-    mix = tree.find(".//NODE[@Name='Mix']/NODE")
+    mix = tree.find(".//NODE[@Name='Tempo']/NODE")
     assert [key.get("Key") for key in mix.iterfind("TRACK")] == [ids["C#"], ids["Eple"]]
 
 

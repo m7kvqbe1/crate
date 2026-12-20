@@ -5,7 +5,7 @@ from crate import propose
 from crate.cluster import Playlist
 from crate.config import Config
 
-NOTHING = {"tracks": 0, "crates": 0, "unsorted": 0, "mix playlists": 0, "role playlists": 0}
+NOTHING = {"tracks": 0, "crates": 0, "unsorted": 0, "tempo playlists": 0, "role playlists": 0}
 
 
 def test_writes_no_crates_for_an_empty_library(tmp_path: Path) -> None:
