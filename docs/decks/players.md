@@ -14,6 +14,8 @@ summary: A Crate stick holds a rekordbox Device Library, which most Pioneer CDJ 
 
 Every Device Library player should read a Crate stick. The players in the last row need the extra step under [OneLibrary players](#onelibrary-players).
 
+The table is drawn from what Pioneer and rekordbox publish about each player, not from tests of a Crate stick. Crate has the stick written with blue, RGB and 3-band waveforms, and each player shows the ones it can. [What has been tried](#what-has-been-tried) says which players have read a stick written this way.
+
 ## Device Library and OneLibrary
 
 These are the two kinds of library a Pioneer player looks for on a stick.
@@ -37,9 +39,10 @@ Do step 2 again after every write. Whenever Crate writes a new library it clears
 
 ## What has been tried
 
-- Only the XDJ-700 has been tried so far.
+- Only the XDJ-700 has been tried with a Crate stick so far.
 - The one stick layout confirmed on it is a FAT32 partition of type 0x0C on a stick with the Master Boot Record scheme. `crate usb` says so when a stick is set up another way: `only an MBR partition of type 0x0C (FAT32 LBA) is confirmed on real XDJ-700s`.
 - The OneLibrary step hasn't been tried.
+- [baken](https://github.com/M-Igashi/baken), the program that writes the stick for Crate, says on its own page that its sticks have played on a CDJ-3000, CDJ-2000NXS2 players, a CDJ-2000NXS and an XDJ-AZ. Those sticks weren't written by Crate, and the XDJ-AZ read the OneLibrary baken writes, which Crate doesn't ask it for.
 
 The **USB** tab's own advice is `First time? Try a spare stick in the deck before your main one.`
 
