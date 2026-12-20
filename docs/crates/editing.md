@@ -53,7 +53,7 @@ Every track moves to the crate you picked, the first crate goes from the list, a
 1. Mark the tracks to put in it, or highlight one.
 2. Press <kbd>F7</kbd>. The **New crate** dialog says how many tracks go into it.
 3. Type a **Name**. A crate must have one.
-4. Set the **Folder**. It starts as the folder of the crate you're in. The folders you already have are listed underneath: click one to use it, or type to narrow them down. A name that matches none makes a new folder. Left empty, the folder is `Unfiled`.
+4. Set the **Folder**. It starts as the folder of the crate you're in, or `Unfiled` if you're in Unsorted. The folders you already have are listed underneath: click one to use it, or type to narrow them down. A name that matches none makes a new folder. Left empty, the folder is `Unfiled`.
 5. Press <kbd>Enter</kbd>, or choose **OK**.
 
 The tracks leave the crates they were in, and the new crate opens. The line above its tracks says `Made by hand`.
