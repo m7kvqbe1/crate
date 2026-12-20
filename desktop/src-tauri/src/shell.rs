@@ -132,15 +132,18 @@ impl Shell {
         let mut deadline = Instant::now() + self.timing.start;
         let mut phase = Phase::Starting;
         let mut open = STREAMS;
+        let mut previous = String::new();
         while open > 0 {
             match next(output, phase, deadline) {
                 Ok(Output::Stdout(line)) => {
-                    deadline = Instant::now() + self.timing.start;
+                    deadline = renewed(deadline, &previous, &line, self.timing.start);
                     phase = self.heard(attempt, phase, &line, true);
+                    previous = line;
                 }
                 Ok(Output::Stderr(line)) => {
-                    deadline = Instant::now() + self.timing.start;
+                    deadline = renewed(deadline, &previous, &line, self.timing.start);
                     phase = self.heard(attempt, phase, &line, false);
+                    previous = line;
                 }
                 Ok(Output::Closed) => open -= 1,
                 Err(RecvTimeoutError::Timeout) => phase = self.give_up(attempt),
@@ -237,6 +240,10 @@ impl Shell {
             recent.pop_front();
         }
     }
+}
+
+fn renewed(deadline: Instant, previous: &str, line: &str, quiet: Duration) -> Instant {
+    if line == previous { deadline } else { Instant::now() + quiet }
 }
 
 fn next(output: &Receiver<Output>, phase: Phase, deadline: Instant) -> Result<Output, RecvTimeoutError> {
@@ -378,6 +385,19 @@ mod tests {
         assert_eq!(failure(&shown), None);
         assert!(shown.contains(&Status::starting("Setting up Crate: 6")));
         rig.shell.shut_down();
+    }
+
+    #[test]
+    fn gives_up_when_a_first_launch_setup_keeps_reporting_the_same_figure() {
+        let rig = Rig::start(
+            script("while :; do echo 'Setting up Crate: 412 MB downloaded so far'; sleep 0.1; done"),
+            Duration::from_millis(500),
+        );
+        let shown = rig.screen.wait_until(|shown| failure(shown).is_some());
+        let (problem, log) = failure(&shown).expect("a failure");
+        assert!(problem.contains("went quiet"));
+        assert!(log.contains(&"Setting up Crate: 412 MB downloaded so far".to_owned()));
+        assert_eq!(rig.groups().into_iter().map(group_alive).collect::<Vec<_>>(), [false]);
     }
 
     #[test]

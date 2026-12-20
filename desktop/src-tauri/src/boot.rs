@@ -16,7 +16,7 @@ or
 then press Try again.";
 const MOVED_CHECKOUT: &str = "The app runs crate review from that checkout. \
     Move it back, or rebuild the app from where it is now with desktop/scripts/install.sh.";
-const SLOW_START: &str = "Setting Crate up for the first time downloads about 1 GB, which can stall on a slow connection. \
+const SLOW_START: &str = "Setting Crate up downloads its engine, which can stall on a slow connection. \
     Open the log to see how far it got, then press Try again.";
 const STOPPED: &str = "Its last lines are below and the full output is in the log. Press Try again to start it again.";
 
@@ -116,6 +116,13 @@ mod tests {
             Failure::TimedOut(Duration::from_secs(180)).problem(),
             "The review server went quiet for 3 minutes before it was ready."
         );
+    }
+
+    #[test]
+    fn advises_on_a_stall_without_assuming_a_first_setup() {
+        let advice = Failure::TimedOut(Duration::from_secs(180)).advice();
+        assert!(advice.contains("can stall on a slow connection"));
+        assert!(!advice.contains("first time"));
     }
 
     #[test]
