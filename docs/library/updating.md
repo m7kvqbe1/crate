@@ -66,6 +66,8 @@ The **Library** window sums up your library, and its figures refresh as each ste
 | **Crates** | `Built` or `Not built yet` |
 | **rekordbox library** | When `rekordbox.xml` was last written, or `Not written yet` |
 
+When some tracks couldn't be analysed, a **Couldn't analyse** list at the bottom of the window names them, each with the reason it failed. It shows the first 100 and says how many more there are. To analyse them again, press <kbd>R</kbd> or <kbd>F6</kbd>, or choose **Retry them**: see [Try failed tracks again](formats.md#try-failed-tracks-again).
+
 ## Stop an update
 
 Press <kbd>F8</kbd>, or choose **Stop**. The steps that are running are told to stop, and are ended after five seconds if they haven't. Steps that hadn't started are skipped, and Crate shows `Update stopped`.

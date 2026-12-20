@@ -41,7 +41,7 @@ The tags always win over the file name. Scanning and analysis only read your fil
 
 ## Tracks Crate couldn't analyse
 
-When some tracks fail, the Analyse step ends with a line such as `Analysed 54 tracks, 1 couldn't be read`, and the **Library** tab shows a **Couldn't analyse** count.
+When some tracks fail, the Analyse step ends with a line such as `Analysed 54 tracks, 1 couldn't be read`, and the **Library** tab shows a **Couldn't analyse** count and lists the tracks.
 
 A track fails when:
 
@@ -57,13 +57,15 @@ Retrying 3 tracks that crashed the decoder, using ffmpeg
 
 A file that neither can read is marked as failed.
 
-A failed track still counts under **Tracks**, but it has no tempo, key or styles, so it isn't sorted into any crate or playlist. Neither the app nor the `crate` command lists which tracks failed, only how many.
+A failed track still counts under **Tracks**, but it has no tempo, key or styles, so it isn't sorted into any crate or playlist. The **Library** tab names the first 100 under **Couldn't analyse**, each by its file name with the reason it failed. Hold the pointer over a name or a reason to see all of it. The `crate` command only counts them.
 
 ## Try failed tracks again
 
-Crate doesn't retry a failed track on later updates. There are two ways to have it try again.
+Crate doesn't retry a failed track on later updates. There are three ways to have it try again.
 
 **Change the file.** Replace it with a good copy in the same place under the same name. The next update sees that the file has changed and analyses it afresh.
+
+**Ask from the app.** On the **Library** tab, press <kbd>R</kbd> or <kbd>F6</kbd>, or choose **Retry them** under the list of failed tracks. Crate updates the library with the steps you've ticked, and analyses every failed track again even if **Analyse** isn't ticked. If you have unsaved crate changes and **Cluster** is ticked, Crate asks you to save them first, as it does for any update.
 
 **Ask from the command line.** This retries every failed track along with anything new:
 
