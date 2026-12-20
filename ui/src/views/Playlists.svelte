@@ -51,6 +51,13 @@
     }
   }
 
+  function shift(offset: -1 | 1): void {
+    const id = store.playlist?.id;
+    if (tab === "runs" && id && store.targets.length) {
+      void store.moveInRun(id, store.targets, offset);
+    }
+  }
+
   function orderKeys(): KeyMap {
     return store.orderTab && store.playlist ? { o: () => reorder(following(store.order)), O: flipOrder } : {};
   }
@@ -80,6 +87,9 @@
       Escape: () => store.marked.clear(),
       Delete: () => run("remove"),
       Backspace: () => run("remove"),
+      u: () => run("add"),
+      "Alt+ArrowUp": () => shift(-1),
+      "Alt+ArrowDown": () => shift(1),
     };
   }
 

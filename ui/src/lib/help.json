@@ -125,6 +125,10 @@
         {
           "keys": "Esc",
           "does": "Close without saving the run"
+        },
+        {
+          "keys": "U",
+          "does": "Add the marked tracks to a run, or make a new one"
         }
       ]
     },
@@ -197,6 +201,10 @@
           "does": "In the tracks: take the marked tracks out of the run"
         },
         {
+          "keys": "Alt+↑  Alt+↓",
+          "does": "In the tracks: move the marked tracks up or down"
+        },
+        {
           "keys": "F7  ⌘Z  Ctrl+Z",
           "does": "Undo the last change to a run"
         }
@@ -216,6 +224,10 @@
         {
           "keys": "3  S  T",
           "does": "Download the open mix's MP3, cue sheet or tracklist"
+        },
+        {
+          "keys": "R",
+          "does": "Save the open mix's tracklist as a run"
         },
         {
           "keys": "F8  D",

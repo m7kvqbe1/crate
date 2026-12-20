@@ -116,6 +116,7 @@
         f: () => run("reveal"),
         w: () => (mixes.why = !mixes.why),
         d: () => run("delete"),
+        r: () => run("save-run"),
         "3": () => download("mix.mp3"),
         s: () => download("mix.cue"),
         t: () => download("tracklist.txt"),

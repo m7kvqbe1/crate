@@ -33,6 +33,7 @@
   import { quitMessage, quitReason } from "./lib/quitting";
   import { desktop, guardQuit, player, quitApp, shown } from "./lib/session.svelte";
   import { shortcut, store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
+  import { freeName } from "./lib/runs";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
   import Library from "./views/Library.svelte";
@@ -339,6 +340,46 @@
     onsave={(name) => {
       close();
       void store.saveTrailAsRun(name);
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "add-to-run"}
+  <PickCrateDialog
+    title="Add {dialog.paths.length === 1 ? 'track' : `${dialog.paths.length} tracks`} to"
+    playlists={store.runs}
+    noun="run"
+    exclude={store.tab === "runs" ? (store.playlist?.id ?? null) : null}
+    offerNew
+    onpick={(id) => {
+      void store.addToRun(id, dialog.paths);
+      close();
+    }}
+    onnew={() => (store.dialog = { kind: "new-run", paths: dialog.paths })}
+    onclose={close}
+  />
+{:else if dialog?.kind === "new-run"}
+  <RenameDialog
+    title="New run"
+    initial={store.nameFrom(dialog.paths[0])}
+    onsave={(name) => {
+      void store.saveRun(name, dialog.paths);
+      close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "mix-run"}
+  <RenameDialog
+    title="Save as run"
+    initial={freeName(
+      dialog.name,
+      store.runs.map((each) => each.name),
+    )}
+    note="{dialog.tracks.length} {dialog.tracks.length === 1
+      ? 'track goes'
+      : 'tracks go'} into it, in the mix's order."
+    onsave={(name) => {
+      void store.saveRun(name, dialog.tracks);
+      close();
     }}
     onclose={close}
   />

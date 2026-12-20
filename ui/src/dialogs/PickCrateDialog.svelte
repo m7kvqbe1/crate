@@ -4,6 +4,7 @@
   import { matchesFilter } from "../lib/crates";
   import { crateName } from "../lib/format";
   import { store } from "../lib/store.svelte";
+  import type { Playlist } from "../lib/types";
 
   type Props = {
     title: string;
@@ -12,15 +13,27 @@
     onpick: (id: string) => void;
     onnew: () => void;
     onclose: () => void;
+    playlists?: Playlist[];
+    noun?: "crate" | "run";
   };
 
   const NEW = "\u0000new";
 
-  const { title, exclude, offerNew, onpick, onnew, onclose }: Props = $props();
+  const {
+    title,
+    exclude,
+    offerNew,
+    onpick,
+    onnew,
+    onclose,
+    playlists = store.crates,
+    noun = "crate",
+  }: Props = $props();
+  const NAMES = { crate: "Crates", run: "Runs" };
   const view = $state({ filter: "", cursor: 0 });
   const list = $state<{ value: HTMLElement | null }>({ value: null });
   const crates = $derived(
-    store.crates.filter((crate) => crate.id !== exclude && matchesFilter(crate, view.filter)),
+    playlists.filter((crate) => crate.id !== exclude && matchesFilter(crate, view.filter)),
   );
   const options = $derived([...(offerNew ? [NEW] : []), ...crates.map((crate) => crate.id)]);
 
@@ -60,7 +73,7 @@
     PageUp: () => move(view.cursor - 8),
   })}
 >
-  <label class="label" for="pick-filter"><u>F</u>ind a crate</label>
+  <label class="label" for="pick-filter"><u>F</u>ind a {noun}</label>
   <input
     id="pick-filter"
     class="field"
@@ -72,9 +85,9 @@
     spellcheck="false"
     autocomplete="off"
   />
-  <div class="list" id="pick-list" role="listbox" aria-label="Crates" bind:this={list.value}>
+  <div class="list" id="pick-list" role="listbox" aria-label={NAMES[noun]} bind:this={list.value}>
     {#each options as id, index (id)}
-      {@const crate = store.crates.find((each) => each.id === id)}
+      {@const crate = playlists.find((each) => each.id === id)}
       <div
         id="pick-{index}"
         class="option"
@@ -87,7 +100,7 @@
         onkeydown={(event) => event.key === "Enter" && choose(id)}
       >
         {#if id === NEW}
-          <span class="new">+ New crate…</span>
+          <span class="new">+ New {noun}…</span>
         {:else if crate}
           <span class="folder">{crate.folder} ›</span>
           <span class="name" title={crateName(crate)}>{crateName(crate)}</span>
@@ -96,7 +109,7 @@
         {/if}
       </div>
     {:else}
-      <div class="none">No crates match.</div>
+      <div class="none">No {noun}s match.</div>
     {/each}
   </div>
   {#snippet buttons()}

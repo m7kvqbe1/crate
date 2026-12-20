@@ -44,6 +44,7 @@
     runs: [
       "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
       "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
+      "Or mark tracks in Crates and press U to make a run of them.",
     ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
@@ -176,8 +177,9 @@
         <div class="hint">{REBUILT[tab]}</div>
       {:else if isRun}
         <div class="hint">
-          Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next
-          library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.
+          Runs (Crate › Runs in rekordbox) play in the order you give them: Alt+↑ and Alt+↓ move a track up or
+          down. They reach rekordbox at the next library update and your USB stick at the next write. Changes
+          save straight away, and F7 undoes them.
         </div>
       {/if}
     </div>

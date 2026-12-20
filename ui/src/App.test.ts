@@ -174,6 +174,7 @@ const KEY_NAMES: Record<string, string> = {
 };
 
 const SHOWN_AS: [RegExp, (key: string) => string][] = [
+  [/^Alt\+(Arrow\w+)$/, (key) => `Alt+${KEY_NAMES[key] ?? key}`],
   [/^Alt\+(.)$/, () => "Alt+letter"],
   [/^Meta\+(.)$/, (key) => `⌘${key.toUpperCase()}`],
   [/^Ctrl\+(.)$/, (key) => `Ctrl+${key.toUpperCase()}`],
@@ -1110,7 +1111,7 @@ group("runs", () => {
     expect(screen.getByText(/\(Crate › Tempo in rekordbox\)/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
     expect(screen.getByText(/\(Crate › Runs in rekordbox\)/)).toHaveTextContent(
-      "Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.",
+      "Runs (Crate › Runs in rekordbox) play in the order you give them: Alt+↑ and Alt+↓ move a track up or down. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.",
     );
   });
 
@@ -1125,6 +1126,7 @@ group("runs", () => {
     ).toEqual([
       "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
       "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
+      "Or mark tracks in Crates and press U to make a run of them.",
     ]);
   });
 
@@ -1169,6 +1171,8 @@ group("runs", () => {
       "Save the run to the Runs tab",
       "Esc",
       "Close without saving the run",
+      "U",
+      "Add the marked tracks to a run, or make a new one",
     ]);
     expect(rows("Listening")).not.toContain("What goes next after this track");
   });
@@ -1296,6 +1300,154 @@ group("runs", () => {
     await user.keyboard("{F7}{Control>}z{/Control}");
     expect(posted).toHaveLength(2);
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
+  });
+
+  it("moves the marked tracks, or the highlighted one, up and down a run", async () => {
+    const run: Playlist = {
+      id: "run-1",
+      name: "Friday opener",
+      folder: "Runs",
+      description: "",
+      tracks: ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"],
+    };
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [run] })));
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{ArrowDown}{Alt>}{ArrowUp}{/Alt}");
+    await waitFor(() =>
+      expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/b.mp3", "/music/a.mp3", "/music/c.mp3"]),
+    );
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+    expect(screen.getByRole("status")).toHaveTextContent("Moved 1 track up in Friday opener · F7 undoes it");
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(posted).toHaveLength(1);
+    await user.keyboard("x{Alt>}{ArrowDown}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(posted).toHaveLength(3));
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Kerri Chandler — Rain",
+      "Theo Parrish — Falling Up",
+    ]);
+    await user.keyboard("{F7}");
+    await waitFor(() =>
+      expect(posted[3]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"]),
+    );
+  });
+
+  it("saves quick moves in a run one after another, so the last move is the one kept", async () => {
+    const run: Playlist = {
+      id: "run-1",
+      name: "Friday opener",
+      folder: "Runs",
+      description: "",
+      tracks: ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"],
+    };
+    const first = signal();
+    const posted: SavedRuns[] = [];
+    server.use(
+      http.get("/api/library", () => HttpResponse.json({ ...library(), runs: [run] })),
+      http.post("/api/runs", async ({ request }) => {
+        const body = (await request.json()) as SavedRuns;
+        posted.push(body);
+        if (posted.length === 1) {
+          await first.promise;
+        }
+        return HttpResponse.json({ saved: body.runs.length, runs: body.runs });
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{Alt>}{ArrowDown}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    await expect(waitFor(() => expect(posted).toHaveLength(2), { timeout: 200 })).rejects.toThrow();
+    first.fire();
+    await waitFor(() =>
+      expect(posted[1]?.runs[0]?.tracks).toEqual(["/music/b.mp3", "/music/c.mp3", "/music/a.mp3"]),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Moved 1 track down in Friday opener"),
+    );
+    expect(tracks()).toEqual([
+      "Theo Parrish — Falling Up",
+      "Kerri Chandler — Rain",
+      "Moodymann — Shades of Jae",
+    ]);
+    expect(posted).toHaveLength(2);
+  });
+
+  it("adds the marked tracks to a run you pick with U, and leaves out the ones already in it", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("xx{ArrowUp}{ArrowUp}u");
+    const dialog = within(screen.getByRole("dialog", { name: "Add 2 tracks to" }));
+    expect(dialog.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([
+      "+ New run…",
+      expect.stringMatching(/^Runs ›\s*Run from Shades of Jae\s*2$/),
+    ]);
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() =>
+      expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3", "/music/b.mp3"]),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Added 1 track to Run from Shades of Jae");
+    expect(screen.getByRole("button", { name: "Crates" })).toHaveAttribute("aria-current", "page");
+    await user.keyboard("u{ArrowDown}{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("Run from Shades of Jae already has this track");
+    expect(posted).toHaveLength(1);
+  });
+
+  it("adds a run's track to another run and keeps the first one open", async () => {
+    const runs: Playlist[] = [
+      {
+        id: "run-1",
+        name: "Early",
+        folder: "Runs",
+        description: "",
+        tracks: ["/music/a.mp3", "/music/b.mp3"],
+      },
+      { id: "run-2", name: "Late", folder: "Runs", description: "", tracks: ["/music/c.mp3"] },
+    ];
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...library(), runs })));
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}u{/Alt}{ArrowDown}u");
+    const dialog = within(screen.getByRole("dialog", { name: "Add track to" }));
+    expect(dialog.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([
+      "+ New run…",
+      expect.stringMatching(/^Runs ›\s*Late\s*1$/),
+    ]);
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(posted[0]?.runs[1]?.tracks).toEqual(["/music/c.mp3", "/music/b.mp3"]));
+    expect(screen.getByRole("status")).toHaveTextContent("Added 1 track to Late · F7 undoes it");
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Theo Parrish — Falling Up"]);
+    await user.keyboard("{F7}");
+    await waitFor(() => expect(posted[1]?.runs[1]?.tracks).toEqual(["/music/c.mp3"]));
+  });
+
+  it("makes a new run from the marked tracks with U", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}u{Enter}");
+    const name = within(screen.getByRole("dialog", { name: "New run" })).getByLabelText("Name");
+    expect(name).toHaveValue("Run from Falling Up");
+    await user.keyboard("Late{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs.map(({ name, tracks }) => ({ name, tracks }))).toEqual([
+      { name: "Run from Shades of Jae", tracks: ["/music/a.mp3", "/music/c.mp3"] },
+      { name: "Late", tracks: ["/music/b.mp3"] },
+    ]);
+    expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    expect(tracks()).toEqual(["Theo Parrish — Falling Up"]);
   });
 
   it("lists run tracks that have left the library so they can be taken out", async () => {
@@ -2078,6 +2230,39 @@ group("mixes", () => {
     expect(within(section).getByText("F8 D").nextElementSibling).toHaveTextContent(
       "Move the open mix to the Bin",
     );
+  });
+
+  it("saves a mix's tracklist as a run under a name no other run has", async () => {
+    server.use(
+      http.get("/api/library", () =>
+        HttpResponse.json({
+          ...library(),
+          runs: [
+            { id: "run-1", name: "House journey", folder: "Runs", description: "", tracks: ["/music/b.mp3"] },
+          ],
+        }),
+      ),
+    );
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await openMixes();
+    await user.click(screen.getByRole("button", { name: "Save as run" }));
+    const dialog = screen.getByRole("dialog", { name: "Save as run" });
+    expect(dialog).toHaveTextContent("2 tracks go into it, in the mix's order.");
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("House journey 2");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs[1]).toEqual(
+      expect.objectContaining({ name: "House journey 2", tracks: ["/music/a.mp3", "/music/c.mp3"] }),
+    );
+    expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+    await user.keyboard("{Alt>}m{/Alt}");
+    await screen.findByRole("listbox", { name: "Tracks in this mix" });
+    await user.keyboard("r");
+    expect(screen.getByRole("dialog", { name: "Save as run" })).toBeInTheDocument();
   });
 
   it("makes a mix from a saved run", async () => {
