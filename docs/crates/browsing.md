@@ -67,9 +67,9 @@ Each track has these columns:
 | **BPM** | The tempo, to one decimal place |
 | **Key** | The key as a Camelot code, such as `8A`. Empty when Crate couldn't tell |
 | **Energy** | A meter of eight blocks, from green through yellow to red. It ranks the track against the rest of your library on loudness, danceability and how busy it is. Rest the pointer on it for the figure, from 0 to 1 |
-| **Styles** | The styles Discogs lists for the release, then up to three styles heard in the audio. Rest the pointer on a style to see which kind it is. A track with no Discogs styles shows the genre from its tags in their place |
+| **Styles** | The styles Discogs lists for the release, then up to three styles heard in the audio. Rest the pointer on a style to see which kind it is. A track with no Discogs styles shows the genre from its tags in their place, marked `From the genre tag` |
 
-Under the tracks, a line gives the highlighted track's **Folder**, its **Discogs** styles and its dance **Family**, when it has them. The bottom edge of the pane shows where the highlight is and how many tracks are marked, such as `3 / 48 · 2 marked`.
+Under the tracks, a line gives the highlighted track's **Folder**, its listed styles and its dance **Family**, when it has them. The styles are headed **Discogs** when they came from Discogs, or **Genre** when they came from the track's genre tag. The bottom edge of the pane shows where the highlight is and how many tracks are marked, such as `3 / 48 · 2 marked`.
 
 A track whose file has left your library since the list was made shows its file name and `not in your library`. It can't be played.
 

@@ -22,7 +22,7 @@ Mood and vocals are worked out from the sound fingerprint when they're needed, i
 
 ## Where you see it
 
-In the track list each track shows its BPM to one decimal place, its Camelot key, an energy meter of eight blocks and its style tags. Hold the pointer over a tag and it says `From Discogs` or `Heard in the audio`. Crate shows up to three heard styles, leaving out any that Discogs already gave.
+In the track list each track shows its BPM to one decimal place, its Camelot key, an energy meter of eight blocks and its style tags. Hold the pointer over a tag and it says `From Discogs`, `From the genre tag` or `Heard in the audio`. Crate shows up to three heard styles, leaving out any that Discogs or the genre tag already gave.
 
 ![A crate's tracks, with columns for artist, title, BPM, key, an energy meter and styles](../img/track-list-analysis.png "What Crate measured, in the track list")
 

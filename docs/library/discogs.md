@@ -109,7 +109,7 @@ None of these fails the update. The step is still marked done, the other steps c
 
 ## Without Discogs
 
-Everything else still works. For a release with no Discogs styles, Crate uses the genre tag in your files, split at commas and slashes, along with the styles it hears in the audio. Files with no genre tag lose the most. In the track list, styles taken from a genre tag are shown the same way as Discogs ones, and read `From Discogs` when you hold the pointer over them.
+Everything else still works. For a release with no Discogs styles, Crate uses the genre tag in your files, split at commas and slashes, along with the styles it hears in the audio. Files with no genre tag lose the most. In the track list, styles taken from a genre tag are shown the same way as Discogs ones, and read `From the genre tag` when you hold the pointer over them.
 
 Releases skipped for want of a token aren't marked as looked up. Save a token later and the next update looks all of them up.
 

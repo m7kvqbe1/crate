@@ -17,7 +17,7 @@ summary: The words Crate uses, and what it means by each.
 | Token | A personal key from your Discogs account that lets Crate look releases up |
 | Analyse | The step in which Crate listens to each track and measures its tempo, key, energy and sound |
 | Models | The files Crate analyses music with. They download once and stay on your Mac |
-| Style | A kind of music, such as Deep House or Dub Techno, named as Discogs names them. A track's styles come from two places: its release on Discogs, and what the analysis heard in the audio |
+| Style | A kind of music, such as Deep House or Dub Techno, named as Discogs names them. A track's styles come from two places: its release on Discogs, or its genre tag when Discogs has none, and what the analysis heard in the audio |
 | Engine | The part of Crate that does the work behind the interface. The `crate` command is the same engine |
 
 ## Crates and playlists
