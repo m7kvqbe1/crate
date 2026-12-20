@@ -153,6 +153,11 @@ function crateId(): string | null {
   return store.tab === "crates" ? (store.playlist?.id ?? null) : null;
 }
 
+function sortedCrateId(): string | null {
+  const id = crateId();
+  return id === UNSORTED ? null : id;
+}
+
 function runId(): string | null {
   return store.tab === "runs" ? (store.playlist?.id ?? null) : null;
 }
@@ -183,7 +188,7 @@ const COMMANDS: Record<Command, () => void> = {
       void store.explore([path]);
     }
   },
-  edit: () => openFor(crateId(), (id) => (store.dialog = { kind: "edit-crate", id })),
+  edit: () => openFor(sortedCrateId(), (id) => (store.dialog = { kind: "edit-crate", id })),
   rename: () => openFor(runId(), (id) => (store.dialog = { kind: "rename-run", id })),
   mix: () => {
     const routes: Partial<Record<typeof store.tab, () => void>> = {
@@ -207,8 +212,7 @@ const COMMANDS: Record<Command, () => void> = {
       store.dialog = { kind: "new-crate", paths: store.targets };
     }
   },
-  dissolve: () =>
-    openFor(crateId() === UNSORTED ? null : crateId(), (id) => (store.dialog = { kind: "dissolve", id })),
+  dissolve: () => openFor(sortedCrateId(), (id) => (store.dialog = { kind: "dissolve", id })),
   delete: () => {
     openFor(runId(), (id) => (store.dialog = { kind: "delete-run", id }));
     openFor(mixId(), (id) => (store.dialog = { kind: "delete-mix", id }));

@@ -158,6 +158,24 @@ group("menu bar", () => {
 });
 
 group("crates", () => {
+  async function openUnsorted(): Promise<User> {
+    const base = library();
+    const unsorted = {
+      id: "unsorted",
+      name: "Unsorted",
+      folder: "Unsorted",
+      description: "",
+      tracks: ["/music/d.mp3"],
+    };
+    const vibes = base.vibes.map((crate) =>
+      crate.id === "vibe-2" ? { ...crate, tracks: ["/music/e.mp3"] } : crate,
+    );
+    server.use(http.get("/api/library", () => HttpResponse.json({ ...base, vibes: [...vibes, unsorted] })));
+    const user = await renderApp();
+    await user.click(within(list()).getByRole("option", { name: /Unsorted/ }));
+    return user;
+  }
+
   it("lists crates by folder with their live size and tempo range", async () => {
     await renderApp();
     expect(within(list()).getByRole("option", { name: /Soulful, Jazzy/ })).toHaveTextContent(/118–124.*3$/);
@@ -434,6 +452,16 @@ group("crates", () => {
     await user.keyboard("{Enter}");
     expect(within(list()).getByRole("option", { name: /Sunday/ })).toBeInTheDocument();
     expect(screen.getByText("Techno ›")).toBeInTheDocument();
+  });
+
+  it("won't rename Unsorted, whose name isn't saved", async () => {
+    const user = await openUnsorted();
+    expect(screen.getByRole("button", { name: "4Edit" })).toBeDisabled();
+    expect(
+      within(screen.getByRole("region", { name: "Crate" })).getByRole("button", { name: "Edit" }),
+    ).toBeDisabled();
+    await user.keyboard("e{F4}{Tab}e{F4}");
+    expect(screen.queryByRole("dialog", { name: "Edit crate" })).not.toBeInTheDocument();
   });
 
   it("keeps a crate's full name unless you rename it", async () => {

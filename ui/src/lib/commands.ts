@@ -54,13 +54,18 @@ const RUN_MIX: Slot = {
   action: "mix",
   enabled: (context) => context.hasPlaylist && !context.mixing,
 };
+const EDIT: Slot = {
+  label: "Edit",
+  action: "edit",
+  enabled: (context) => context.hasPlaylist && !context.unsorted,
+};
 
 const CRATES: Record<Pane, (Slot | null)[]> = {
   lists: [
     HELP,
     SETUP,
     NEXT,
-    { label: "Edit", action: "edit", enabled: (context) => context.hasPlaylist },
+    EDIT,
     null,
     { label: "Merge", action: "merge", enabled: (context) => context.hasPlaylist },
     { label: "New", action: "new", enabled: (context) => context.hasTrack },
@@ -72,7 +77,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     HELP,
     SETUP,
     NEXT,
-    { label: "Edit", action: "edit", enabled: (context) => context.hasPlaylist },
+    EDIT,
     null,
     { label: "Move", action: "move", enabled: (context) => context.hasTrack },
     { label: "New", action: "new", enabled: (context) => context.hasTrack },
