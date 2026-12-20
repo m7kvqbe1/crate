@@ -26,7 +26,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, ffmpeg, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, models, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
@@ -128,10 +128,7 @@ def track_info(tracks: list[Track], classes: list[str], durations: dict[str, flo
 
 
 def known_styles(models_dir: Path) -> list[str]:
-    try:
-        return style_classes(models_dir)
-    except FileNotFoundError:
-        return []
+    return style_classes(models_dir) if (models_dir / f"{models.EXTRACTOR}.json").exists() else []
 
 
 def library(config: Config) -> dict[str, object]:

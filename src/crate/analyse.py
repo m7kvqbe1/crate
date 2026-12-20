@@ -42,12 +42,16 @@ class Result:
     error: str | None = None
 
 
+def fetched(models_dir: Path, name: str, suffix: str) -> Path:
+    target = models_dir / f"{name}{suffix}"
+    if not target.exists():
+        downloads.fetch(f"{models.SOURCES[name]}/{target.name}", target, models.CHECKSUMS[target.name])
+    return target
+
+
 def download(models_dir: Path, name: str) -> Path:
-    url = models.SOURCES[name]
     for suffix in models.SUFFIXES:
-        target = models_dir / f"{name}{suffix}"
-        if not target.exists():
-            downloads.fetch(f"{url}/{target.name}", target, models.CHECKSUMS[target.name])
+        fetched(models_dir, name, suffix)
     return models_dir / f"{name}.onnx"
 
 
@@ -56,7 +60,7 @@ def ensure_model(models_dir: Path) -> Path:
 
 
 def style_classes(models_dir: Path) -> list[str]:
-    return json.loads((models_dir / f"{models.EXTRACTOR}.json").read_text())["classes"]
+    return json.loads(fetched(models_dir, models.EXTRACTOR, ".json").read_text())["classes"]
 
 
 def init_worker(model_path: str) -> None:
