@@ -5,20 +5,18 @@ import time
 import urllib.error
 from pathlib import Path
 
+import fakes
 import pytest
 
 from crate import db, models, setup
 from crate.config import Config
+from crate.mix import grid, render
 
 HEADS = [name for name in models.SOURCES if name != models.EXTRACTOR]
+EVERY = [*models.SOURCES, *models.MIXING]
+REST = EVERY[1:]
 HOMEBREW = "Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg"
 REINSTALL = "Crate can't find the ffmpeg it comes with. Reinstall Crate from the latest release"
-
-
-def written(models_dir: Path, name: str) -> Path:
-    for suffix in models.SUFFIXES:
-        (models_dir / f"{name}{suffix}").write_bytes(b"weights")
-    return models_dir / f"{name}.onnx"
 
 
 def finished(downloads: setup.Downloads) -> setup.Download:
@@ -31,18 +29,18 @@ def finished(downloads: setup.Downloads) -> setup.Download:
 
 
 def test_downloads_only_the_missing_models_one_after_another(tmp_path: Path) -> None:
-    written(tmp_path, models.EXTRACTOR)
+    fakes.model(tmp_path, models.EXTRACTOR)
     (tmp_path / "mood_sad-discogs-effnet-1.onnx").write_bytes(b"weights")
     fetched: list[str] = []
 
     def fetch(models_dir: Path, name: str) -> Path:
         fetched.append(name)
-        return written(models_dir, name)
+        return fakes.model(models_dir, name)
 
     downloads = setup.Downloads(fetch)
-    assert downloads.start(tmp_path) == setup.Download("running", 0, len(HEADS), HEADS[0])
-    assert finished(downloads) == setup.Download("done", len(HEADS), len(HEADS))
-    assert fetched == HEADS
+    assert downloads.start(tmp_path) == setup.Download("running", 0, len(REST), REST[0])
+    assert finished(downloads) == setup.Download("done", len(REST), len(REST))
+    assert fetched == REST
     assert sorted(path.name for path in tmp_path.iterdir()) == sorted(models.FILES)
 
 
@@ -54,12 +52,12 @@ def test_runs_one_download_at_a_time_and_reports_progress(tmp_path: Path) -> Non
         if name == HEADS[1]:
             reached.set()
             release.wait(5)
-        return written(models_dir, name)
+        return fakes.model(models_dir, name)
 
     downloads = setup.Downloads(fetch)
     downloads.start(tmp_path)
     assert reached.wait(5)
-    assert downloads.status() == setup.Download("running", 2, len(models.SOURCES), HEADS[1])
+    assert downloads.status() == setup.Download("running", 2, len(EVERY), HEADS[1])
     assert downloads.start(tmp_path) is None
     release.set()
     assert finished(downloads).state == "done"
@@ -72,19 +70,19 @@ def test_reports_a_failed_download_and_can_try_again(tmp_path: Path) -> None:
         attempts.append(name)
         if len(attempts) == 3:
             raise urllib.error.URLError("timed out")
-        return written(models_dir, name)
+        return fakes.model(models_dir, name)
 
     downloads = setup.Downloads(fetch)
     downloads.start(tmp_path)
-    assert finished(downloads) == setup.Download("failed", 2, len(models.SOURCES), HEADS[1], "<urlopen error timed out>")
-    assert downloads.start(tmp_path) == setup.Download("running", 0, len(models.SOURCES) - 2, HEADS[1])
+    assert finished(downloads) == setup.Download("failed", 2, len(EVERY), HEADS[1], "<urlopen error timed out>")
+    assert downloads.start(tmp_path) == setup.Download("running", 0, len(EVERY) - 2, HEADS[1])
     assert finished(downloads).state == "done"
-    assert attempts == [models.EXTRACTOR, *HEADS[:2], *HEADS[1:]]
+    assert attempts == [*EVERY[:3], *EVERY[2:]]
 
 
 def test_has_nothing_to_download_once_every_model_is_there(tmp_path: Path) -> None:
-    for name in models.SOURCES:
-        written(tmp_path, name)
+    for name in EVERY:
+        fakes.model(tmp_path, name)
     downloads = setup.Downloads(lambda models_dir, name: pytest.fail(f"downloaded {name} again"))
     assert downloads.start(tmp_path) == setup.Download("done")
 
@@ -92,7 +90,7 @@ def test_has_nothing_to_download_once_every_model_is_there(tmp_path: Path) -> No
 def test_fetches_every_listed_model_file_and_nothing_else(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     requested: list[str] = []
 
-    def fetch(url: str, target: Path, sha256: str) -> Path:
+    def fetch(url: str, target: Path, sha256: str, report: object = None) -> Path:
         assert sha256 == models.CHECKSUMS[target.name]
         requested.append(url)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -103,7 +101,11 @@ def test_fetches_every_listed_model_file_and_nothing_else(tmp_path: Path, monkey
     downloads = setup.Downloads()
     downloads.start(tmp_path / "models")
     assert finished(downloads).state == "done"
-    assert requested == [f"{models.SOURCES[name]}/{name}{suffix}" for name in models.SOURCES for suffix in models.SUFFIXES]
+    assert requested == [
+        *(f"{models.SOURCES[name]}/{name}{suffix}" for name in models.SOURCES for suffix in models.SUFFIXES),
+        grid.checkpoint_url(),
+        render.VOCAL_MODEL_URL,
+    ]
     assert sorted(path.name for path in (tmp_path / "models").iterdir()) == sorted(models.FILES)
 
 
@@ -145,11 +147,27 @@ def test_counts_as_a_first_run_until_there_are_tracks_and_playlists(tmp_path: Pa
 def test_is_ready_once_every_model_file_is_there(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
     config.models_dir.mkdir()
-    for name in models.SOURCES:
-        written(config.models_dir, name)
-    found = setup.status(config, setup.Download("done", 8, 8))["models"]
-    assert (found["ready"], found["job"]) == (True, {"state": "done", "done": 8, "total": 8, "current": None, "error": None})
+    for name in EVERY:
+        fakes.model(config.models_dir, name)
+    found = setup.status(config, setup.Download("done", 10, 10))["models"]
+    assert (found["ready"], found["analysis_ready"]) == (True, True)
+    assert found["job"] == {"state": "done", "done": 10, "total": 10, "current": None, "error": None}
     assert found["files"] == [{"name": name, "present": True, "bytes": 7} for name in models.FILES]
+
+
+@pytest.mark.parametrize(
+    ("absent", "analysis_ready"),
+    [(models.BEATS, True), (models.VOCALS, True), ("discogs-effnet-bsdynamic-1.onnx", False), ("mood_sad-discogs-effnet-1.json", False)],
+)
+def test_is_ready_to_analyse_without_the_mixing_models(tmp_path: Path, absent: str, analysis_ready: bool) -> None:
+    config = Config(home=tmp_path, roots=(), discogs_token=tmp_path / "token")
+    config.models_dir.mkdir()
+    for name in EVERY:
+        fakes.model(config.models_dir, name)
+    (config.models_dir / absent).unlink()
+    found = setup.status(config, setup.Download())["models"]
+    assert (found["ready"], found["analysis_ready"]) == (False, analysis_ready)
+    assert [file["name"] for file in found["files"] if not file["present"]] == [absent]
 
 
 CHOOSE = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Choose a music folder")']

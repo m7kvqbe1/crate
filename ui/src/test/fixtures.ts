@@ -292,6 +292,7 @@ export function setupStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
     discogs: { configured: true, masked: "••••a1b2" },
     models: {
       ready: true,
+      analysis_ready: true,
       files: [
         { name: "discogs-effnet-bsdynamic-1.onnx", present: true, bytes: 18_000_000 },
         { name: "discogs-effnet-bsdynamic-1.json", present: true, bytes: 9_000 },

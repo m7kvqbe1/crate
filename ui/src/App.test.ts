@@ -2346,6 +2346,27 @@ group("library", () => {
     expect(screen.queryByRole("list", { name: "Couldn't analyse" })).not.toBeInTheDocument();
   });
 
+  it("offers the mixing models to a library that has only the analysis ones", async () => {
+    const models = setupStatus().models;
+    const beats = { name: "beat_this-final0.ckpt", present: false, bytes: null };
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json(
+          setupStatus({ models: { ...models, ready: false, files: [...models.files, beats] } }),
+        ),
+      ),
+    );
+    await openLibrary();
+    const section = await screen.findByRole("region", { name: "Models" });
+    expect(within(section).getByText("1 of 2 models missing")).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        "Crate listens to each track and makes mixes with these. They download once.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Download the models" })).toBeEnabled();
+  });
+
   it("says where rekordbox finds the library", async () => {
     await openLibrary();
     expect(screen.getByText("~/Music/crate/rekordbox.xml")).toHaveClass("path");
@@ -2613,6 +2634,7 @@ group("first run", () => {
     library: { tracks: 0, analysed: 0, playlists: false },
     models: {
       ready: false,
+      analysis_ready: false,
       files: [{ name: "discogs-effnet-bsdynamic-1.onnx", present: false, bytes: null }],
       job: { state: "idle", done: 0, total: 0, current: null, error: null },
     },
@@ -2622,9 +2644,7 @@ group("first run", () => {
     server.use(http.get("/api/setup", () => HttpResponse.json({ ...unready, roots: [] })));
     await mountApp();
     await screen.findByRole("region", { name: "Welcome to Crate" });
-    expect(
-      screen.getByText("Waiting for a music folder that exists and the analysis models."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Waiting for a music folder that exists and the models.")).toBeInTheDocument();
     expect(screen.getByText("Add the folders your music lives in.")).toBeInTheDocument();
   });
 
@@ -2659,15 +2679,33 @@ group("first run", () => {
     );
     await mountApp();
     expect(
-      await screen.findByText("Waiting for ffmpeg, a music folder that exists and the analysis models."),
+      await screen.findByText("Waiting for ffmpeg, a music folder that exists and the models."),
     ).toBeInTheDocument();
+  });
+
+  it("builds the crates while only the mixing models are still missing", async () => {
+    const beats = { name: "beat_this-final0.ckpt", present: false, bytes: null };
+    const models = setupStatus().models;
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json({
+          ...unready,
+          models: { ...models, ready: false, files: [...models.files, beats] },
+        }),
+      ),
+    );
+    await mountApp();
+    await screen.findByRole("region", { name: "Welcome to Crate" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Build my crates" })).toBeEnabled());
+    expect(screen.queryByText(/Waiting for/)).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 2 models missing")).toBeInTheDocument();
   });
 
   it("welcomes a first run, fetches the models and builds the crates", async () => {
     server.use(http.get("/api/setup", () => HttpResponse.json(unready)));
     const user = await mountApp();
     await screen.findByRole("region", { name: "Welcome to Crate" });
-    expect(screen.getByText("Waiting for the analysis models.")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the models.")).toBeInTheDocument();
     expect(screen.getByText("not scanned yet")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Deck" })).not.toBeInTheDocument();
     const sections = screen.getByRole("navigation", { name: "Sections" });

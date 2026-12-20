@@ -177,7 +177,7 @@
   </section>
 
   <section aria-labelledby="models-label">
-    <div class="label" id="models-label">{heading(3, "Analysis models")}</div>
+    <div class="label" id="models-label">{heading(3, "Models")}</div>
     <p class="row" class:ready={status.models.ready}>
       {#if status.models.ready}<span class="lgreen" aria-hidden="true">√</span>{/if}
       <span>{modelLine(status.models)}</span>
@@ -190,7 +190,7 @@
       </div>
     {/if}
     {#if canDownload}
-      <p class="hint">Crate listens to each track with these. They download once.</p>
+      <p class="hint">Crate listens to each track and makes mixes with these. They download once.</p>
       <div class="buttons">
         <Button label="&Download the models" onclick={download} />
       </div>

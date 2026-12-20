@@ -12,7 +12,7 @@
 
   const status = $derived(sources.status);
   const hasMusic = $derived(Boolean(status?.roots.some((root) => root.exists)));
-  const modelsReady = $derived(Boolean(status?.models.ready));
+  const modelsReady = $derived(Boolean(status?.models.analysis_ready));
   const ffmpegReady = $derived(Boolean(status?.ffmpeg.ready));
   const ready = $derived(hasMusic && modelsReady && ffmpegReady);
   const finished = $derived(updater.status.state === "done" && !updater.finishing);
@@ -27,7 +27,7 @@
     [
       ffmpegReady ? "" : "ffmpeg",
       hasMusic ? "" : "a music folder that exists",
-      modelsReady ? "" : "the analysis models",
+      modelsReady ? "" : "the models",
     ].filter(Boolean),
   );
   const listed = new Intl.ListFormat("en-GB");

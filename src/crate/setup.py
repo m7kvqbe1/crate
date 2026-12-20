@@ -13,6 +13,7 @@ from typing import Literal, TypedDict
 
 from crate import analyse, db, discogs, ffmpeg, models, settings
 from crate.config import Config, roots_from
+from crate.mix import grid, render
 
 MASK = "••••"
 SHOWN = 4
@@ -35,6 +36,7 @@ TRASH_REASON = re.compile(r'Code=-?\d+ "([^"]+)"')
 JobState = Literal["idle", "running", "done", "failed"]
 Fetch = Callable[[Path, str], Path]
 Run = Callable[[list[str], float], subprocess.CompletedProcess[str]]
+FETCHERS: dict[str, Callable[[Path], Path]] = {models.BEATS: grid.ensure_checkpoint, models.VOCALS: render.ensure_vocal_model}
 
 
 class CommandFailed(Exception):
@@ -60,6 +62,7 @@ class ModelFile(TypedDict):
 
 class ModelStatus(TypedDict):
     ready: bool
+    analysis_ready: bool
     files: list[ModelFile]
     job: dict[str, object]
 
@@ -94,8 +97,12 @@ class Download:
     error: str | None = None
 
 
+def download(models_dir: Path, name: str) -> Path:
+    return FETCHERS[name](models_dir) if name in FETCHERS else analyse.download(models_dir, name)
+
+
 class Downloads:
-    def __init__(self, fetch: Fetch = analyse.download) -> None:
+    def __init__(self, fetch: Fetch = download) -> None:
         self.fetch = fetch
         self.lock = threading.Lock()
         self.job = Download()
@@ -255,7 +262,12 @@ def status(config: Config, job: Download) -> Status:
     return {
         "roots": roots,
         "discogs": {"configured": token is not None, "masked": masked(token)},
-        "models": {"ready": all(file["present"] for file in files), "files": files, "job": asdict(job)},
+        "models": {
+            "ready": all(file["present"] for file in files),
+            "analysis_ready": all(file["present"] for file in files if file["name"] not in models.MIXING),
+            "files": files,
+            "job": asdict(job),
+        },
         "ffmpeg": {"ready": not absent, "missing": absent, "message": ffmpeg.message()},
         "library": found,
         "first_run": not found["playlists"] or found["tracks"] == 0,

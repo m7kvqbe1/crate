@@ -63,7 +63,7 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     return fake
 
 
-def test_lists_every_model_file_the_pipeline_needs() -> None:
+def test_lists_every_model_file_the_pipeline_and_mixes_need() -> None:
     assert models.FILES == (
         "discogs-effnet-bsdynamic-1.onnx",
         "discogs-effnet-bsdynamic-1.json",
@@ -81,11 +81,14 @@ def test_lists_every_model_file_the_pipeline_needs() -> None:
         "mood_sad-discogs-effnet-1.json",
         "danceability-discogs-effnet-1.onnx",
         "danceability-discogs-effnet-1.json",
+        "beat_this-final0.ckpt",
+        "htdemucs_ft-vocals-04573f0d.safetensors",
     )
 
 
 def test_records_a_checksum_for_every_model_file_crate_downloads() -> None:
-    assert sorted(models.CHECKSUMS) == sorted([*models.FILES, grid.CHECKPOINT, render.VOCAL_MODEL])
+    assert sorted(models.CHECKSUMS) == sorted(models.FILES)
+    assert {grid.CHECKPOINT, render.VOCAL_MODEL} == set(models.MIXING)
     assert all(re.fullmatch(r"[0-9a-f]{64}", value) for value in models.CHECKSUMS.values())
 
 
