@@ -844,3 +844,18 @@ def test_says_how_many_batches_a_dry_run_converts_in(tmp_path: Path, batches: in
     place = usb.Destination(root=tmp_path / "stick", workspace=tmp_path / "home", label="TOMDJ")
     found = usb.Preview(place, usb.Layout(2, 2, (), 0, 0, (), (), cache=512_000_000, batches=batches))
     assert f"  converts 512.0 MB in {said}, each cleared from your Mac once on the stick" in usb.describe(found).splitlines()
+
+
+@pytest.mark.parametrize(
+    ("held", "cleared"),
+    [((), 0), (("exportExt.pdb",), 0), (("exportLibrary.db", "exportLibrary.db-wal", "exportSyncCore.db"), 3)],
+    ids=["no rekordbox copy", "the extended library alone", "rekordbox's onelibrary copy"],
+)
+def test_counts_the_files_of_rekordboxs_copy_a_write_clears(
+    config: Config, tmp_path: Path, fake: Path, held: tuple[str, ...], cleared: int
+) -> None:
+    folder = tmp_path / "stick" / "PIONEER" / "rekordbox"
+    folder.mkdir(parents=True)
+    for name in ("export.pdb", *held):
+        (folder / name).write_bytes(b"rekordbox")
+    assert usb.preview(config, tmp_path / "stick", Options(stage=True)).layout.cleared == cleared

@@ -4208,7 +4208,6 @@ group("usb sticks", () => {
     const plan = await screen.findByLabelText("What a write does");
     expect(plan).toHaveTextContent(/Tracks\s*4,264 in 131 playlists/);
     expect(plan).toHaveTextContent(/Convert\s*2,587/);
-    expect(plan).toHaveTextContent(/Renamed to fit the stick\s*2/);
     expect(plan).toHaveTextContent(/Back up the old library\s*3\.2 MB to your Mac/);
     expect(plan).toHaveTextContent(/Clear rekordbox's copy\s*5 files, kept on your Mac/);
     expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();

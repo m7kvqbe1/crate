@@ -154,7 +154,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
     config = library(tmp_path, {"/music/a.flac": (FLAC_BYTES, MINUTES), "/music/b.mp3": (MP3_BYTES, MINUTES)})
     (path,) = plugged(tmp_path, "TOMDJ")
     layout = usb.Layout(7, 1, ("/music/old.mp3",), 5_000_000, 9_000_000, ("/music/c.mp3 is missing",), ("not enough room",))
-    fake = FakeExport(replace(layout, backup=3_200_000, kept=4, copying=2, foreign=("/Contents/Someone/x.mp3",)))
+    fake = FakeExport(replace(layout, backup=3_200_000, cleared=3, kept=4, copying=2, foreign=("/Contents/Someone/x.mp3",)))
     fake.carry_on.set()
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     started = found.start(config, path, "mp3", check=True)
@@ -171,8 +171,7 @@ def test_checks_what_a_write_would_do(tmp_path: Path) -> None:
         "transcode": 1,
         "keep": 4,
         "remove": 2,
-        "renamed": 0,
-        "cleared": 0,
+        "cleared": 3,
         "backup": 3_200_000,
         "bytes_needed": 5_000_000,
         "free": 9_000_000,

@@ -246,10 +246,6 @@
           <dd>{count.format(plan.keep)}</dd>
           <dt>Remove from the stick</dt>
           <dd>{count.format(plan.remove)}</dd>
-          {#if plan.renamed}
-            <dt>Renamed to fit the stick</dt>
-            <dd>{count.format(plan.renamed)}</dd>
-          {/if}
           {#if plan.backup}
             <dt>Back up the old library</dt>
             <dd>{size(plan.backup)} to your Mac</dd>
