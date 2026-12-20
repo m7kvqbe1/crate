@@ -25,6 +25,9 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"muted": 1}',
         '{"shuffle": "on"}',
         '{"discogs": "yes"}',
+        '{"newVersions": 1}',
+        '{"newVersionChecked": "yesterday"}',
+        '{"newVersionChecked": "2026-12-20T09:30:00"}',
         '{"roots": []}',
         '{"roots": "/Music"}',
         '{"zoom": 1.1}',
@@ -76,6 +79,10 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"shuffle": True},
         {"discogs": True},
         {"discogs": False},
+        {"newVersions": True},
+        {"newVersions": False},
+        {"newVersionChecked": "2026-12-20T09:30:00.123Z"},
+        {"newVersionChecked": "2026-12-20T09:30:00+01:00"},
         {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5, "shuffle": False},
     ],
 )
@@ -89,6 +96,7 @@ def test_remembers_the_options_set_on_the_page(tmp_path: Path, options: settings
 VOLUME_RULE = "volume must be a number from 0 to 1"
 ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
 DISCOGS_RULE = "discogs must be true or false"
+CHECKED_RULE = "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"
 
 
 @pytest.mark.parametrize(
@@ -101,6 +109,13 @@ DISCOGS_RULE = "discogs must be true or false"
         ({"discogs": 1}, DISCOGS_RULE),
         ({"discogs": "true"}, DISCOGS_RULE),
         ({"discogs": None}, DISCOGS_RULE),
+        ({"newVersions": "true"}, "newVersions must be true or false"),
+        ({"newVersions": None}, "newVersions must be true or false"),
+        ({"newVersionChecked": "2026-12-20T09:30:00"}, CHECKED_RULE),
+        ({"newVersionChecked": "2026-12-20"}, CHECKED_RULE),
+        ({"newVersionChecked": "last Tuesday"}, CHECKED_RULE),
+        ({"newVersionChecked": 1766223000}, CHECKED_RULE),
+        ({"newVersionChecked": None}, CHECKED_RULE),
         ({"volume": 1.5}, VOLUME_RULE),
         ({"volume": -0.1}, VOLUME_RULE),
         ({"volume": True}, VOLUME_RULE),

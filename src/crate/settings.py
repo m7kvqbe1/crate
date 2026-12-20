@@ -1,6 +1,7 @@
 import json
 import threading
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -25,6 +26,8 @@ class Settings(TypedDict, total=False):
     zoom: float
     shuffle: bool
     discogs: bool
+    newVersions: bool
+    newVersionChecked: str
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -47,6 +50,15 @@ def true_or_false(value: object) -> bool:
     return isinstance(value, bool)
 
 
+def moment(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        return datetime.fromisoformat(value).tzinfo is not None
+    except ValueError:
+        return False
+
+
 def volume_level(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1
 
@@ -65,6 +77,8 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "zoom": (zoom_level, f"zoom must be one of {', '.join(map(str, ZOOMS))}"),
     "shuffle": (true_or_false, "shuffle must be true or false"),
     "discogs": (true_or_false, "discogs must be true or false"),
+    "newVersions": (true_or_false, "newVersions must be true or false"),
+    "newVersionChecked": (moment, "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"),
 }
 
 
