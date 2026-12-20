@@ -21,7 +21,7 @@
   import { REBUILT, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
   import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
-  import { playListed, reorder, type Command } from "../lib/actions";
+  import { playListed, reorder, takeOut, type Command } from "../lib/actions";
 
   type Props = { tab: ListTab; onaction: (command: Command) => void };
 
@@ -177,7 +177,7 @@
       {:else if isRun}
         <div class="hint">
           Runs (Crate › Runs in rekordbox) keep the order you built them in. They reach rekordbox at the next
-          library update and your USB stick at the next write. Changes save straight away.
+          library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.
         </div>
       {/if}
     </div>
@@ -311,7 +311,7 @@
               onclick={(event) => {
                 event.stopPropagation();
                 store.moveCursor(index);
-                void store.removeFromRun(playlist.id, [path]);
+                takeOut(playlist.id, [path]);
               }}
             >
               ✕

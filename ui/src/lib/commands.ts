@@ -13,6 +13,7 @@ export type Action =
   | "dissolve"
   | "delete"
   | "remove"
+  | "undo"
   | "save"
   | "update"
   | "stop"
@@ -40,6 +41,7 @@ export type Context = {
   stick: boolean;
   stickReady: boolean;
   writing: boolean;
+  undoable: boolean;
 };
 
 type Slot = { label: string; action: Action; enabled?: (context: Context) => boolean };
@@ -49,6 +51,7 @@ const SETUP: Slot = { label: "Setup", action: "setup" };
 const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.playable };
 const SAVE: Slot = { label: "Save", action: "save", enabled: (context) => context.dirty };
 const QUIT: Slot = { label: "Quit", action: "quit", enabled: (context) => context.desktop };
+const UNDO: Slot = { label: "Undo", action: "undo", enabled: (context) => context.undoable };
 const RUN_MIX: Slot = {
   label: "Mix",
   action: "mix",
@@ -95,7 +98,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     { label: "Rename", action: "rename", enabled: (context) => context.hasPlaylist },
     RUN_MIX,
     null,
-    null,
+    UNDO,
     { label: "Delete", action: "delete", enabled: (context) => context.hasPlaylist },
     SAVE,
     QUIT,
@@ -107,7 +110,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
     { label: "Rename", action: "rename", enabled: (context) => context.hasPlaylist },
     RUN_MIX,
     null,
-    null,
+    UNDO,
     { label: "Remove", action: "remove", enabled: (context) => context.hasTrack },
     SAVE,
     QUIT,

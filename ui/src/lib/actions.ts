@@ -109,6 +109,15 @@ async function mixFromRun(): Promise<void> {
   await mixes.start({ run: run.id, minutes: 600 }, `a mix of “${run.name}”`);
 }
 
+export function takeOut(id: string, paths: string[]): void {
+  const run = store.runs.find((each) => each.id === id);
+  if (run?.tracks.every((path) => paths.includes(path))) {
+    store.dialog = { kind: "empty-run", id, paths };
+    return;
+  }
+  void store.removeFromRun(id, paths);
+}
+
 export async function startUpdate(): Promise<void> {
   if (await updater.start()) {
     usb.outdate();
@@ -220,7 +229,12 @@ const COMMANDS: Record<Command, () => void> = {
   remove: () => {
     const id = runId();
     if (id && store.targets.length) {
-      void store.removeFromRun(id, store.targets);
+      takeOut(id, store.targets);
+    }
+  },
+  undo: () => {
+    if (store.tab === "runs") {
+      void store.undoRunChange();
     }
   },
   save: () => {
