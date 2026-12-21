@@ -367,7 +367,7 @@ svg text {
 .log {
   margin: 0 auto;
   width: min(712px, 100%);
-  min-height: 7.5em;
+  min-height: 9em;
 }
 
 .pitch {
@@ -383,7 +383,7 @@ svg text {
   opacity: 0;
   visibility: hidden;
   transform: translateY(8px);
-  animation: reveal 0.6s 8s forwards;
+  animation: reveal 0.6s 3s forwards;
 }
 
 @keyframes reveal {
