@@ -19,7 +19,7 @@ Crate listens to your library using neural networks and sorts it into crates of 
 - **What goes next**: tracks that mix well after any track
 - **To the decks**: rekordbox, or a USB stick CDJs and XDJs read directly
 
-A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac and your music never leaves it. The only service told anything about your library is Discogs, with your own token and only if you turn the lookup on. Crate also downloads its engine and models, and a Mac app that can install new versions checks GitHub for one once a day unless you turn that off in Setup, without saying which version you have or anything about your library; [Licence and privacy](https://m7kvqbe1.github.io/crate/docs/help/licence.html) lists every host it reaches.
+A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac and your music never leaves it. The only service told anything about your library is Discogs, with your own token and only if you turn the lookup on. Crate also downloads its engine and models, and a Mac app that can install new versions checks GitHub for one once a day unless you turn that off in Setup, without saying which version you have or anything about your library; [Licence and privacy](https://cratemix.app/docs/help/licence.html) lists every host it reaches.
 
 ## How it works
 
@@ -44,17 +44,17 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Ev
 
 Download [Crate for Mac](https://github.com/m7kvqbe1/crate/releases/latest/download/Crate_aarch64.dmg), open the DMG and drag Crate into Applications. Every version is on the [releases page](https://github.com/m7kvqbe1/crate/releases). You need an Apple silicon Mac on macOS 15+. The app comes with its own ffmpeg and baken.
 
-It isn't notarised yet, so the first time macOS says it can't verify Crate: click **Done**, then **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [Install](https://m7kvqbe1.github.io/crate/docs/start/install.html). If the Crate menu has **Check for New Version…**, later versions can be installed from inside Crate; otherwise download the DMG again. See [Upgrading](https://m7kvqbe1.github.io/crate/docs/help/upgrading.html).
+It isn't notarised yet, so the first time macOS says it can't verify Crate: click **Done**, then **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [Install](https://cratemix.app/docs/start/install.html). If the Crate menu has **Check for New Version…**, later versions can be installed from inside Crate; otherwise download the DMG again. See [Upgrading](https://cratemix.app/docs/help/upgrading.html).
 
 ## Docs
 
-The manual is at **[m7kvqbe1.github.io/crate/docs](https://m7kvqbe1.github.io/crate/docs/)**. It covers everything Crate does:
+The manual is at **[cratemix.app/docs](https://cratemix.app/docs/)**. It covers everything Crate does:
 
-- [Start here](https://m7kvqbe1.github.io/crate/docs/start/install.html): installing, the first launch and a tour of the screen
-- [Crates](https://m7kvqbe1.github.io/crate/docs/crates/how-crates-are-made.html) and [mixes](https://m7kvqbe1.github.io/crate/docs/mixes/make-a-mix.html): sorting, editing, what goes next and making a mix
-- [To the decks](https://m7kvqbe1.github.io/crate/docs/decks/rekordbox.html): rekordbox and USB sticks for CDJs and XDJs
-- [Command line](https://m7kvqbe1.github.io/crate/docs/commands/getting-the-command.html): every `crate` command and its options
-- [Help](https://m7kvqbe1.github.io/crate/docs/help/troubleshooting.html): troubleshooting, upgrading and what's new
+- [Start here](https://cratemix.app/docs/start/install.html): installing, the first launch and a tour of the screen
+- [Crates](https://cratemix.app/docs/crates/how-crates-are-made.html) and [mixes](https://cratemix.app/docs/mixes/make-a-mix.html): sorting, editing, what goes next and making a mix
+- [To the decks](https://cratemix.app/docs/decks/rekordbox.html): rekordbox and USB sticks for CDJs and XDJs
+- [Command line](https://cratemix.app/docs/commands/getting-the-command.html): every `crate` command and its options
+- [Help](https://cratemix.app/docs/help/troubleshooting.html): troubleshooting, upgrading and what's new
 
 The pages live in [docs/](docs) as Markdown. [Development](docs/development.md) covers building, testing, releases and the website. Agents can use [.claude/skills/crate/SKILL.md](.claude/skills/crate/SKILL.md).
 
