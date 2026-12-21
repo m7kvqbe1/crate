@@ -10,7 +10,7 @@
 
   type Props = { onclose: () => void };
 
-  const MANUAL = "m7kvqbe1.github.io/crate/docs";
+  const MANUAL = "cratemix.app/docs";
 
   const SECTIONS = [
     ...help.sections,
