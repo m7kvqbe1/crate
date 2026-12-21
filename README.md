@@ -19,7 +19,7 @@ Crate listens to your library using neural networks and sorts it into crates of 
 - **What goes next**: tracks that mix well after any track
 - **To the decks**: rekordbox, or a USB stick CDJs and XDJs read directly
 
-A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac and your music never leaves it. The only service told anything about your library is Discogs, with your own token and only if you turn the lookup on. Crate also downloads its engine and models, and a Mac app that can install new versions checks GitHub for one once a day unless you turn that off in Setup, without saying which version you have or anything about your library; [Licence and privacy](https://cratemix.app/docs/help/licence.html) lists every host it reaches.
+A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Everything runs on your Mac and your music never leaves it. The only service told anything about your library is Discogs, with your own token and only if you turn the lookup on.
 
 ## How it works
 
