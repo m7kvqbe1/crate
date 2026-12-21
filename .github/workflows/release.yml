@@ -1,8 +1,9 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,8 +13,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pending:
+    name: Anything to release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        run: echo "release=$(python3 scripts/releasable.py)" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Checks
+    needs: pending
+    if: github.event_name == 'workflow_dispatch' || needs.pending.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       coverage: true
