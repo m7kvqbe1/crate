@@ -29,6 +29,8 @@ Do this if you might come back, or want to install Crate afresh.
 
 Your library in `~/.crate` and your Discogs token stay. Install Crate again and it opens with everything as you left it.
 
+If you installed Crate with Homebrew, `brew uninstall --zap --cask crate` does steps 2 and 3, and also removes what macOS stores for the app's window. It leaves `~/.crate` and your Discogs token too.
+
 ## Remove your library
 
 `~/.crate` holds everything Crate knows about your music and everything you've made with it.
