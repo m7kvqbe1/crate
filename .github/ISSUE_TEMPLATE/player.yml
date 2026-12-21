@@ -1,0 +1,68 @@
+name: A stick on a player
+description: How a Crate stick did on a CDJ or XDJ, whether it worked or not. Every report helps fill in which players have been tried.
+labels: [player]
+body:
+  - type: markdown
+    attributes:
+      value: "[Players](https://cratemix.app/docs/decks/players.html) lists what's expected to work and what has been tried."
+  - type: input
+    id: player
+    attributes:
+      label: Player
+      placeholder: XDJ-700
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Player firmware
+      description: Shown in the player's utility or info screen, if you can find it.
+  - type: input
+    id: version
+    attributes:
+      label: Crate version
+      description: Help (F1) opens with a line such as `This is Crate 1.20.0.`
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go
+      options:
+        - Everything worked
+        - Some of it worked
+        - It didn't work
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      options:
+        - label: The player found the library on the stick
+        - label: Crates and mix playlists were there to browse
+        - label: Tracks played
+        - label: Waveforms showed
+        - label: The beat grid lined up with the beat
+        - label: BPM and key showed
+  - type: dropdown
+    id: format
+    attributes:
+      label: Tracks written as
+      options:
+        - AIFF
+        - MP3
+        - Don't know
+  - type: dropdown
+    id: stick
+    attributes:
+      label: Stick formatted as
+      options:
+        - FAT32 (MS-DOS)
+        - exFAT
+        - Don't know
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What went wrong, any message on the player, a photo of the screen.

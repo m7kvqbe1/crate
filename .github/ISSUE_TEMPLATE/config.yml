@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/m7kvqbe1/crate/security/advisories/new
+    about: Report it privately, not in an issue. SECURITY.md says what counts.
+  - name: Troubleshooting
+    url: https://cratemix.app/docs/help/troubleshooting.html
+    about: What to do when Crate won't open, stops answering, or a stick won't write.
+  - name: The manual
+    url: https://cratemix.app/docs/
+    about: How everything in Crate works.

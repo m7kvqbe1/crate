@@ -1,0 +1,22 @@
+name: An idea
+description: Something Crate could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The job, not the feature. For example, "I play warm-up sets and want a crate that never goes above 120 BPM".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: How you work round it now, or another app that does it well.
