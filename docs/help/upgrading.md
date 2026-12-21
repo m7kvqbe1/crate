@@ -5,7 +5,7 @@ summary: What a new version does to your library, what Crate backs up by itself,
 
 ## Getting a new version
 
-A copy of Crate that can install new versions looks for one once a day unless you turn that off. Any other copy never looks, so [What's new](whats-new.md) is where to find the releases.
+New versions usually come out on Mondays. A copy of Crate that can install new versions looks for one once a day unless you turn that off. Any other copy never looks, so [What's new](whats-new.md) is where to find the releases.
 
 To see which version you have, press <kbd>F1</kbd> or <kbd>?</kbd>. **Help** opens with a line such as `This is Crate 1.11.1.`, with your own version number. If Crate won't start, look in [the log](troubleshooting.md#the-log) for the newest line that reads `Crate 1.11.1 is starting`.
 
