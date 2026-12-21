@@ -28,8 +28,9 @@ export async function boot(library) {
   logo.lastElementChild.addEventListener("animationend", () => logo.classList.add("landed"));
   const steps = lines(library, narrow);
   const finished = steps.map((line) => (line.progress ? listening(line.text, STEPS, narrow) : line.text));
+  wait(1100).then(() => $("pitch").classList.add("on"));
   if (!still) {
-    await wait(1700);
+    await wait(600);
     for (const [index, line] of steps.entries()) {
       const before = finished.slice(0, index);
       if (line.progress) {
@@ -44,5 +45,4 @@ export async function boot(library) {
     }
   }
   log.innerHTML = finished.join("\n") + '\n<span class="cursor"></span>';
-  $("pitch").classList.add("on");
 }

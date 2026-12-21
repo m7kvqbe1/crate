@@ -3,7 +3,7 @@ import { $, clamp, ease, esc, lerp, range, seeded, still, thousands, whenSeen } 
 const CELL = 14;
 const DOT = 11;
 const BOX = { w: 360, h: 210 };
-const LISTEN = 2.6;
+const LISTEN = 1.2;
 const SORT = 3200;
 const ROW = 40;
 const POINT = matchMedia("(hover: hover)").matches ? "hover" : "tap";
