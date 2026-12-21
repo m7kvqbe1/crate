@@ -72,7 +72,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 
 **After new music**: `crate all`, then report what changed (new tracks found, analysed, crates). If they use a stick, offer to update it.
 
-**rekordbox**: `crate export` (or `crate all`), then the user imports `<library folder>/rekordbox.xml` in rekordbox; https://m7kvqbe1.github.io/crate/docs/decks/rekordbox.html has the steps. They import again after each export.
+**rekordbox**: `crate export` (or `crate all`), then the user imports `<library folder>/rekordbox.xml` in rekordbox; https://cratemix.app/docs/decks/rekordbox.html has the steps. They import again after each export.
 
 **Writing a USB stick**
 1. Ask which stick, and get the user's go-ahead for that one. Sticks are mounted at `/Volumes/<NAME>`, for example `/Volumes/MYSTICK`; the target must be the root of the volume.
