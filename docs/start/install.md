@@ -19,6 +19,18 @@ Crate comes with its own ffmpeg and baken, so there's nothing else to install.
 
 Every version is on the [releases page](https://github.com/m7kvqbe1/crate/releases), with what changed in it and the source of the ffmpeg Crate includes. Its DMG is the file labelled **Crate … for Apple silicon Macs (DMG)**.
 
+## With Homebrew
+
+If you use [Homebrew](https://brew.sh), Crate is in its own tap. Homebrew loads a cask from a tap outside its own only once you trust it, so there are three steps:
+
+```console
+$ brew tap m7kvqbe1/tap
+$ brew trust --cask m7kvqbe1/tap/crate
+$ brew install --cask m7kvqbe1/tap/crate
+```
+
+Crate installs its own new versions, so `brew upgrade` leaves it alone. Then open it the first time as below.
+
 ## Open it the first time
 
 Crate isn't notarised by Apple yet, so macOS won't open it the first time.

@@ -44,6 +44,14 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Ev
 
 Download [Crate for Mac](https://github.com/m7kvqbe1/crate/releases/latest/download/Crate_aarch64.dmg), open the DMG and drag Crate into Applications. Every version is on the [releases page](https://github.com/m7kvqbe1/crate/releases). You need an Apple silicon Mac on macOS 15+. The app comes with its own ffmpeg and baken.
 
+Or with [Homebrew](https://brew.sh):
+
+```sh
+brew tap m7kvqbe1/tap
+brew trust --cask m7kvqbe1/tap/crate
+brew install --cask m7kvqbe1/tap/crate
+```
+
 It isn't notarised yet, so the first time macOS says it can't verify Crate: click **Done**, then **Open Anyway** in System Settings › Privacy & Security. The first launch downloads the engine (about 1 GB), then asks for your music folders and builds your crates. More in [Install](https://cratemix.app/docs/start/install.html). If the Crate menu has **Check for New Version…**, later versions can be installed from inside Crate; otherwise download the DMG again. See [Upgrading](https://cratemix.app/docs/help/upgrading.html).
 
 ## Docs
