@@ -833,9 +833,9 @@ group("ordering tracks", () => {
     const user = await renderApp();
     await user.keyboard("?");
     const manual = within(screen.getByRole("dialog", { name: "Help" })).getByRole("link", {
-      name: "m7kvqbe1.github.io/crate/docs",
+      name: "cratemix.app/docs",
     });
-    expect(manual).toHaveAttribute("href", "https://m7kvqbe1.github.io/crate/docs/");
+    expect(manual).toHaveAttribute("href", "https://cratemix.app/docs/");
     expect(manual).toHaveAttribute("target", "_blank");
   });
 
@@ -874,7 +874,7 @@ group("ordering tracks", () => {
     await asked.promise;
     await act(async () => {});
     const help = within(screen.getByRole("dialog", { name: "Help" }));
-    expect(help.getByRole("link", { name: "m7kvqbe1.github.io/crate/docs" })).toBeInTheDocument();
+    expect(help.getByRole("link", { name: "cratemix.app/docs" })).toBeInTheDocument();
     expect(help.queryByText(/This is Crate/)).not.toBeInTheDocument();
     expect(help.queryByText("Version")).not.toBeInTheDocument();
     expect(help.getByText("Manual")).toBeInTheDocument();
