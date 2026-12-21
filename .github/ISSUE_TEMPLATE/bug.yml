@@ -1,0 +1,62 @@
+name: Something's wrong
+description: Crate crashed, did the wrong thing, or the docs say something it doesn't do.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, including any message word for word.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. Open the Mixes tab
+        2. Press F5
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Crate version
+      description: Help (F1) opens with a line such as `This is Crate 1.20.0.`
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The Mac app
+        - The crate command
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: The end of `~/.crate/app.log` from around when it happened (`open ~/.crate/app.log`). Remove any folder, artist or track names you'd rather not share.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: I've taken out anything private, such as my Discogs token, folder names or track names.
+          required: true
