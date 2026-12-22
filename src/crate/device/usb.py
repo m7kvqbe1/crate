@@ -55,8 +55,8 @@ REKORDBOX_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.REKORDBOX
 ONELIBRARY_COPY = tuple(f"PIONEER/rekordbox/{name}" for name in backups.ONELIBRARY)
 NOT_ROOT = "is not the root of a mounted volume"
 GRIDLESS = "have no beat grid in the XML (no TEMPO)"
-GRIDLESS_EFFECT = "the player shows their BPM only after detecting it while playing, and quantize and beat sync cannot use them"
-AGAIN = "the stick may hold a half-written track: write it again before you play from it"
+GRIDLESS_EFFECT = "players show their BPM only once playing, and quantize and beat sync can't use them"
+AGAIN = "write the stick again before you play from it"
 MAX_NAME = 48
 PREFIX = 8
 FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -537,11 +537,11 @@ def pruning(place: Destination, gone: Sequence[str], foreign: Sequence[str], tot
     removing, many = len(gone) + len(foreign), too_many(len(gone), total)
     if options.prune or removing <= options.prune_up_to or not (foreign or many):
         return 0, []
-    check = "check the music is reachable and the playlists are the ones you meant"
+    check = "check your music is reachable"
     files = "file" if len(foreign) == 1 else "files"
     return removing, [
         *(
-            [f"this would remove {len(gone)} of the {total} tracks on {place.label}, with any cues set on the deck: {check}"]
+            [f"this would remove {len(gone)} of the {total} tracks on {place.label}, and their deck cues: {check}"]
             if many
             else []
         ),

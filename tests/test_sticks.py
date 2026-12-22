@@ -43,13 +43,13 @@ def test_describes_a_fat32_stick_with_its_space(tmp_path: Path) -> None:
     assert found["last"] is None
 
 
-REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
+REFORMAT = "TOMDJ is HFS+, which some players can't read: format it as MS-DOS (FAT32)"
 
 
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player"),
+        ({"file_system": "ExFAT"}, "TOMDJ is ExFAT, and only FAT16 or FAT32 work in every player"),
         ({"file_system": "HFS+", "content": "Apple_HFS"}, REFORMAT),
         ({"writable": False}, "TOMDJ is read-only"),
     ],
@@ -65,8 +65,8 @@ def test_says_it_wont_write_to_a_stick_that_holds_a_music_folder(tmp_path: Path)
     (path,) = plugged(tmp_path, "TOMDJ")
     config = replace(library(tmp_path, {}), roots=(tmp_path / "music", path / "Contents"))
     (shown,) = sticks.Sticks(inspect=stick, mounts=lambda: [path]).status(config)["volumes"]
-    held = f"TOMDJ holds your music folder {path / 'Contents'}, and Crate won't write to it because writing could remove that music"
-    advice = "copy the music to your Mac or another drive and use that folder instead, or use another stick"
+    held = f"TOMDJ holds your music folder {path / 'Contents'}, so Crate won't write to it"
+    advice = "move the music to your Mac or use another stick"
     assert (shown["usable"], shown["reason"], shown["warnings"]) == (False, f"{held}: {advice}", [])
 
 
@@ -80,8 +80,8 @@ def test_offers_a_stick_that_already_has_a_library_since_its_library_is_backed_u
     assert (shown["usable"], shown["reason"]) == (True, None)
 
 
-ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
-TRY_IT = "Try it in the deck before you rely on it."
+ERASE = "To be sure, erase the whole stick in Disk Utility with the Master Boot Record scheme. This deletes everything on it."
+TRY_IT = "Test it in the deck first."
 BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
 
 
@@ -89,11 +89,11 @@ BASIC_DATA = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
     ("changes", "warnings"),
     [
         ({}, []),
-        ({"content": "DOS_FAT_32"}, [f"TOMDJ is set up the way the USB tab suggests, which should work but hasn't been tried on a real player yet. {TRY_IT}"]),
+        ({"content": "DOS_FAT_32"}, [f"TOMDJ should work but hasn't been tried on a real player yet. {TRY_IT}"]),
         ({"content": BASIC_DATA}, [f"TOMDJ uses a GUID partition map, which some players may not read. {ERASE}"]),
         ({"whole_disk": True, "device": "disk4"}, [f"TOMDJ has no partition table, which some players may not read. {ERASE}"]),
         ({"content": "Windows_FAT_16", "file_system": "FAT16"}, [f"TOMDJ is set up in a way not yet tried on a real player. {TRY_IT}"]),
-        ({"device": "disk4s2"}, [f"TOMDJ isn't the first partition on its stick, and players may read only the first. {ERASE}"]),
+        ({"device": "disk4s2"}, [f"TOMDJ isn't the stick's first partition, and players may read only the first. {ERASE}"]),
         ({"file_system": "ExFAT", "content": "Windows_NTFS"}, []),
     ],
     ids=["fat32-lba", "fat32-mac", "guid", "whole-disk", "other-type", "later-partition", "refused"],
@@ -348,7 +348,7 @@ def test_says_why_a_write_failed(tmp_path: Path, failure: Exception, error: str)
     assert (job.state, job.error) == ("failed", error)
 
 
-GUARD = "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck"
+GUARD = "this would remove 480 of the 4264 tracks on TOMDJ, and their deck cues"
 
 
 def test_says_how_many_tracks_a_check_found_only_pruning_would_take_off(tmp_path: Path) -> None:

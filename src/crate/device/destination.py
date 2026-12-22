@@ -20,8 +20,8 @@ SWAPPED = "the {label} plugged in now isn't the stick you picked: look again and
 DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 UNITS = ("bytes", "KB", "MB", "GB", "TB")
 RUNNING = "rekordbox is running: quit it first, because it rewrites any device library it can see"
-WONT = "and Crate won't write to it because writing could remove that music"
-ELSEWHERE = "copy the music to your Mac or another drive and use that folder instead, or use another stick"
+WONT = "so Crate won't write to it"
+ELSEWHERE = "move the music to your Mac or use another stick"
 HOLDS = f"{{label}} holds your music folder {{folder}}, {WONT}: {ELSEWHERE}"
 INSIDE = f"{{label}} is inside your music folder {{folder}}, {WONT}: write somewhere outside your music folders"
 

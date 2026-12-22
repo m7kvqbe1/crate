@@ -615,8 +615,8 @@ def music_on(stick: Path, sounds: dict[str, Path], home: Path, folder: Callable[
     return found, found.roots[0], {path: digest(path) for path in sources}
 
 
-WONT = "and Crate won't write to it because writing could remove that music"
-HOLDS = f"{WONT}: copy the music to your Mac or another drive and use that folder instead, or use another stick"
+WONT = "so Crate won't write to it"
+HOLDS = f"{WONT}: move the music to your Mac or use another stick"
 INSIDE = f"{WONT}: write somewhere outside your music folders"
 
 
