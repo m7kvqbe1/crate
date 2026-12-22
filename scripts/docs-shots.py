@@ -65,9 +65,9 @@ SETTING_UP = {"phase": "starting", "line": "Setting up Crate: 412 MB downloaded 
 FAILED = {
     "phase": "failed",
     "problem": "Crate stopped before it was ready (exit code 2).",
-    "advice": "Its last lines are below and the full output is in the log. Press Try again to start it again.",
+    "advice": "The full output is in the log. Press Try again.",
     "log": [
-        "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.",
+        "Setting up Crate. The first time downloads about 1 GB.",
         "Setting up Crate: 388 MB downloaded so far",
         "Setting up Crate: 412 MB downloaded so far",
         "error: Failed to fetch: `https://files.pythonhosted.org/packages/`",

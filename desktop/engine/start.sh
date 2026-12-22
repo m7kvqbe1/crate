@@ -35,9 +35,9 @@ upgrading() {
 
 install() {
   if upgrading; then
-    echo "Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time."
+    echo "Setting up the new version. It downloads only what changed."
   else
-    echo "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes."
+    echo "Setting up Crate. The first time downloads about 1 GB."
   fi
   rm -rf "$engine"
   mkdir -p "$support/engine"
