@@ -1,15 +1,14 @@
 ---
 title: Install
-summary: Download the DMG, drag Crate into Applications and open it. You need an Apple silicon Mac on macOS 15 or later.
+summary: Download the DMG, drag Crate into Applications and open it.
 ---
 
 ## What you need
 
-- A Mac with Apple silicon.
-- macOS 15 or later.
-- An internet connection for the first launch, which downloads about 1 GB.
+- An Apple silicon Mac on macOS 15 or later.
+- Internet for the first launch, which downloads about 1 GB.
 
-Crate comes with its own ffmpeg and baken, so there's nothing else to install.
+Crate brings its own ffmpeg and baken.
 
 ## Download and install
 
@@ -17,11 +16,11 @@ Crate comes with its own ffmpeg and baken, so there's nothing else to install.
 2. Open the DMG.
 3. Drag Crate into Applications.
 
-Every version is on the [releases page](https://github.com/m7kvqbe1/crate/releases), with what changed in it and the source of the ffmpeg Crate includes. Its DMG is the file labelled **Crate … for Apple silicon Macs (DMG)**.
+Every version, what changed in it and the source of its ffmpeg are on the [releases page](https://github.com/m7kvqbe1/crate/releases). The DMG is labelled **Crate … for Apple silicon Macs (DMG)**.
 
 ## With Homebrew
 
-If you use [Homebrew](https://brew.sh), Crate is in its own tap. Homebrew loads a cask from a tap outside its own only once you trust it, so there are three steps:
+Crate is in its own [Homebrew](https://brew.sh) tap. Homebrew needs you to trust the tap first:
 
 ```console
 $ brew tap m7kvqbe1/tap
@@ -29,19 +28,19 @@ $ brew trust --cask m7kvqbe1/tap/crate
 $ brew install --cask m7kvqbe1/tap/crate
 ```
 
-Crate installs its own new versions, so `brew upgrade` leaves it alone. Then open it the first time as below.
+Crate installs its own new versions, so `brew upgrade` leaves it alone. Open it the first time as below.
 
 ## Open it the first time
 
-Crate isn't notarised by Apple yet, so macOS won't open it the first time.
+Crate isn't notarised by Apple yet, so macOS blocks it the first time.
 
-1. Open Crate from Applications. macOS says `Apple could not verify “Crate” is free of malware that may harm your Mac or compromise your privacy.` Click **Done**.
-2. Open System Settings › Privacy & Security, scroll down to Security and click **Open Anyway**, then confirm. The button only appears after you've tried to open Crate.
+1. Open Crate from Applications. macOS says `Apple could not verify “Crate” is free of malware…`. Click **Done**.
+2. In System Settings › Privacy & Security, scroll to Security, click **Open Anyway** and confirm. The button only appears after step 1.
 3. Open Crate again. If macOS asks once more, click **Open Anyway**.
 
-macOS may ask for **Open Anyway** again when you install a new version from a DMG, but it shouldn't for a version Crate installs itself. See [Getting a new version](#getting-a-new-version).
+A new version installed from a DMG may need this again. A version Crate installs itself shouldn't.
 
-If macOS still refuses, or blocks part of Crate while it sets up, run this in Terminal and try again:
+If macOS still refuses, or blocks part of Crate during setup, run this and try again:
 
 ```console
 $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
@@ -49,46 +48,30 @@ $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 
 ## What the first launch downloads
 
-The first launch downloads Crate's engine: Python and the audio analysis libraries, about 1 GB. It goes into `~/Library/Application Support/Crate` and takes a few minutes.
-
-While it works, the window shows **Starting…** with a line underneath that says what is happening:
-
-```text
-Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.
-```
-
-The line changes as setup goes on. Every five seconds it says how many megabytes this setup has downloaded so far, and when the engine is in place it says `Crate is set up`. With a new library, the Welcome screen opens next. [First launch](first-launch.md) takes you through it: your music folders, a Discogs token, the models and building your crates.
+The first launch downloads Crate's engine, about 1 GB, into `~/Library/Application Support/Crate`. It takes a few minutes. The window shows **Starting…** and counts the megabytes every five seconds.
 
 ![A box titled Crate that says Starting, with the line Setting up Crate: 412 MB downloaded so far](../img/boot-setting-up.png "The first launch, while the engine downloads")
 
-If setup stops, the window says what went wrong and shows the last lines of the log, with two buttons: **Try again** (<kbd>T</kbd>) and **Open log** (<kbd>O</kbd>). Crate keeps what it has already downloaded, so trying again doesn't start from nothing. [Troubleshooting](../help/troubleshooting.md) covers the messages you might see.
+If setup stops, the window says why and shows the end of the log. **Try again** (<kbd>T</kbd>) carries on from what already downloaded, and **Open log** (<kbd>O</kbd>) opens the log. See [Troubleshooting](../help/troubleshooting.md).
 
-## Later launches
-
-Once the engine is set up, Crate starts straight away. It doesn't download the engine again until you install a new version.
+Next, the Welcome screen opens: see [First launch](first-launch.md). Later launches start straight away.
 
 ## Getting a new version
 
-If the **Crate** menu has **Check for New Version…**, Crate looks for a new version once a day, unless you turn that off in Setup, and installs it when you ask it to, and macOS shouldn't ask for **Open Anyway** again. [Upgrading](../help/upgrading.md#from-inside-crate) explains it. Otherwise Crate doesn't look for new versions: [What's new](../help/whats-new.md) lists the releases, and **Help** (<kbd>F1</kbd>) names the version you have.
+If the **Crate** menu has **Check for New Version…**, Crate checks once a day and installs a new version when you ask. See [Upgrading](../help/upgrading.md#from-inside-crate). Otherwise, [What's new](../help/whats-new.md) lists the releases and **Help** (<kbd>F1</kbd>) shows your version.
 
-To install a new version by hand:
+To install one by hand:
 
 1. Quit Crate.
 2. Download [Crate for Mac](https://github.com/m7kvqbe1/crate/releases/latest/download/Crate_aarch64.dmg) again.
-3. Open it and drag Crate into Applications, replacing the one that's there.
-4. Open Crate. macOS may ask you to click **Open Anyway** again.
+3. Drag Crate into Applications, replacing the old one.
+4. Open Crate. macOS may ask for **Open Anyway** again.
 
-The first launch of a new version sets the engine up again. It only downloads what changed, and it removes the old engine once the new one is ready. While it works the window says:
-
-```text
-Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.
-```
-
-Your music folders, crates, runs, mixes and settings aren't part of the app, so replacing it leaves them alone. [Upgrading](../help/upgrading.md) says what a new version does to your library and why you shouldn't go back to an older one afterwards.
+The first launch then sets the engine up again, downloading only what changed. Your library isn't in the app, so it stays as it is. [Upgrading](../help/upgrading.md) says what a new version changes.
 
 ## Where things are kept
 
-Crate keeps your library in `~/.crate` and its engine in `~/Library/Application Support/Crate`. [Where things live](../reference/files.md) lists everything in both, and [Uninstalling](../help/uninstalling.md) says how to remove them.
+Your library is in `~/.crate` and the engine in `~/Library/Application Support/Crate`. See [Where things live](../reference/files.md) and [Uninstalling](../help/uninstalling.md).
 
 ## See also
 
