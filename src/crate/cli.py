@@ -361,7 +361,7 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
         const="",
         type=taken_at,
         metavar="TIME",
-        help="Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac",
+        help="Put back the newest backup of the stick's library, or the one taken at TIME",
     )
     command.add_argument("--workers", type=at_least_one, help="Files to convert at once (default: one a CPU core, up to 4)")
     command.add_argument("--prune", action="store_true", help="Remove tracks even when that's all of them or more than a tenth")
@@ -428,11 +428,7 @@ COMMANDS: dict[str, Command] = {
     "mix": Command("Make a DJ mix from one dance family or a saved run", run_mix, mix_arguments),
     "mixes": Command("List the mixes made so far", run_mixes),
     "prepare": Command("Analyse a family's beat grids and structure ahead of mixing", run_prepare, prepare_arguments),
-    "grids": Command(
-        "Find the beat grid of every track in your playlists, for the decks; takes hours, and carries on where it stopped",
-        run_grids,
-        grids_arguments,
-    ),
+    "grids": Command("Find the beat grid of every track in your playlists, for the decks", run_grids, grids_arguments),
     "status": Command("Show what has been scanned, looked up and analysed", status),
 }
 
