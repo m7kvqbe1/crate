@@ -7,8 +7,8 @@ import pytest
 
 START = Path(__file__).parent.parent / "desktop" / "engine" / "start.sh"
 STAMP = "new-stamp"
-FIRST_TIME = "Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes."
-NEW_VERSION = "Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time."
+FIRST_TIME = "Setting up Crate. The first time downloads about 1 GB."
+NEW_VERSION = "Setting up the new version. It downloads only what changed."
 FAKE_UV = """#!/bin/sh
 case "$1" in
   venv)

@@ -14,11 +14,9 @@ or
     curl -LsSf https://astral.sh/uv/install.sh | sh
 
 then press Try again.";
-const MOVED_CHECKOUT: &str = "The app runs crate review from that checkout. \
-    Move it back, or rebuild the app from where it is now with desktop/scripts/install.sh.";
-const SLOW_START: &str = "Setting Crate up downloads its engine, which can stall on a slow connection. \
-    Open the log to see how far it got, then press Try again.";
-const STOPPED: &str = "Its last lines are below and the full output is in the log. Press Try again to start it again.";
+const MOVED_CHECKOUT: &str = "Move it back, or rebuild the app with desktop/scripts/install.sh.";
+const SLOW_START: &str = "The engine download can stall on a slow connection. Press Try again.";
+const STOPPED: &str = "The full output is in the log. Press Try again.";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "phase", rename_all = "lowercase")]

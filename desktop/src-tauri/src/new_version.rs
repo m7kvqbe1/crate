@@ -24,11 +24,12 @@ const SHELL: &str = "shell";
 const BY_HAND: &str = "Try again later, or install the DMG by hand.";
 const UNREACHABLE: &str = "Crate couldn't reach GitHub. Check the Mac is online, then try again.";
 const OPEN: &str = "/usr/bin/open";
-const OFF: &str = "This copy of Crate was built without a new-version key, so it can't install new versions.";
+const OFF: &str = "This copy of Crate can't install new versions.";
 const NEWEST: &str = "Crate is already the newest version.";
 const NOT_AN_APP: &str = "Crate can only install a new version when it runs as Crate.app.";
-const TRANSLOCATED: &str = "macOS is running Crate from a temporary copy, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
-const ELSEWHERE: &str = "Crate is running from a disk image or another disk, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
+const TRANSLOCATED: &str =
+    "macOS is running Crate from a temporary copy, so it can't install a new version. Move it to Applications and open it from there.";
+const ELSEWHERE: &str = "Crate is running from a disk image or another disk, so it can't install a new version. Move it to Applications and open it from there.";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
