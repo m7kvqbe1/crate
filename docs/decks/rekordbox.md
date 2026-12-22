@@ -1,29 +1,27 @@
 ---
 title: rekordbox
-summary: Crate writes your crates, Tempo playlists, Roles and runs to a rekordbox XML file. Point rekordbox at the file once, then import the playlists you want.
+summary: Crate writes your playlists to a rekordbox XML file. Point rekordbox at it once, then import what you want.
 ---
 
 ## The file
 
-Crate writes `~/.crate/rekordbox.xml`. It rewrites the whole file each time the **Export** step of a library update runs, and when you run [crate export](../commands/export.md) or [crate all](../commands/all.md). The **Library** tab shows when it was last written, beside **rekordbox library**, or `Not written yet`.
+Crate rewrites `~/.crate/rekordbox.xml` on each library update with the **Export** step, and on [crate export](../commands/export.md) or [crate all](../commands/all.md). The **Library** tab shows when, beside **rekordbox library**.
 
-The file lists every track that's in at least one playlist and says where its music is on your Mac. Nothing is copied or converted: rekordbox plays the files where they are.
+It points at your music where it is. Nothing is copied or converted.
 
 > [!NOTE]
-> You don't need rekordbox to play from a USB stick. [Writing a stick](writing-a-stick.md) goes straight from Crate to the stick, and rekordbox has to be closed while it does.
+> You don't need rekordbox to [write a stick](writing-a-stick.md).
 
 ## Import your playlists
 
-1. In rekordbox, open Preferences › Advanced › Database and choose `~/.crate/rekordbox.xml` under rekordbox xml. The `.crate` folder is hidden, so in the file chooser press <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and paste the path.
-2. Under Preferences › View › Layout, tick rekordbox xml, so the sidebar shows it.
+1. In rekordbox, open Preferences › Advanced › Database and choose `~/.crate/rekordbox.xml` under rekordbox xml. The folder is hidden: press <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and paste the path.
+2. Under Preferences › View › Layout, tick rekordbox xml.
 3. In the sidebar, open rekordbox xml › Playlists › Crate.
 4. Right-click a folder and choose Import Playlist.
 
-You do steps 1 and 2 once. The **Library** tab reminds you of the path under your music folders.
+Steps 1 and 2 are once only.
 
 ## What rekordbox gets
-
-Everything sits in one folder called `Crate`:
 
 ```text
 Crate
@@ -31,13 +29,9 @@ Crate
 │   ├── Deep House
 │   │   ├── Deep House · 118-122
 │   │   └── Deep House · Tech House · 122-126
-│   ├── Techno
-│   │   └── Techno · Minimal · 128-134
 │   └── Unsorted
-│       └── Unsorted
 ├── Tempo
-│   ├── 120-123 BPM
-│   └── 124-127 BPM
+│   └── 120-123 BPM
 ├── Roles
 │   └── House
 │       ├── Warm-up
@@ -47,41 +41,32 @@ Crate
     └── Friday opener
 ```
 
-| Folder | What's in it |
-| --- | --- |
-| `Crates` | Your crates, in the folders they're filed under on the **Crates** tab, with the folders in alphabetical order. Tracks that fitted no crate are in `Unsorted` |
-| `Tempo` | The playlists from the **Tempo** tab: one for each tempo band, in key order |
-| `Roles` | The playlists from the **Roles** tab, in a folder for each dance family. It's left out when you have none |
-| `Runs` | Your saved runs, each in its own order. It's left out when you have none |
+- `Crates`: your crates in their folders. Tracks that fit no crate are in `Unsorted`.
+- `Tempo`: one playlist per tempo band, in key order.
+- `Roles` and `Runs`: left out when you have none.
 
-Playlist and track names are written with plain punctuation, because decks can't show the typographic kind. A crate the app calls `Deep House · 118–122` is `Deep House · 118-122` in rekordbox, and curly quotes become straight ones. Artist and album names stay as they're tagged.
-
-[Tempo and Roles](../crates/tempo-and-roles.md) explains how those playlists are made, and [Runs](../playing/runs.md) how to save a run.
+Names use plain hyphens and straight quotes. See [Tempo and Roles](../crates/tempo-and-roles.md) and [Runs](../playing/runs.md).
 
 ## What each track carries
 
 | In rekordbox | What Crate writes |
 | --- | --- |
-| Title, artist, album, genre | From the file's tags. A track with no title takes its file name |
-| BPM | The tempo Crate measured, to two decimal places |
+| Title, artist, album, genre | The file's tags, or its file name for a missing title |
+| BPM | The measured tempo, or the beat grid's |
 | Key | The Camelot code, such as `8A` |
-| Time | The track's length in seconds |
-| Colour | The track's energy: blue for the calmest, then turquoise, green, yellow and orange, and red for the most driving |
-| Comments | The energy from `E1` to `E10`, `vocal` if Crate hears a voice, and up to two styles, such as `E8 · vocal · Deep House, Tech House` |
-| Grouping | The name of the crate the track is in |
-| Beat grid | Tempo markers for every track with a steady beat that Crate has analysed for mixing. See [Beat grids](beat-grids.md) |
+| Time | The track's length |
+| Colour | Energy, from blue for the calmest to red for the most driving |
+| Comments | Energy, `vocal` and up to two styles, such as `E8 · vocal · Deep House, Tech House` |
+| Grouping | The crate's name |
+| Beat grid | See [Beat grids](beat-grids.md) |
 
-A track Crate hasn't analysed yet has no BPM, key or time in the file. A track with a beat grid takes its BPM from the grid.
+Tracks not yet analysed have no BPM, key or time.
 
 ## After you change things
 
-rekordbox reads the file only when you import, so changes in Crate reach it in three steps:
-
-1. Save your changes in Crate with <kbd>F9</kbd>.
-2. Write the file again. On the **Library** tab, update the library with the **Export** step ticked, or run `crate export`.
-3. In rekordbox, right-click the folder under rekordbox xml › Playlists › Crate and choose Import Playlist again.
-
-[Update your library](../library/updating.md) covers the steps of an update.
+1. Save in Crate with <kbd>F9</kbd>.
+2. Update the library with **Export** ticked, or run `crate export`.
+3. In rekordbox, import the folder again.
 
 ## From the command line
 
