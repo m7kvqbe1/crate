@@ -14,7 +14,7 @@ command: export
 
 ## What it does
 
-It writes `~/.crate/rekordbox.xml`, replacing the one from last time. The new file is written beside the old one and only takes its place once it is whole, so an export that stops part way leaves last time's file as it was. The file holds everything [crate cluster](cluster.md) made, plus the runs you have saved, in one folder called `Crate`:
+It replaces `~/.crate/rekordbox.xml`. A stopped export leaves the old file as it was. Everything goes in one `Crate` folder:
 
 ```text
 Crate
@@ -24,15 +24,13 @@ Crate
 └── Runs     your saved runs
 ```
 
-`Roles` and `Runs` are left out when there are none. Every track in any of those playlists is written once, with its BPM and key, and with a beat grid when [crate grids](grids.md) or a mix has found a steady one for it.
+`Roles` and `Runs` appear only when they have something in them. Each track has its BPM and key, and a beat grid when [crate grids](grids.md) or a mix found a steady one.
 
-The first run downloads the model Crate uses to mark vocal tracks, into `~/.crate/models`, and the list of styles too if it's missing.
+The first run downloads the vocal model into `~/.crate/models`.
 
-Run it again whenever the crates or runs change, then import again in rekordbox. [rekordbox](../decks/rekordbox.md) has the steps.
+Run it again whenever the crates or runs change, then import again. See [rekordbox](../decks/rekordbox.md).
 
 ## Examples
-
-Write the file after rebuilding the crates:
 
 ```console
 $ crate cluster
@@ -41,18 +39,14 @@ $ crate export
 
 ## What it prints
 
-The path of the file, then one line that sums it up:
-
 ```text
 /Users/you/.crate/rekordbox.xml
 Wrote 4,551 tracks in 86 playlists for rekordbox
 ```
 
-The playlist count is the crates, tempo playlists, role playlists and runs added together.
-
 ## Errors
 
-It needs the playlists `crate cluster` makes. If that hasn't run yet, it writes nothing and ends with `There are no playlists yet: run crate cluster first`. Run `crate cluster`, or [crate all](all.md), first.
+`There are no playlists yet: run crate cluster first` means you need [crate cluster](cluster.md) or [crate all](all.md) first.
 
 ## See also
 

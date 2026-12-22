@@ -1,6 +1,6 @@
 ---
 title: crate grids
-summary: Find the beat grid of every track in your playlists, for the decks. It takes hours, and carries on where it stopped.
+summary: Find the beat grid of every track in your playlists, for the decks. It takes hours and carries on where it stopped.
 command: grids
 ---
 
@@ -12,74 +12,54 @@ command: grids
 
 <!-- crate:options -->
 
-The default for `--workers` is a third of your Mac's processor cores, and never fewer than one.
+`--workers` is never fewer than one.
 
 ## What it does
 
-A deck needs a track's beat grid to show its BPM as soon as it loads, and for sync and quantise to work. `crate grids` finds the grid of every track in your crates, tempo and role playlists and saved runs that doesn't have one yet. It needs the playlists [crate cluster](cluster.md) makes.
+Decks need a beat grid to show BPM on load and for sync and quantise. This finds one for every track in your playlists and runs that doesn't have one. It needs the playlists from [crate cluster](cluster.md).
 
-- The grids are kept in your library. [crate export](export.md) writes them into `rekordbox.xml`, and [crate usb](usb.md) puts them on the stick, for every track whose beat is steady.
-- Tracks already analysed for a mix, or by [crate prepare](prepare.md), have theirs and are skipped. The work it does is the same, so a track it has been through is ready for mixing too.
-- A track that takes longer than 10 minutes, or crashes the analysis, is tried again the next time you run it. A track that can't be analysed is not tried again until its file changes.
-- The first run downloads the beat and voice models into `~/.crate/models`, unless **Download the models** in the app already has.
+- [crate export](export.md) and [crate usb](usb.md) use the grids of tracks with a steady beat.
+- Tracks done by a mix or [crate prepare](prepare.md) are skipped. Tracks done here are ready for mixing too.
+- A track that takes over 10 minutes or crashes is tried again next run. One that can't be analysed waits until its file changes.
+- The first run downloads the beat and voice models, unless **Download the models** in the app already has.
 
-[Beat grids](../decks/beat-grids.md) explains what a grid does on the deck.
+See [Beat grids](../decks/beat-grids.md).
 
 ## Examples
 
-Find every missing grid. Leave it running:
-
 ```console
 $ crate grids
-```
-
-Use two workers, to leave more of your Mac for other things:
-
-```console
 $ crate grids --workers 2
 ```
 
 ## What it prints
 
-A progress line after every tenth track, and after the last, counting only the tracks this run has to do:
+Progress every tenth track, then a summary:
 
 ```text
 1,230/4,551 tracks, 0.50 a second, about 1 h 51 min left
+…
+Analysed 6 tracks, 5 with a steady beat grid
 ```
 
-Then one line that sums it up. The first part is one of:
-
-| Line | When |
-| --- | --- |
-| `Analysed 6 tracks, 5 with a steady beat grid` | It analysed some tracks |
-| `No new tracks to analyse` | Every track it can reach has been done |
-| `Analysed no tracks` | It was stopped before any track finished |
-
-More is added after a semicolon for each of these that happened:
+With nothing to do it prints `No new tracks to analyse`. Anything else that happened follows after a semicolon:
 
 ```text
 Analysed 1 track, 1 with a steady beat grid; 2 couldn't be analysed; 1 track crashed the analysis and will be tried again; 2 tracks couldn't be found; stopped with 3 to go: run crate grids again to carry on
-Analysed 1 track, 1 with a steady beat grid; 2 tracks took longer than 10 minutes and will be tried again
 ```
 
-`couldn't be found` counts tracks whose files can't be reached right now, such as ones on a drive that isn't plugged in.
+`couldn't be found` means the file can't be reached, such as on an unplugged drive.
 
 ## Stopping it
 
-Press <kbd>Ctrl</kbd>+<kbd>C</kbd> once and it finishes the tracks it is part way through, then stops and prints its summary:
-
-```text
-Stopping after the tracks in progress; press Ctrl-C again to stop at once
-```
-
-Everything analysed so far is saved. Run `crate grids` again and it carries on with the rest. A second <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once.
+The first <kbd>Ctrl</kbd>+<kbd>C</kbd> finishes the tracks in progress, then stops. The second stops it at once. Run it again to carry on.
 
 ## Errors
 
 | Message | What to do |
 | --- | --- |
 | `There are no playlists yet: run crate cluster first` | Run [crate cluster](cluster.md) or [crate all](all.md) |
-| `Couldn't load the beat and voice models: see the error above` | Read the error printed before it, which says what went wrong |
+| `Couldn't load the beat and voice models: see the error above` | Read the error above it |
 
 ## See also
 
