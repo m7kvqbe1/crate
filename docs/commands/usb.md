@@ -101,7 +101,7 @@ A write that can't go ahead prints `Couldn't export:` and each reason. `--backup
 | `rekordbox is running` | Quit rekordbox |
 | `… is not the root of a mounted volume` | Check the stick is plugged in and the path is right |
 | `… is not the root of a volume: export to … instead` | Use the path it gives |
-| `MYSTICK is …, and only FAT16 or FAT32 sticks work`, or `MYSTICK is HFS+` | Format the stick as MS-DOS (FAT32) |
+| `MYSTICK is …, and only FAT16 or FAT32 work`, or `MYSTICK is HFS+` | Format the stick as MS-DOS (FAT32) |
 | `MYSTICK is read-only` | Use a stick your Mac can write to |
 | `MYSTICK holds your music folder …` | Copy the music off and use that folder instead, or use another stick. `--prune` doesn't override it |
 | `… is inside your music folder …` | Give `--stage` a folder outside your music folders |

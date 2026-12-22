@@ -49,7 +49,7 @@ If something would stop the write, the reason shows above the list.
 
 The tab shows each step and a progress bar. You can't update your library during a write, or write during an update.
 
-When it finishes, the menu bar says `Written to MYSTICK. Eject it before you unplug it.` If tracks were left off, the tab lists why.
+When it finishes, the menu bar says `Written to MYSTICK. Eject before unplugging.` If tracks were left off, the tab lists why.
 
 ## What a write changes
 
@@ -114,7 +114,7 @@ Write the stick again to carry on. Music already on it isn't copied again.
 
 ## Eject
 
-Press <kbd>F7</kbd> or <kbd>E</kbd>, or choose **Eject**. Unplug the stick when the menu bar says `Ejected MYSTICK. You can unplug it now.`
+Press <kbd>F7</kbd> or <kbd>E</kbd>, or choose **Eject**. Unplug the stick when the menu bar says `Ejected MYSTICK. Safe to unplug.`
 
 ## From the command line
 
