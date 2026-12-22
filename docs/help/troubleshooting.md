@@ -167,7 +167,7 @@ The app's copy of ffmpeg is missing. Download the DMG again, replace the app, th
 
 ## Mixes
 
-### None of your dance families has enough tracks to mix yet.
+### No dance family has enough tracks to mix yet.
 
 A family needs 40 tracks to mix. Add more music to it and update, or mix another family. See [Make a mix](../mixes/make-a-mix.md).
 
@@ -201,7 +201,7 @@ The **USB** tab says why a stick can't be written. See [Writing a stick](../deck
 | Message | What to do |
 | --- | --- |
 | `No sticks plugged in.` | Plug the stick in and press <kbd>R</kbd> |
-| `MYSTICK is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player` | Erase it in Disk Utility as MS-DOS (FAT) with Master Boot Record. That deletes everything on it |
+| `MYSTICK is ExFAT, and only FAT16 or FAT32 work in every player` | Erase it in Disk Utility as MS-DOS (FAT) with Master Boot Record. That deletes everything on it |
 | `MYSTICK is read-only` | Use a stick your Mac can write to |
 | `MYSTICK holds your music folder …` | Copy the music to another drive and use that folder instead, or use another stick. See [A stick that holds your music](../decks/writing-a-stick.md#a-stick-that-holds-your-music) |
 | `Rekordbox is running: quit it first…` | Quit rekordbox, then check again |
@@ -209,7 +209,7 @@ The **USB** tab says why a stick can't be written. See [Writing a stick](../deck
 | `Backing up the library on MYSTICK needs … on your Mac…` or `Converting a FLAC or ALAC file to AIFF needs up to … on your Mac…` | Free some space on your Mac |
 | `This would remove 240 of the 800 tracks on MYSTICK…` | Plug in your music's drive and check again. To remove them anyway, press <kbd>F5</kbd> |
 | `MYSTICK holds 12 files Crate didn't put there…` | Move them out of the stick's `Contents` folder, or use another stick. <kbd>F5</kbd> writes anyway and removes them |
-| `The MYSTICK plugged in now isn't the stick you picked…` or `The MYSTICK you picked isn't plugged in any more…` | Plug it in, press <kbd>R</kbd> and pick it again |
+| `The MYSTICK plugged in now isn't the stick you picked…` or `MYSTICK isn't plugged in any more…` | Plug it in, press <kbd>R</kbd> and pick it again |
 | `Another export to this stick is already running` | Wait for it to finish |
 | `Crate can't find the baken it comes with…` | Download the DMG again and replace the app |
 | `Wait until the stick has been written before ejecting it` | Wait, or choose **Stop** first |

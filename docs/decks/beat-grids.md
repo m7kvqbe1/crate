@@ -8,7 +8,7 @@ summary: A beat grid tells the deck where every beat falls, so it shows the BPM 
 Without a grid, the deck shows a track's BPM only once it has detected it while playing, and sync and quantise can't use it. After a write, Crate warns how many tracks went without:
 
 ```text
-212 of them have no beat grid in the XML (no TEMPO): the player shows their BPM only after detecting it while playing, and quantize and beat sync cannot use them
+212 of them have no beat grid in the XML (no TEMPO): players show their BPM only once playing, and quantize and beat sync can't use them
 ```
 
 The same grids go into [rekordbox.xml](rekordbox.md).

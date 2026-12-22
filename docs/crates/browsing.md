@@ -62,7 +62,7 @@ Ordering is only a view: it isn't saved. Runs keep their own order: you [move th
 | <kbd>Enter</kbd> | Play the highlighted track, or play or pause the loaded one |
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>N</kbd> <kbd>P</kbd> | Next or previous track |
-| <kbd>A</kbd> | Audition the whole list from the top |
+| <kbd>A</kbd> | Audition the list from the top |
 | <kbd>C</kbd> | Auto-advance on or off |
 | <kbd>Shift</kbd>+<kbd>S</kbd> | Shuffle on or off |
 | <kbd>-</kbd> <kbd>+</kbd> | Volume |
