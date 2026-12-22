@@ -4,6 +4,7 @@
   import Choice from "../components/Choice.svelte";
   import Window from "../components/Window.svelte";
   import { dated, litCells, sentence } from "../lib/format";
+  import { grids, gridsLine, waitingLine } from "../lib/grids.svelte";
   import { keys, PRIORITY } from "../lib/keys";
   import { updater } from "../lib/pipeline.svelte";
   import { store } from "../lib/store.svelte";
@@ -42,11 +43,15 @@
     untrack(() => {
       store.pane = "lists";
       void usb.load();
+      void grids.load();
       void updater.boot();
     });
     const timer = setInterval(() => {
       if (!usb.running) {
         void usb.load();
+      }
+      if (!grids.running) {
+        void grids.load();
       }
     }, REFRESH_MS);
     return () => clearInterval(timer);
@@ -73,6 +78,11 @@
           }
         },
         e: () => void usb.eject(),
+        g: () => {
+          if (grids.waiting && !grids.running && !updater.running) {
+            void grids.start();
+          }
+        },
       }),
       PRIORITY.view,
     ),
@@ -180,6 +190,23 @@
       </div>
       {#if updater.running}
         <p class="hint">Your library is updating. Write once it's done.</p>
+      {/if}
+      {#if grids.running && grids.status}
+        <div class="grids" role="status">
+          <span>Finding beat grids: {gridsLine(grids.status)}</span>
+          <Button label="Stop finding grids" onclick={() => void grids.stop()} />
+        </div>
+      {:else if grids.waiting && crates}
+        <div class="grids">
+          <span class="warning">! {waitingLine(grids.waiting)}</span>
+          <Button label="Find beat &grids" disabled={updater.running} onclick={() => void grids.start()} />
+        </div>
+      {/if}
+      {#if grids.failure}
+        <p class="problem">Couldn't finish the beat grids: {grids.failure}</p>
+      {/if}
+      {#if grids.problem}
+        <p class="problem" role="alert">{grids.problem}</p>
       {/if}
       {#if usb.problem}
         <p class="problem" role="alert">{usb.problem}</p>
@@ -387,6 +414,14 @@
     display: flex;
     gap: 3ch;
     padding: 8px 0 16px;
+  }
+
+  .grids {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1ch 3ch;
+    padding: 0 0 16px;
   }
 
   .progress {

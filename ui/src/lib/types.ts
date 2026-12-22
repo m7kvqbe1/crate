@@ -187,8 +187,8 @@ export type StepState = "waiting" | "running" | "done" | "failed" | "skipped" | 
 
 export type PipelineState = "idle" | "running" | "done" | "failed" | "stopped";
 
-export type PipelineStep = {
-  name: StepName;
+export type PipelineStep<Name extends string = StepName> = {
+  name: Name;
   label: string;
   state: StepState;
   share: number | null;
@@ -197,6 +197,15 @@ export type PipelineStep = {
   started: string | null;
   finished: string | null;
 };
+
+export type GridsJob = {
+  state: PipelineState;
+  steps: PipelineStep<"grids">[];
+  log: string[];
+  error: string | null;
+};
+
+export type GridsStatus = GridsJob & { waiting: number };
 
 export type PipelineStatus = {
   state: PipelineState;

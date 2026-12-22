@@ -1,4 +1,5 @@
 import type {
+  GridsStatus,
   Library,
   LibraryStatus,
   MixDocument,
@@ -273,6 +274,24 @@ export function pipelineStep(name: StepName, overrides: Partial<PipelineStep> = 
     name,
     label: STEP_LABELS[name],
     state: "waiting",
+    share: null,
+    message: null,
+    summary: null,
+    started: null,
+    finished: null,
+    ...overrides,
+  };
+}
+
+export function gridsStatus(overrides: Partial<GridsStatus> = {}): GridsStatus {
+  return { state: "idle", steps: [], log: [], error: null, waiting: 0, ...overrides };
+}
+
+export function gridsStep(overrides: Partial<PipelineStep<"grids">> = {}): PipelineStep<"grids"> {
+  return {
+    name: "grids",
+    label: "Beat grids",
+    state: "running",
     share: null,
     message: null,
     summary: null,
