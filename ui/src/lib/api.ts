@@ -1,4 +1,6 @@
 import type {
+  GridsJob,
+  GridsStatus,
   ClipLength,
   DeckState,
   DeletedMix,
@@ -111,6 +113,9 @@ export const api = {
   startPipeline: (steps: StepName[], retry = false) =>
     post<PipelineStatus>("/api/pipeline", retry ? { steps, retry } : { steps }),
   stopPipeline: () => post<PipelineStatus>("/api/pipeline/stop", {}),
+  grids: () => get<GridsStatus>("/api/grids"),
+  startGrids: () => post<GridsJob>("/api/grids", {}),
+  stopGrids: () => post<GridsJob>("/api/grids/stop", {}),
   setup: () => get<SetupStatus>("/api/setup"),
   saveRoots: (roots: string[]) => post<SetupStatus>("/api/setup/roots", { roots }),
   saveToken: (token: string) => post<TokenSaved>("/api/setup/discogs", { token }),

@@ -14,6 +14,8 @@ import {
   suggestions,
   usbJob,
   usbStatus,
+  gridsStatus,
+  gridsStep,
 } from "./fixtures";
 
 export const handlers = [
@@ -57,6 +59,11 @@ export const handlers = [
   http.post("/api/pipeline/stop", () => HttpResponse.json(pipelineStatus({ state: "stopped" }))),
   http.get("/api/setup", () => HttpResponse.json(setupStatus())),
   http.get("/api/usb", () => HttpResponse.json(usbStatus())),
+  http.get("/api/grids", () => HttpResponse.json(gridsStatus())),
+  http.post("/api/grids", () =>
+    HttpResponse.json(gridsStatus({ state: "running", steps: [gridsStep()] }), { status: 202 }),
+  ),
+  http.post("/api/grids/stop", () => HttpResponse.json(gridsStatus({ state: "stopped" }))),
   http.get("/api/version", () => HttpResponse.json({ version: "1.11.1" })),
   http.post("/api/usb", async ({ request }) => {
     const body = (await request.json()) as { target: string; format: UsbFormat; check: boolean };

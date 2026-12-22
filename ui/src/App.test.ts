@@ -29,6 +29,8 @@ import {
   pipelineStep,
   settings,
   setupStatus,
+  gridsStatus,
+  gridsStep,
   stickVolume,
   suggestions,
   usbJob,
@@ -4777,6 +4779,56 @@ group("usb sticks", () => {
     await openUsb();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(asked.count).toBe(1);
+  });
+
+  it("offers to find the beat grids still missing, with G", async () => {
+    const started = { count: 0 };
+    server.use(
+      http.get("/api/grids", () => HttpResponse.json(gridsStatus({ waiting: 1234 }))),
+      http.post("/api/grids", () => {
+        started.count += 1;
+        return HttpResponse.json(gridsStatus({ state: "running", steps: [gridsStep()] }), { status: 202 });
+      }),
+    );
+    const user = await openUsb();
+    expect(await screen.findByText("! 1,234 tracks have no beat grid yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Find beat grids" }));
+    await user.keyboard("g");
+    await waitFor(() => expect(started.count).toBeGreaterThanOrEqual(1));
+  });
+
+  it("shows the beat grids being found and stops them", async () => {
+    const stopped = { count: 0 };
+    server.use(
+      http.get("/api/grids", () =>
+        HttpResponse.json(
+          gridsStatus({
+            state: "running",
+            steps: [gridsStep({ message: "analysing 20/225 tracks, 0.17 a second, about 20 min left" })],
+            waiting: 205,
+          }),
+        ),
+      ),
+      http.post("/api/grids/stop", () => {
+        stopped.count += 1;
+        return HttpResponse.json(gridsStatus({ state: "stopped" }));
+      }),
+    );
+    const user = await openUsb();
+    expect(
+      await screen.findByText(
+        "Finding beat grids: analysing 20/225 tracks, 0.17 a second, about 20 min left",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stop finding grids" }));
+    expect(stopped.count).toBe(1);
+  });
+
+  it("says nothing about beat grids when every track has been analysed", async () => {
+    await openUsb();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("button", { name: "Find beat grids" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/no beat grid yet/)).not.toBeInTheDocument();
   });
 
   it("works out what a write needs in the sound you pick", async () => {

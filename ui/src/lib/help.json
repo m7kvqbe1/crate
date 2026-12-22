@@ -300,6 +300,10 @@
           "does": "Stop writing"
         },
         {
+          "keys": "G",
+          "does": "Find missing beat grids"
+        },
+        {
           "keys": "R",
           "does": "Look for sticks again"
         }
