@@ -25,6 +25,8 @@ Untick any steps you don't want first. At least one must stay ticked. **Discogs*
 
 Discogs and Analyse run side by side after Scan. The first update analyses everything, so it takes a while.
 
+When an update finishes, Crate finds any missing [beat grids](../decks/beat-grids.md) in the background. You can use your crates and write a stick meanwhile; the **USB** tab shows the progress.
+
 ## Watch it run
 
 Each step shows its progress, such as `analysing 30/54, ~2 min left`, then its result, such as `Found 4,565 tracks` or `Analysed 54 tracks`. [crate scan](../commands/scan.md#what-it-prints) lists the scan's results in full.
