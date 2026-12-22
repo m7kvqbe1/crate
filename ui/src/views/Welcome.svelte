@@ -66,15 +66,12 @@
   <Window title="Welcome to Crate" focused>
     <div class="scroll body">
       <p class="intro">
-        Crate listens to your music and sorts it into crates you can browse, audition, mix and take to
-        rekordbox. Three things to set up, then it builds your crates.
+        Crate listens to your music and sorts it into crates. Set up three things, then build.
       </p>
       <SourcesPanel numbered width={48} />
       <section aria-labelledby="build-label">
         <div class="label" id="build-label">4. Build your crates</div>
-        <p class="hint">
-          The first build analyses every track, so it can take a while. Later updates only look at what's new.
-        </p>
+        <p class="hint">The first build analyses every track and takes a while.</p>
         {#if waitingFor.length && !built}
           <p class="waiting">Waiting for {listed.format(waitingFor)}.</p>
         {/if}
@@ -82,13 +79,12 @@
           <UpdatePanel choosable={false} start="&Build my crates" ready={ready && !built} onstart={build}>
             {#if empty}
               <p class="waiting" role="status">
-                Crate didn't find any music in your folders. Add the folder your music is in, then build
-                again.
+                No music found. Add the folder your music is in and build again.
               </p>
             {/if}
             {#if alone}
               <p class="waiting" role="status">
-                Too few of your tracks sound alike to make crates yet. Add more music, then build again.
+                Too few tracks sound alike to make crates. Add more and build again.
               </p>
             {/if}
             {#if built}

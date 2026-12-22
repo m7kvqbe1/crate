@@ -124,17 +124,9 @@
           {/each}
         </div>
       {/if}
+      <p class="hint">Format sticks as MS-DOS (FAT32) in Disk Utility. Press R to look again.</p>
       <p class="hint">
-        Plug in a stick formatted as MS-DOS (FAT32), which every Pioneer player reads. Older players like the
-        XDJ-700 can't read exFAT, and none read Mac (APFS) sticks. To format one, open Disk Utility, choose
-        View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot
-        Record scheme. Press R to look again.
-      </p>
-      <p class="hint players">
-        Works with <span>CDJ-3000</span>, <span>XDJ-XZ</span>, <span>XDJ-RX3</span> and older. The
-        <span>CDJ-3000X</span>, <span>CDJ-1500X</span>, <span>XDJ-AZ</span>, <span>XDJ-AN</span>,
-        <span>OPUS-QUAD</span> and <span>OMNIS-DUO</span> need OneLibrary: connect the stick to rekordbox 7.3 or
-        later once after writing.
+        CDJ-3000X, XDJ-AZ and other OneLibrary players: open the stick once in rekordbox 7.3+.
       </p>
       {#if status?.last}
         <p class="hint">
@@ -148,12 +140,7 @@
 
   <Window title={volume ? `Write to ${volume.name}` : "Write"} focused>
     <div class="scroll body">
-      <p class="intro">
-        Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer
-        CDJ and XDJ players can read, with waveforms for every track, and a beat grid for every track with a
-        steady beat once it's been analysed: crate grids in Terminal analyses them all. Music some players
-        can't play, like FLAC, is converted on the way.
-      </p>
+      <p class="intro">Writes your crates, playlists and runs as a rekordbox library for CDJs and XDJs.</p>
       <div class="label" id="format-label">Sound</div>
       <div class="formats" role="radiogroup" aria-labelledby="format-label">
         {#each FORMATS as format (format.id)}
@@ -192,7 +179,7 @@
         <Button label="&Eject" disabled={!volume || usb.running} onclick={() => void usb.eject()} />
       </div>
       {#if updater.running}
-        <p class="hint">Your library is being updated. You can write to a stick once that's done.</p>
+        <p class="hint">Your library is updating. Write once it's done.</p>
       {/if}
       {#if usb.problem}
         <p class="problem" role="alert">{usb.problem}</p>
@@ -270,7 +257,7 @@
           {/each}
         </div>
       {/if}
-      <p class="hint foot">First time? Try a spare stick in the deck before your main one.</p>
+      <p class="hint foot">First time? Try a spare stick first.</p>
     </div>
   </Window>
 </div>
@@ -348,10 +335,6 @@
   .intro {
     margin: 8px 0 16px;
     max-width: var(--measure);
-  }
-
-  .players span {
-    white-space: nowrap;
   }
 
   .label {

@@ -118,27 +118,25 @@
 
   type Writing = Extract<Dialog, { kind: "write-usb" }>;
 
-  const keepsBackup = "It keeps a copy of the old library, rekordbox's copy included, on your Mac";
-
   function files(dropping: number): string {
     return dropping === 1 ? "1 file" : `${count.format(dropping)} files`;
   }
 
   function removing(name: string, dropping: number): string {
-    return `This write takes ${files(dropping)} off ${name}, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. ${keepsBackup}, but not of the files it takes off. Write anyway?`;
+    return `This write takes ${files(dropping)} off ${name}, deck cues included, and keeps no copy. Check your music is reachable. Write anyway?`;
   }
 
   function writeMessage({ name, dropping }: Writing): string {
     if (store.unsaved && dropping) {
-      return `You have unsaved changes: Crate saves them first so ${name} gets them. ${removing(name, dropping)}`;
+      return `Crate saves your changes first. ${removing(name, dropping)}`;
     }
     if (store.unsaved) {
-      return `You have unsaved changes. Save them first so ${name} gets them?`;
+      return `Save your changes first so ${name} gets them?`;
     }
     if (dropping) {
       return removing(name, dropping);
     }
-    return `Write your crates, tempo playlists, roles and runs to ${name}? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. ${keepsBackup}.`;
+    return `Write your library to ${name}? The old one, rekordbox's included, is backed up to your Mac. Other files stay.`;
   }
 
   function writeLabel({ dropping }: Writing): string {
@@ -251,7 +249,7 @@
     }
     if (!usb.volumes.some((volume) => volume.path === open.target && volume.id === open.stick)) {
       store.dialog = null;
-      store.flash(`The ${open.name} you picked isn't plugged in any more, so nothing was written.`, "error");
+      store.flash(`${open.name} isn't plugged in any more. Nothing was written.`, "error");
     }
   });
 
@@ -454,7 +452,7 @@
 {:else if dialog?.kind === "delete-mix" && binning}
   <ConfirmDialog
     title="Delete mix"
-    message="Move {binning.name} to the Bin? You can put it back from the Bin until you empty it."
+    message="Move {binning.name} to the Bin? You can restore it until you empty the Bin."
     confirm=" Move to Bin "
     onconfirm={() => {
       void deleteMix(binning.id);
@@ -467,7 +465,7 @@
 {:else if dialog?.kind === "update-unsaved"}
   <ConfirmDialog
     title="Update"
-    message="You have unsaved changes to your crates. Save them first so the update keeps them?"
+    message="Save your crate changes first so the update keeps them?"
     confirm=" Save and update "
     onconfirm={async () => {
       const { retry } = dialog;

@@ -47,9 +47,9 @@
 
   function discogsHint(configured: boolean, on: boolean): string {
     if (configured) {
-      return "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.";
+      return "Slow (one request a second). Helps most when files have no genre tags.";
     }
-    return on ? "Discogs needs a token: save one above, or untick this." : "Saving a token turns this on.";
+    return on ? "Needs a token: save one above, or untick this." : "Saving a token turns this on.";
   }
 
   async function switchDiscogs(): Promise<void> {
@@ -138,10 +138,7 @@
         </button>
       </p>
     {:else}
-      <p class="hint">
-        Optional. A free personal token from discogs.com/settings/developers lets Crate read each release's
-        styles.
-      </p>
+      <p class="hint">Optional. A free token from discogs.com/settings/developers adds release styles.</p>
       <form class="token" onsubmit={(event) => void saveToken(event)}>
         <input
           id="discogs-token"
@@ -190,7 +187,7 @@
       </div>
     {/if}
     {#if canDownload}
-      <p class="hint">Crate listens to each track and makes mixes with these. They download once.</p>
+      <p class="hint">Needed to analyse tracks and make mixes. They download once.</p>
       <div class="buttons">
         <Button label="&Download the models" onclick={download} />
       </div>

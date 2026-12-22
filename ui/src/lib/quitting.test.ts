@@ -18,19 +18,13 @@ group("quitting", () => {
   });
 
   it.each<[Partial<Losing>, string]>([
-    [{ unsaved: true }, "You have unsaved changes. Save them before you go?"],
-    [
-      { stick: "TOMDJ" },
-      "TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
-    ],
-    [{ mixing: true }, "A mix is still being made. If you quit now, you'll need to make it again."],
-    [
-      { updating: true },
-      "Your library is still being updated. If you quit now, the next update picks up where this one stopped.",
-    ],
+    [{ unsaved: true }, "Save your changes before you go?"],
+    [{ stick: "TOMDJ" }, "TOMDJ is still being written. Quit now and you'll need to write it again."],
+    [{ mixing: true }, "A mix is still being made. Quit now and you'll need to make it again."],
+    [{ updating: true }, "Your library is still updating. The next update picks up where it stops."],
     [
       { unsaved: true, stick: "TOMDJ" },
-      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
+      "Save your changes before you go? TOMDJ is still being written. Quit now and you'll need to write it again.",
     ],
     [{}, "Quit Crate?"],
   ])("warns about %o before quitting", (losing, message) => {

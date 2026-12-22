@@ -62,10 +62,7 @@
     {/if}
   </div>
   {#if newVersion.shown}
-    <div class="opts hint">
-      Crate asks GitHub for the newest version. It doesn't say which version you have or anything about your
-      library.
-    </div>
+    <div class="opts hint">Crate asks GitHub for the newest version and sends nothing about you.</div>
   {/if}
   {#snippet buttons()}
     <Button label="   OK   " primary onclick={apply} />

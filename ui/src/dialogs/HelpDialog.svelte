@@ -80,7 +80,7 @@
   {/if}
   <div class="label">Manual</div>
   <p class="manual">
-    The manual covers everything Crate does:
+    Everything else is in the manual:
     <a href="https://{MANUAL}/" target="_blank" rel="noreferrer">{MANUAL}</a>
   </p>
   {#each SECTIONS as section (section.title)}

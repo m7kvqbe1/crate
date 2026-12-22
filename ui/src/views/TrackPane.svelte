@@ -36,15 +36,12 @@
   const isRun = $derived(tab === "runs");
   const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
   const EMPTY: Record<ListTab, string[]> = {
-    crates: ["No crates yet. Open Library (Alt+L) and update it to sort your music into crates."],
-    tempo: ["No tempo playlists yet. Open Library (Alt+L) and update it to make them."],
-    roles: [
-      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; each dance family with enough tracks gets its own.",
-    ],
+    crates: ["No crates yet. Update the library (Alt+L) to make them."],
+    tempo: ["No tempo playlists yet. Update the library (Alt+L) to make them."],
+    roles: ["No role playlists yet. Update the library (Alt+L) to make them."],
     runs: [
-      "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
-      "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
-      "Or mark tracks in Crates and press U to make a run of them.",
+      "No runs yet. A run is tracks in the order you'll play them.",
+      "In Crates (Alt+C), press F3 on a track to build one, or mark tracks and press U.",
     ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
@@ -176,11 +173,7 @@
       {#if REBUILT[tab]}
         <div class="hint">{REBUILT[tab]}</div>
       {:else if isRun}
-        <div class="hint">
-          Runs (Crate › Runs in rekordbox) play in the order you give them: Alt+↑ and Alt+↓ move a track up or
-          down. They reach rekordbox at the next library update and your USB stick at the next write. Changes
-          save straight away, and F7 undoes them.
-        </div>
+        <div class="hint">Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.</div>
       {/if}
     </div>
     <div class="rule"></div>

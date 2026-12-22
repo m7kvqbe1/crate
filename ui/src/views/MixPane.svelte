@@ -89,10 +89,7 @@
 {#if mixes.current === NEW_MIX}
   <Window title="Make a mix" {focused} class="track-window">
     <div class="intro">
-      <p>
-        Picks tracks from one dance family, orders them along an energy arc, beatmatches every transition and
-        renders one MP3 with a cue sheet and tracklist.
-      </p>
+      <p>Builds a beatmatched MP3 from one dance family, with a cue sheet and tracklist.</p>
       {#if running}
         <div class="progress" aria-hidden="true">
           <span class="lit">{"■".repeat(litCells(mixes.job.share, 40))}</span><span class="unlit">
@@ -114,9 +111,7 @@
           <Button label=" Stop " onclick={() => run("stop")} />
         {/if}
       </div>
-      <p class="hint">
-        New tracks are analysed once and cached, so the first mix from a family takes longest.
-      </p>
+      <p class="hint">The first mix from a family takes longest.</p>
     </div>
   </Window>
 {:else if mix}
@@ -142,7 +137,7 @@
           <Button
             label={playingThis && !player.paused ? "║ Pause" : "► Play"}
             primary
-            title="Play or pause this mix (Space). N and P jump between its tracks."
+            title="Play or pause (Space). N and P skip tracks."
             onclick={playOrPause}
           />
           <Button
@@ -155,7 +150,7 @@
             label="Cue &sheet"
             href={mixFileUrl(mix.id, "mix.cue")}
             download="{mix.name}.cue"
-            title="Download the cue sheet, which marks where each track starts (S)"
+            title="Download the cue sheet (S)"
           />
         {:else}
           <span class="hint">Planned only: no audio was rendered.</span>

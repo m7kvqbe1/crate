@@ -56,8 +56,8 @@ group("usb sticks", () => {
   it.each([
     [38_000_000_000, false, "Needs about 38 GB"],
     [37_400_000_000, true, "Needs 37 GB"],
-    [0, false, "No new music to copy (writing still updates the playlists)"],
-    [0, true, "No new music to copy (writing still updates the playlists)"],
+    [0, false, "No new music (a write still updates playlists)"],
+    [0, true, "No new music (a write still updates playlists)"],
   ])("says a write of %d bytes (checked: %s) as %s", (bytes, checked, expected) => {
     expect(needs(bytes, checked)).toBe(expected);
   });
@@ -90,7 +90,7 @@ group("usb sticks", () => {
   });
 
   it.each([
-    [job({ state: "done" }), { text: "Written to TOMDJ. Eject it before you unplug it.", tone: "ok" }],
+    [job({ state: "done" }), { text: "Written to TOMDJ. Eject before unplugging.", tone: "ok" }],
     [
       job({ state: "done", warnings: ["/music/a.flac is missing"], left_off: 1 }),
       { text: "Written to TOMDJ, but 1 track was left off: see USB", tone: "error" },
@@ -99,10 +99,7 @@ group("usb sticks", () => {
       job({ state: "done", warnings: ["/music/a.flac is missing", "/music/b.flac is missing"], left_off: 2 }),
       { text: "Written to TOMDJ, but 2 tracks were left off: see USB", tone: "error" },
     ],
-    [
-      job({ state: "done", check: true, plan: usbPlan() }),
-      { text: "Checked TOMDJ: see USB for what a write would do", tone: "ok" },
-    ],
+    [job({ state: "done", check: true, plan: usbPlan() }), { text: "Checked TOMDJ: see USB", tone: "ok" }],
     [
       job({
         state: "done",
@@ -120,7 +117,7 @@ group("usb sticks", () => {
     [
       job({ state: "stopped" }),
       {
-        text: "Stopped writing TOMDJ. It may hold a half-written track, so write it again before you play from it.",
+        text: "Stopped writing TOMDJ. Write it again before you play from it.",
         tone: "error",
       },
     ],
@@ -128,7 +125,7 @@ group("usb sticks", () => {
     [
       job({ state: "idle" }),
       {
-        text: "Crate restarted before TOMDJ was written. It may hold a half-written track, so write it again before you play from it.",
+        text: "Crate restarted before TOMDJ was written. Write it again before you play from it.",
         tone: "error",
       },
     ],

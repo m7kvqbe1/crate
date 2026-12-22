@@ -72,8 +72,7 @@
       <SourcesPanel />
       {#if facts?.rekordbox}
         <p class="hint">
-          rekordbox reads the library from <span class="path">{facts.rekordbox}</span>. Point it there once
-          under Preferences › Advanced › Database.
+          In rekordbox, set Preferences › Advanced › Database to <span class="path">{facts.rekordbox}</span>.
         </p>
       {/if}
       {#if failures.length}
@@ -103,13 +102,10 @@
   </Window>
 
   <Window title="Update" focused>
-    <p class="intro">
-      Turns your music folders into crates and a rekordbox library. Each track is looked up and analysed once,
-      so later updates only do what's new.
-    </p>
+    <p class="intro">Turns your music folders into crates and a rekordbox library.</p>
     <UpdatePanel choosable start="&Update the library" ready={!usb.running}>
       {#if usb.activity}
-        <p class="hint">{usb.activity}. You can update the library once that's done.</p>
+        <p class="hint">{usb.activity}. Update once it's done.</p>
       {/if}
     </UpdatePanel>
   </Window>
