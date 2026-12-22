@@ -1,61 +1,51 @@
 ---
 title: Energy arcs
-summary: An arc is the shape the energy takes across a mix. There are six, and the one you choose decides how driving the tracks are at each point, how fast they are and how long each one plays.
+summary: An arc is the shape the energy takes across a mix. It sets how driving each track is, how fast, and how long it plays.
 ---
 
 ## The six arcs
 
-Energy runs from 0, the most relaxed tracks in the family, to 1, the most driving. Each picture shows the energy Crate aims for from the start of the mix, on the left, to the end.
+Energy runs from 0 (most relaxed) to 1 (most driving). Each picture runs from the start of the mix to the end.
 
-| Arc | Shape | Energy it aims for | In the dialog |
-| --- | --- | --- | --- |
-| **Journey** | ![Journey](../img/arcs/journey.svg) | Starts at 0.30, reaches 0.45 a fifth of the way in, climbs to 0.80 by 70%, tops out at 0.95 at 88%, then eases to 0.65 | Journey: warm up, build, peak, then release |
-| **Rise** | ![Rise](../img/arcs/rise.svg) | A straight climb from 0.20 to 0.90 | Rise: a steady climb |
-| **Peak** | ![Peak](../img/arcs/peak.svg) | Starts at 0.70, reaches 0.90 by 30%, then edges up to 0.95 | Peak: high energy from the start |
-| **Warm-up** | ![Warm-up](../img/arcs/warm-up.svg) | A gentle climb from 0.15 to 0.50 | Warm-up: relaxed, with room to build |
-| **Closing** | ![Closing](../img/arcs/closing.svg) | Comes down from 0.75 to 0.40 | Closing: bring the floor down gently |
-| **Flat** | ![Flat](../img/arcs/flat.svg) | Holds 0.50, or the opener's energy if you pick one | Flat: hold the start track's energy |
+| Arc | Shape | Energy it aims for |
+| --- | --- | --- |
+| **Journey** | ![Journey](../img/arcs/journey.svg) | Starts at 0.30, then 0.45 at 20%, 0.80 at 70%, 0.95 at 88%, then down to 0.65 |
+| **Rise** | ![Rise](../img/arcs/rise.svg) | A straight climb from 0.20 to 0.90 |
+| **Peak** | ![Peak](../img/arcs/peak.svg) | Starts at 0.70, 0.90 by 30%, then 0.95 |
+| **Warm-up** | ![Warm-up](../img/arcs/warm-up.svg) | A gentle climb from 0.15 to 0.50 |
+| **Closing** | ![Closing](../img/arcs/closing.svg) | Down from 0.75 to 0.40 |
+| **Flat** | ![Flat](../img/arcs/flat.svg) | Holds 0.50, or the opener's energy if you pick one |
 
-An arc stretches to fit the length you ask for. Journey peaks 88% of the way through whether the mix is 20 minutes or 120.
-
-In the app the arc is the **Arc** choice in the **Make a mix** dialog, and **Journey** is chosen to begin with. On the command line it is `--arc`, written `journey`, `rise`, `peak`, `warm-up`, `closing` or `flat`.
+Arcs stretch to fit any length. Choose one under **Arc** (**Journey** to start), or with `--arc journey`, `rise`, `peak`, `warm-up`, `closing` or `flat`.
 
 ## What energy means here
 
-Crate gives every track it could mix from the family an energy from 0 to 1 by ranking those tracks against each other. A track ranks higher the more it sounds like a party, the more aggressive and the less relaxed it sounds, the busier and louder it is, and the faster its tempo. A track at 0.5 sits in the middle of the family, and one at 0.95 is among its most driving.
-
-Because it's a ranking, energy compares tracks within one family in your library. A 0.9 in Funk & Soul is not the same as a 0.9 in Techno.
-
-The **Energy** meter beside each track on the **Mixes** tab shows this number. Hover over it for the figure.
+Crate ranks the family's tracks against each other: more party, aggressive, busy, loud and fast ranks higher. So 0.9 in Funk & Soul isn't 0.9 in Techno. Hover over the **Energy** meter on the **Mixes** tab for the figure.
 
 ## How an arc steers the mix
 
-Crate builds the tracklist one track at a time. At each step it reads the arc at that point in the mix and scores every track that could follow on four things:
+At each step Crate scores every track that could follow:
 
-| What | Share of the score |
+| What | Share |
 | --- | --- |
-| How close it sounds to the track playing and to the mix so far | 45% |
-| How well its key follows | 20% |
-| How close its energy is to the arc | 20% |
-| How close its tempo is to the tempo the arc asks for | 15% |
+| Sounds like the track playing and the mix so far | 45% |
+| Key follows well | 20% |
+| Energy near the arc | 20% |
+| Tempo near the arc's target | 15% |
 
-So the arc pulls the mix towards the right energy without overruling how the tracks sound together. A track whose energy is 0.5 or more away from the arc earns nothing for energy, and it can still be chosen if it's the best fit on everything else. A small random nudge, set by the seed, settles near-ties.
+The arc pulls without overruling sound, and the seed breaks near-ties. A track 0.5 or more off the arc's energy, or about 6% off its tempo, scores nothing for that part. The tempo target runs from the family's slower end at 0 to its faster end at 1.
 
-The arc sets a tempo as well as an energy. Crate takes the family's slower and faster ends, the tempos that a fifth of its tracks are below and a fifth are above, and aims between them: the slower end where the arc is at 0, the faster end where it is at 1. A track about 6% or more away from that tempo earns nothing for tempo. The same target nudges the tempo each track is played at.
-
-Some things the arc never bends. Every track has to follow in a key that mixes, at a tempo within reach, with no tune played twice. [How mixing works](how-mixing-works.md) has those rules.
+The arc never breaks the key, tempo and no-repeats rules in [How mixing works](how-mixing-works.md).
 
 ## The opener
 
-If you don't pick an opener, Crate takes the eight tracks closest to the arc's starting energy and tempo and the seed chooses one of them. That's why another **Seed** can open the mix on another track.
-
-If you pick the opener, the mix starts there whatever its energy, and the arc carries on from its own starting level. **Flat** is the exception: it holds the energy of the track you picked for the whole mix.
+With no opener picked, the seed chooses one of the eight tracks closest to the arc's start. A picked opener starts the mix whatever its energy. **Flat** then holds that energy throughout.
 
 ## Phases
 
-Each arc is split into phases, and every track in a mix belongs to the phase it starts in. The **Phase** column on the **Mixes** tab shows it.
+Each track belongs to the phase it starts in, shown in the **Phase** column.
 
-| Arc | Phases, by how far through the mix |
+| Arc | Phases, by how far through |
 | --- | --- |
 | Journey | warm-up to 20%, build to 70%, peak to 88%, then release |
 | Rise | warm-up to 25%, build to 85%, then peak |
@@ -64,14 +54,13 @@ Each arc is split into phases, and every track in a mix belongs to the phase it 
 | Closing | release throughout |
 | Flat | build throughout |
 
-The phase changes two things:
-
-- **How long a track plays.** Tracks play a quarter longer in the warm-up and a fifth shorter at the peak.
-- **How tracks are handed over.** Crate leans towards drums-only blends in the warm-up and towards swapping on a drop in the build, more so at the peak.
+- **Warm-up:** tracks play a quarter longer, with drums-only blends preferred.
+- **Build:** handovers lean towards swapping on a drop.
+- **Peak:** tracks play a fifth shorter, and lean harder towards drop swaps.
 
 ## Mixes from a run
 
-A mix made from a saved run keeps the run's order, so the arc doesn't choose its tracks. The arc still sets each track's phase, and with it how long tracks play and which handovers Crate leans towards. Choose it under **Arc** when you make the mix from the **Runs** tab, or give it with `--arc` to `crate mix --run`. Either way it starts as Journey.
+A [run](../playing/runs.md) keeps its own tracks and order. The arc only sets each track's phase. It starts as Journey.
 
 ## See also
 
