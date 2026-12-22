@@ -468,16 +468,8 @@ group("crates", () => {
   });
 
   it.each([
-    [
-      "Tempo",
-      "t",
-      "Tempo playlists (Crate › Tempo in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
-    ],
-    [
-      "Roles",
-      "r",
-      "Rebuilt whenever a library update runs Cluster, within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
-    ],
+    ["Tempo", "t", "Rebuilt from BPM, energy and key each time an update runs Cluster."],
+    ["Roles", "r", "Rebuilt per dance family each time an update runs Cluster."],
   ])("says the %s playlists are rebuilt whenever a library update runs Cluster", async (_tab, key, hint) => {
     const user = await renderApp();
     await user.keyboard(`{Alt>}${key}{/Alt}`);
@@ -1030,7 +1022,7 @@ group("what goes next", () => {
     const user = await renderApp();
     await user.keyboard("{F3}");
     expect(screen.getByRole("region", { name: "What goes next" })).toHaveTextContent(
-      "Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound. → adds the highlighted track to your run, ← takes the last one off and S saves the run to the Runs tab.",
+      "Within ±6% pitch and a compatible key. → adds, ← takes off, S saves the run.",
     );
     expect(screen.getByLabelText("Your run so far")).toHaveTextContent(/^Your run: ?1 Shades of Jae$/);
     await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
@@ -1109,14 +1101,14 @@ group("what goes next", () => {
 });
 
 group("runs", () => {
-  it("says where tempo playlists and runs live in rekordbox", async () => {
+  it("says how tempo playlists are rebuilt and how runs are reordered", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}t{/Alt}");
     expect(screen.getByTitle("Tempo › 120–123 BPM")).toBeInTheDocument();
-    expect(screen.getByText(/\(Crate › Tempo in rekordbox\)/)).toBeInTheDocument();
+    expect(screen.getByText(/^Rebuilt from BPM/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
-    expect(screen.getByText(/\(Crate › Runs in rekordbox\)/)).toHaveTextContent(
-      "Runs (Crate › Runs in rekordbox) play in the order you give them: Alt+↑ and Alt+↓ move a track up or down. They reach rekordbox at the next library update and your USB stick at the next write. Changes save straight away, and F7 undoes them.",
+    expect(screen.getByText(/^Alt\+↑ and Alt\+↓/)).toHaveTextContent(
+      "Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.",
     );
   });
 
@@ -1129,9 +1121,8 @@ group("runs", () => {
         .getAllByRole("paragraph")
         .map((line) => line.textContent),
     ).toEqual([
-      "No runs yet. A run is a chain of tracks that mix one into the next, in the order you'll play them.",
-      "To build one, open Crates (Alt+C), highlight a track and press F3 to see what goes next. → adds the highlighted track, ← takes the last one off and S saves the run.",
-      "Or mark tracks in Crates and press U to make a run of them.",
+      "No runs yet. A run is tracks in the order you'll play them.",
+      "In Crates (Alt+C), press F3 on a track to build one, or mark tracks and press U.",
     ]);
   });
 
@@ -1169,15 +1160,15 @@ group("runs", () => {
       "F3  →",
       "What goes next after this track",
       "→  F",
-      "Add the highlighted track to your run",
+      "Add the track to your run",
       "←  B  Backspace",
-      "Take the last track off your run",
+      "Take the last track off",
       "S",
       "Save the run to the Runs tab",
       "Esc",
       "Close without saving the run",
       "U",
-      "Add the marked tracks to a run, or make a new one",
+      "Add marked tracks to a run",
     ]);
     expect(rows("Listening")).not.toContain("What goes next after this track");
   });
@@ -1919,9 +1910,7 @@ group("mixes", () => {
     const user = await openMixes();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Make a mix" });
-    expect(
-      within(dialog).getByText("None of your dance families has enough tracks to mix yet."),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("No dance family has enough tracks to mix yet.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("radio", { name: "House" })).not.toBeInTheDocument();
   });
 
@@ -2099,9 +2088,7 @@ group("mixes", () => {
     const dialog = screen.getByRole("dialog", { name: "Make a mix" });
     const make = within(dialog).getByRole("button", { name: "Make the mix" });
     expect(make).toBeDisabled();
-    expect(dialog).toHaveTextContent(
-      "Making House journey · Rendering · 50%. You can make the next one once it's done.",
-    );
+    expect(dialog).toHaveTextContent("Making House journey · Rendering · 50%. One mix at a time.");
     expect(within(dialog).getByText("Making House journey · Rendering")).toHaveAttribute("role", "status");
     await user.keyboard("{Enter}");
     job.now = idleJob({ state: "failed", stage: "rendering", error: "disk full" });
@@ -2213,7 +2200,7 @@ group("mixes", () => {
     await user.keyboard("{ArrowRight}d");
     const dialog = screen.getByRole("dialog", { name: "Delete mix" });
     expect(dialog).toHaveTextContent(
-      "Move House journey to the Bin? You can put it back from the Bin until you empty it.",
+      "Move House journey to the Bin? You can restore it until you empty the Bin.",
     );
     expect(within(dialog).getByRole("button", { name: "Move to Bin" })).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -2289,11 +2276,7 @@ group("mixes", () => {
     server.use(http.get("/api/mixes", () => HttpResponse.json([])));
     const user = await renderApp();
     await user.keyboard("{Alt>}m{/Alt}");
-    expect(
-      await screen.findByText(
-        "New tracks are analysed once and cached, so the first mix from a family takes longest.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("The first mix from a family takes longest.")).toBeInTheDocument();
   });
 
   it("offers to make a mix once the last one is in the Bin", async () => {
@@ -2358,9 +2341,7 @@ group("mixes", () => {
     await user.keyboard("?");
     const help = screen.getByRole("dialog", { name: "Help" });
     const section = within(help).getByText("Mixes").nextElementSibling as HTMLElement;
-    expect(within(section).getByText("F8 D").nextElementSibling).toHaveTextContent(
-      "Move the open mix to the Bin",
-    );
+    expect(within(section).getByText("F8 D").nextElementSibling).toHaveTextContent("Move the mix to the Bin");
   });
 
   it("saves a mix's tracklist as a run under a name no other run has", async () => {
@@ -2520,9 +2501,7 @@ group("library", () => {
     const section = await screen.findByRole("region", { name: "Models" });
     expect(within(section).getByText("1 of 2 models missing")).toBeInTheDocument();
     expect(
-      within(section).getByText(
-        "Crate listens to each track and makes mixes with these. They download once.",
-      ),
+      within(section).getByText("Needed to analyse tracks and make mixes. They download once."),
     ).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Download the models" })).toBeEnabled();
   });
@@ -2618,7 +2597,7 @@ group("library", () => {
     await screen.findByText("3,412");
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Update" });
-    expect(dialog).toHaveTextContent("You have unsaved changes to your crates.");
+    expect(dialog).toHaveTextContent("Save your crate changes first so the update keeps them?");
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Save and update" }));
     await waitFor(() => expect(started).toHaveLength(1));
@@ -2997,8 +2976,7 @@ group("first run", () => {
   });
 
   it("says when the music folders hold no music", async () => {
-    const noMusic =
-      "Crate didn't find any music in your folders. Add the folder your music is in, then build again.";
+    const noMusic = "No music found. Add the folder your music is in and build again.";
     const ready = { ...unready, models: setupStatus().models };
     server.use(
       http.get("/api/setup", () => HttpResponse.json(ready)),
@@ -3052,7 +3030,7 @@ group("first run", () => {
     await user.click(screen.getByRole("button", { name: "Build my crates" }));
     expect(
       await screen.findByText(
-        "Too few of your tracks sound alike to make crates yet. Add more music, then build again.",
+        "Too few tracks sound alike to make crates. Add more and build again.",
         {},
         { timeout: 3000 },
       ),
@@ -3101,13 +3079,9 @@ group("first run", () => {
   });
 
   it.each([
-    ["Crates", "c", "No crates yet. Open Library (Alt+L) and update it to sort your music into crates."],
-    ["Tempo", "t", "No tempo playlists yet. Open Library (Alt+L) and update it to make them."],
-    [
-      "Roles",
-      "r",
-      "No warm-up, peak time or closing playlists yet. Open Library (Alt+L) and update it; each dance family with enough tracks gets its own.",
-    ],
+    ["Crates", "c", "No crates yet. Update the library (Alt+L) to make them."],
+    ["Tempo", "t", "No tempo playlists yet. Update the library (Alt+L) to make them."],
+    ["Roles", "r", "No role playlists yet. Update the library (Alt+L) to make them."],
   ])("says how to fill %s when setup was skipped before anything was built", async (_tab, key, said) => {
     server.use(
       http.get("/api/setup", () => HttpResponse.json(unready)),
@@ -3165,9 +3139,7 @@ group("music sources", () => {
     const step = screen.getByRole("checkbox", { name: "Discogs" });
     expect(lookup).not.toBeChecked();
     expect(
-      screen.getByText(
-        "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
-      ),
+      screen.getByText("Slow (one request a second). Helps most when files have no genre tags."),
     ).toBeInTheDocument();
     await user.click(lookup);
     await waitFor(() => expect(lookup).toBeChecked());
@@ -3211,20 +3183,10 @@ group("music sources", () => {
   });
 
   it.each([
-    [
-      true,
-      false,
-      true,
-      "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
-    ],
-    [
-      true,
-      true,
-      true,
-      "Slower: Discogs allows about one request a second. It helps most when your files have no genre tags.",
-    ],
+    [true, false, true, "Slow (one request a second). Helps most when files have no genre tags."],
+    [true, true, true, "Slow (one request a second). Helps most when files have no genre tags."],
     [false, false, false, "Saving a token turns this on."],
-    [false, true, true, "Discogs needs a token: save one above, or untick this."],
+    [false, true, true, "Needs a token: save one above, or untick this."],
   ])(
     "explains the Discogs lookup with a token %s and the lookup on %s",
     async (configured, on, enabled, hint) => {
@@ -3549,9 +3511,7 @@ group("setup", () => {
     const rows = [...(help.getByText("Listening").nextElementSibling?.children ?? [])].map(
       (cell) => cell.textContent,
     );
-    expect(rows).toEqual(
-      expect.arrayContaining(["Shift+S", "Shuffle the rest of the list, or play it in order"]),
-    );
+    expect(rows).toEqual(expect.arrayContaining(["Shift+S", "Shuffle on or off"]));
   });
 
   it("changes nothing when cancelled", async () => {
@@ -4082,7 +4042,7 @@ group("quitting", () => {
     await user.keyboard("{Alt>}c{/Alt}{F10}");
     const dialog = screen.getByRole("dialog", { name: "Quit" });
     expect(dialog).toHaveTextContent(
-      "TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
+      "TOMDJ is still being written. Quit now and you'll need to write it again.",
     );
     await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
     expect(invoke).toHaveBeenCalledWith("quit");
@@ -4105,7 +4065,7 @@ group("quitting", () => {
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
     await user.keyboard("{F10}");
     expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
-      "You have unsaved changes. Save them before you go? TOMDJ is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.",
+      "Save your changes before you go? TOMDJ is still being written. Quit now and you'll need to write it again.",
     );
   });
 
@@ -4119,9 +4079,7 @@ group("quitting", () => {
     await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a mix being made" }));
     await user.keyboard("{F10}");
     const dialog = screen.getByRole("dialog", { name: "Quit" });
-    expect(dialog).toHaveTextContent(
-      "A mix is still being made. If you quit now, you'll need to make it again.",
-    );
+    expect(dialog).toHaveTextContent("A mix is still being made. Quit now and you'll need to make it again.");
     await user.click(within(dialog).getByRole("button", { name: "Quit anyway" }));
     expect(invoke).toHaveBeenCalledWith("quit");
   });
@@ -4157,7 +4115,7 @@ group("quitting", () => {
     await waitFor(() => expect(lastGuard(invoke)).toEqual({ reason: "a library update" }));
     await user.keyboard("{F10}");
     expect(screen.getByRole("dialog", { name: "Quit" })).toHaveTextContent(
-      "Your library is still being updated. If you quit now, the next update picks up where this one stopped.",
+      "Your library is still updating. The next update picks up where it stops.",
     );
   });
 
@@ -4181,7 +4139,7 @@ group("quitting", () => {
     await user.type(screen.getByLabelText("Name"), "Keep{Enter}");
     await act(() => window.crate?.quit());
     const dialog = await screen.findByRole("dialog", { name: "Quit" });
-    expect(dialog).toHaveTextContent("You have unsaved changes.");
+    expect(dialog).toHaveTextContent("Save your changes before you go?");
     expect(within(dialog).getByRole("button", { name: "Save and quit" })).toHaveFocus();
     expect(invoke).not.toHaveBeenCalledWith("quit");
   });
@@ -4236,8 +4194,7 @@ group("new versions", () => {
   const AVAILABLE = { state: "available", version: "1.19.0", notes: null };
   const LATEST = { state: "latest", version: "1.18.0" };
   const SWITCH = "Check for a new version once a day";
-  const PRIVACY =
-    "Crate asks GitHub for the newest version. It doesn't say which version you have or anything about your library.";
+  const PRIVACY = "Crate asks GitHub for the newest version and sends nothing about you.";
 
   function macApp(replies: Replies = {}) {
     const answers: Replies = { new_version_check: replies.new_version, ...replies };
@@ -4626,7 +4583,7 @@ group("new versions", () => {
 
   it("says up front when Crate can't install a new version from where it runs", async () => {
     const blocked =
-      "Crate is running from a disk image or another disk, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
+      "Crate is running from a disk image or another disk, so it can't install a new version. Move it to Applications and open it from there.";
     const invoke = macApp({ new_version: () => Promise.resolve({ ...AVAILABLE, blocked }) });
     const user = await renderApp();
     expect(await within(menuBar()).findByText("Crate 1.19.0 is available")).toHaveAttribute("title", blocked);
@@ -4641,7 +4598,7 @@ group("new versions", () => {
 
   it("says why a new version couldn't be installed", async () => {
     const problem =
-      "Crate is running from a disk image or another disk, so it can't install a new version. Move Crate to Applications, open it from there, then try again.";
+      "Crate is running from a disk image or another disk, so it can't install a new version. Move it to Applications and open it from there.";
     macApp({
       new_version: () => Promise.resolve(AVAILABLE),
       new_version_install: () => Promise.reject(problem),
@@ -4763,7 +4720,7 @@ group("usb sticks", () => {
 
   it.each([
     ["Lossless", "FLAC and ALAC become AIFF. Best sound, biggest stick."],
-    ["Smaller", "Every track becomes a 320 kbps MP3. About a third of the space."],
+    ["Smaller", "Everything as 320 kbps MP3. About a third of the space."],
   ])("says what %s puts on the stick", async (_sound, about) => {
     await openUsb();
     expect(screen.getByText(about)).toBeInTheDocument();
@@ -4773,7 +4730,7 @@ group("usb sticks", () => {
     await openUsb();
     expect(within(menu()).getByRole("button", { name: "USB", current: "page" })).toHaveAttribute(
       "title",
-      "Write your crates to a USB stick for Pioneer CDJ and XDJ players (Alt+S)",
+      "Write your crates to a USB stick (Alt+S)",
     );
     expect(within(sticks()).getByRole("option", { name: /TOMDJ/, selected: true })).toHaveTextContent(
       /TOMDJ\s*FAT32 · 64 GB · 41 GB free/,
@@ -4782,14 +4739,16 @@ group("usb sticks", () => {
     expect(screen.getByText("about 38 GB")).toBeInTheDocument();
     expect(screen.getByText("about 14 GB")).toBeInTheDocument();
     expect(screen.getByText(/^Needs about 38 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Plug in a stick/)).toHaveTextContent(
-      "Plug in a stick formatted as MS-DOS (FAT32), which every Pioneer player reads. Older players like the XDJ-700 can't read exFAT, and none read Mac (APFS) sticks. To format one, open Disk Utility, choose View › Show All Devices, select the stick itself and erase it as MS-DOS (FAT) with the Master Boot Record scheme. Press R to look again.",
+    expect(screen.getByText(/^Format sticks/)).toHaveTextContent(
+      "Format sticks as MS-DOS (FAT32) in Disk Utility. Press R to look again.",
     );
     expect(screen.getByText(/^Writes your crates/)).toHaveTextContent(
-      "Writes your crates, tempo playlists, roles and runs to the stick as a rekordbox library that Pioneer CDJ and XDJ players can read, with waveforms for every track, and a beat grid for every track with a steady beat once it's been analysed: crate grids in Terminal analyses them all. Music some players can't play, like FLAC, is converted on the way.",
+      "Writes your crates, playlists and runs as a rekordbox library for CDJs and XDJs.",
     );
-    expect(within(screen.getByRole("region", { name: "Sticks" })).getByText(/^Works with/)).toHaveTextContent(
-      "Works with CDJ-3000, XDJ-XZ, XDJ-RX3 and older. The CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD and OMNIS-DUO need OneLibrary: connect the stick to rekordbox 7.3 or later once after writing.",
+    expect(
+      within(screen.getByRole("region", { name: "Sticks" })).getByText(/OneLibrary players/),
+    ).toHaveTextContent(
+      "CDJ-3000X, XDJ-AZ and other OneLibrary players: open the stick once in rekordbox 7.3+.",
     );
   });
 
@@ -4801,9 +4760,7 @@ group("usb sticks", () => {
     );
     await openUsb();
     expect(
-      screen.getByText(
-        /^No new music to copy \(writing still updates the playlists\) · TOMDJ has 41 GB free$/,
-      ),
+      screen.getByText(/^No new music \(a write still updates playlists\) · TOMDJ has 41 GB free$/),
     ).toBeInTheDocument();
     expect(screen.getByText("no new music")).toBeInTheDocument();
     expect(screen.getByText("about 109 MB")).toBeInTheDocument();
@@ -4851,7 +4808,7 @@ group("usb sticks", () => {
   });
 
   it("says why a stick can't be written to", async () => {
-    const reason = "tomdrive is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player";
+    const reason = "tomdrive is ExFAT, and only FAT16 or FAT32 work in every player";
     const tomdrive = stickVolume({
       path: "/Volumes/tomdrive",
       name: "tomdrive",
@@ -4890,9 +4847,7 @@ group("usb sticks", () => {
     expect(plan).toHaveTextContent(/Back up the old library\s*3\.2 MB to your Mac/);
     expect(plan).toHaveTextContent(/Clear rekordbox's copy\s*5 files, kept on your Mac/);
     expect(screen.getByText(/^Needs 37 GB · TOMDJ has 41 GB free$/)).toBeInTheDocument();
-    expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "Checked TOMDJ: see USB for what a write would do",
-    );
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Checked TOMDJ: see USB");
   });
 
   it("keeps a check's outcome on show until the USB tab is opened", async () => {
@@ -4905,19 +4860,13 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: checked }))));
     await vi.waitFor(async () => {
       await vi.advanceTimersByTimeAsync(1000);
-      expect(within(menu()).getByRole("status")).toHaveTextContent(
-        "Checked TOMDJ: see USB for what a write would do",
-      );
+      expect(within(menu()).getByRole("status")).toHaveTextContent("Checked TOMDJ: see USB");
     });
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "Checked TOMDJ: see USB for what a write would do",
-    );
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Checked TOMDJ: see USB");
     await user.keyboard("{Alt>}s{/Alt}");
     await screen.findByLabelText("What a write does");
-    expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "Checked TOMDJ: see USB for what a write would do",
-    );
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Checked TOMDJ: see USB");
   });
 
   it("puts what stops a write before what the write would do", async () => {
@@ -4974,9 +4923,9 @@ group("usb sticks", () => {
   });
 
   const GUARD =
-    "this would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
+    "this would remove 480 of the 4264 tracks on TOMDJ, and their deck cues: check your music is reachable";
   const SHOWN =
-    "This would remove 480 of the 4264 tracks on TOMDJ, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant";
+    "This would remove 480 of the 4264 tracks on TOMDJ, and their deck cues: check your music is reachable";
 
   it.each([
     [
@@ -5000,7 +4949,7 @@ group("usb sticks", () => {
   });
 
   const HOLDS =
-    "TOMDJ holds your music folder /Volumes/TOMDJ/Contents, and Crate won't write to it because writing could remove that music: copy the music to your Mac or another drive and use that folder instead, or use another stick";
+    "TOMDJ holds your music folder /Volumes/TOMDJ/Contents, so Crate won't write to it: move the music to your Mac or use another stick";
 
   it.each([
     [
@@ -5053,7 +5002,7 @@ group("usb sticks", () => {
     const user = await openUsb();
     await user.keyboard("{F5}");
     expect(screen.getByRole("dialog", { name: "Write to TOMDJ" })).toHaveTextContent(
-      "This write takes 1 file off TOMDJ,",
+      "This write takes 1 file off TOMDJ, deck cues included,",
     );
   });
 
@@ -5073,7 +5022,7 @@ group("usb sticks", () => {
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "This write takes 480 files off TOMDJ, along with any cues set on the deck for them. Check your music is reachable and your crates are the ones you meant. It keeps a copy of the old library, rekordbox's copy included, on your Mac, but not of the files it takes off. Write anyway?",
+      "This write takes 480 files off TOMDJ, deck cues included, and keeps no copy. Check your music is reachable. Write anyway?",
     );
     await user.click(within(dialog).getByRole("button", { name: "Remove and write" }));
     await waitFor(() =>
@@ -5302,7 +5251,7 @@ group("usb sticks", () => {
     await user.keyboard("w");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
-      "Write your crates, tempo playlists, roles and runs to TOMDJ? Crate replaces what it wrote there before, clears rekordbox's OneLibrary copy if there is one, and leaves everything else on the stick alone. It keeps a copy of the old library, rekordbox's copy included, on your Mac.",
+      "Write your library to TOMDJ? The old one, rekordbox's included, is backed up to your Mac. Other files stay.",
     );
     expect(started).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Write" }));
@@ -5321,7 +5270,7 @@ group("usb sticks", () => {
     await waitFor(
       () =>
         expect(within(menu()).getByRole("status")).toHaveTextContent(
-          "Written to TOMDJ. Eject it before you unplug it.",
+          "Written to TOMDJ. Eject before unplugging.",
         ),
       { timeout: 3000 },
     );
@@ -5355,7 +5304,7 @@ group("usb sticks", () => {
     await waitFor(
       () =>
         expect(within(menu()).getByRole("status")).toHaveTextContent(
-          "Written to TOMDJ. Eject it before you unplug it.",
+          "Written to TOMDJ. Eject before unplugging.",
         ),
       { timeout: 4000 },
     );
@@ -5363,11 +5312,7 @@ group("usb sticks", () => {
   });
 
   it.each([
-    [
-      "write",
-      false,
-      "Crate restarted before TOMDJ was written. It may hold a half-written track, so write it again before you play from it.",
-    ],
+    ["write", false, "Crate restarted before TOMDJ was written. Write it again before you play from it."],
     ["check", true, "Crate restarted before it finished checking TOMDJ."],
   ])("says when Crate restarted before a %s finished", async (_job, check, said) => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: { ...WRITING, check } }))));
@@ -5393,7 +5338,7 @@ group("usb sticks", () => {
     await vi.advanceTimersByTimeAsync(5000);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "The SPARE you picked isn't plugged in any more, so nothing was written.",
+      "SPARE isn't plugged in any more. Nothing was written.",
     );
     await user.keyboard("{Enter}");
     expect(started).toEqual([]);
@@ -5413,7 +5358,7 @@ group("usb sticks", () => {
     await vi.advanceTimersByTimeAsync(5000);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(menu()).getByRole("status")).toHaveTextContent(
-      "The TOMDJ you picked isn't plugged in any more, so nothing was written.",
+      "TOMDJ isn't plugged in any more. Nothing was written.",
     );
     await user.keyboard("{Enter}");
     expect(started).toEqual([]);
@@ -5447,7 +5392,7 @@ group("usb sticks", () => {
     await screen.findByRole("listbox", { name: "Sticks" });
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
-    expect(dialog).toHaveTextContent("You have unsaved changes. Save them first so TOMDJ gets them?");
+    expect(dialog).toHaveTextContent("Save your changes first so TOMDJ gets them?");
     await user.click(within(dialog).getByRole("button", { name: "Save and write" }));
     await waitFor(() => expect(started).toHaveLength(1));
     expect(saved).toHaveLength(1);
@@ -5473,9 +5418,7 @@ group("usb sticks", () => {
     await screen.findByText("Press F5 to write anyway and take them off TOMDJ.");
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
-    expect(dialog).toHaveTextContent(
-      "You have unsaved changes: Crate saves them first so TOMDJ gets them. This write takes 480 files off TOMDJ,",
-    );
+    expect(dialog).toHaveTextContent("Crate saves your changes first. This write takes 480 files off TOMDJ,");
     await user.click(within(dialog).getByRole("button", { name: "Save, remove and write" }));
     await waitFor(() => expect(started).toHaveLength(1));
     expect(saved).toHaveLength(1);
@@ -5505,7 +5448,7 @@ group("usb sticks", () => {
     const user = await openUsb();
     await user.keyboard("e");
     await waitFor(() => expect(ejected).toEqual([{ target: "/Volumes/TOMDJ" }]));
-    expect(within(menu()).getByRole("status")).toHaveTextContent("Ejected TOMDJ. You can unplug it now.");
+    expect(within(menu()).getByRole("status")).toHaveTextContent("Ejected TOMDJ. Safe to unplug.");
   });
 
   it("lists the USB keys in Help", async () => {
@@ -5513,8 +5456,8 @@ group("usb sticks", () => {
     await user.keyboard("?");
     const help = screen.getByRole("dialog", { name: "Help" });
     expect(help).toHaveTextContent("USB sticks");
-    expect(help).toHaveTextContent("Write your crates to the stick");
-    expect(help).toHaveTextContent("Stop writing the stick");
+    expect(help).toHaveTextContent("Write to the stick");
+    expect(help).toHaveTextContent("Stop writing");
     expect(within(help).getByText("F6 K")).toBeInTheDocument();
   });
 
@@ -5597,7 +5540,7 @@ group("usb sticks", () => {
       ),
     );
     await openUsb();
-    await screen.findByText("Your library is being updated. You can write to a stick once that's done.");
+    await screen.findByText("Your library is updating. Write once it's done.");
     expect(screen.queryByText(/no new music/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^No crates yet/)).not.toBeInTheDocument();
   });
@@ -5611,9 +5554,7 @@ group("usb sticks", () => {
       ),
     );
     await openUsb();
-    expect(
-      await screen.findByText("Your library is being updated. You can write to a stick once that's done."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Your library is updating. Write once it's done.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "5Write" })).toBeDisabled();
@@ -5643,9 +5584,7 @@ group("usb sticks", () => {
     const user = await openUsb();
     await screen.findByText("Copying and converting music · 12 of 4,264");
     await user.keyboard("{Alt>}l{/Alt}");
-    expect(
-      await screen.findByText("TOMDJ is being written. You can update the library once that's done."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("TOMDJ is being written. Update once it's done.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update the library" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "5Update" })).toBeDisabled();
     await user.keyboard("u{F5}");

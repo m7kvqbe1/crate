@@ -10,7 +10,7 @@ const UNITS = ["bytes", "KB", "MB", "GB", "TB"];
 
 export const FORMATS: { id: UsbFormat; label: string; about: string }[] = [
   { id: "aiff", label: "Lossless", about: "FLAC and ALAC become AIFF. Best sound, biggest stick." },
-  { id: "mp3", label: "Smaller", about: "Every track becomes a 320 kbps MP3. About a third of the space." },
+  { id: "mp3", label: "Smaller", about: "Everything as 320 kbps MP3. About a third of the space." },
 ];
 
 export function size(bytes: number): string {
@@ -22,7 +22,7 @@ export function size(bytes: number): string {
 
 export function needs(bytes: number, checked: boolean): string {
   if (!bytes) {
-    return "No new music to copy (writing still updates the playlists)";
+    return "No new music (a write still updates playlists)";
   }
   return `${checked ? "Needs" : "Needs about"} ${size(bytes)}`;
 }
@@ -65,28 +65,28 @@ function writtenNote(job: UsbJob, name: string): Note {
   if (job.left_off) {
     return { text: `Written to ${name}, but ${leftOff(job.left_off)}: see USB`, tone: "error" };
   }
-  return { text: `Written to ${name}. Eject it before you unplug it.`, tone: "ok" };
+  return { text: `Written to ${name}. Eject before unplugging.`, tone: "ok" };
 }
 
 function stoppedText(job: UsbJob, name: string): string {
   if (job.check) {
     return `Stopped checking ${name}.`;
   }
-  return `Stopped writing ${name}. It may hold a half-written track, so write it again before you play from it.`;
+  return `Stopped writing ${name}. Write it again before you play from it.`;
 }
 
 function restartedText(job: UsbJob, name: string): string {
   if (job.check) {
     return `Crate restarted before it finished checking ${name}.`;
   }
-  return `Crate restarted before ${name} was written. It may hold a half-written track, so write it again before you play from it.`;
+  return `Crate restarted before ${name} was written. Write it again before you play from it.`;
 }
 
 function checkedNote(job: UsbJob, name: string): Note {
   if (job.plan?.problems.length) {
     return { text: `${name} can't be written yet: see USB`, tone: "error" };
   }
-  return { text: `Checked ${name}: see USB for what a write would do`, tone: "ok" };
+  return { text: `Checked ${name}: see USB`, tone: "ok" };
 }
 
 export function outcome(job: UsbJob, name: string): Note | null {
@@ -311,7 +311,7 @@ export class Usb {
       this.problem = problemText(error);
       return;
     }
-    store.flash(`Ejected ${volume.name}. You can unplug it now.`);
+    store.flash(`Ejected ${volume.name}. Safe to unplug.`);
     await this.load();
   }
 }

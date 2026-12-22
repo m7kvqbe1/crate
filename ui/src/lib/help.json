@@ -21,7 +21,7 @@
         },
         {
           "keys": "Alt+letter",
-          "does": "Open a section from the menu bar"
+          "does": "Open a menu bar section"
         }
       ]
     },
@@ -83,7 +83,7 @@
         },
         {
           "keys": "A",
-          "does": "Audition the whole list from the top"
+          "does": "Audition the list from the top"
         },
         {
           "keys": "C",
@@ -91,7 +91,7 @@
         },
         {
           "keys": "Shift+S",
-          "does": "Shuffle the rest of the list, or play it in order"
+          "does": "Shuffle on or off"
         },
         {
           "keys": "-  +  =  0",
@@ -99,7 +99,7 @@
         },
         {
           "keys": "F",
-          "does": "Show the highlighted track in Finder"
+          "does": "Show the track in Finder"
         }
       ]
     },
@@ -112,11 +112,11 @@
         },
         {
           "keys": "→  F",
-          "does": "Add the highlighted track to your run"
+          "does": "Add the track to your run"
         },
         {
           "keys": "←  B  Backspace",
-          "does": "Take the last track off your run"
+          "does": "Take the last track off"
         },
         {
           "keys": "S",
@@ -128,7 +128,7 @@
         },
         {
           "keys": "U",
-          "does": "Add the marked tracks to a run, or make a new one"
+          "does": "Add marked tracks to a run"
         }
       ]
     },
@@ -153,7 +153,7 @@
         },
         {
           "keys": "Ctrl/⌘+click",
-          "does": "Mark or unmark the track you click"
+          "does": "Mark or unmark one track"
         },
         {
           "keys": "Shift+click",
@@ -161,11 +161,11 @@
         },
         {
           "keys": "F4  E",
-          "does": "Change the crate's name or folder"
+          "does": "Edit the crate"
         },
         {
           "keys": "F6",
-          "does": "Move marked tracks, or merge a crate"
+          "does": "Move marked tracks or merge"
         },
         {
           "keys": "M",
@@ -198,11 +198,11 @@
         },
         {
           "keys": "F8  Del  Backspace",
-          "does": "In the tracks: take the marked tracks out of the run"
+          "does": "In the tracks: take marked tracks out"
         },
         {
           "keys": "Alt+↑  Alt+↓",
-          "does": "In the tracks: move the marked tracks up or down"
+          "does": "In the tracks: move marked tracks"
         },
         {
           "keys": "F7  ⌘Z  Ctrl+Z",
@@ -219,27 +219,27 @@
         },
         {
           "keys": "F6",
-          "does": "Stop making a mix or preparing a family"
+          "does": "Stop the mix or preparation"
         },
         {
           "keys": "W",
-          "does": "Show why each track in a mix was picked, or its phase"
+          "does": "Show or hide why each track was picked"
         },
         {
           "keys": "3  S  T",
-          "does": "Download the open mix's MP3, cue sheet or tracklist"
+          "does": "Download the MP3, cue sheet or tracklist"
         },
         {
           "keys": "R",
-          "does": "Save the open mix's tracklist as a run"
+          "does": "Save the tracklist as a run"
         },
         {
           "keys": "F8  D",
-          "does": "Move the open mix to the Bin"
+          "does": "Move the mix to the Bin"
         },
         {
           "keys": "F",
-          "does": "Show the open mix in Finder"
+          "does": "Show the mix in Finder"
         }
       ]
     },
@@ -252,7 +252,7 @@
         },
         {
           "keys": "F6  R",
-          "does": "Retry the tracks that couldn't be analysed"
+          "does": "Retry failed analyses"
         },
         {
           "keys": "F8",
@@ -268,11 +268,11 @@
         },
         {
           "keys": "B",
-          "does": "Build your crates, on the Welcome screen"
+          "does": "Build your crates (Welcome)"
         },
         {
           "keys": "O",
-          "does": "Open your crates, on the Welcome screen"
+          "does": "Open your crates (Welcome)"
         }
       ]
     },
@@ -285,11 +285,11 @@
         },
         {
           "keys": "F5  W",
-          "does": "Write your crates to the stick"
+          "does": "Write to the stick"
         },
         {
           "keys": "F6  K",
-          "does": "Check what a write would do first"
+          "does": "Check first"
         },
         {
           "keys": "F7  E",
@@ -297,7 +297,7 @@
         },
         {
           "keys": "F8",
-          "does": "Stop writing the stick"
+          "does": "Stop writing"
         },
         {
           "keys": "R",

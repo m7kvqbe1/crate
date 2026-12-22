@@ -146,7 +146,7 @@
               onchange={() => (form.family = family)}
             />
           {:else}
-            <div class="hint">None of your dance families has enough tracks to mix yet.</div>
+            <div class="hint">No dance family has enough tracks to mix yet.</div>
           {/each}
         </div>
       </div>
@@ -246,7 +246,7 @@
     <label class="label" for="mix-seed">S<u>e</u>ed</label>
     <input id="mix-seed" class="field seed" type="number" min="0" step="1" bind:value={form.seed} />
   </div>
-  <div class="hint">Another seed gives another mix from the same settings.</div>
+  <div class="hint">A new seed gives a different mix.</div>
   <div class="opts">
     <Choice
       kind="check"
@@ -294,7 +294,7 @@
   {#if running}
     <div class="busy">
       <span role="status">{jobLine(mixes.job, mixes.making || "a mix")}</span>{` · ${jobShare(mixes.job)}`}.
-      You can make the next one once it's done.
+      One mix at a time.
     </div>
   {/if}
   {#snippet buttons()}
@@ -302,7 +302,7 @@
     {#if !run}
       <Button
         label={` Prepare ${form.family} `}
-        title="Analyse the family's tracks now, so its mixes start sooner"
+        title="Analyse this family now so its mixes start sooner"
         disabled={running}
         onclick={() => void prepare()}
       />

@@ -36,7 +36,7 @@ export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] 
     id: "usb",
     label: "USB",
     hotkey: 1,
-    about: "Write your crates to a USB stick for Pioneer CDJ and XDJ players",
+    about: "Write your crates to a USB stick",
   },
 ];
 
@@ -56,10 +56,8 @@ function isOrderTab(tab: Tab): tab is OrderTab {
 }
 
 export const REBUILT: Partial<Record<ListTab, string>> = {
-  tempo:
-    "Tempo playlists (Crate › Tempo in rekordbox) are rebuilt from BPM, energy and key whenever a library update runs Cluster.",
-  roles:
-    "Rebuilt whenever a library update runs Cluster, within each dance family: peak time is the most driving fifth, warm-up the most relaxed quarter, closing the most emotional of the middle.",
+  tempo: "Rebuilt from BPM, energy and key each time an update runs Cluster.",
+  roles: "Rebuilt per dance family each time an update runs Cluster.",
 };
 
 export type Dialog =

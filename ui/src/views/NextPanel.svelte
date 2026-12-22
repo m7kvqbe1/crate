@@ -130,10 +130,7 @@
     After <span class="ar">{currentTrack?.artist ?? ""}</span> — {currentTrack?.title ?? ""}
     <span class="facts">· {currentTrack?.bpm.toFixed(1) ?? "?"} BPM · {currentTrack?.key ?? "?"}</span>
   </div>
-  <div class="hint">
-    Mixable within ±6% pitch and a Camelot-compatible key, ranked mostly by how alike they sound. → adds the
-    highlighted track to your run, ← takes the last one off and S saves the run to the Runs tab.
-  </div>
+  <div class="hint">Within ±6% pitch and a compatible key. → adds, ← takes off, S saves the run.</div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
     <span class="th r">#</span>

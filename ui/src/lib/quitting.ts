@@ -4,30 +4,26 @@ type Loss = { reason: string; warning: string };
 
 function losses(losing: Losing): Loss[] {
   const all: [boolean, Loss][] = [
-    [
-      losing.unsaved,
-      { reason: "unsaved changes", warning: "You have unsaved changes. Save them before you go?" },
-    ],
+    [losing.unsaved, { reason: "unsaved changes", warning: "Save your changes before you go?" }],
     [
       losing.stick !== null,
       {
         reason: "a stick being written",
-        warning: `${losing.stick} is still being written. If you quit now, it may hold a half-written track, so write it again before you play from it.`,
+        warning: `${losing.stick} is still being written. Quit now and you'll need to write it again.`,
       },
     ],
     [
       losing.mixing,
       {
         reason: "a mix being made",
-        warning: "A mix is still being made. If you quit now, you'll need to make it again.",
+        warning: "A mix is still being made. Quit now and you'll need to make it again.",
       },
     ],
     [
       losing.updating,
       {
         reason: "a library update",
-        warning:
-          "Your library is still being updated. If you quit now, the next update picks up where this one stopped.",
+        warning: "Your library is still updating. The next update picks up where it stops.",
       },
     ],
   ];
