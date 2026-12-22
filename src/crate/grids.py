@@ -79,6 +79,14 @@ def wanted(config: Config) -> list[str]:
     return list(dict.fromkeys(tree.paths(tree.load(config))))
 
 
+def waiting(config: Config) -> int:
+    if not config.playlists_path.exists():
+        return 0
+    there = [path for path in wanted(config) if os.path.exists(path)]
+    with closing(db.connect(config.database_path)) as connection:
+        return len(pending(connection, there))
+
+
 def pending(connection: sqlite3.Connection, paths: list[str]) -> list[str]:
     done = analysis.rows(connection, paths, analysis.GRID_VERSION)
     return [path for path in paths if path not in done]

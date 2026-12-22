@@ -32,7 +32,7 @@ from crate.config import Config
 from crate.device.usb import ExportError, Options
 from crate.mix import generate
 from crate.mix.model import Json, MixOptions, encode
-from crate.pipeline import GRACE_SECONDS, Pipeline, Status
+from crate.pipeline import GRACE_SECONDS, Pipeline, Resuming, Status
 
 MP3 = bytes(range(256)) * 8192
 CUE = 'PERFORMER "Crate"\nTITLE "House journey"\nFILE "mix.mp3" MP3\n'
@@ -171,9 +171,14 @@ def unused(config: Config, options: MixOptions, progress: review.Progress) -> Pa
 
 @contextmanager
 def serving(
-    config: Config, jobs: review.Jobs, pipeline: Pipeline | None = None, helpers: setup.Helpers | None = None, usb: sticks.Sticks | None = None
+    config: Config,
+    jobs: review.Jobs,
+    pipeline: Pipeline | None = None,
+    helpers: setup.Helpers | None = None,
+    usb: sticks.Sticks | None = None,
+    beats: Resuming | None = None,
 ) -> Iterator[int]:
-    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers, usb)
+    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers, usb, beats or fake_steps.beats())
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
@@ -1269,6 +1274,70 @@ def test_stopping_an_idle_pipeline_answers_with_its_status(tmp_path: Path) -> No
         assert post(port, {}, "/api/pipeline/stop") == (200, {"state": "idle", "steps": [], "log": [], "error": None})
 
 
+def grids_watched(port: int, check: Callable[[Json], bool]) -> Json:
+    for _ in range(500):
+        status = get_json(port, "/api/grids")
+        if check(status):
+            return status
+        time.sleep(0.01)
+    raise AssertionError("the beat grids never got there")
+
+
+def test_finds_beat_grids_from_the_page(tmp_path: Path) -> None:
+    beats = fake_steps.beats(printing("@progress 0.500 analysing 1/2 tracks", "Analysed 2 tracks, 1 with a steady beat grid"))
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), beats=beats) as port:
+        assert get_json(port, "/api/grids") == {"state": "idle", "steps": [], "log": [], "error": None, "waiting": 0}
+        assert post(port, {}, "/api/grids") == (
+            202,
+            {"state": "running", "steps": [step("grids", "Beat grids")], "log": [], "error": None},
+        )
+        done = grids_watched(port, lambda status: status["state"] != "running")
+    assert (done["state"], done["steps"][0]["summary"]) == ("done", "Analysed 2 tracks, 1 with a steady beat grid")
+
+
+def test_waits_for_a_library_update_before_finding_beat_grids(tmp_path: Path) -> None:
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline) as port:
+        assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
+        assert post(port, {}, "/api/grids") == (409, {"error": review.UPDATING})
+        post(port, {}, "/api/pipeline/stop")
+
+
+def test_a_library_update_pauses_the_beat_grids_and_carries_them_on_after(tmp_path: Path) -> None:
+    release = tmp_path / "release"
+    beats = fake_steps.beats(fake_steps.SLEEPER)
+    pipeline = fake_steps.pipeline({"cluster": fake_steps.WAITING}, str(release), then=beats.resume)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), pipeline, beats=beats) as port:
+        assert post(port, {}, "/api/grids")[0] == 202
+        pids = [int(pid) for pid in grids_watched(port, lambda status: bool(status["log"]))["log"][0].split()]
+        assert post(port, {"steps": ["cluster"]}, "/api/pipeline")[0] == 202
+        assert get_json(port, "/api/grids")["state"] == "stopped"
+        assert all(fake_steps.gone(pid) for pid in pids)
+        release.touch()
+        assert grids_watched(port, lambda status: status["state"] == "running")["steps"] == [
+            step("grids", "Beat grids", "running", started=STAMP)
+        ]
+        post(port, {}, "/api/grids/stop")
+
+
+def test_a_bad_library_update_leaves_the_beat_grids_running(tmp_path: Path) -> None:
+    beats = fake_steps.beats(fake_steps.SLEEPER)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), beats=beats) as port:
+        assert post(port, {}, "/api/grids")[0] == 202
+        assert post(port, {"steps": ["tidy"]}, "/api/pipeline")[0] == 400
+        assert get_json(port, "/api/grids")["state"] == "running"
+        post(port, {}, "/api/grids/stop")
+
+
+def test_stops_the_beat_grids_from_the_page(tmp_path: Path) -> None:
+    beats = fake_steps.beats(fake_steps.SLEEPER)
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), beats=beats) as port:
+        assert post(port, {}, "/api/grids")[0] == 202
+        line = grids_watched(port, lambda status: bool(status["log"]))["log"][0]
+        assert post(port, {}, "/api/grids/stop")[1]["state"] == "stopped"
+    assert all(fake_steps.gone(int(pid)) for pid in line.split())
+
+
 CHOOSE_STEPS = "choose one or more steps: scan, discogs, analyse, cluster, export"
 
 
@@ -1299,14 +1368,23 @@ def test_winding_down_stops_the_running_pipeline(capsys: pytest.CaptureFixture[s
     pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
     pipeline.start(["scan"])
     pids = [int(pid) for pid in fake_steps.logged(pipeline).log[0].split()]
-    review.wind_down(review.Jobs(unused), pipeline, sticks.Sticks())
+    review.wind_down(review.Jobs(unused), pipeline, sticks.Sticks(), fake_steps.beats())
     assert (pipeline.status().state, capsys.readouterr().out) == ("stopped", "Stopping the pipeline…\n")
     assert all(fake_steps.gone(pid) for pid in pids)
 
 
 def test_winds_down_quietly_when_nothing_runs(capsys: pytest.CaptureFixture[str]) -> None:
-    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), sticks.Sticks())
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), sticks.Sticks(), fake_steps.beats())
     assert capsys.readouterr().out == ""
+
+
+def test_winding_down_stops_the_beat_grids(capsys: pytest.CaptureFixture[str]) -> None:
+    beats = fake_steps.beats(fake_steps.SLEEPER)
+    beats.job.start(["grids"])
+    pids = [int(pid) for pid in fake_steps.logged(beats.job).log[0].split()]
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), sticks.Sticks(), beats)
+    assert (beats.job.status().state, capsys.readouterr().out) == ("stopped", "Stopping the beat grids; the next run carries on from here…\n")
+    assert all(fake_steps.gone(pid) for pid in pids)
 
 
 class ClosedPipe(io.StringIO):
@@ -1327,7 +1405,7 @@ def test_winds_down_even_when_no_one_reads_its_output(mixes: Config, monkeypatch
     jobs = review.Jobs(endless)
     jobs.start(mixes, MixOptions())
     monkeypatch.setattr(sys, "stdout", ClosedPipe())
-    review.wind_down(jobs, pipeline, sticks.Sticks())
+    review.wind_down(jobs, pipeline, sticks.Sticks(), fake_steps.beats())
     assert (pipeline.status().state, jobs.status().error) == ("stopped", review.STOPPED)
     assert all(fake_steps.gone(pid) for pid in pids)
 
@@ -1747,6 +1825,6 @@ def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pyte
     usb = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     usb.start(config, path, "aiff", check=False)
     assert fake.reached.wait(5)
-    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb)
+    review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb, fake_steps.beats())
     told = "Stopping the stick being written, once the tracks already converting finish…\n"
     assert (usb.current().state, capsys.readouterr().out) == ("stopped", told)

@@ -26,14 +26,14 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, ffmpeg, models, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, grids, models, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
 from crate.files import save_json, staged, written
 from crate.mix import outputs
 from crate.mix.model import Json, MixOptions, decode, encode
-from crate.pipeline import InvalidSteps, Pipeline, stamp
+from crate.pipeline import BEAT_GRIDS, GRIDS, InvalidSteps, Pipeline, Resuming, stamp
 from crate.settings import DEFAULT_LENGTH, LENGTHS, Length
 
 SNIPPET_START = 0.35
@@ -437,6 +437,7 @@ class Handler(BaseHTTPRequestHandler):
         pipeline: Pipeline,
         helpers: setup.Helpers,
         usb: sticks.Sticks,
+        beats: Resuming,
         request: socket.socket,
         client_address: tuple[str, int],
         server: socketserver.BaseServer,
@@ -446,6 +447,7 @@ class Handler(BaseHTTPRequestHandler):
         self.pipeline = pipeline
         self.helpers = helpers
         self.usb = usb
+        self.beats = beats
         super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -507,6 +509,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/pipeline": lambda: self.send_json(encode(self.pipeline.status())),
             "/api/status": lambda: self.send_json(library_status(self.config)),
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
+            "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
             "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
         }
         patterns = {
@@ -711,7 +714,10 @@ class Handler(BaseHTTPRequestHandler):
         steps, retry = (payload.get("steps"), payload.get("retry", False)) if isinstance(payload, dict) else (None, False)
         try:
             with STARTING:
+                self.pipeline.check(steps, retry)
                 stick = self.usb.current()
+                if stick.state != "running" and self.pipeline.status().state != "running":
+                    self.beats.pause()
                 started = None if stick.state == "running" else self.pipeline.start(steps, retry)
         except InvalidSteps as error:
             self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
@@ -728,6 +734,19 @@ class Handler(BaseHTTPRequestHandler):
     def stop_pipeline(self, _: Json) -> None:
         self.pipeline.stop()
         self.send_json(encode(self.pipeline.status()))
+
+    def start_grids(self, _: Json) -> None:
+        with STARTING:
+            updating = self.pipeline.status().state == "running"
+            started = None if updating else self.beats.job.start([GRIDS])
+        if updating:
+            self.send_json({"error": UPDATING}, HTTPStatus.CONFLICT)
+            return
+        self.send_json(encode(started or self.beats.job.status()), HTTPStatus.CONFLICT if started is None else HTTPStatus.ACCEPTED)
+
+    def stop_grids(self, _: Json) -> None:
+        self.beats.job.stop()
+        self.send_json(encode(self.beats.job.status()))
 
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
@@ -746,6 +765,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/reveal": self.reveal,
             "/api/pipeline": self.start_pipeline,
             "/api/pipeline/stop": self.stop_pipeline,
+            "/api/grids": self.start_grids,
+            "/api/grids/stop": self.stop_grids,
             "/api/usb": self.start_usb,
             "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
             "/api/usb/eject": self.eject_stick,
@@ -765,18 +786,25 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def server(
-    config: Config, port: int, jobs: Jobs, pipeline: Pipeline, helpers: setup.Helpers | None = None, usb: sticks.Sticks | None = None
+    config: Config,
+    port: int,
+    jobs: Jobs,
+    pipeline: Pipeline,
+    helpers: setup.Helpers | None = None,
+    usb: sticks.Sticks | None = None,
+    beats: Resuming | None = None,
 ) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks()))
+    handler = partial(Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks(), beats or Resuming(Pipeline(plan=BEAT_GRIDS)))
+    return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
 class PortInUse(Exception):
     pass
 
 
-def bound(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks) -> ThreadingHTTPServer:
+def bound(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming) -> ThreadingHTTPServer:
     try:
-        return server(config, port, jobs, pipeline, usb=usb)
+        return server(config, port, jobs, pipeline, usb=usb, beats=beats)
     except OSError as error:
         if error.errno != errno.EADDRINUSE:
             raise
@@ -794,10 +822,13 @@ def stop_at_end_of(stream: int, running: ThreadingHTTPServer) -> None:
     running.shutdown()
 
 
-def wind_down(jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks) -> None:
+def wind_down(jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming) -> None:
     if pipeline.status().state == "running":
         tell("Stopping the pipeline…")
     pipeline.stop()
+    if beats.job.status().state == "running":
+        tell("Stopping the beat grids; the next run carries on from here…")
+    beats.job.stop()
     if jobs.status().state == "running":
         tell("Stopping the mix being made…")
     jobs.stop()
@@ -819,13 +850,14 @@ def serve(
     config: Config, port: int, stop_with: int | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
 ) -> None:
     mixing = jobs or Jobs()
-    steps = pipeline or Pipeline()
+    beats = Resuming(Pipeline(plan=BEAT_GRIDS))
+    steps = pipeline or Pipeline(then=beats.resume)
     writing = sticks.Sticks()
-    running = bound(config, port, mixing, steps, writing)
+    running = bound(config, port, mixing, steps, writing, beats)
     stop_on_signals(running)
     if stop_with is not None:
         threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     running.serve_forever()
     running.server_close()
-    wind_down(mixing, steps, writing)
+    wind_down(mixing, steps, writing, beats)
