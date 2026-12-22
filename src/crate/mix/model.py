@@ -1,5 +1,5 @@
 import types
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
 from typing import Literal, Union, get_args, get_origin, get_type_hints
 
@@ -17,6 +17,8 @@ KICK_GAP_DB = 12.0
 KICK_DB = -10.0
 BREAKDOWN_DB = -6.0
 CLEAR_DOWNBEAT = 0.5
+LOOSE_RMS_MS = 20.0
+KICKED_SHARE = 0.4
 VOCAL_RISK = 0.5
 OPEN_HIGHPASS = 20.0
 OPEN_LOWPASS = 20000.0
@@ -63,6 +65,11 @@ class Grid:
     @property
     def mixable(self) -> bool:
         return self.steady and self.downbeat_confidence >= CLEAR_DOWNBEAT
+
+    def settled(self, duration: float) -> "Grid":
+        blocks = duration / (KICK_BLOCK_BEATS * self.period)
+        held = self.residual_ms <= LOOSE_RMS_MS and blocks > 0 and len(self.kicks) >= KICKED_SHARE * blocks
+        return replace(self, steady=self.steady or held)
 
     def offset(self, seconds: np.ndarray) -> np.ndarray:
         if not self.warp:

@@ -3,6 +3,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Iterable
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -25,9 +26,10 @@ Progress = Callable[[str, float], None]
 def examine(path: str, stereo: np.ndarray, beats: Beats, voices: Voicing, rate: int = SAMPLE_RATE) -> Analysis:
     mono = audio.mono(stereo)
     duration = stereo.shape[-1] / rate
-    grid = beats(mono, rate)
-    if grid is None:
+    found = beats(mono, rate)
+    if found is None:
         raise ValueError("no beat grid found")
+    grid = found.settled(duration)
     bars = structure.bar_count(duration, grid)
     if bars < MIN_BARS:
         raise ValueError(f"only {bars} bars, need {MIN_BARS}")
@@ -73,8 +75,17 @@ def mtimes(connection: sqlite3.Connection, paths: list[str]) -> dict[str, float]
     return {path: known[path] if path in known else file_mtime(path) for path in paths}
 
 
+def settled(analysis: Analysis) -> Analysis:
+    return replace(analysis, grid=analysis.grid.settled(analysis.duration))
+
+
 def loaded(data: str | None) -> Analysis | None:
-    return decode(Analysis, json.loads(data)) if data is not None else None
+    return settled(decode(Analysis, json.loads(data))) if data is not None else None
+
+
+def decoded_grid(data: str) -> Grid:
+    stored = json.loads(data)
+    return decode(Grid, stored["grid"]).settled(stored["duration"])
 
 
 def rows(connection: sqlite3.Connection, paths: list[str], oldest: int) -> dict[str, str | None]:
@@ -99,7 +110,7 @@ def grids(config: Config, paths: Iterable[str]) -> dict[str, Grid]:
     wanted = list(dict.fromkeys(paths))
     with closing(db.connect(config.database_path)) as connection:
         stored = rows(connection, wanted, GRID_VERSION)
-    return {path: decode(Grid, json.loads(stored[path])["grid"]) for path in wanted if stored.get(path) is not None}
+    return {path: decoded_grid(data) for path in wanted if (data := stored.get(path)) is not None}
 
 
 def attempt(analyse: Analyser, path: str) -> Analysis | str:

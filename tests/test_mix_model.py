@@ -67,6 +67,27 @@ def test_reads_grids_cached_without_timing_detail(field: str) -> None:
     assert getattr(decode(Analysis, data).grid, field) == ()
 
 
+@pytest.mark.parametrize(
+    ("steady", "residual_ms", "kicked_blocks", "settled"),
+    [
+        (True, 12.0, 0, True),
+        (False, 18.0, 4, True),
+        (False, 20.0, 4, True),
+        (False, 18.0, 3, False),
+        (False, 21.0, 10, False),
+    ],
+)
+def test_a_near_steady_grid_counts_as_steady_when_the_kick_lines_up(
+    steady: bool, residual_ms: float, kicked_blocks: int, settled: bool
+) -> None:
+    grid = Grid(120.0, 0.0, steady, residual_ms, 0.9, kicks=tuple(range(kicked_blocks)))
+    assert grid.settled(80.0).steady is settled
+
+
+def test_a_grid_with_no_length_never_settles() -> None:
+    assert not Grid(120.0, 0.0, False, 18.0, 0.9).settled(0.0).steady
+
+
 def test_kick_blocks_cover_whole_phrases() -> None:
     grid = Grid(120.0, 0.0, True, 5.0, 0.9, (), (1, 3))
     beats = np.array([-1, 0, 15, 16, 31, 32, 47, 48, 63, 64])

@@ -1,6 +1,7 @@
 import os
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import fakes
@@ -187,6 +188,26 @@ def test_keeps_a_tracks_last_good_analysis_and_retries_when_reanalysing_it_fails
     assert analysis.ensure(config, ["/music/b.flac"], analyse=fake) == {"/music/b.flac": None}
     assert fake.calls == ["/music/b.flac", "/music/b.flac"]
     assert analysis.grids(config, ["/music/b.flac"]) == {"/music/b.flac": hand_built("/music/b.flac").grid}
+
+
+def near_steady(path: str) -> Analysis:
+    built = hand_built(path)
+    return replace(built, grid=Grid(123.4, 0.12, False, 18.0, 0.81, kicks=tuple(range(20))))
+
+
+def test_reads_a_stored_near_steady_grid_as_steady(tmp_path: Path) -> None:
+    config = library(tmp_path)
+    analysis.ensure(config, ["/music/a.flac"], analyse=near_steady)
+    execute(config, "UPDATE mix_analysis SET data = json_set(data, '$.grid.steady', json('false'))")
+    assert analysis.grids(config, ["/music/a.flac"])["/music/a.flac"].steady
+    assert analysis.known(config, ["/music/a.flac"])["/music/a.flac"].grid.steady
+
+
+def test_examining_settles_a_near_steady_grid() -> None:
+    made = synth.track(bpm=124.0, bars=40, intro=8, outro=8, breakdowns=())
+    loose = Grid(made.bpm, made.bar_zero, False, 18.0, 1.0, kicks=tuple(range(10)))
+    found = analysis.examine("/music/synth.wav", made.audio, lambda mono, rate: loose, silent)
+    assert found.grid == replace(loose, steady=True)
 
 
 def test_reports_progress_for_the_tracks_it_analyses(tmp_path: Path) -> None:
