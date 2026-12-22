@@ -1,68 +1,55 @@
 ---
 title: Licence and privacy
-summary: Crate is free software under the AGPL and runs entirely on your Mac. This page lists the few things that go over the internet, the licences of the models Crate downloads, and the work Crate builds on.
+summary: Crate is free software under the AGPL and runs on your Mac. This page lists what goes online, the models' licences and what Crate builds on.
 ---
 
 ## What leaves your Mac
 
-Your music never does. Crate scans, analyses, sorts and mixes on your Mac, and the window talks only to Crate's own engine on the same Mac. There are no accounts and no usage reports. A copy of Crate that can install new versions asks GitHub once a day whether there's a newer one, without saying which version you have or anything about your library; you can turn that off in Setup.
+Your music never does. Crate does all its work on your Mac. There are no accounts and no usage reports.
 
-Crate's own code goes online for four things only: Discogs, its engine, its models and new versions of itself.
+Crate goes online only for these:
 
 | When | Where | What is sent |
 | --- | --- | --- |
-| A Discogs lookup, if you've saved a token and the lookup is on | `api.discogs.com` | For each release: the artist, title, label and catalogue number read from your tags, file names and folder names, or the release's Discogs number if a tag holds one. Your token goes with every request |
-| Saving a Discogs token | `api.discogs.com` | The token, to check that Discogs accepts it |
-| Setting up the engine, on the first launch and the first launch of each new version | `pypi.org` and `files.pythonhosted.org`, for the Python libraries. uv, the installer inside the app, also fetches Python 3.12 from `releases.astral.sh` or `github.com`, whichever that version of uv uses | Download requests only |
-| Downloading the models | `essentia.upf.edu`, for the analysis models, `cloud.cp.jku.at`, for the beat model, and `huggingface.co`, for the stem model | Download requests only |
-| The first time Crate finds a track's beats, if the beat model isn't there yet: for a mix, when preparing a family, or with `crate grids` | `cloud.cp.jku.at`, for the beat model | Download requests only |
-| The first mix that has to take a vocal out, if the stem model isn't there yet | `huggingface.co`, for the stem model | Download requests only |
-| Checking for a new version: once a day unless you untick **Check for a new version once a day** in Setup, and whenever you choose **Check for New Version…** or **Check for a new version** | `github.com`, for `latest.json`, which names the newest version. GitHub sends the file on from `release-assets.githubusercontent.com` | A request for that one file. It doesn't say which version you have or anything about your library. Like any download, GitHub sees your IP address and the time, and the request names the software asking, `tauri-plugin-updater` |
-| **Restart to update** | `github.com`, which sends the download on from `release-assets.githubusercontent.com` | A download request for the new version, about 30 MB |
+| A Discogs lookup, with a token saved and the lookup on | `api.discogs.com` | Each release's artist, title, label and catalogue number, from your tags, file names and folder names, or its Discogs number if a tag holds one. Your token goes with every request |
+| Saving a Discogs token | `api.discogs.com` | The token, to check it |
+| Setting up the engine, on the first launch of each version | `pypi.org`, `files.pythonhosted.org`, and `releases.astral.sh` or `github.com` for Python 3.12 | Download requests only |
+| Downloading the models | `essentia.upf.edu` (analysis), `cloud.cp.jku.at` (beats) and `huggingface.co` (stems) | Download requests only |
+| A missing beat or stem model is first needed, for a mix, preparing or `crate grids` | `cloud.cp.jku.at` or `huggingface.co` | Download requests only |
+| Checking for a new version: once a day unless you untick **Check for a new version once a day** in Setup, and when you ask | `github.com`, served from `release-assets.githubusercontent.com` | A request for `latest.json`, naming the software as `tauri-plugin-updater`. Nothing about your version or library. GitHub sees your IP address and the time |
+| **Restart to update** | `github.com`, served from `release-assets.githubusercontent.com` | A download of the new version, about 30 MB |
 
-Without a Discogs token, or with the lookup turned off, Crate sends nothing about your library to anyone. [Discogs](../library/discogs.md) explains what the lookups add.
+Without a Discogs token, or with the lookup off, Crate sends nothing about your library. See [Discogs](../library/discogs.md).
 
-The app never fetches a new version unless you choose **Restart to update**, and it installs only a version signed with Crate's release key. Otherwise a new version is a DMG you download yourself. [Upgrading](upgrading.md#getting-a-new-version) explains both, and which copies of Crate can check.
-
-Crate checks every model file it downloads against a checksum it already holds, and deletes any file that doesn't match.
+Crate installs only a new version signed with its release key, and only when you choose **Restart to update**. See [Upgrading](upgrading.md#getting-a-new-version). It checks every model file against a checksum it holds, and deletes any that doesn't match.
 
 ## Crate's licence
 
-Crate is free software under the [GNU Affero General Public License, version 3 or later](https://github.com/m7kvqbe1/crate/blob/main/LICENSE). It costs nothing. You may use it, read its source, change it and share it. If you pass Crate on, changed or not, or let other people use a changed version over a network, the licence requires you to offer them the source under the same terms. It comes with no warranty.
+Crate is free software under the [GNU Affero General Public License, version 3 or later](https://github.com/m7kvqbe1/crate/blob/main/LICENSE). You may use, read, change and share it. If you pass it on, or let people use a changed version over a network, you must offer them the source under the same terms. It comes with no warranty.
 
-The source is at [github.com/m7kvqbe1/crate](https://github.com/m7kvqbe1/crate).
-
-Crate is under the AGPL because it builds on [Essentia](https://essentia.upf.edu/), the audio analysis library, which is under the AGPL too.
+The source is at [github.com/m7kvqbe1/crate](https://github.com/m7kvqbe1/crate). It's under the AGPL because it builds on [Essentia](https://essentia.upf.edu/), which is too.
 
 ## The models
 
-The models aren't part of Crate's code or its releases. Crate downloads them when you choose **Download the models**, or the first time it needs one that's missing, and keeps them in `~/.crate/models`. Each has its own licence.
+The models aren't part of Crate's code or releases. Crate downloads them into `~/.crate/models`, and each has its own licence.
 
-| Model | What Crate uses it for | From | Licence |
+| Model | Used for | From | Licence |
 | --- | --- | --- | --- |
-| discogs-effnet-bsdynamic-1, with its voice, mood and danceability heads | Each track's styles and overall sound, its moods, and where its vocals are | [Essentia models](https://essentia.upf.edu/models.html), Music Technology Group, Universitat Pompeu Fabra | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): non-commercial use only |
+| discogs-effnet-bsdynamic-1, with its voice, mood and danceability heads | Styles, overall sound, moods and where the vocals are | [Essentia models](https://essentia.upf.edu/models.html), Music Technology Group, Universitat Pompeu Fabra | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): non-commercial use only |
 | beat_this final0 | Beats and bars, for mixes and beat grids | [beat_this](https://github.com/CPJKU/beat_this), Institute of Computational Perception, JKU Linz | MIT |
-| HTDemucs-ft | Taking a vocal out where two would clash in a mix | [Demucs](https://github.com/adefossez/demucs), Meta AI | MIT |
+| HTDemucs-ft | Taking a vocal out where two would clash | [Demucs](https://github.com/adefossez/demucs), Meta AI | MIT |
 
 ### What non-commercial covers
 
-Crate's own licence puts no limit on commercial use. The Essentia models do: their licence allows non-commercial use only. It defines that as use "not primarily intended for or directed towards commercial advantage or monetary compensation".
+Crate's own licence allows commercial use. The Essentia models' licence doesn't: it allows only use "not primarily intended for or directed towards commercial advantage or monetary compensation". It also requires credit to the authors, as the table gives, and that changed versions be shared under the same licence. Crate doesn't change or pass on the models: each Mac downloads its own copy.
 
-The licence has two more terms. BY means the authors must be credited, as the table above does. SA means that anyone who shares a changed version of the models must share it under the same licence. Crate uses the models as they are and doesn't pass them on: each Mac downloads its own copy from Essentia's site.
+Crate can't work without these models. They sort your crates, find families and roles, and find the vocals for mixes. BPM, key and energy come from Essentia's own algorithms, not the models.
 
-Those models do the listening that the rest of Crate depends on.
-
-- **Crates** are sorted by the styles and sound the models hear.
-- **Families and roles** come from the same styles and from the mood models.
-- **Mixes** use the voice model to find where each track's vocals are.
-
-BPM, key and energy don't come from these models. Essentia's own algorithms measure them. The beat and stem models are under the MIT licence, which has no such limit.
-
-So you can't use Crate without the non-commercial models. If you want to use Crate as part of something you're paid for, read the [licence](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) and decide whether your use fits it. This page can't decide that for you. The Music Technology Group says on its [models page](https://essentia.upf.edu/models.html) that the models are also available under a proprietary licence on request. [Listening](../library/listening.md) describes what each model measures.
+If you want to use Crate for paid work, read the [licence](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) and decide whether your use fits. The Music Technology Group's [models page](https://essentia.upf.edu/models.html) says a proprietary licence is available on request. [Listening](../library/listening.md) says what each model measures.
 
 ## What Crate builds on
 
-The full list, with every version and licence, is in [THIRD_PARTY_NOTICES.md](https://github.com/m7kvqbe1/crate/blob/main/THIRD_PARTY_NOTICES.md). These are the main parts.
+[THIRD_PARTY_NOTICES.md](https://github.com/m7kvqbe1/crate/blob/main/THIRD_PARTY_NOTICES.md) has the full list with versions and licences. The main parts:
 
 | Part | Used for | Licence |
 | --- | --- | --- |
@@ -77,15 +64,15 @@ The full list, with every version and licence, is in [THIRD_PARTY_NOTICES.md](ht
 | [Tauri](https://tauri.app/) and [Svelte](https://svelte.dev/) | The app and its window | MIT or Apache-2.0, and MIT |
 | The IBM VGA font, "WebPlus IBM VGA 8x16" from VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) | The text on screen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-The Python libraries aren't inside the app. It downloads them into `~/Library/Application Support/Crate` on the first launch.
+The Python libraries aren't in the app. It downloads them into `~/Library/Application Support/Crate` on the first launch.
 
 ### FFmpeg and LAME source
 
-The app runs FFmpeg and LAME as separate programs and is built without any GPL or non-free part of FFmpeg. Every [release on GitHub](https://github.com/m7kvqbe1/crate/releases) carries the exact FFmpeg and LAME source the app was built from, beside the DMG. The notices file says how they're built and how to swap in your own build.
+The app runs FFmpeg and LAME as separate programs, built without any GPL or non-free part of FFmpeg. Each [release on GitHub](https://github.com/m7kvqbe1/crate/releases) carries their exact source beside the DMG. The notices file says how they're built and how to use your own build.
 
 ### The licence texts
 
-The full licence texts are inside the app, in `Crate.app/Contents/Resources/engine/licences`: Crate's own licence and the notices file, and the licences of FFmpeg, LAME, uv and baken, with those of the code built into baken.
+The full texts are in `Crate.app/Contents/Resources/engine/licences`: Crate's licence, the notices file, and the licences of FFmpeg, LAME, uv, baken and the code built into baken.
 
 ## See also
 
