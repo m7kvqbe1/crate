@@ -1,55 +1,51 @@
 ---
 title: Troubleshooting
-summary: Find the message Crate showed you, or the symptom, and what to do about it. The last section shows where the log is and how to read it.
+summary: Find the message or symptom, then what to do. The last section shows how to read the log.
 ---
 
 ## Crate won't open
 
 ### macOS won't open Crate
 
-Crate isn't notarised by Apple yet, so macOS won't open it the first time. Click **Open Anyway** in System Settings › Privacy & Security, then open Crate again. If macOS still refuses, or blocks part of Crate while it sets up, run this in Terminal and try again:
+Crate isn't notarised by Apple yet. Click **Open Anyway** in System Settings › Privacy & Security, then open Crate again. If macOS still refuses, or blocks part of Crate during setup, run this and try again:
 
 ```console
 $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 ```
 
-[Open it the first time](../start/install.md#open-it-the-first-time) has the steps in full. A version that Crate installed itself shouldn't need them.
+See [Open it the first time](../start/install.md#open-it-the-first-time).
 
 ### The window stays on Starting…
 
-The first launch downloads Crate's engine. Under **Starting…** the window says `Setting up Crate for the first time. It downloads about 1 GB, so this takes a few minutes.`, and then every five seconds a line such as `Setting up Crate: 412 MB downloaded so far`. While that number climbs, Crate is working: leave it running.
-
-If the number stays the same for three minutes, Crate stops waiting and says it [went quiet](#crate-went-quiet-for-3-minutes-before-it-was-ready). Check your internet connection. Quitting Crate and opening it again is safe: it keeps what it has already downloaded.
-
-The first time you open a new version, the first line is `Setting up the new version of Crate. It only downloads what changed, so this is quicker than the first time.` instead, because each version sets its engine up again. It reuses what an earlier version downloaded, and the count starts from nothing.
+The first launch downloads about 1 GB, counting the megabytes as it goes. While the number climbs, leave it running. If it stalls for three minutes, Crate [gives up](#crate-went-quiet-for-3-minutes-before-it-was-ready). Quitting and reopening is safe: what has downloaded is kept.
 
 ### Crate went quiet for 3 minutes before it was ready.
 
-Crate heard nothing new from its engine for three minutes while it was starting, so it stopped it. A download whose figure stays the same for that long counts as nothing new.
+The engine sent nothing new for three minutes while starting, so Crate stopped it.
 
-1. Press <kbd>O</kbd>, or choose **Open log**, to see how far the start got.
-2. Check your internet connection, in case the engine was still downloading.
-3. Press <kbd>T</kbd>, or choose **Try again**. Crate keeps what it has already downloaded.
+1. Press <kbd>O</kbd>, or choose **Open log**, to see how far it got.
+2. Check your internet connection.
+3. Press <kbd>T</kbd>, or choose **Try again**. What has downloaded is kept.
 
 ![The start screen after a failed start: the problem, some advice, a box with the last lines of the log, and Try again and Open log buttons](../img/boot-failed.png "When Crate can't start")
 
 ### Crate stopped before it was ready (exit code 1).
 
-The engine stopped while it was starting. The exit code can be another number. The box headed **Last lines of the log** on the same screen shows the last 20 lines, and the cause is usually among them.
+The engine stopped while starting. The exit code may differ. Check **Last lines of the log**:
 
-| In the last lines | What happened | What to do |
-| --- | --- | --- |
-| `This library was made by a newer Crate. Update Crate to open it.` | You opened your library with an older Crate than the one that last used it | Install the [latest release](https://github.com/m7kvqbe1/crate/releases/latest). See [Upgrading](upgrading.md#going-back-a-version) |
-| `CRATE_SORT_HOME is set to …` | An environment variable from before Crate was renamed is still set | See [CRATE_SORT_HOME is set](#crate-sort-home-is-set-to) |
-| Lines about a download or the network, during the first setup | The engine's download failed part way | Check your connection, then press **Try again** |
+| In the last lines | What to do |
+| --- | --- |
+| `This library was made by a newer Crate. Update Crate to open it.` | Install the [latest release](https://github.com/m7kvqbe1/crate/releases/latest). See [Going back a version](upgrading.md#going-back-a-version) |
+| `CRATE_SORT_HOME is set to …` | See [CRATE_SORT_HOME is set](#crate-sort-home-is-set-to) |
+| Lines about a download or the network, during first setup | Check your connection, then press **Try again** |
 
-If the lines don't explain it, [read the log](#the-log).
+Otherwise, [read the log](#the-log).
 
 ### Crate stopped unexpectedly (exit code 1).
 
-The engine stopped while you were using Crate. The window goes back to the start screen and shows this message with the last lines of the log. The part in brackets can also name a signal, such as `signal 9`.
+The engine stopped while you were using Crate. The brackets may name a signal instead, such as `signal 9`. Press **Try again**.
 
-Press **Try again** to start the engine again. Crate edits you hadn't saved with <kbd>F9</kbd> are gone, and so is a mix that was still being made. If a stick was being written, write it again before you play from it.
+Unsaved crate edits and any mix being made are lost. If a stick was being written, write it again before you play from it.
 
 ### Crate couldn't start a background task
 
@@ -57,154 +53,138 @@ Press **Try again**. If it keeps happening, quit Crate and open it again.
 
 ### uv isn't installed, or Can't find the checkout
 
-`uv isn't installed, so Crate can't start.` and `Can't find the checkout at …` only appear in a copy of the app built from the source code. The app from the DMG carries its own engine and never shows them. If you built the app yourself, follow the advice on the screen.
+These only appear in an app built from source. If you built it yourself, follow the advice on the screen.
 
 ## Crate stops answering
 
 ### Crate isn't answering. Is it still running?
 
-The window asked the engine for something and got no reply. The same thing shows as `Couldn't save. Is Crate still running?`, `Couldn't play that. Is Crate still running?`, `Couldn't look for sticks. Is Crate still running?`, `Couldn't read the library's numbers. Is Crate still running?` and `Couldn't stop the update. Is Crate still running?`.
+The engine didn't reply. You may also see it as `Couldn't save.`, `Couldn't play that.`, `Couldn't look for sticks.`, `Couldn't read the library's numbers.` or `Couldn't stop the update.`, each followed by `Is Crate still running?`.
 
-Try the action once more. If the engine has stopped, the app goes back to its start screen, where **Try again** starts it. If nothing changes, quit Crate and open it again.
-
-If you use `crate review` in a browser instead of the app, check that the Terminal window running it is still open.
+Try again. If the engine has stopped, the app returns to its start screen, where **Try again** restarts it. Otherwise quit Crate and open it again. With `crate review`, check its Terminal window is still open.
 
 ### Crate couldn't read your library
 
-The engine answered, but with an error. The reason follows the colon. Quit Crate, open it again, and if the message comes back, [read the log](#the-log).
+The engine returned an error, given after the colon. Quit Crate and open it again. If it comes back, [read the log](#the-log).
 
 ## Music folders
 
 ### A folder shows missing
 
-A folder marked **missing** under **Music folders** isn't there now: its drive isn't plugged in, or the folder was moved or renamed. The Scan step says so too, for example `Found 1,204 tracks; 312 more in folders that aren't there`.
-
-Crate keeps those tracks and everything it knows about them. Plug the drive in and update the library. [Music folders](../library/music-folders.md) explains what happens to tracks when a folder goes.
+Its drive isn't plugged in, or the folder was moved or renamed. Scan says so too, such as `312 more in folders that aren't there`. Crate keeps those tracks. Plug the drive in and update. See [Music folders](../library/music-folders.md).
 
 ### Folders Crate couldn't read, or that are empty now
 
-The Scan step ends with `312 more in folders Crate couldn't read, so check System Settings › Privacy & Security` when macOS stopped Crate from reading a music folder, or a folder inside it. It ends with `312 more in folders that are empty now` when a music folder that had tracks has none. Either way Crate keeps those tracks and everything it knows about them. [Music folders](../library/music-folders.md#when-a-folder-is-unreadable-or-empty) says how to give Crate access, and what an empty folder usually means.
+`… in folders Crate couldn't read` means macOS blocked Crate from a folder. `… in folders that are empty now` means a folder that had tracks has none. Crate keeps those tracks either way. See [When a folder is unreadable or empty](../library/music-folders.md#when-a-folder-is-unreadable-or-empty).
 
 ### Can't find the folder …
 
-You see this under **Music folders** when the folder you're adding isn't there any more, usually because its drive was unplugged after you picked it. Plug the drive in and add the folder again.
+The folder you're adding has gone, usually because its drive was unplugged. Plug it in and add the folder again.
 
 ### Crate can use up to 20 music folders
 
-Crate takes up to 20 music folders, and always needs one. Remove a folder before you add another, or add a folder that contains several of them.
+Remove one before adding another, or add a folder that contains several.
 
 ## Discogs
 
-Discogs is optional, and the lookup is off until you turn it on. When a lookup doesn't happen, Crate still builds your crates from what it hears. [Discogs](../library/discogs.md) covers tokens and lookups in full.
+The lookup is optional and off until you turn it on. Without it, Crate still builds crates from what it hears. See [Discogs](../library/discogs.md).
 
-| Message | What happened | What to do |
-| --- | --- | --- |
-| `Discogs lookup is off: turn it on in the Library tab, or run crate discogs` | `crate all` skipped the lookup because it's turned off | Tick **Look up styles on Discogs** on the **Library** tab, or run `crate discogs` |
-| `No Discogs token yet, so 212 releases weren't looked up` | No token is saved | Save one under **Discogs** on the **Library** tab, then update again |
-| `Couldn't reach Discogs, so 212 releases weren't looked up` | Discogs didn't answer after five tries | Check your connection and update again later |
-| `Looked up 40 of 212 releases before Discogs stopped answering: 31 found` | Discogs stopped answering part way | Update again. Crate carries on with the releases it didn't reach |
-| `Discogs turned down your token, so 212 releases weren't looked up` | Discogs refused the saved token | Choose **Change** under **Discogs** and save a new token |
-| `That doesn't look like a Discogs token` | What you pasted has a space or another character a token can't hold | Paste the token on its own |
-| `Discogs didn't accept that token` | Discogs checked the token and refused it. It isn't saved | Copy it again from `discogs.com/settings/developers` |
-| `Couldn't reach Discogs to check the token, so it was saved unchecked.` | Discogs didn't answer in time | Nothing. The next update shows whether the token works |
+| Message | What to do |
+| --- | --- |
+| `Discogs lookup is off: turn it on in the Library tab, or run crate discogs` | Tick **Look up styles on Discogs** on the **Library** tab, or run `crate discogs` |
+| `No Discogs token yet, so 212 releases weren't looked up` | Save a token under **Discogs** on the **Library** tab, then update |
+| `Couldn't reach Discogs, so 212 releases weren't looked up` | Check your connection and update later |
+| `Looked up 40 of 212 releases before Discogs stopped answering: 31 found` | Update again. Crate carries on where it stopped |
+| `Discogs turned down your token, so 212 releases weren't looked up` | Choose **Change** under **Discogs** and save a new token |
+| `That doesn't look like a Discogs token` | Paste the token on its own, with no spaces |
+| `Discogs didn't accept that token` | It wasn't saved. Copy it again from `discogs.com/settings/developers` |
+| `Couldn't reach Discogs to check the token, so it was saved unchecked.` | Nothing. The next update shows whether it works |
 
-While a lookup runs, **Output** may show `Discogs isn't answering, so trying again in 5 s` or `Discogs asked Crate to slow down, so waiting 15 s`. Both are normal: Crate waits and carries on.
+`Discogs isn't answering, so trying again in 5 s` and `Discogs asked Crate to slow down, so waiting 15 s` are normal. Crate waits and carries on.
 
-A release that ends in `no match` isn't looked up again by later updates. `crate discogs --retry-missing` tries those again: see [crate discogs](../commands/discogs.md).
+Releases marked `no match` aren't looked up again. `crate discogs --retry-missing` retries them: see [crate discogs](../commands/discogs.md).
 
 ## Downloading the models
 
 ### The download failed
 
-Under **Models** you see, for example, `The download failed: discogs-effnet-bsdynamic-1.onnx didn't arrive (…). Try again later.` The words in brackets are the network's reason. When the network is at fault, Crate tries a file up to three times before it gives up.
-
-Check your connection and choose **Download the models** again. Files that already arrived are kept.
+Such as `The download failed: discogs-effnet-bsdynamic-1.onnx didn't arrive (…). Try again later.` Crate has already tried each file three times. Check your connection and choose **Download the models** again. Files that arrived are kept.
 
 ### It didn't match its checksum, so it was thrown away
 
-Crate checks every model file against the checksum it expects and deletes any file that doesn't match. The file arrived damaged, or the copy on the server has changed. Try again later.
+The file arrived damaged, or changed on the server. Try again later.
 
-**Download the models** fetches the models a mix needs too. If they're missing, a mix downloads them when it needs them and fails with the same two messages. There the file is `beat_this-final0.ckpt` or `htdemucs_ft-vocals-04573f0d.safetensors`. Make the mix again once you're back online.
+A mix downloads `beat_this-final0.ckpt` or `htdemucs_ft-vocals-04573f0d.safetensors` if they're missing, and can fail with the same messages. Make the mix again once you're online.
 
 ## Updating the library
 
 ### A step failed with exit code 1
 
-When a step of an update stops with an error, the update ends with `Scan failed with exit code 1`, or the same for **Discogs**, **Analyse**, **Cluster** or **Export**. The steps after it show **Skipped**.
+Such as `Scan failed with exit code 1`. Later steps show **Skipped**. The last lines of **Output** say what went wrong. Start the update again: finished tracks aren't redone.
 
-Read **Output** under the steps: its last lines say what went wrong. Then start the update again. Tracks already looked up and analysed aren't done twice.
-
-`Analyse couldn't start: …`, or the same for another step, means the engine couldn't launch the step at all. Quit Crate and open it again.
+`Analyse couldn't start: …`, or the same for another step, means the step didn't launch. Quit Crate and open it again.
 
 ### The library is already being updated
 
-Crate runs one update at a time, and doesn't update the library while a stick is being checked or written. You may also see `A stick is being written: try again once that's done`, or on the **USB** tab `Your library is being updated: try again once that's done`. Wait for the first job to finish.
+Crate runs one job at a time: one update, or one stick check or write. `A stick is being written: try again once that's done` and, on the **USB** tab, `Your library is being updated: try again once that's done` mean the same. Wait for the first job to finish.
 
 ### Library updated, but your unsaved crate changes are still showing
 
-The update rebuilt your crates while you had crate edits you hadn't saved, so the screen still shows your edited version. [Editing crates](../crates/editing.md) explains saving and what an update keeps.
+The screen keeps your unsaved edits over the rebuilt crates. See [Editing crates](../crates/editing.md).
 
 ### No crates yet
 
-`No crates yet, as too few tracks sound alike` means the Cluster step found no group of tracks close enough to make a crate. It still makes the tempo and role playlists. `No tracks to sort yet` means no track has been analysed. [How crates are made](../crates/how-crates-are-made.md) explains what a crate needs.
+`No crates yet, as too few tracks sound alike` means no group was close enough to make a crate. Tempo and role playlists are still made. `No tracks to sort yet` means nothing has been analysed. See [How crates are made](../crates/how-crates-are-made.md).
 
 ## Tracks are missing or won't play
 
 ### A track isn't in any crate
 
-Check these in order.
+Check, in order:
 
-1. The file is in one of your music folders, and you've updated the library since you added it.
-2. The file is a kind Crate reads: `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` or `.m4a`. Crate skips everything else, and any file whose name starts with `._`.
-3. The track was analysed. The **Library** tab lists the tracks that couldn't be analysed.
-4. The track isn't in **Unsorted**, the list of tracks that didn't sit well with any group.
+1. It's in a music folder, and you've updated since adding it.
+2. It's `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` or `.m4a`, and its name doesn't start with `._`.
+3. It isn't under **Couldn't analyse** on the **Library** tab.
+4. It isn't in **Unsorted**.
 
 ### Couldn't analyse
 
-The Analyse step ends with a line such as `Analysed 1,204 tracks, 3 couldn't be read`, and the **Library** tab lists those tracks under **Couldn't analyse**, each with the reason it failed. They stay out of your crates, playlists and mixes.
+The **Library** tab lists these tracks under **Couldn't analyse**, with the reason. They're left out of crates, playlists and mixes. A track fails if it can't be decoded, is shorter than 10 seconds, takes over 600 seconds to analyse, or crashes the decoder twice.
 
-A track fails when it can't be decoded, when it's shorter than 10 seconds, when analysing it takes longer than 600 seconds, or when it crashes the decoder twice. `Retrying 3 tracks that crashed the decoder, using ffmpeg` in **Output** is Crate's second attempt at those.
-
-An update doesn't try a failed track again unless its file has changed. To try them all again, press <kbd>R</kbd> or <kbd>F6</kbd> on the **Library** tab, or choose **Retry them**. From the command line, run `crate analyse --retry-errors`: see [crate analyse](../commands/analyse.md). [Formats](../library/formats.md) has more on files Crate can't read.
+Updates retry a failed track only if its file changes. To retry them all, press <kbd>R</kbd> or <kbd>F6</kbd> on the **Library** tab, or run `crate analyse --retry-errors`. See [Formats](../library/formats.md).
 
 ### Couldn't play that. Is the file still there?
 
-The player couldn't load the track. Its file has been moved, renamed or deleted, or its drive isn't plugged in. Put the file back or plug the drive in, then update the library so Crate knows what's there.
+The file was moved, renamed or deleted, or its drive isn't plugged in. Put it back or plug the drive in, then update.
 
 ### That file isn't in your library any more.
 
-You asked Crate to show a file in Finder that it no longer knows about. Update the library.
+Crate no longer knows that file. Update the library.
 
 ### Crate can't find the ffmpeg it comes with
 
-`Crate can't find the ffmpeg it comes with. Reinstall Crate from the latest release` means the copy of ffmpeg inside the app is missing. Crate needs it to play clips, to read some files and to convert tracks for a stick. Download the DMG again, replace the app in Applications, then choose **Try again**.
-
-On the command line the message is `Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg`.
+The app's copy of ffmpeg is missing. Download the DMG again, replace the app, then choose **Try again**. On the command line the message is `Crate needs ffmpeg. Install it with Homebrew: brew install ffmpeg`.
 
 ## Mixes
 
 ### None of your dance families has enough tracks to mix yet.
 
-A family needs 40 tracks before Crate offers it in **Make a mix**. On the command line the same rule reads `Only 12 of your tracks are Techno: a family needs 40 to mix, choose from House, Trance`. Add more music from that family and update the library, or mix another family. [Make a mix](../mixes/make-a-mix.md) lists the families.
+A family needs 40 tracks to mix. Add more music to it and update, or mix another family. See [Make a mix](../mixes/make-a-mix.md).
 
 ### The last mix failed
 
-When a mix fails, the pane says `The last mix failed while analysing:` and then the reason. What follows `while` is the step the mix had reached. On the command line the same reason follows `Couldn't make the mix:`.
+The pane says `The last mix failed while …:` and the reason. On the command line it's `Couldn't make the mix:`.
 
 | Reason | What to do |
 | --- | --- |
-| `Can't start with …: its tempo isn't steady enough to beatmatch` | Pick another opener. Crate only mixes tracks with a steady beat |
-| `Can't start with …: it's shorter than 64 bars` | Pick a longer opener |
+| `Can't start with …:` and `its tempo isn't steady enough to beatmatch`, `it's shorter than 64 bars` or `it couldn't be analysed` | Pick another opener |
 | `Can't start with …: its file has gone` | Put the file back, or plug its drive in |
-| `Can't start with …: it couldn't be analysed` | Pick another opener |
-| `No House tracks left that can be mixed` | Too few tracks in that family can be beatmatched. Mix another family, or add music |
-| `Only 9 of 60 minutes could be planned: nothing in House follows …` | Crate couldn't get past the first track. Change the opener, the arc or the seed |
-| `None of the chosen House tracks can be beatmatched` | No track picked for the mix has a steady enough beat. If you're mixing a run, change its tracks |
-| `No track matches 'words'` | The search for an opener found nothing. Use fewer or other words |
+| `No House tracks left that can be mixed` | Mix another family, or add music |
+| `Only 9 of 60 minutes could be planned: nothing in House follows …` | Change the opener, the arc or the seed |
+| `None of the chosen House tracks can be beatmatched` | If you're mixing a run, change its tracks |
+| `No track matches 'words'` | Search for the opener with other words |
 | `No saved run called 'name'` | Check the run's name on the **Runs** tab |
 | A model file `didn't arrive` | See [Downloading the models](#downloading-the-models) |
-
-The family in these messages is whichever one you chose.
 
 ### Another mix is still being made. Wait for it to finish first.
 
@@ -216,95 +196,86 @@ The mix's folder in `~/.crate/mixes` has gone, or its `mix.json` can't be read. 
 
 ## USB sticks
 
-The **USB** tab shows why a stick can't be written, beside the stick or after **Check first**. [Writing a stick](../decks/writing-a-stick.md) explains each check in full.
+The **USB** tab says why a stick can't be written. See [Writing a stick](../decks/writing-a-stick.md).
 
 | Message | What to do |
 | --- | --- |
-| `No sticks plugged in.` | Plug the stick in and press <kbd>R</kbd> to look again |
-| `MYSTICK is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player` | Erase the stick in Disk Utility as MS-DOS (FAT) with the Master Boot Record scheme. That deletes everything on it |
+| `No sticks plugged in.` | Plug the stick in and press <kbd>R</kbd> |
+| `MYSTICK is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player` | Erase it in Disk Utility as MS-DOS (FAT) with Master Boot Record. That deletes everything on it |
 | `MYSTICK is read-only` | Use a stick your Mac can write to |
-| `MYSTICK holds your music folder /Volumes/MYSTICK/Contents, and Crate won't write to it because writing could remove that music: …` | Copy the music to your Mac or another drive and use that folder instead, or use another stick. Nothing writes anyway. See [A stick that holds your music](../decks/writing-a-stick.md#a-stick-that-holds-your-music) |
-| `Rekordbox is running: quit it first, because it rewrites any device library it can see` | Quit rekordbox, then check again |
-| `MYSTICK needs 31.2 GB but has 12.0 GB free` | Make room on the stick or use a bigger one. The sizes beside **Sound** show what each choice needs |
-| `Backing up the library on MYSTICK needs … on your Mac, but it has … free` | Free some space on your Mac |
-| `Converting a FLAC or ALAC file to AIFF needs up to … on your Mac, but it has … free` | Free some space on your Mac |
-| `This would remove 240 of the 800 tracks on MYSTICK, with any cues set on the deck: check the music is reachable and the playlists are the ones you meant` | Plug in the drive your music is on and check again. If you do mean to take the tracks off, press <kbd>F5</kbd> to write anyway |
-| `MYSTICK holds 12 files Crate didn't put there, which writing would remove: use another stick, or move them off it` | Move those files out of the stick's `Contents` folder, or use another stick. <kbd>F5</kbd> writes anyway and removes them |
-| `The MYSTICK plugged in now isn't the stick you picked: look again and pick it` | Press <kbd>R</kbd> and pick the stick again |
-| `The MYSTICK you picked isn't plugged in any more, so nothing was written.` | Plug it back in |
+| `MYSTICK holds your music folder …` | Copy the music to another drive and use that folder instead, or use another stick. See [A stick that holds your music](../decks/writing-a-stick.md#a-stick-that-holds-your-music) |
+| `Rekordbox is running: quit it first…` | Quit rekordbox, then check again |
+| `MYSTICK needs 31.2 GB but has 12.0 GB free` | Make room, use a bigger stick, or pick a smaller **Sound** |
+| `Backing up the library on MYSTICK needs … on your Mac…` or `Converting a FLAC or ALAC file to AIFF needs up to … on your Mac…` | Free some space on your Mac |
+| `This would remove 240 of the 800 tracks on MYSTICK…` | Plug in your music's drive and check again. To remove them anyway, press <kbd>F5</kbd> |
+| `MYSTICK holds 12 files Crate didn't put there…` | Move them out of the stick's `Contents` folder, or use another stick. <kbd>F5</kbd> writes anyway and removes them |
+| `The MYSTICK plugged in now isn't the stick you picked…` or `The MYSTICK you picked isn't plugged in any more…` | Plug it in, press <kbd>R</kbd> and pick it again |
 | `Another export to this stick is already running` | Wait for it to finish |
-| `Crate can't find the baken it comes with. Reinstall Crate from the latest release` | Download the DMG again and replace the app |
+| `Crate can't find the baken it comes with…` | Download the DMG again and replace the app |
 | `Wait until the stick has been written before ejecting it` | Wait, or choose **Stop** first |
-
-The file system in the second message is whatever the stick has, and the sizes and counts are your own.
 
 ### The stick may hold a half-written track
 
-If a write stops part way, because you stopped it, Crate quit or the writer failed, Crate says `It may hold a half-written track, so write it again before you play from it.` Write the stick again. Crate copies only what's missing.
+A write that stopped part way may leave a half-written track. Write the stick again before you play from it. Crate copies only what's missing.
 
 ### Tracks were left off
 
-After a write, `3 tracks were left off MYSTICK.` means fewer tracks reached the stick than your playlists hold. The warnings under it say why. [Writing a stick](../decks/writing-a-stick.md) explains what happens to tracks whose files can't be found or read.
+`3 tracks were left off MYSTICK.` means some tracks didn't reach the stick. The warnings below it say why. See [Writing a stick](../decks/writing-a-stick.md).
 
 ## On the deck
 
-- **The player doesn't see the stick, or shows no Crate playlists.** The stick needs to be FAT32. The **USB** tab warns when a stick has a GUID partition map, no partition table, or a layout that hasn't been tried on a player. Erase it in Disk Utility as MS-DOS (FAT) with the Master Boot Record scheme, then write it again. [Players](../decks/players.md) lists what reads a Crate stick.
+- **The player doesn't see the stick, or shows no Crate playlists.** Erase the stick in Disk Utility as MS-DOS (FAT) with Master Boot Record, then write it again. See [Players](../decks/players.md).
 - **A newer player finds no library.** The CDJ-3000X, CDJ-1500X, XDJ-AZ, XDJ-AN, OPUS-QUAD and OMNIS-DUO need OneLibrary. Connect the stick to rekordbox 7.3 or later once after writing.
-- **A track shows no BPM until it plays, and sync or quantise ignore it.** It has no beat grid on the stick. After a write, Crate warns how many tracks `have no beat grid in the XML (no TEMPO)`. [Beat grids](../decks/beat-grids.md) explains which tracks get one and how `crate grids` adds them.
-- **Something else is missing.** See [On the deck](../decks/on-the-deck.md).
+- **A track shows no BPM until it plays, and sync or quantise ignore it.** It has no beat grid. See [Beat grids](../decks/beat-grids.md).
+- **Something else.** See [On the deck](../decks/on-the-deck.md).
 
 ## New versions
 
-Only a copy of Crate whose **Crate** menu has **Check for New Version…** can check for and install a new version. [Getting a new version](upgrading.md#getting-a-new-version) explains how. Each problem below leaves the version you have running, so you can always install the new one [by hand](upgrading.md#by-hand) instead. The menu bar shortens these messages to a few words, such as `Can't restart yet: a stick being written` or `Couldn't update to 1.19.0 · F1 says why`. Point at it, or open **Help** with <kbd>F1</kbd>, to read the whole message.
+These only apply to a copy whose **Crate** menu has **Check for New Version…**. See [Getting a new version](upgrading.md#getting-a-new-version). Each leaves your version running, and installing [by hand](upgrading.md#by-hand) always works. The menu bar shortens them, such as `Couldn't update to 1.19.0 · F1 says why`: open **Help** for the full message.
 
-| Message | What happened | What to do |
-| --- | --- | --- |
-| `Couldn't check for a new version: Crate couldn't reach GitHub. …` | The Mac is offline, or something between it and GitHub stopped the request | Check your connection and try again |
-| `Couldn't check for a new version: GitHub didn't send the newest version's details. …` or `… Crate couldn't read GitHub's answer. …` | GitHub didn't have the details of the newest release, or sent something else | Try again later |
-| `Crate can't restart yet, because of unsaved changes.`, or `Crate won't restart for the new version yet, because of …` | Restarting now would lose what the line names: unsaved changes, a stick being written, a mix being made or a library update | Save, or let it finish, then choose **Restart to update** again |
-| `Crate couldn't tell whether anything is in progress, so it won't restart yet. Try again in a moment.` | The window was still loading when you chose **Restart to update** | Try again in a moment |
-| `Crate is running from a disk image or another disk, so it can't install a new version. …` | Crate was opened straight from the DMG or from another disk. **Help** says this in place of **Restart to update** | Drag Crate into Applications, quit, open it from Applications and try again |
-| `macOS is running Crate from a temporary copy, so it can't install a new version. …` | macOS opened Crate from a copy it moved aside, as it can for an app it hasn't let run from where it is. **Help** says this in place of **Restart to update** | Move Crate into Applications if it isn't there, open it from there and try again |
-| `Couldn't download Crate 1.19.0: …` | Crate couldn't reach GitHub, GitHub didn't send the file, or the download didn't finish. The rest of the line says which | Try again later. If it keeps happening, install the DMG by hand |
-| `Crate 1.19.0 wasn't signed with Crate's release key, so Crate didn't install it. …` | The file GitHub sent wasn't the release Crate's key signed, so Crate threw it away | Try again later, or install the DMG by hand |
-| `Couldn't install Crate 1.19.0: …` | macOS didn't let Crate replace the app, for example because you cancelled the password prompt. Crate starts its engine again on the version you have | Try again, or install the DMG by hand |
+| Message | What to do |
+| --- | --- |
+| `Couldn't check for a new version: …` | Check your connection and try again later |
+| `Crate can't restart yet, because of unsaved changes.`, or `Crate won't restart for the new version yet, because of …` | Save, or let the stick write, mix or update finish, then choose **Restart to update** again |
+| `Crate couldn't tell whether anything is in progress, so it won't restart yet. …` | Try again in a moment |
+| `Crate is running from a disk image or another disk…` or `macOS is running Crate from a temporary copy…` | Move Crate into Applications, quit, and open it from there |
+| `Couldn't download Crate 1.19.0: …` or `Crate 1.19.0 wasn't signed with Crate's release key…` | Try again later, or install by hand |
+| `Couldn't install Crate 1.19.0: …` | macOS didn't let Crate replace the app, perhaps because you cancelled the password prompt. Try again, or install by hand |
 
-If the new version couldn't be put in place and the old one couldn't be put back either, Crate leaves the old app beside where it was, or in your home folder, as `Crate (previous version).app`. Drag it back into Applications and rename it `Crate`, or install the DMG.
+If an update fails and the old app can't be put back, Crate leaves it as `Crate (previous version).app`, beside where it was or in your home folder. Drag it into Applications and rename it `Crate`, or install the DMG.
 
 ## The command line
 
 ### CRATE_SORT_HOME is set to …
 
-Crate used to be called Crate Sort and kept its library in `~/.crate-sort`. It now uses `~/.crate`, and reads another place from `CRATE_HOME`. While only the old variable is set, the `crate` command stops with one of two messages.
+Crate used to be Crate Sort. It now reads its library folder from `CRATE_HOME`, and stops while only the old variable is set.
 
-- `…the old default, but Crate now keeps its library in ~/.crate and moves ~/.crate-sort there itself: unset CRATE_SORT_HOME`. Remove the variable from your shell's start-up file.
-- `…but Crate now reads its library folder from CRATE_HOME: set CRATE_HOME instead`. Rename the variable to `CRATE_HOME`.
+- `…the old default, but Crate now keeps its library in ~/.crate…`: remove `CRATE_SORT_HOME` from your shell's start-up file.
+- `…but Crate now reads its library folder from CRATE_HOME…`: rename it to `CRATE_HOME`.
 
-[Environment](../reference/environment.md) lists every variable Crate reads.
+See [Environment](../reference/environment.md).
 
 ### This library was made by a newer Crate. Update Crate to open it.
 
-The library in `~/.crate` was last used by a newer version than the one you're running. Update the app, or your checkout. See [Upgrading](upgrading.md#going-back-a-version).
+Update the app or your checkout. See [Going back a version](upgrading.md#going-back-a-version).
 
 ### Couldn't export
 
-`crate usb` prints `Couldn't export:` and then the same reasons the **USB** tab gives. `Export stopped …. Run the same command again to carry on.` means you pressed Ctrl-C. See [crate usb](../commands/usb.md).
+`crate usb` gives the same reasons as the **USB** tab. `Export stopped …. Run the same command again to carry on.` means you pressed Ctrl-C. See [crate usb](../commands/usb.md).
 
 ### There are no playlists yet: run crate cluster first
 
-`crate export`, `crate grids` and `crate usb` need the playlists that `crate cluster`, or an update in the app, makes.
+`crate export`, `crate grids` and `crate usb` need the playlists from `crate cluster` or an update in the app.
 
 ## The log
 
-The app writes everything it and its engine say to `~/.crate/app.log`. If you set `CRATE_HOME`, the log is in that folder instead.
-
-To open it, choose **Open log** on the start screen when a start fails, or run this in Terminal:
+The log is `~/.crate/app.log`, or in your `CRATE_HOME` folder if you set one. Choose **Open log** on the start screen, or run:
 
 ```console
 $ open ~/.crate/app.log
 ```
 
-Each line has the time, who wrote it, and what was said.
+Each line has the time, the writer and the message:
 
 ```text
 2026-12-15 19:30:01.123 shell  Crate 1.11.1 is starting
@@ -312,14 +283,9 @@ Each line has the time, who wrote it, and what was said.
 2026-12-15 19:30:03.512 server Review page: http://127.0.0.1:53211/  (Ctrl+C to stop)
 ```
 
-- `shell` lines come from the app: starting, stopping, quitting, zooming, saving a download.
-- `server` lines come from the engine: its start-up, and any error it reports.
+`shell` lines come from the app and `server` lines from the engine. Read from the bottom: the last `server` lines before `The engine stopped (exit code 1)` usually name the problem. A Python traceback ends with the line that matters.
 
-Read from the bottom. The last `server` lines before a `shell` line such as `The engine stopped (exit code 1)` usually name the problem. A Python traceback ends with the line that matters.
-
-When the log passes 5 MB, Crate renames it `app.log.1` and starts a new one. It keeps one older file.
-
-The log doesn't hold everything. An update's own output is under **Output** on the **Library** tab, a stick's is under **Output** on the **USB** tab, and each keeps its last 400 lines until the next job starts or Crate quits. The `crate` command prints to the Terminal and writes no log.
+Past 5 MB, the log moves to `app.log.1` and a new one starts. An update's and a stick write's output are under **Output** on the **Library** and **USB** tabs instead, until the next job or until Crate quits. The `crate` command prints to Terminal and writes no log.
 
 ## See also
 
