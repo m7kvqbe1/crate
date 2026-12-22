@@ -1,6 +1,6 @@
 ---
 title: Beat grids
-summary: A beat grid tells the deck where every beat falls, so it shows the BPM at once and sync and quantise work.
+summary: A beat grid tells the deck where every beat falls, so it shows the BPM at once and sync and quantise work. Crate finds the grids by itself after each library update.
 ---
 
 ## Why a grid matters
@@ -17,15 +17,25 @@ The same grids go into [rekordbox.xml](rekordbox.md).
 
 A track gets a grid once Crate has analysed it for mixing and found a steady beat. Tracks shorter than 32 bars, with no beat, or that Crate can't read get none.
 
-## Three ways tracks get analysed
+## How tracks get analysed
 
 | What you do | What it analyses |
 | --- | --- |
+| [Update your library](../library/updating.md) | Every track in your playlists, in the background afterwards |
+| **Find beat grids** on the **USB** tab (<kbd>G</kbd>) | The same, straight away |
 | [Make a mix](../mixes/make-a-mix.md) | The tracks in that mix |
 | **Prepare** in [Make a mix](../mixes/preparing.md#prepare-a-family-in-the-app), or [crate prepare](../commands/prepare.md) | One dance family |
 | [crate grids](../commands/grids.md) | Every track in your playlists |
 
-Each track is analysed once, and again only if its file changes. The app has no button for `crate grids`.
+Each track is analysed once, and again only if its file changes.
+
+## Find the grids in the app
+
+After each library update, Crate finds the missing grids in the background. Your crates are ready straight away, and a stick written meanwhile gets the grids found so far.
+
+The **USB** tab shows the progress, such as `Finding beat grids: analysing 20/225 tracks, 0.17 a second, about 20 min left`, with **Stop finding grids**. Otherwise it says how many tracks are left, such as `! 1,234 tracks have no beat grid yet.`, with **Find beat grids**.
+
+Stopping, quitting or starting another update keeps what's been found, and the next run carries on. An update pauses it and it resumes afterwards.
 
 ## Analyse everything with crate grids
 
@@ -56,7 +66,7 @@ Tracks that crashed, timed out or couldn't be found are tried again next run. On
 
 ## Get the grids onto the stick
 
-1. Run `crate grids`, or make the mixes you want.
+1. Let Crate find the grids (the **USB** tab shows them), or run `crate grids`.
 2. [Write the stick](writing-a-stick.md) again.
 3. Check the warning: fewer tracks should have no beat grid.
 
