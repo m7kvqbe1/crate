@@ -129,7 +129,7 @@
         "name": "--restore [TIME]",
         "default": null,
         "choices": [],
-        "help": "Put back the newest backup of the stick's library, or the one taken at TIME; rekordbox's OneLibrary copy stays on your Mac"
+        "help": "Put back the newest backup of the stick's library, or the one taken at TIME"
       },
       {
         "name": "--workers WORKERS",
@@ -308,7 +308,7 @@
     ]
   },
   "grids": {
-    "help": "Find the beat grid of every track in your playlists, for the decks; takes hours, and carries on where it stopped",
+    "help": "Find the beat grid of every track in your playlists, for the decks",
     "usage": [
       "[--workers WORKERS]"
     ],
