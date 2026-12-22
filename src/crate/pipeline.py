@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -17,6 +17,7 @@ from crate import progress
 
 STEPS = {"scan": "Scan", "discogs": "Discogs", "analyse": "Analyse", "cluster": "Cluster", "export": "Export"}
 STAGES = (("scan",), ("discogs", "analyse"), ("cluster",), ("export",))
+GRIDS = "grids"
 RETRIES = {"analyse": ["--retry-errors"]}
 LOG_LINES = 400
 LINE_CHARS = 500
@@ -30,6 +31,7 @@ PipelineState = Literal["idle", "running", "done", "failed", "stopped"]
 StepState = Literal["waiting", "running", "done", "failed", "skipped", "stopped"]
 Command = Callable[[str], list[str]]
 Clock = Callable[[], str]
+Then = Callable[["Status"], None]
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,16 @@ class Ending:
     error: str | None = None
 
 
+@dataclass(frozen=True)
+class Plan:
+    steps: Mapping[str, str]
+    stages: tuple[tuple[str, ...], ...]
+
+
+UPDATE = Plan(STEPS, STAGES)
+BEAT_GRIDS = Plan({GRIDS: "Beat grids"}, ((GRIDS,),))
+
+
 class InvalidSteps(ValueError):
     pass
 
@@ -74,11 +86,11 @@ def now() -> str:
     return stamp(datetime.now())
 
 
-def problems(steps: object) -> list[str]:
+def problems(steps: object, plan: Plan = UPDATE) -> list[str]:
     if not isinstance(steps, list) or not steps:
-        return [f"choose one or more steps: {', '.join(STEPS)}"]
-    unknown = [f"unknown step {json.dumps(step)}" for step in steps if not isinstance(step, str) or step not in STEPS]
-    repeated = [f"{name} is listed more than once" for name in STEPS if steps.count(name) > 1]
+        return [f"choose one or more steps: {', '.join(plan.steps)}"]
+    unknown = [f"unknown step {json.dumps(step)}" for step in steps if not isinstance(step, str) or step not in plan.steps]
+    repeated = [f"{name} is listed more than once" for name in plan.steps if steps.count(name) > 1]
     return list(dict.fromkeys(unknown + repeated))
 
 
@@ -105,9 +117,9 @@ def concluded(status: Status, ending: Ending) -> Status:
     return replace(status, state=ending.state, steps=steps, error=ending.error)
 
 
-def stages(steps: tuple[Step, ...]) -> list[list[int]]:
+def stages(steps: tuple[Step, ...], plan: Plan = UPDATE) -> list[list[int]]:
     positions = {step.name: index for index, step in enumerate(steps)}
-    found = ([positions[name] for name in stage if name in positions] for stage in STAGES)
+    found = ([positions[name] for name in stage if name in positions] for stage in plan.stages)
     return [stage for stage in found if stage]
 
 
@@ -154,16 +166,29 @@ def stop_at_end_of_stdin() -> None:
     os.killpg(os.getpid(), signal.SIGTERM)
 
 
+def unheeded(status: Status) -> None:
+    return None
+
+
 def stop_with_stdin() -> None:
     if os.environ.get(STOP_WITH_STDIN) == "1":
         threading.Thread(target=stop_at_end_of_stdin, name="stop-with-stdin", daemon=True).start()
 
 
 class Pipeline:
-    def __init__(self, command: Command = step_command, clock: Clock = now, grace: float = GRACE_SECONDS) -> None:
+    def __init__(
+        self,
+        command: Command = step_command,
+        clock: Clock = now,
+        grace: float = GRACE_SECONDS,
+        plan: Plan = UPDATE,
+        then: Then = unheeded,
+    ) -> None:
         self.command = command
         self.clock = clock
         self.grace = grace
+        self.plan = plan
+        self.then = then
         self.lock = threading.Lock()
         self.current = Status()
         self.stopping = threading.Event()
@@ -179,17 +204,20 @@ class Pipeline:
         with self.lock:
             self.current = change(self.current)
 
-    def start(self, steps: object, retry: object = False) -> Status | None:
-        found = [*problems(steps), *([] if isinstance(retry, bool) else ["retry must be true or false"])]
+    def check(self, steps: object, retry: object = False) -> None:
+        found = [*problems(steps, self.plan), *([] if isinstance(retry, bool) else ["retry must be true or false"])]
         if found:
             raise InvalidSteps("; ".join(found))
-        chosen = [name for name in STEPS if isinstance(steps, list) and name in steps]
+
+    def start(self, steps: object, retry: object = False) -> Status | None:
+        self.check(steps, retry)
+        chosen = [name for name in self.plan.steps if isinstance(steps, list) and name in steps]
         with self.lock:
             if self.current.state == "running":
                 return None
             self.stopping.clear()
             self.retry = retry is True
-            self.current = Status("running", tuple(Step(name, STEPS[name]) for name in chosen))
+            self.current = Status("running", tuple(Step(name, self.plan.steps[name]) for name in chosen))
             self.worker = threading.Thread(target=self.work, name="pipeline", daemon=True)
             self.worker.start()
             return self.current
@@ -249,8 +277,27 @@ class Pipeline:
     def work(self) -> None:
         try:
             steps = self.status().steps
-            result = next((found for stage in stages(steps) if (found := self.run_stage(stage, steps)) is not None), Ending("done"))
+            result = next((found for stage in stages(steps, self.plan) if (found := self.run_stage(stage, steps)) is not None), Ending("done"))
         except Exception as error:
             traceback.print_exc()
             result = Ending("failed", str(error) or type(error).__name__)
         self.update(lambda status: concluded(status, result))
+        self.then(self.status())
+
+
+class Resuming:
+    def __init__(self, job: Pipeline) -> None:
+        self.job = job
+        self.lock = threading.Lock()
+        self.paused = False
+
+    def pause(self) -> None:
+        with self.lock:
+            self.paused = self.paused or self.job.status().state == "running"
+        self.job.stop()
+
+    def resume(self, update: Status) -> None:
+        with self.lock:
+            wanted, self.paused = update.state != "stopped" and (self.paused or update.state == "done"), False
+        if wanted:
+            self.job.start([GRIDS])

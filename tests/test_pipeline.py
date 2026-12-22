@@ -11,7 +11,7 @@ import seeded
 from fake_steps import STAMP, failing, meeting, printing
 
 from crate import pipeline
-from crate.pipeline import Pipeline, Status, Step
+from crate.pipeline import BEAT_GRIDS, Pipeline, PipelineState, Resuming, Status, Step
 
 CHOOSE = "choose one or more steps: scan, discogs, analyse, cluster, export"
 
@@ -320,3 +320,59 @@ def test_refuses_a_retry_that_is_not_true_or_false(steps: object, retry: object,
         runner.start(steps, retry)
     assert str(refused.value) == error
     assert runner.status() == Status()
+
+
+def test_runs_the_beat_grids_on_their_own() -> None:
+    runner = fake_steps.pipeline({"grids": printing("@progress 0.500 analysing 1/2 tracks", "Analysed 2 tracks")}, plan=BEAT_GRIDS)
+    assert runner.start(["grids"]) == Status("running", (Step("grids", "Beat grids"),))
+    assert fake_steps.settled(runner).steps[0].summary == "Analysed 2 tracks"
+
+
+def test_the_beat_grids_take_no_library_steps() -> None:
+    with pytest.raises(pipeline.InvalidSteps, match='unknown step "scan"'):
+        Pipeline(fake_steps.unexpected, plan=BEAT_GRIDS).start(["scan"])
+
+
+def test_says_how_it_ended_once_it_has() -> None:
+    ended: list[Status] = []
+    runner = fake_steps.pipeline({"scan": printing("scanned 2 tracks")}, then=ended.append)
+    runner.start(["scan"])
+    fake_steps.settled(runner)
+    assert [status.state for status in fake_steps.until_true(lambda: ended)] == ["done"]
+
+
+def resumed(paused: bool, update: PipelineState) -> bool:
+    beats = fake_steps.beats(printing("Analysed 1 track"))
+    beats.paused = paused
+    beats.resume(Status(update))
+    return beats.job.status().state != "idle"
+
+
+@pytest.mark.parametrize(
+    ("paused", "update", "expected"),
+    [
+        (False, "done", True),
+        (True, "done", True),
+        (True, "failed", True),
+        (False, "failed", False),
+        (True, "stopped", False),
+        (False, "stopped", False),
+    ],
+)
+def test_carries_on_with_the_beat_grids_after_a_library_update(paused: bool, update: PipelineState, expected: bool) -> None:
+    assert resumed(paused, update) is expected
+
+
+def test_pausing_stops_the_beat_grids_and_remembers_they_were_running() -> None:
+    beats = fake_steps.beats(fake_steps.SLEEPER)
+    beats.job.start(["grids"])
+    pids = [int(pid) for pid in fake_steps.logged(beats.job).log[0].split()]
+    beats.pause()
+    assert (beats.job.status().state, beats.paused) == ("stopped", True)
+    assert all(fake_steps.gone(pid) for pid in pids)
+
+
+def test_pausing_idle_beat_grids_leaves_nothing_to_resume() -> None:
+    beats = Resuming(Pipeline(fake_steps.unexpected, plan=BEAT_GRIDS))
+    beats.pause()
+    assert beats.paused is False

@@ -3,7 +3,7 @@ import sys
 import time
 from collections.abc import Callable
 
-from crate.pipeline import GRACE_SECONDS, Command, Pipeline, Status
+from crate.pipeline import BEAT_GRIDS, GRACE_SECONDS, UPDATE, Command, Pipeline, Plan, Resuming, Status, Then, unheeded
 
 STAMP = "2026-12-15T21:00:00+00:00"
 SLEEPER = """
@@ -64,8 +64,13 @@ def unexpected(name: str) -> list[str]:
     raise AssertionError(f"no step should run, not even {name}")
 
 
-def pipeline(scripts: dict[str, str], *args: str, grace: float = GRACE_SECONDS) -> Pipeline:
-    return Pipeline(scripted(scripts, *args), clock=lambda: STAMP, grace=grace)
+def pipeline(scripts: dict[str, str], *args: str, grace: float = GRACE_SECONDS, plan: Plan = UPDATE, then: Then = unheeded) -> Pipeline:
+    return Pipeline(scripted(scripts, *args), clock=lambda: STAMP, grace=grace, plan=plan, then=then)
+
+
+def beats(script: str | None = None, *args: str) -> Resuming:
+    job = pipeline({"grids": script}, *args, plan=BEAT_GRIDS) if script is not None else Pipeline(unexpected, plan=BEAT_GRIDS)
+    return Resuming(job)
 
 
 def until(runner: Pipeline, check: Callable[[Status], bool]) -> Status:
@@ -75,6 +80,15 @@ def until(runner: Pipeline, check: Callable[[Status], bool]) -> Status:
             return status
         time.sleep(0.01)
     raise AssertionError(f"the pipeline never got there: {runner.status()}")
+
+
+def until_true(check: Callable[[], list[Status]]) -> list[Status]:
+    for _ in range(1000):
+        found = check()
+        if found:
+            return found
+        time.sleep(0.01)
+    raise AssertionError("it never happened")
 
 
 def settled(runner: Pipeline) -> Status:

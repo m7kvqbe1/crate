@@ -183,3 +183,15 @@ def test_counts_what_each_outcome_adds() -> None:
         grids.Tally(wanted=6, timedout=1, left=5),
         grids.Tally(wanted=6, missing=1, left=5),
     ]
+
+
+def test_counts_the_tracks_still_waiting_for_a_grid(tmp_path: Path) -> None:
+    config, paths = library(tmp_path, ["a", "b", "c"], ["/gone/d.flac"])
+    with closing(db.connect(config.database_path)) as connection:
+        analysis.store(connection, paths[0], analysis.file_mtime(paths[0]), fake_grids.steady(paths[0]))
+        analysis.store(connection, paths[1], analysis.file_mtime(paths[1]), "ValueError: no beat grid found")
+    assert grids.waiting(config) == 1
+
+
+def test_counts_nothing_waiting_before_there_are_playlists(tmp_path: Path) -> None:
+    assert grids.waiting(Config(home=tmp_path, roots=())) == 0
