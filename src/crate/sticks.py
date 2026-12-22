@@ -46,8 +46,8 @@ KINDS: dict[str, media.Kind] = {
     ".aac": "aac",
 }
 NOT_PLUGGED_IN = "that stick isn't plugged in"
-ERASE = "Erase the whole stick in Disk Utility with the Master Boot Record scheme to be sure (that deletes everything on it)."
-TRY_IT = "Try it in the deck before you rely on it."
+ERASE = "To be sure, erase the whole stick in Disk Utility with the Master Boot Record scheme. This deletes everything on it."
+TRY_IT = "Test it in the deck first."
 
 
 def step_label(step: str) -> str:
@@ -144,7 +144,7 @@ def partition_advice(found: volume.Volume) -> str:
         (bool(volume.GUID.fullmatch(found.content)), f"{label} uses a GUID partition map, which some players may not read. {ERASE}"),
         (
             found.content == "DOS_FAT_32",
-            f"{label} is set up the way the USB tab suggests, which should work but hasn't been tried on a real player yet. {TRY_IT}",
+            f"{label} should work but hasn't been tried on a real player yet. {TRY_IT}",
         ),
         (found.partition_type != volume.FAT32_LBA, f"{label} is set up in a way not yet tried on a real player. {TRY_IT}"),
     )
@@ -152,7 +152,7 @@ def partition_advice(found: volume.Volume) -> str:
 
 
 def advice(found: volume.Volume) -> list[str]:
-    later = f"{found.label} isn't the first partition on its stick, and players may read only the first. {ERASE}"
+    later = f"{found.label} isn't the stick's first partition, and players may read only the first. {ERASE}"
     return [text for text in (partition_advice(found), "" if found.partition in (None, 1) else later) if text]
 
 

@@ -527,8 +527,8 @@ def test_wont_export_to_a_stick_that_holds_a_music_folder_even_when_pruning(tmp_
     (stick / "Contents").mkdir(parents=True)
     with pytest.raises(SystemExit) as raised:
         cli.main(["usb", "--stage", str(stick), "--prune"])
-    held = f"{stick.resolve()} holds your music folder {stick / 'Contents'}, and Crate won't write to it because writing could remove that music"
-    advice = "copy the music to your Mac or another drive and use that folder instead, or use another stick"
+    held = f"{stick.resolve()} holds your music folder {stick / 'Contents'}, so Crate won't write to it"
+    advice = "move the music to your Mac or use another stick"
     assert str(raised.value).splitlines() == ["Couldn't export:", f"  {held}: {advice}"]
     assert list(stick.iterdir()) == [stick / "Contents"]
 
@@ -551,7 +551,7 @@ def test_ends_a_dry_run_with_status_1_when_it_would_refuse(
 
 def test_says_how_to_take_the_tracks_off_anyway(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path / "home"))
-    guard = "this would remove 7 of the 7 tracks on TOMDJ, with any cues set on the deck: check the music is reachable"
+    guard = "this would remove 7 of the 7 tracks on TOMDJ, and their deck cues: check your music is reachable"
 
     def refuse(*_: object) -> usb.Summary:
         raise usb.ExportError([guard], dropping=7)

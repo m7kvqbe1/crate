@@ -12,7 +12,7 @@ SECOND = "TOMDJ is partition 2; players read the first partition unless another 
 EXFAT = {"FilesystemType": "exfat", "FilesystemName": "ExFAT", "FilesystemUserVisibleName": "ExFAT"}
 FAT16 = {"FilesystemName": "MS-DOS FAT16", "FilesystemUserVisibleName": "MS-DOS (FAT16)", "Content": "Windows_FAT_16"}
 HFS = {"FilesystemType": "hfs", "FilesystemName": "Journaled HFS+", "FilesystemUserVisibleName": "Mac OS Extended (Journaled)"}
-REFORMAT = "TOMDJ is HFS+, where players like the CDJ-3000 can't find Crate's library: format it as MS-DOS (FAT32), which every player reads"
+REFORMAT = "TOMDJ is HFS+, which some players can't read: format it as MS-DOS (FAT32)"
 
 
 def stick(**changes: object) -> dict[str, object]:
@@ -65,7 +65,7 @@ def test_names_the_file_system(changes: dict[str, object], file_system: str) -> 
         (TARGET, {}, []),
         (TARGET, FAT16, []),
         (TARGET / "Contents", {}, ["/Volumes/TOMDJ/Contents is not the root of a volume: export to /Volumes/TOMDJ instead"]),
-        (TARGET, EXFAT, ["TOMDJ is ExFAT, and only FAT16 or FAT32 sticks work in every Pioneer player"]),
+        (TARGET, EXFAT, ["TOMDJ is ExFAT, and only FAT16 or FAT32 work in every player"]),
         (TARGET, {**HFS, "Content": "Apple_HFS"}, [REFORMAT]),
         (TARGET, {"WritableVolume": False}, ["TOMDJ is read-only"]),
     ],
