@@ -12,36 +12,27 @@ command: next
 
 <!-- crate:options -->
 
-A track matches when every word you give appears in its artist, title or file path. Capitals don't matter, and the words can be in any order. When more than one track matches, the first by file path is used, and the output says how many others matched.
+A track matches when every word appears in its artist, title or file path, in any order and any case. With several matches, the first by file path wins.
 
 ## What it does
 
-It finds the track you mean, then lists the tracks in your library that would mix well after it, best first. It is the command-line form of **What goes next** in the app, and [What goes next](../playing/what-goes-next.md) explains how the score is worked out.
+It lists the tracks that mix well after yours, best first, like **What goes next** in the app. See [What goes next](../playing/what-goes-next.md) for the score.
 
-A track is only suggested when both of these hold:
+A suggestion must be:
 
-- Its tempo is within 6% of the track you gave, or within 6% at half or double time.
-- Its key is the same, one step up or down the Camelot wheel, the relative key, or two steps up. Tracks whose key is unknown are allowed too.
+- Within 6% in tempo, or at half or double time.
+- In the same key, one step either way on the Camelot wheel, the relative key, or two steps up. Unknown keys are allowed.
 
-Other versions of the same tune are left out. Only analysed tracks can be found or suggested.
+Other versions of the same tune are left out. Only analysed tracks count.
 
 ## Examples
 
-Twelve tracks to play after one you name:
-
 ```console
 $ crate next rick wade 2 am detroit
-```
-
-Only the best five:
-
-```console
 $ crate next rick wade 2 am detroit --count 5
 ```
 
 ## What it prints
-
-The track it found, then one line for each suggestion:
 
 ```text
 After Rick Wade — 2 A.M Detroit (Original Mix)  (126.0 BPM, 3A)
@@ -49,23 +40,9 @@ After Rick Wade — 2 A.M Detroit (Original Mix)  (126.0 BPM, 3A)
   0.77  The System — You're in My System (Atmospheric Spanish Vocal)  (122.0 BPM, 2A)  ·  −1 key, -3.2%, energy drops
 ```
 
-Each suggestion gives, in order:
+Each line gives the score (1 is best), the track, the key move, the tempo shift and whether the energy `lifts`, `drops` or `holds`. A `?` is an unknown artist or key.
 
-| Part | What it shows |
-| --- | --- |
-| `0.86` | The score. The best possible is 1, and higher mixes better |
-| `Times Are Ruff — Cut3  (124.0 BPM, 4A)` | Artist, title, tempo and Camelot key. A `?` stands for an artist or key Crate doesn't know |
-| `+1 key` | The key move: `same key`, `+1 key`, `−1 key`, `relative key`, `+2 key lift` or `key unknown` |
-| `-1.6%` | How far the tempo has to shift to match. `half-time` or `double-time` follows when the match is at half or double the tempo |
-| `energy holds` | Whether the energy `lifts`, `drops` or `holds` going into the suggestion |
-
-When your words match more than one track, the first line says so:
-
-```text
-After Rick Wade — 2 A.M Detroit (Original Mix)  (126.0 BPM, 3A)  [2 other matches, search more precisely to pick one]
-```
-
-When they match none, the command prints `No track matches that search` and ends normally. A track with nothing suitable to follow it gets the `After` line and no suggestions.
+With several matches, the first line ends `[2 other matches, search more precisely to pick one]`. With none, it prints `No track matches that search`.
 
 ## See also
 

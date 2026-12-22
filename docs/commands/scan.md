@@ -12,21 +12,19 @@ command: scan
 
 <!-- crate:options -->
 
-There is no option to name the folders. `crate scan` looks in the ones chosen in the app's Library tab, under **Music folders**. [Music folders](../library/music-folders.md) explains how to add and remove them.
+It scans the **Music folders** chosen in the app's Library tab. See [Music folders](../library/music-folders.md).
 
 ## What it does
 
-- It looks through each music folder, and every folder inside it, for `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` and `.m4a` files. Files whose names start with `._` are skipped.
-- It reads each file's tags. Where the artist or title is missing, it works them out from the file name.
-- It groups the tracks into releases, ready for [crate discogs](discogs.md).
-- A track whose file has gone is taken out of the library, along with its analysis. So is every track in a folder you have removed from **Music folders**.
-- Tracks in a music folder that isn't there right now, such as one on a drive that isn't plugged in, are kept. So are tracks in a folder Crate isn't allowed to read, and in a music folder that had tracks and is empty now.
+- It finds `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` and `.m4a` files in each folder and below, skipping names that start with `._`.
+- It reads the tags, and takes a missing artist or title from the file name.
+- It groups tracks into releases for [crate discogs](discogs.md).
+- It removes tracks whose files have gone, and tracks in folders you removed.
+- It keeps tracks in folders that are missing, unreadable, or empty now.
 
-It only reads your music. It never changes, moves or renames a file.
+It never changes, moves or renames your files.
 
 ## Examples
-
-Pick up tracks you have added, and notice ones you have removed:
 
 ```console
 $ crate scan
@@ -34,13 +32,7 @@ $ crate scan
 
 ## What it prints
 
-Nothing while it works, then one line. The simplest form:
-
-```text
-Found 4,565 tracks
-```
-
-More is added when there is more to say:
+One line:
 
 ```text
 Found 4,565 tracks, 3 removed
@@ -50,20 +42,15 @@ Found 587 tracks; 312 more in folders that are empty now
 Found 12 tracks; 1 release linked to Discogs by their tags
 ```
 
-| Part | What it means |
-| --- | --- |
-| `Found 4,565 tracks` | The audio files in the music folders that are there now |
-| `3 removed` | Tracks taken out of the library because their files have gone |
-| `3,978 more in folders that aren't there` | Tracks kept in the library whose music folder can't be reached at the moment |
-| `312 more in folders Crate couldn't read` | Tracks kept in the library because Crate couldn't list their folder, usually because macOS hasn't given it access. [Music folders](../library/music-folders.md#when-a-folder-is-unreadable-or-empty) says what to do |
-| `312 more in folders that are empty now` | Tracks kept in the library because their music folder had tracks and now has none, as when a drive comes back under another name |
-| `1 release linked to Discogs by their tags` | Releases whose tags carry a Discogs release number or address, which `crate discogs` then fetches directly |
+- `removed`: files that have gone.
+- `more in folders …`: tracks kept because their folder can't be reached, can't be read, or is empty now. See [Music folders](../library/music-folders.md#when-a-folder-is-unreadable-or-empty).
+- `linked to Discogs by their tags`: releases whose tags carry a Discogs release, fetched directly.
 
-`Found 0 tracks` means no music folders are chosen yet, or there is no audio in them.
+`Found 0 tracks` means no music folders are chosen, or they hold no audio.
 
 ## Stopping it
 
-<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once. Nothing from a stopped scan is saved, so run it again.
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops it at once and keeps nothing. Run it again.
 
 ## See also
 
