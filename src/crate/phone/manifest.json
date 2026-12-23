@@ -1,0 +1,10 @@
+{
+  "name": "Crate remote",
+  "short_name": "Crate",
+  "start_url": "/remote",
+  "scope": "/remote",
+  "display": "standalone",
+  "background_color": "#0000aa",
+  "theme_color": "#0000aa",
+  "icons": [{ "src": "/remote/icon.png", "sizes": "180x180", "type": "image/png" }]
+}
