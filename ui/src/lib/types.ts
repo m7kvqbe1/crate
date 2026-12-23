@@ -315,3 +315,39 @@ export type UsbStatus = {
   last: LastWrite | null;
   job: UsbJob;
 };
+
+export type RemoteCommand =
+  | { action: "toggle" }
+  | { action: "next" }
+  | { action: "previous" }
+  | { action: "seek"; seconds: number }
+  | { action: "volume"; level: number }
+  | { action: "crate"; id: string }
+  | { action: "mix"; id: string };
+
+export type RemoteInfo = { urls: string[]; code: string };
+
+export type RemoteSetup = ({ enabled: true } & RemoteInfo) | { enabled: false };
+
+export type RemoteWaiting = RemoteInfo & { commands: RemoteCommand[] };
+
+export type NowPlaying = {
+  kind: "track" | "mix";
+  list: string | null;
+  listId: string | null;
+  title: string;
+  artist: string;
+  index: number | null;
+  of: number | null;
+};
+
+export type RemoteState = {
+  playing: NowPlaying | null;
+  paused: boolean;
+  time: number;
+  duration: number;
+  volume: number;
+  muted: boolean;
+  error: string | null;
+  crates: { id: string; name: string; tracks: number }[];
+};
