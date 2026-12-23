@@ -26,7 +26,7 @@ import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate import cli, cluster, db, discogs, models, review, roles, runs, settings, setup, sticks
+from crate import cli, cluster, db, discogs, models, remote, review, roles, runs, settings, setup, sticks
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device.usb import ExportError, Options
@@ -177,8 +177,9 @@ def serving(
     helpers: setup.Helpers | None = None,
     usb: sticks.Sticks | None = None,
     beats: Resuming | None = None,
+    phone: remote.Remote | None = None,
 ) -> Iterator[int]:
-    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers, usb, beats or fake_steps.beats())
+    server = review.server(config, 0, jobs, pipeline or Pipeline(fake_steps.unexpected), helpers, usb, beats or fake_steps.beats(), phone)
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
@@ -1828,3 +1829,22 @@ def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pyte
     review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb, fake_steps.beats())
     told = "Stopping the stick being written, once the tracks already converting finish…\n"
     assert (usb.current().state, capsys.readouterr().out) == ("stopped", told)
+
+
+def test_the_phone_remote_is_off_unless_asked_for(mixes: Config) -> None:
+    with serving(mixes, review.Jobs(unused)) as port:
+        assert get_json(port, "/api/remote") == {"enabled": False}
+        assert post(port, {"paused": True}, "/api/remote/state")[0] == 400
+        assert request(port, "/api/remote/commands")[0] == 404
+
+
+def test_relays_between_the_phone_and_the_page(mixes: Config) -> None:
+    phone = remote.Remote(remote.Relay(), remote.Pairing(mixes.home / "remote.json"), 7275, "mac.local", "192.168.1.9")
+    phone.relay.send({"action": "toggle"})
+    with serving(mixes, review.Jobs(unused), phone=phone) as port:
+        assert get_json(port, "/api/remote")["urls"] == ["http://mac.local:7275/remote", "http://192.168.1.9:7275/remote"]
+        waiting = get_json(port, "/api/remote/commands")
+        assert waiting["commands"] == [{"action": "toggle"}]
+        assert waiting["code"] == phone.pairing.code
+        assert post(port, {"paused": True}, "/api/remote/state") == (200, {"sent": True})
+    assert phone.relay.latest(0, 0)[1]["state"] == {"paused": True}
