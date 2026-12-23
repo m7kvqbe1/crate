@@ -45,6 +45,7 @@ from crate.device.manifest import ManifestError
 from crate.device.manifest import recorded as manifest_of
 from crate.device.reuse import Held
 from crate.files import staged
+from crate.mix import analysis
 from crate.rekordbox import Sent
 from crate.tree import Node
 
@@ -627,6 +628,7 @@ class Written:
     converted: int = 0
     failed: tuple[str, ...] = ()
     gridless: int = 0
+    beatless: int = 0
 
 
 def layout(place: Destination, options: Options, connection: sqlite3.Connection, root: Node, report: Report) -> Plan:
@@ -714,7 +716,7 @@ def summary(place: Destination, plan: Plan, written: Written, backup: Path | Non
     every = [counted(finished.lines) for finished in written.runs]
     counts = every[-1]
     errors = (line for finished in written.runs if finished.code for line in finished.errors)
-    warnings = dict.fromkeys((*grid_warnings(written.runs[-1].lines, written.gridless), *errors))
+    warnings = dict.fromkeys((*grid_warnings(written.runs[-1].lines, max(written.gridless - written.beatless, 0)), *errors))
     return Summary(
         root=place.root,
         label=place.label,
@@ -730,6 +732,7 @@ def summary(place: Destination, plan: Plan, written: Written, backup: Path | Non
         left_off=max(len(plan.sources) - counts["tracks"], 0),
         cleared=counts.get("cleared", 0),
         backup=backup,
+        beatless=written.beatless,
     )
 
 
@@ -746,6 +749,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
         shutil.rmtree(cache_folder(place), ignore_errors=True)
         shutil.rmtree(analysis_folder(place), ignore_errors=True)
         write = xml_writer(config, connection, place, plan.sources)
+        quiet = analysis.beatless(connection, plan.sources)
         backup = backed_up(place)
         _, recorded_before = recorded(place)
         earlier = converted_keys(place)
@@ -839,6 +843,7 @@ def export(config: Config, target: Path, options: Options, report: Report = quie
                 state.converted + len(held),
                 (*state.failed, *failures),
                 gridless(xml, rows),
+                len(quiet & handed.keys()),
             )
 
         written = reduce(one, enumerate(passes, 1), Written(start, plan.sending.keys, owned, reused))

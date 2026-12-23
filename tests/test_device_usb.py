@@ -159,6 +159,20 @@ def test_writes_flac_and_alac_as_aiff_and_keeps_only_the_sticks_copy(config: Con
     assert summary.warnings == ("Skipped Gone: the source file is missing", f"3 of them {usb.GRIDLESS}: {usb.GRIDLESS_EFFECT}")
 
 
+def test_leaves_tracks_with_no_beat_out_of_the_gridless_warning(config: Config, tmp_path: Path, fake: Path) -> None:
+    track = config.roots[0] / "Track.mp3"
+    with closing(db.connect(config.database_path)) as connection:
+        connection.execute(
+            "INSERT INTO mix_analysis (path, mtime, version, data, error) VALUES (?, ?, ?, NULL, ?)",
+            (str(track), track.stat().st_mtime, analysis.ANALYSIS_VERSION, f"ValueError: {analysis.NO_GRID}"),
+        )
+        connection.commit()
+    summary = usb.export(config, tmp_path / "stick", Options(stage=True))
+    assert summary.beatless == 1
+    assert f"2 of them {usb.GRIDLESS}: {usb.GRIDLESS_EFFECT}" in summary.warnings
+    assert "1 track has no beat, so no grid" in usb.summarise(summary).splitlines()
+
+
 def test_converts_in_batches_and_prunes_only_on_the_last_pass(
     config: Config, tmp_path: Path, fake: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

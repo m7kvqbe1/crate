@@ -183,6 +183,17 @@ def test_stores_failures_and_does_not_retry_them(tmp_path: Path) -> None:
     ]
 
 
+def test_knows_which_tracks_have_no_beat(tmp_path: Path) -> None:
+    config = library(tmp_path)
+    analysis.ensure(config, list(LIBRARY), analyse=Fake(failing=frozenset({"/music/b.flac", "/music/c.flac"})))
+    execute(config, "UPDATE mix_analysis SET error = 'OSError: unreadable' WHERE path = ?", "/music/c.flac")
+    with closing(db.connect(config.database_path)) as connection:
+        assert analysis.beatless(connection, list(LIBRARY)) == {"/music/b.flac"}
+    execute(config, "UPDATE tracks SET mtime = 9.0 WHERE path = ?", "/music/b.flac")
+    with closing(db.connect(config.database_path)) as connection:
+        assert analysis.beatless(connection, list(LIBRARY)) == frozenset()
+
+
 def test_keeps_a_tracks_last_good_analysis_and_retries_when_reanalysing_it_fails(tmp_path: Path) -> None:
     config = library(tmp_path)
     analysis.ensure(config, ["/music/b.flac"], analyse=Fake())

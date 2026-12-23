@@ -16,6 +16,7 @@ from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 ANALYSIS_VERSION = 7
 GRID_VERSION = 3
 MIN_BARS = 1
+NO_GRID = "no beat grid found"
 CHUNK = 500
 Analyser = Callable[[str], Analysis]
 Beats = Callable[[np.ndarray, int], Grid | None]
@@ -28,7 +29,7 @@ def examine(path: str, stereo: np.ndarray, beats: Beats, voices: Voicing, rate: 
     duration = stereo.shape[-1] / rate
     found = beats(mono, rate)
     if found is None:
-        raise ValueError("no beat grid found")
+        raise ValueError(NO_GRID)
     grid = found.settled(duration)
     bars = structure.bar_count(duration, grid)
     if bars < MIN_BARS:
@@ -98,6 +99,20 @@ def rows(connection: sqlite3.Connection, paths: list[str], oldest: int) -> dict[
         )
         if oldest <= version <= ANALYSIS_VERSION and mtime == current[path]
     }
+
+
+def beatless(connection: sqlite3.Connection, paths: Iterable[str]) -> frozenset[str]:
+    wanted = list(dict.fromkeys(paths))
+    current = mtimes(connection, wanted)
+    return frozenset(
+        str(path)
+        for chunk in chunks(wanted)
+        for path, mtime, version in connection.execute(
+            f"SELECT path, mtime, version FROM mix_analysis WHERE data IS NULL AND error = ? AND path IN ({placeholders(chunk)})",
+            [f"ValueError: {NO_GRID}", *chunk],
+        )
+        if GRID_VERSION <= version <= ANALYSIS_VERSION and mtime == current[path]
+    )
 
 
 def cached(connection: sqlite3.Connection, paths: Iterable[str]) -> dict[str, Analysis | None]:

@@ -11,6 +11,12 @@ Without a grid, the deck shows a track's BPM only once it has detected it while 
 212 of them have no beat grid in the XML (no TEMPO): players show their BPM only once playing, and quantize and beat sync can't use them
 ```
 
+Tracks with no beat at all, such as ambient pieces, aren't counted in that warning: a grid would mean nothing for them. The write says how many there were instead:
+
+```text
+220 tracks have no beat, so no grid
+```
+
 The same grids go into [rekordbox.xml](rekordbox.md).
 
 ## Which tracks get one
