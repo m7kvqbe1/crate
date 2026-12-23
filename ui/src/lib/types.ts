@@ -207,6 +207,17 @@ export type GridsJob = {
 
 export type GridsStatus = GridsJob & { waiting: number };
 
+export type GridFix = { shift: number; nudge: number; tempo: number; deck: boolean | null };
+
+export type GridState = {
+  path: string;
+  analysed: boolean;
+  gridded: boolean;
+  found: boolean;
+  bpm: number | null;
+  fix: GridFix;
+};
+
 export type PipelineStatus = {
   state: PipelineState;
   steps: PipelineStep[];

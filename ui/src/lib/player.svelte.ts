@@ -1,4 +1,4 @@
-import { mixFileUrl, snippetUrl } from "./api";
+import { clickUrl, mixFileUrl, snippetUrl } from "./api";
 import { prefs } from "./prefs.svelte";
 import { around, pick, rearrange, type Random } from "./shuffle";
 import type { ListRef } from "./store.svelte";
@@ -32,6 +32,8 @@ export class Player {
   duration = $state(0);
   error = $state<string | null>(null);
   changes = $state(0);
+  clicking = $state(false);
+  #clicks = 0;
   #positions = $state.raw<Readonly<Record<string, number>>>({});
   #held = false;
   #restored = false;
@@ -127,9 +129,36 @@ export class Player {
   }
 
   #source(playing: Playing): string {
-    return playing.kind === "track"
-      ? snippetUrl(playing.path, playing.clip)
-      : mixFileUrl(playing.mix.id, "mix.mp3");
+    if (playing.kind === "mix") {
+      return mixFileUrl(playing.mix.id, "mix.mp3");
+    }
+    return this.clicking ? clickUrl(playing.path, this.#clicks) : snippetUrl(playing.path, playing.clip);
+  }
+
+  setClicking(on: boolean): void {
+    this.clicking = on;
+    this.#reloadTrack();
+  }
+
+  clicksChanged(): void {
+    this.#clicks += 1;
+    if (this.clicking) {
+      this.#reloadTrack();
+    }
+  }
+
+  #reloadTrack(): void {
+    const playing = this.playing;
+    if (playing?.kind !== "track") {
+      return;
+    }
+    const playingOn = !this.paused;
+    const at = playing.clip === "full" ? this.time : 0;
+    this.changes += 1;
+    this.#cue({ ...playing, clip: "full" }, at);
+    if (playingOn) {
+      this.#start();
+    }
   }
 
   #start(): void {

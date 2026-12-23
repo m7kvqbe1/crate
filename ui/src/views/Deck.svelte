@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import BigClock from "../components/BigClock.svelte";
   import Meter from "../components/Meter.svelte";
   import Window from "../components/Window.svelte";
@@ -10,6 +11,8 @@
   import { player } from "../lib/session.svelte";
   import { sources } from "../lib/sources.svelte";
   import { store } from "../lib/store.svelte";
+  import { fixGrid, resetGrid, toggleClick, toggleDeck } from "../lib/gridactions";
+  import { gridFixer, gridLine, moved, nudged, retimed } from "../lib/gridfix.svelte";
 
   const CLIPS: Record<string, string> = {
     "15": "15 second clips",
@@ -38,6 +41,15 @@
   $effect(() => {
     if (player.error) {
       void sources.load();
+    }
+  });
+
+  const clickedPath = $derived(player.clicking ? player.path : null);
+
+  $effect(() => {
+    const path = clickedPath;
+    if (path) {
+      untrack(() => void gridFixer.load(path));
     }
   });
 
@@ -129,9 +141,92 @@
               onclick={() => run("shuffle")}
             >
               shuffle {prefs.shuffle ? "on" : "off"}
-            </button>{/if}
+            </button>{#if track}<span class="sep">·</span><button
+                type="button"
+                class="auto"
+                class:on={player.clicking}
+                aria-label="Grid click"
+                aria-pressed={player.clicking}
+                title="Hear the beat grid as a click {player.clicking ? 'off' : 'on'} (Shift+T)"
+                onclick={toggleClick}
+              >
+                click {player.clicking ? "on" : "off"}
+              </button>{/if}{/if}
         {/if}
       </div>
+      {#if track && player.clicking}
+        {@const state = gridFixer.state?.path === player.path ? gridFixer.state : null}
+        <div class="gridfix" role="group" aria-label="Beat grid">
+          <span class="line">{gridLine(state)}</span>
+          {#if state?.analysed}
+            <span class="fixes">
+              <button
+                type="button"
+                class="auto"
+                title="Bar 1 a beat earlier ([)"
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => moved(fix, -1))}
+              >
+                ◄ bar 1
+              </button>
+              <button
+                type="button"
+                class="auto"
+                title="Bar 1 a beat later (])"
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => moved(fix, 1))}
+              >
+                bar 1 ►
+              </button>
+              <button
+                type="button"
+                class="auto"
+                title={"Grid 5 ms earlier ({)"}
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => nudged(fix, -1))}
+              >
+                ◄ 5 ms
+              </button>
+              <button
+                type="button"
+                class="auto"
+                title="Grid 5 ms later (})"
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => nudged(fix, 1))}
+              >
+                5 ms ►
+              </button>
+              <button
+                type="button"
+                class="auto"
+                title="Half the tempo (<)"
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => retimed(fix, 0.5))}
+              >
+                ½×
+              </button>
+              <button
+                type="button"
+                class="auto"
+                title="Double the tempo (>)"
+                disabled={gridFixer.saving}
+                onclick={() => fixGrid((fix) => retimed(fix, 2))}
+              >
+                2×
+              </button>
+              <button type="button" class="auto" disabled={gridFixer.saving} onclick={toggleDeck}>
+                {state.gridded ? "No grid" : "Use this grid"}
+              </button>
+              <button type="button" class="auto" disabled={gridFixer.saving} onclick={resetGrid}>
+                Reset
+              </button>
+            </span>
+          {/if}
+          {#if gridFixer.problem}
+            <span class="error" role="alert">{gridFixer.problem}</span>
+          {/if}
+        </div>
+      {/if}
     </div>
     <div class="transport">
       <button
@@ -352,5 +447,19 @@
   .level:focus-visible .lit,
   .level:focus-visible .muted {
     color: var(--white);
+  }
+  .gridfix {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1ch;
+    align-items: baseline;
+  }
+  .gridfix .fixes {
+    display: flex;
+    gap: 0 1ch;
+  }
+  .gridfix button:disabled {
+    cursor: default;
+    opacity: 0.5;
   }
 </style>

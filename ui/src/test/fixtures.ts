@@ -1,5 +1,6 @@
 import type {
   GridsStatus,
+  GridState,
   Library,
   LibraryStatus,
   MixDocument,
@@ -405,5 +406,17 @@ export function seeded(seed: number): () => number {
   return () => {
     state.value = (state.value * 1103515245 + 12345) % 2147483648;
     return state.value / 2147483648;
+  };
+}
+
+export function gridState(overrides: Partial<GridState> = {}): GridState {
+  return {
+    path: "/music/b.mp3",
+    analysed: true,
+    gridded: true,
+    found: true,
+    bpm: 124,
+    fix: { shift: 0, nudge: 0, tempo: 1, deck: null },
+    ...overrides,
   };
 }

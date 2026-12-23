@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import type { StepName, UsbFormat } from "../lib/types";
+import type { GridFix, StepName, UsbFormat } from "../lib/types";
 import {
   idleJob,
   library,
@@ -15,11 +15,19 @@ import {
   usbJob,
   usbStatus,
   gridsStatus,
+  gridState,
   gridsStep,
 } from "./fixtures";
 
 export const handlers = [
   http.get("/api/library", () => HttpResponse.json(library())),
+  http.get("/api/grid", ({ request }) =>
+    HttpResponse.json(gridState({ path: new URL(request.url).searchParams.get("path") ?? "" })),
+  ),
+  http.post("/api/grid", async ({ request }) => {
+    const { path, ...fix } = (await request.json()) as GridFix & { path: string };
+    return HttpResponse.json(gridState({ path, fix }));
+  }),
   http.get("/api/settings", () => HttpResponse.json(settings())),
   http.post("/api/settings", async ({ request }) =>
     HttpResponse.json(settings((await request.json()) as object)),

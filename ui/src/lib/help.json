@@ -100,6 +100,22 @@
         {
           "keys": "F",
           "does": "Show the track in Finder"
+        },
+        {
+          "keys": "Shift+T",
+          "does": "Hear the beat grid as a click"
+        },
+        {
+          "keys": "[  ]",
+          "does": "With the click on: bar 1 a beat earlier or later"
+        },
+        {
+          "keys": "{  }",
+          "does": "With the click on: grid 5 ms earlier or later"
+        },
+        {
+          "keys": "<  >",
+          "does": "With the click on: half or double the tempo"
         }
       ]
     },

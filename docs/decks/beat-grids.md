@@ -74,6 +74,17 @@ Analysed 2,393 tracks, 2,204 with a beat grid; 6 couldn't be analysed; 1 track t
 
 Tracks that crashed, timed out or couldn't be found are tried again next run. Ones that couldn't be analysed aren't, unless the file changes.
 
+## Fix a grid by ear
+
+Play a track on the Deck and press **Shift+T**, or click **click off**, to hear its grid as a click over the music, with a higher click on bar 1. If the clicks are off, fix them while it plays:
+
+- **[** and **]** move bar 1 a beat earlier or later.
+- **{** and **}** move the whole grid 5 ms earlier or later.
+- **<** and **>** halve or double the tempo.
+- **No grid** keeps a grid off the stick, and **Use this grid** puts one on a track Crate left without. **Reset** puts the grid back as Crate found it.
+
+Crate keeps your fix when it analyses the track again, and writes it to the stick next time.
+
 ## Get the grids onto the stick
 
 1. Let Crate find the grids (the **USB** tab shows them), or run `crate grids`.

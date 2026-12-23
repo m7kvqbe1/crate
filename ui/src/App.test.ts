@@ -31,6 +31,7 @@ import {
   setupStatus,
   gridsStatus,
   gridsStep,
+  gridState,
   stickVolume,
   suggestions,
   usbJob,
@@ -377,6 +378,54 @@ group("crates", () => {
       name: "Kerri Chandler — Rain",
     });
     expect(within(row).getByRole("meter", { name: "Energy" })).toHaveAttribute("title", "Energy 0.72");
+  });
+
+  it("plays the track with its beat grid as a click", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}{Enter}{Shift>}T{/Shift}");
+    const deck = screen.getByRole("region", { name: "Deck" });
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(
+      /\/grid-click\?path=%2Fmusic%2Fb\.mp3&v=0$/,
+    );
+    expect(await within(deck).findByText("Grid 124.00 BPM, as Crate found it.")).toBeInTheDocument();
+    expect(within(deck).getByRole("button", { name: "Grid click" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("moves bar 1 and hears the moved grid while the click is on", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.post("/api/grid", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        const { path, ...fix } = body;
+        return HttpResponse.json(gridState({ path: String(path), fix: fix as never }));
+      }),
+    );
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}{Enter}{Shift>}T{/Shift}");
+    const deck = screen.getByRole("region", { name: "Deck" });
+    await within(deck).findByText("Grid 124.00 BPM, as Crate found it.");
+    await user.keyboard("]");
+    await waitFor(() =>
+      expect(saved).toEqual([{ path: "/music/b.mp3", shift: 1, nudge: 0, tempo: 1, deck: null }]),
+    );
+    expect(await within(deck).findByText("Grid 124.00 BPM, bar 1 1 beat later.")).toBeInTheDocument();
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/v=1$/);
+  });
+
+  it("leaves the grid alone when the fix keys are pressed without the click", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.post("/api/grid", async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json(gridState());
+      }),
+    );
+    const user = await renderApp();
+    await user.keyboard("{ArrowDown}{Enter}]<>");
+    expect(saved).toEqual([]);
   });
 
   it("plays the highlighted track at the saved clip length", async () => {

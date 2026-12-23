@@ -1,5 +1,7 @@
 import type {
+  GridFix,
   GridsJob,
+  GridState,
   GridsStatus,
   ClipLength,
   DeckState,
@@ -83,6 +85,10 @@ export function snippetUrl(path: string, clip: ClipLength): string {
   return `/snippet?path=${encodeURIComponent(path)}&length=${clip}`;
 }
 
+export function clickUrl(path: string, version: number): string {
+  return `/grid-click?path=${encodeURIComponent(path)}&v=${version}`;
+}
+
 export function mixFileUrl(id: string, name: string): string {
   return `/mixes/${encodeURIComponent(id)}/${name}`;
 }
@@ -116,6 +122,8 @@ export const api = {
   grids: () => get<GridsStatus>("/api/grids"),
   startGrids: () => post<GridsJob>("/api/grids", {}),
   stopGrids: () => post<GridsJob>("/api/grids/stop", {}),
+  grid: (path: string) => get<GridState>(`/api/grid?path=${encodeURIComponent(path)}`),
+  saveGrid: (path: string, fix: GridFix) => post<GridState>("/api/grid", { path, ...fix }),
   setup: () => get<SetupStatus>("/api/setup"),
   saveRoots: (roots: string[]) => post<SetupStatus>("/api/setup/roots", { roots }),
   saveToken: (token: string) => post<TokenSaved>("/api/setup/discogs", { token }),

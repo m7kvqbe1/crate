@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fixGrid, toggleClick } from "./lib/gridactions";
+  import { moved, nudged, retimed } from "./lib/gridfix.svelte";
   import { untrack } from "svelte";
   import FKeyBar from "./components/FKeyBar.svelte";
   import MenuBar from "./components/MenuBar.svelte";
@@ -185,6 +187,13 @@
       "0": () => player.toggleMute(),
       ",": () => run("setup"),
       "?": () => run("help"),
+      T: toggleClick,
+      "[": () => void fixGrid((fix) => moved(fix, -1)),
+      "]": () => void fixGrid((fix) => moved(fix, 1)),
+      "{": () => void fixGrid((fix) => nudged(fix, -1)),
+      "}": () => void fixGrid((fix) => nudged(fix, 1)),
+      "<": () => void fixGrid((fix) => retimed(fix, 0.5)),
+      ">": () => void fixGrid((fix) => retimed(fix, 2)),
     };
   }
 
