@@ -26,7 +26,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, ffmpeg, grids, models, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, grids, models, remote, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
@@ -438,6 +438,7 @@ class Handler(BaseHTTPRequestHandler):
         helpers: setup.Helpers,
         usb: sticks.Sticks,
         beats: Resuming,
+        phone: remote.Remote | None,
         request: socket.socket,
         client_address: tuple[str, int],
         server: socketserver.BaseServer,
@@ -448,6 +449,7 @@ class Handler(BaseHTTPRequestHandler):
         self.helpers = helpers
         self.usb = usb
         self.beats = beats
+        self.phone = phone
         super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -511,6 +513,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
             "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
             "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
+            "/api/remote": lambda: self.send_json(self.phone.summary() if self.phone else {"enabled": False}),
+            "/api/remote/commands": self.send_remote_commands,
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -567,6 +571,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": ffmpeg.explained(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
         self.send_file(target, content_type)
+
+    def send_remote_commands(self) -> None:
+        if self.phone is None:
+            self.send_failure(HTTPStatus.NOT_FOUND)
+            return
+        commands = self.phone.relay.take(remote.WAIT_SECONDS)
+        self.send_json({"commands": commands, **self.phone.summary()})
+
+    def save_remote_state(self, payload: Json) -> None:
+        state = remote.desktop_state(payload)
+        if self.phone is None or state is None:
+            self.send_json({"error": "the phone remote is off, or that isn't a state"}, HTTPStatus.BAD_REQUEST)
+            return
+        self.phone.relay.report(state)
+        self.send_json({"sent": True})
 
     def send_document(self, mix_id: str) -> None:
         found = locate(self.config.mixes_dir, mix_id, "mix.json")
@@ -770,6 +789,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": self.start_usb,
             "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
             "/api/usb/eject": self.eject_stick,
+            "/api/remote/state": self.save_remote_state,
         }
         if self.path not in routes:
             self.send_failure(HTTPStatus.NOT_FOUND)
@@ -793,8 +813,11 @@ def server(
     helpers: setup.Helpers | None = None,
     usb: sticks.Sticks | None = None,
     beats: Resuming | None = None,
+    phone: remote.Remote | None = None,
 ) -> ThreadingHTTPServer:
-    handler = partial(Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks(), beats or Resuming(Pipeline(plan=BEAT_GRIDS)))
+    handler = partial(
+        Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks(), beats or Resuming(Pipeline(plan=BEAT_GRIDS)), phone
+    )
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
@@ -802,9 +825,11 @@ class PortInUse(Exception):
     pass
 
 
-def bound(config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming) -> ThreadingHTTPServer:
+def bound(
+    config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming, phone: remote.Remote | None
+) -> ThreadingHTTPServer:
     try:
-        return server(config, port, jobs, pipeline, usb=usb, beats=beats)
+        return server(config, port, jobs, pipeline, usb=usb, beats=beats, phone=phone)
     except OSError as error:
         if error.errno != errno.EADDRINUSE:
             raise
@@ -846,6 +871,18 @@ def stop_on_signals(running: ThreadingHTTPServer) -> None:
             signal.signal(number, stop)
 
 
+def phone_remote(config: Config) -> tuple[remote.Remote | None, ThreadingHTTPServer | None]:
+    if not remote.wanted():
+        return None, None
+    try:
+        phone, listening = remote.start(config.home, lambda: mix_list(config.mixes_dir), lambda code: tell(f"Phone remote: new pairing code {code}"))
+    except OSError as error:
+        tell(f"Phone remote didn't start: {error.strerror or error}")
+        return None, None
+    tell(f"Phone remote: open {' or '.join(phone.urls())} on your phone and enter {phone.pairing.code}")
+    return phone, listening
+
+
 def serve(
     config: Config, port: int, stop_with: int | None = None, jobs: Jobs | None = None, pipeline: Pipeline | None = None
 ) -> None:
@@ -853,11 +890,15 @@ def serve(
     beats = Resuming(Pipeline(plan=BEAT_GRIDS))
     steps = pipeline or Pipeline(then=beats.resume)
     writing = sticks.Sticks()
-    running = bound(config, port, mixing, steps, writing, beats)
+    phone, listening = phone_remote(config)
+    running = bound(config, port, mixing, steps, writing, beats, phone)
     stop_on_signals(running)
     if stop_with is not None:
         threading.Thread(target=stop_at_end_of, args=(stop_with, running), name="stop-with-input", daemon=True).start()
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     running.serve_forever()
     running.server_close()
+    if listening:
+        listening.shutdown()
+        listening.server_close()
     wind_down(mixing, steps, writing, beats)
