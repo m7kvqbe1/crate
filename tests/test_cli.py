@@ -433,7 +433,7 @@ def test_previews_a_staged_export_without_writing_it(
 def test_says_to_update_crate_when_a_newer_one_made_the_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     with closing(db.connect(tmp_path / "state.db")) as connection:
-        connection.execute("PRAGMA user_version = 2")
+        connection.execute(f"PRAGMA user_version = {len(db.UPGRADES) + 2}")
     served: list[int] = []
     monkeypatch.setattr(review, "serve", lambda config, port, stop_with: served.append(port))
     with pytest.raises(SystemExit) as raised:

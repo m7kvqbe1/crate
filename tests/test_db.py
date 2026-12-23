@@ -52,7 +52,7 @@ def test_makes_a_new_database_at_the_latest_version(tmp_path: Path, upgrades: tu
 
 def test_stamps_a_database_made_before_versions_without_changing_or_backing_it_up(tmp_path: Path) -> None:
     made_before_versions(tmp_path / "state.db")
-    with closing(db.connect(tmp_path / "state.db")) as connection:
+    with closing(db.connect(tmp_path / "state.db", ())) as connection:
         assert db.version(connection) == 1
         assert [row["path"] for row in connection.execute("SELECT path FROM tracks")] == ["/music/a.flac"]
     assert backups(tmp_path) == []
@@ -60,7 +60,7 @@ def test_stamps_a_database_made_before_versions_without_changing_or_backing_it_u
 
 def test_adds_tables_an_older_crate_made_before_versions_was_missing(tmp_path: Path) -> None:
     made_before_versions(tmp_path / "state.db", db.SCHEMA[:-1])
-    with closing(db.connect(tmp_path / "state.db")) as connection:
+    with closing(db.connect(tmp_path / "state.db", ())) as connection:
         assert db.version(connection) == 1
         assert connection.execute("SELECT count(*) FROM device_ids").fetchone()[0] == 0
 
@@ -69,7 +69,7 @@ def test_adds_tables_an_older_crate_made_before_versions_was_missing(tmp_path: P
 def test_backs_up_then_runs_each_upgrade_in_order(tmp_path: Path, stamped: bool, copied_version: int) -> None:
     made_before_versions(tmp_path / "state.db")
     if stamped:
-        db.connect(tmp_path / "state.db").close()
+        db.connect(tmp_path / "state.db", ()).close()
     seen: list[list[str]] = []
 
     def look(connection: sqlite3.Connection) -> None:
@@ -100,7 +100,7 @@ def test_only_runs_the_upgrades_a_database_has_not_had(tmp_path: Path) -> None:
 
 def test_leaves_the_database_as_it_was_when_an_upgrade_fails(tmp_path: Path) -> None:
     made_before_versions(tmp_path / "state.db")
-    db.connect(tmp_path / "state.db").close()
+    db.connect(tmp_path / "state.db", ()).close()
 
     def fail(connection: sqlite3.Connection) -> None:
         raise sqlite3.OperationalError("disk I/O error")
@@ -113,7 +113,7 @@ def test_leaves_the_database_as_it_was_when_an_upgrade_fails(tmp_path: Path) -> 
 
 
 def test_fails_an_upgrade_that_commits_partway_through(tmp_path: Path) -> None:
-    db.connect(tmp_path / "state.db").close()
+    db.connect(tmp_path / "state.db", ()).close()
 
     def commit_early(connection: sqlite3.Connection) -> None:
         connection.executescript("ALTER TABLE tracks ADD COLUMN rating INTEGER")
@@ -127,7 +127,7 @@ def test_fails_an_upgrade_that_commits_partway_through(tmp_path: Path) -> None:
 def test_refuses_a_database_from_a_newer_crate(tmp_path: Path) -> None:
     db.connect(tmp_path / "state.db", (add_rating,)).close()
     with pytest.raises(db.NewerLibrary, match="This library was made by a newer Crate. Update Crate to open it."):
-        db.connect(tmp_path / "state.db")
+        db.connect(tmp_path / "state.db", ())
     with closing(sqlite3.connect(tmp_path / "state.db")) as connection:
         assert db.version(connection) == 2
         assert "rating" in columns(connection)
@@ -138,7 +138,7 @@ def test_refuses_a_database_from_a_newer_crate_without_waiting_for_a_writer(tmp_
     db.connect(tmp_path / "state.db", (add_rating,)).close()
     with closing(sqlite3.connect(tmp_path / "state.db")) as writer, ThreadPoolExecutor(max_workers=1) as pool:
         writer.execute("BEGIN IMMEDIATE")
-        refusal = pool.submit(db.connect, tmp_path / "state.db")
+        refusal = pool.submit(db.connect, tmp_path / "state.db", ())
         try:
             with pytest.raises(db.NewerLibrary):
                 refusal.result(timeout=5)
@@ -148,7 +148,7 @@ def test_refuses_a_database_from_a_newer_crate_without_waiting_for_a_writer(tmp_
 
 def test_upgrades_once_when_several_connections_open_at_the_same_time(tmp_path: Path) -> None:
     made_before_versions(tmp_path / "state.db")
-    db.connect(tmp_path / "state.db").close()
+    db.connect(tmp_path / "state.db", ()).close()
 
     def open_upgraded(_: int) -> int:
         with closing(db.connect(tmp_path / "state.db", (add_rating,))) as connection:
@@ -182,3 +182,19 @@ def test_lets_a_lookup_and_an_analysis_write_at_the_same_time(tmp_path: Path) ->
     with closing(db.connect(tmp_path / "state.db")) as connection:
         assert connection.execute("SELECT count(*) FROM releases WHERE styles IS NOT NULL").fetchone()[0] == 200
         assert connection.execute("SELECT count(*) FROM analysis").fetchone()[0] == 200
+
+
+def test_upgrading_retries_tracks_once_refused_as_too_short(tmp_path: Path) -> None:
+    db.connect(tmp_path / "state.db", ()).close()
+    with closing(sqlite3.connect(tmp_path / "state.db")) as connection:
+        connection.executemany(
+            "INSERT INTO mix_analysis (path, mtime, version, data, error) VALUES (?, 1, 7, ?, ?)",
+            [
+                ("/music/interlude.flac", None, "ValueError: only 12 bars, need 32"),
+                ("/music/ambient.flac", None, "ValueError: no beat grid found"),
+                ("/music/house.flac", "{}", None),
+            ],
+        )
+        connection.commit()
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        assert sorted(row["path"] for row in connection.execute("SELECT path FROM mix_analysis")) == ["/music/ambient.flac", "/music/house.flac"]

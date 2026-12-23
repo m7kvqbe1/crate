@@ -15,7 +15,7 @@ The same grids go into [rekordbox.xml](rekordbox.md).
 
 ## Which tracks get one
 
-A track gets a grid once Crate has analysed it for mixing and found a steady beat. Tracks shorter than 32 bars, with no beat, or that Crate can't read get none.
+A track gets a grid once Crate has analysed it for mixing and found a steady beat. Tracks with no beat, or that Crate can't read, get none.
 
 A beat that wanders a little still counts as steady if the kick drum lines up with the grid through most of the track. The grid follows the kick, so it stays in time on the deck. Tracks that drift further, or whose kick is too faint to check, get no grid rather than a wrong one.
 

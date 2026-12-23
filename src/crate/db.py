@@ -86,7 +86,11 @@ COUNTS = {
 }
 
 
-UPGRADES: tuple[Upgrade, ...] = ()
+def retry_short_tracks(connection: sqlite3.Connection) -> None:
+    connection.execute("DELETE FROM mix_analysis WHERE data IS NULL AND error LIKE 'ValueError: only % bars, need 32'")
+
+
+UPGRADES: tuple[Upgrade, ...] = (retry_short_tracks,)
 
 
 class NewerLibrary(Exception):

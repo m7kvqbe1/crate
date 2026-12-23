@@ -15,7 +15,7 @@ from crate.mix.model import SAMPLE_RATE, Analysis, Grid, decode, encode
 
 ANALYSIS_VERSION = 7
 GRID_VERSION = 3
-MIN_BARS = 32
+MIN_BARS = 1
 CHUNK = 500
 Analyser = Callable[[str], Analysis]
 Beats = Callable[[np.ndarray, int], Grid | None]
