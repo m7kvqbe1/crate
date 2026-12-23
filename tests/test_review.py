@@ -1284,7 +1284,7 @@ def grids_watched(port: int, check: Callable[[Json], bool]) -> Json:
 
 
 def test_finds_beat_grids_from_the_page(tmp_path: Path) -> None:
-    beats = fake_steps.beats(printing("@progress 0.500 analysing 1/2 tracks", "Analysed 2 tracks, 1 with a steady beat grid"))
+    beats = fake_steps.beats(printing("@progress 0.500 analysing 1/2 tracks", "Analysed 2 tracks, 1 with a beat grid"))
     with serving(Config(home=tmp_path, roots=()), review.Jobs(unused), beats=beats) as port:
         assert get_json(port, "/api/grids") == {"state": "idle", "steps": [], "log": [], "error": None, "waiting": 0}
         assert post(port, {}, "/api/grids") == (
@@ -1292,7 +1292,7 @@ def test_finds_beat_grids_from_the_page(tmp_path: Path) -> None:
             {"state": "running", "steps": [step("grids", "Beat grids")], "log": [], "error": None},
         )
         done = grids_watched(port, lambda status: status["state"] != "running")
-    assert (done["state"], done["steps"][0]["summary"]) == ("done", "Analysed 2 tracks, 1 with a steady beat grid")
+    assert (done["state"], done["steps"][0]["summary"]) == ("done", "Analysed 2 tracks, 1 with a beat grid")
 
 
 def test_waits_for_a_library_update_before_finding_beat_grids(tmp_path: Path) -> None:

@@ -198,3 +198,19 @@ def test_upgrading_retries_tracks_once_refused_as_too_short(tmp_path: Path) -> N
         connection.commit()
     with closing(db.connect(tmp_path / "state.db")) as connection:
         assert sorted(row["path"] for row in connection.execute("SELECT path FROM mix_analysis")) == ["/music/ambient.flac", "/music/house.flac"]
+
+
+def test_upgrading_retries_tracks_whose_grid_was_unsteady(tmp_path: Path) -> None:
+    db.connect(tmp_path / "state.db", db.UPGRADES[:1]).close()
+    with closing(sqlite3.connect(tmp_path / "state.db")) as connection:
+        connection.executemany(
+            "INSERT INTO mix_analysis (path, mtime, version, data, error) VALUES (?, 1, 7, ?, ?)",
+            [
+                ("/music/live.flac", '{"grid": {"steady": false}}', None),
+                ("/music/house.flac", '{"grid": {"steady": true}}', None),
+                ("/music/ambient.flac", None, "ValueError: no beat grid found"),
+            ],
+        )
+        connection.commit()
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        assert sorted(row["path"] for row in connection.execute("SELECT path FROM mix_analysis")) == ["/music/ambient.flac", "/music/house.flac"]

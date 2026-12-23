@@ -21,9 +21,11 @@ The same grids go into [rekordbox.xml](rekordbox.md).
 
 ## Which tracks get one
 
-A track gets a grid once Crate has analysed it for mixing and found a steady beat. Tracks with no beat, or that Crate can't read, get none.
+A track gets a grid once Crate has analysed it and found a beat. Tracks with no beat, or that Crate can't read, get none.
 
-A beat that wanders a little still counts as steady if the kick drum lines up with the grid through most of the track. The grid follows the kick, so it stays in time on the deck. Tracks that drift further, or whose kick is too faint to check, get no grid rather than a wrong one.
+Records played live, or cut from vinyl, often drift in tempo. Crate gives them a grid that follows the drift, bar by bar, the way rekordbox's dynamic analysis does. It checks every grid against where the kick drum lands and keeps it only if it stays in time. Where the kick is too faint to check, it keeps the grid only if it follows the beat closely. Tracks it can't be sure of get no grid rather than a wrong one.
+
+Mixes use only tracks with a steady tempo, so a track with a drifting grid plays fine on the deck but isn't picked for a mix.
 
 ## How tracks get analysed
 
@@ -67,7 +69,7 @@ Press <kbd>Ctrl</kbd>+<kbd>C</kbd> once. It finishes the tracks in progress and 
 ### What it says at the end
 
 ```text
-Analysed 2,393 tracks, 2,204 with a steady beat grid; 6 couldn't be analysed; 1 track took longer than 10 minutes and will be tried again; 12 tracks couldn't be found
+Analysed 2,393 tracks, 2,204 with a beat grid; 6 couldn't be analysed; 1 track took longer than 10 minutes and will be tried again; 12 tracks couldn't be found
 ```
 
 Tracks that crashed, timed out or couldn't be found are tried again next run. Ones that couldn't be analysed aren't, unless the file changes.

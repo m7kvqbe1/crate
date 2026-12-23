@@ -369,7 +369,7 @@ def usb_arguments(command: argparse.ArgumentParser) -> None:
 
 def grids_head(tally: grids.Tally) -> str:
     if tally.analysed + tally.failed + tally.crashed + tally.timedout:
-        return f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a steady beat grid"
+        return f"Analysed {plural(tally.analysed, 'track')}, {tally.steady:,} with a beat grid"
     return "Analysed no tracks" if tally.left else "No new tracks to analyse"
 
 

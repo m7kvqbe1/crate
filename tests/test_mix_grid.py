@@ -358,3 +358,81 @@ def test_measures_only_segments_at_least_half_full_of_beats(seconds: float, segm
 def test_leaves_the_grid_alone_without_onsets_to_measure(shift: float) -> None:
     rough = Grid(124.0, 0.5 + shift, True, 5.0, 0.9)
     assert grid.refine(rough, np.zeros(60 * 22050, dtype=np.float32), 22050) == rough
+
+
+def ramp(start: float, end: float, count: int = BEATS) -> np.ndarray:
+    periods = 60.0 / np.linspace(start, end, count)
+    return LEAD + np.concatenate([[0.0], np.cumsum(periods[:-1])])
+
+
+def logits_at(times: np.ndarray, duration: float, heights: tuple[float, float, float, float] = DOWNBEATS) -> np.ndarray:
+    frames = np.full(int(duration * grid.FPS) + 1, FLOOR)
+    frames[np.rint(times * grid.FPS).astype(int)] = np.asarray(heights)[np.arange(len(times)) % BEATS_PER_BAR]
+    return frames
+
+
+def test_numbers_beats_through_a_drift_of_several_beats_despite_stray_and_missing_ones() -> None:
+    true = ramp(118.0, 130.0)
+    rng = np.random.default_rng(3)
+    kept = np.arange(BEATS)[rng.random(BEATS) > 0.1]
+    stray = true[rng.choice(BEATS - 1, 20, replace=False)] + 0.5 * np.diff(true).mean()
+    times = np.sort(np.concatenate([true[kept], stray]))
+    index, chosen = grid.numbered(times, grid.tracked(times))
+    assert np.array_equal(chosen, true[kept])
+    assert np.array_equal(index - index[0], kept - kept[0])
+
+
+def test_follows_a_tempo_that_drifts_too_far_for_a_straight_grid() -> None:
+    true = ramp(118.0, 130.0)
+    duration = float(true[-1]) + 2.0
+    followed = grid.followed(true + np.random.default_rng(5).normal(0.0, 0.004, BEATS), logits_at(true, duration))
+    assert followed is not None
+    anchored = Grid(124.0, LEAD, False, 30.0, 0.0, anchors=followed.anchors)
+    assert float(np.max(np.abs(anchored.times(np.arange(BEATS)) - true))) < 0.008
+    assert followed.residual_ms < 6.0
+    assert followed.inliers == 1.0
+
+
+def test_counts_a_followed_grid_from_the_first_downbeat() -> None:
+    true = ramp(120.0, 126.0)
+    duration = float(true[-1]) + 2.0
+    followed = grid.followed(true, logits_at(true, duration, (FLOOR, FLOOR, 3.0, FLOOR)))
+    assert followed is not None
+    anchored = Grid(124.0, LEAD, False, 30.0, 0.0, anchors=followed.anchors)
+    assert anchored.time(0.0) == pytest.approx(true[2], abs=0.005)
+
+
+def wandering() -> synth.Synth:
+    return synth.track(bpm=124.0, bars=96, intro=0, outro=0, breakdowns=(), rate=22050, wander=0.25, wander_seconds=120.0)
+
+
+def handing(times: np.ndarray, duration: float) -> grid.Detector:
+    return lambda mono, rate: (times, logits_at(times, duration))
+
+
+def test_gives_a_wandering_track_a_grid_that_follows_its_kick() -> None:
+    made = wandering()
+    mono = audio.mono(made.audio)
+    beats = np.asarray(made.beat_time(np.arange(made.bars * BEATS_PER_BAR)), dtype=np.float64)
+    found = grid.found(mono, made.rate, handing(beats, len(mono) / made.rate))
+    assert found is not None
+    assert (found.steady, found.gridded) == (False, True)
+    assert worst_error(made, found) < 0.005
+
+
+def test_keeps_a_steady_track_on_its_straight_grid(groove: synth.Synth) -> None:
+    mono = audio.mono(groove.audio)
+    beats = groove.bar_zero + np.arange(groove.bars * BEATS_PER_BAR) * groove.period
+    found = grid.found(mono, groove.rate, handing(beats, len(mono) / groove.rate))
+    assert found is not None
+    assert (found.steady, found.anchors) == (True, ())
+
+
+@pytest.mark.parametrize(("residual_ms", "inliers", "gridded"), [(12.0, 0.97, True), (24.0, 0.97, False), (12.0, 0.8, False)])
+def test_trusts_a_followed_grid_it_cannot_check_against_a_kick_only_when_it_fits_the_beats(
+    residual_ms: float, inliers: float, gridded: bool
+) -> None:
+    straight = Grid(124.0, LEAD, False, 30.0, 0.9)
+    follow = grid.Followed(((0.0, LEAD), (16.0, LEAD + 16 * PERIOD)), residual_ms, inliers)
+    picked = grid.chosen(straight, follow, np.zeros(22050 * 60, dtype=np.float32))
+    assert picked.gridded is gridded
