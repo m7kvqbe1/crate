@@ -74,6 +74,16 @@ SCHEMA = (
         UNIQUE (kind, id)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS grid_fixes (
+        path TEXT PRIMARY KEY,
+        shift INTEGER NOT NULL,
+        nudge REAL NOT NULL,
+        tempo REAL NOT NULL,
+        deck INTEGER,
+        changed REAL NOT NULL
+    )
+    """,
 )
 
 
@@ -94,7 +104,11 @@ def retry_unsteady_tracks(connection: sqlite3.Connection) -> None:
     connection.execute("DELETE FROM mix_analysis WHERE data IS NOT NULL AND json_extract(data, '$.grid.steady') = 0")
 
 
-UPGRADES: tuple[Upgrade, ...] = (retry_short_tracks, retry_unsteady_tracks)
+def add_grid_fixes(connection: sqlite3.Connection) -> None:
+    connection.execute(SCHEMA[-1])
+
+
+UPGRADES: tuple[Upgrade, ...] = (retry_short_tracks, retry_unsteady_tracks, add_grid_fixes)
 
 
 class NewerLibrary(Exception):

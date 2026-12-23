@@ -26,7 +26,7 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, ffmpeg, grids, models, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, fixes, grids, models, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
 from crate.cluster import Curated, Playlist, Track
 from crate.config import Config
@@ -511,6 +511,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
             "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
             "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
+            "/api/grid": lambda: self.send_grid(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
+            "/grid-click": lambda: self.send_click(urllib.parse.parse_qs(url.query).get("path", [""])[0]),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -567,6 +569,43 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": ffmpeg.explained(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
         self.send_file(target, content_type)
+
+    def known_track(self, path: str) -> bool:
+        with contextlib.closing(db.connect(self.config.database_path)) as connection:
+            return connection.execute("SELECT 1 FROM tracks WHERE path = ?", (path,)).fetchone() is not None
+
+    def send_grid(self, path: str) -> None:
+        if not self.known_track(path):
+            self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
+            return
+        self.send_json(fixes.state(self.config, path))
+
+    def send_click(self, path: str) -> None:
+        if not self.known_track(path):
+            self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
+            return
+        try:
+            target = fixes.click_track(self.config, path)
+        except (subprocess.SubprocessError, OSError) as error:
+            self.send_json({"error": ffmpeg.explained(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if target is None:
+            self.send_json({"error": "Crate hasn't found this track's beat yet"}, HTTPStatus.NOT_FOUND)
+            return
+        self.send_file(target, "audio/mpeg")
+
+    def save_fix(self, payload: Json) -> None:
+        problems = fixes.problems(payload)
+        if problems:
+            self.send_json({"error": "; ".join(problems)}, HTTPStatus.BAD_REQUEST)
+            return
+        assert isinstance(payload, dict)
+        path = str(payload["path"])
+        if not self.known_track(path):
+            self.send_json({"error": "unknown track"}, HTTPStatus.NOT_FOUND)
+            return
+        fixes.save(self.config, path, fixes.of(payload))
+        self.send_json(fixes.state(self.config, path))
 
     def send_document(self, mix_id: str) -> None:
         found = locate(self.config.mixes_dir, mix_id, "mix.json")
@@ -767,6 +806,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/pipeline/stop": self.stop_pipeline,
             "/api/grids": self.start_grids,
             "/api/grids/stop": self.stop_grids,
+            "/api/grid": self.save_fix,
             "/api/usb": self.start_usb,
             "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
             "/api/usb/eject": self.eject_stick,

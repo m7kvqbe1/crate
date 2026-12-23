@@ -214,3 +214,9 @@ def test_upgrading_retries_tracks_whose_grid_was_unsteady(tmp_path: Path) -> Non
         connection.commit()
     with closing(db.connect(tmp_path / "state.db")) as connection:
         assert sorted(row["path"] for row in connection.execute("SELECT path FROM mix_analysis")) == ["/music/ambient.flac", "/music/house.flac"]
+
+
+def test_upgrading_adds_a_place_for_grid_fixes(tmp_path: Path) -> None:
+    db.connect(tmp_path / "state.db", db.UPGRADES[:2]).close()
+    with closing(db.connect(tmp_path / "state.db")) as connection:
+        assert connection.execute("SELECT count(*) FROM grid_fixes").fetchone()[0] == 0

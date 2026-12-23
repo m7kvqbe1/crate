@@ -10,13 +10,12 @@ from pathlib import Path
 
 import numpy as np
 
-from crate import camelot, cluster, db, heads, notes, progress, tree
+from crate import camelot, cluster, db, fixes, heads, notes, progress, tree
 from crate.analyse import MAX_SECONDS, style_classes
 from crate.cluster import Playlist
 from crate.config import Config
 from crate.device import timeline
 from crate.files import staged
-from crate.mix import analysis
 from crate.mix.model import BEATS_PER_BAR, KICK_BLOCK_BEATS, Grid
 from crate.notes import Note
 from crate.tree import Node, clean
@@ -135,8 +134,8 @@ def lead(path: str) -> float | None:
 
 
 def timings(config: Config, paths: list[str]) -> dict[str, Timing]:
-    grids = analysis.grids(config, paths)
-    leads = {path: lead(path) for path, grid in grids.items() if grid.gridded}
+    grids = fixes.deck_grids(config, paths)
+    leads = {path: lead(path) for path in grids}
     return {path: Timing(grids[path], start) for path, start in leads.items() if start is not None}
 
 

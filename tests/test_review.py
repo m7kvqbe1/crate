@@ -12,11 +12,12 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+import fake_grids
 import fake_steps
 import fake_sticks
 import fakes
@@ -30,7 +31,7 @@ from crate import cli, cluster, db, discogs, models, review, roles, runs, settin
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device.usb import ExportError, Options
-from crate.mix import generate
+from crate.mix import analysis, generate
 from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Resuming, Status
 
@@ -1414,6 +1415,7 @@ SERVING = """
 import signal, sys
 from pathlib import Path
 
+import fake_grids
 import fake_steps
 from crate import review
 from crate.config import Config
@@ -1828,3 +1830,31 @@ def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pyte
     review.wind_down(review.Jobs(unused), Pipeline(fake_steps.unexpected), usb, fake_steps.beats())
     told = "Stopping the stick being written, once the tracks already converting finish…\n"
     assert (usb.current().state, capsys.readouterr().out) == ("stopped", told)
+
+
+def test_reads_and_saves_a_tracks_grid_fix(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = listed_tune(config, "tune.wav", 6.0)
+    with closing(db.connect(config.database_path)) as connection:
+        analysis.store(connection, str(source), 0.0, fake_grids.steady(str(source)))
+    quoted = urllib.parse.quote(str(source))
+    with serving(config, review.Jobs(unused)) as port:
+        before = get_json(port, f"/api/grid?path={quoted}")
+        saved = post_json(port, "/api/grid", {"path": str(source), "shift": 1, "nudge": 0.0, "tempo": 1, "deck": None})
+        refused = post_json(port, "/api/grid", {"path": str(source), "shift": 1, "nudge": 0.0, "tempo": 3, "deck": None})
+        unknown = post_json(port, "/api/grid", {"path": "/m/gone.flac", "shift": 0, "nudge": 0.0, "tempo": 1, "deck": None})
+        missing = request(port, "/api/grid?path=/m/gone.flac")[0]
+        clicked, headers, _ = request(port, f"/grid-click?path={quoted}")
+    assert (before["gridded"], before["fix"]) == (True, {"shift": 0, "nudge": 0.0, "tempo": 1.0, "deck": None})
+    assert saved == (200, {**before, "fix": {"shift": 1, "nudge": 0.0, "tempo": 1.0, "deck": None}})
+    assert refused == (400, {"error": "tempo must be 0.5, 1 or 2"})
+    assert (unknown[0], missing) == (404, 404)
+    assert (clicked, headers["content-type"]) == (200, "audio/mpeg")
+
+
+def test_cannot_click_a_track_crate_has_not_analysed(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    source = listed_tune(config, "tune.wav")
+    with serving(config, review.Jobs(unused)) as port:
+        status, _, body = request(port, f"/grid-click?path={urllib.parse.quote(str(source))}")
+    assert (status, json.loads(body)) == (404, {"error": "Crate hasn't found this track's beat yet"})
