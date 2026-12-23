@@ -127,14 +127,18 @@ def test_examines_a_track_with_injected_beats_and_voices() -> None:
     assert found.peak_db == pytest.approx(20 * np.log10(0.8), abs=0.5)
 
 
-@pytest.mark.parametrize(
-    ("bars", "grid", "message"),
-    [(40, None, "no beat grid found"), (24, Grid(124.0, 0.5, True, 0, 1), "only 24 bars, need 32")],
-)
-def test_refuses_tracks_without_a_grid_or_with_too_few_bars(bars: int, grid: Grid | None, message: str) -> None:
-    made = synth.track(bpm=124.0, bars=bars, intro=4, outro=4, breakdowns=())
-    with pytest.raises(ValueError, match=message):
-        analysis.examine("/music/short.wav", made.audio, lambda mono, rate: grid, silent)
+def test_refuses_a_track_without_a_grid() -> None:
+    made = synth.track(bpm=124.0, bars=40, intro=4, outro=4, breakdowns=())
+    with pytest.raises(ValueError, match="no beat grid found"):
+        analysis.examine("/music/beatless.wav", made.audio, lambda mono, rate: None, silent)
+
+
+@pytest.mark.parametrize("bars", [4, 12, 24])
+def test_examines_a_short_track_so_it_keeps_its_grid(bars: int) -> None:
+    made = synth.track(bpm=124.0, bars=bars, intro=1, outro=1, breakdowns=())
+    grid = Grid(made.bpm, made.bar_zero, True, 0.0, 1.0)
+    found = analysis.examine("/music/interlude.wav", made.audio, lambda mono, rate: grid, silent)
+    assert (found.grid, found.structure.bars) == (grid, bars)
 
 
 def test_caches_analyses_and_round_trips_them_through_json(tmp_path: Path) -> None:
