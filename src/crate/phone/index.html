@@ -295,6 +295,11 @@
       const SEND_VOLUME_MS = 200;
 
       const seen = { update: null, at: 0, mixes: [], tab: "crates", source: null, dragging: false, volumeTimer: 0 };
+      const scanned = { code: new URLSearchParams(location.hash.slice(1)).get("code") };
+
+      if (scanned.code) {
+        history.replaceState(null, "", location.pathname);
+      }
 
       function element(id) {
         return document.getElementById(id);
@@ -439,6 +444,12 @@
           return;
         }
         if (response.status === 401) {
+          const code = scanned.code;
+          scanned.code = null;
+          if (code && (await pair(code))) {
+            void boot();
+            return;
+          }
           showPair();
           return;
         }
@@ -448,20 +459,26 @@
         listen();
       }
 
-      element("pair").addEventListener("submit", async (event) => {
-        event.preventDefault();
+      async function pair(code) {
         const response = await fetch("/remote/pair", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: element("code").value }),
+          body: JSON.stringify({ code }),
         }).catch(() => null);
         if (response?.ok) {
           element("problem").textContent = "";
-          void boot();
-          return;
+          return true;
         }
         const body = await response?.json().catch(() => null);
         element("problem").textContent = body?.error ?? "Couldn't reach Crate";
+        return false;
+      }
+
+      element("pair").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (await pair(element("code").value)) {
+          void boot();
+        }
       });
 
       element("toggle").addEventListener("click", () => send("toggle"));

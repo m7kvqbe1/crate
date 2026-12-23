@@ -99,6 +99,10 @@ export function snapshot(): RemoteState {
   };
 }
 
+export function pairingUrl(info: RemoteInfo): string {
+  return `${info.urls[0] ?? ""}#code=${info.code}`;
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
