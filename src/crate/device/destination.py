@@ -82,6 +82,7 @@ class Summary:
     left_off: int = 0
     cleared: int = 0
     backup: Path | None = None
+    beatless: int = 0
 
 
 def size_text(count: int) -> str:
@@ -183,4 +184,9 @@ def summarise(summary: Summary) -> str:
     cleared = [f"Cleared rekordbox's copy of the library: {summary.cleared} {files}"] if summary.cleared else []
     kept = [f"Kept a copy of the old library on your Mac in {summary.backup}"] if summary.backup else []
     eject = [f"Eject {summary.label} before unplugging it."] if summary.stick else []
-    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *kept, *cleared, *warnings, *eject])
+    quiet = [beatless(summary.beatless)] if summary.beatless else []
+    return "\n".join([f"Exported {summary.tracks} tracks to {summary.root}: {counts}", *kept, *cleared, *quiet, *warnings, *eject])
+
+
+def beatless(count: int) -> str:
+    return "1 track has no beat, so no grid" if count == 1 else f"{count:,} tracks have no beat, so no grid"
