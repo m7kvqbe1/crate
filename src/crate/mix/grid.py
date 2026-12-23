@@ -55,6 +55,15 @@ MIN_WANDER = 0.0015
 JUMP = 0.003
 WARP_TOLERANCE = 0.0003
 HOLD = 0.25
+FOLLOW_SECONDS = 8.0
+SMOOTHING = 0.3
+FOLLOW_MS = 20.0
+FOLLOW_INLIERS = 0.9
+CHECK_CORRELATION = 0.8
+CHECK_SHARE = 0.25
+MIN_CHECKED = 8
+CHECKED_MS = 20.0
+CHECK_PERCENTILE = 95
 
 Detector = Callable[[np.ndarray, int], tuple[np.ndarray, np.ndarray]]
 
@@ -278,9 +287,125 @@ def kick_timed(grid: Grid, signal: np.ndarray) -> Grid:
     return replace(kicked, warp=tuple((float(time), float(shift)) for time, shift in points))
 
 
+def qa_signal(mono: np.ndarray, rate: int) -> np.ndarray:
+    return resample_poly(np.asarray(mono, dtype=np.float32), QA_RATE, rate) if rate != QA_RATE else mono
+
+
 def refine(grid: Grid, mono: np.ndarray, rate: int) -> Grid:
-    signal = resample_poly(np.asarray(mono, dtype=np.float32), QA_RATE, rate) if rate != QA_RATE else mono
-    return kick_timed(straightened(replace(grid, warp=(), kicks=()), signal), signal)
+    return timed(grid, qa_signal(mono, rate))
+
+
+def timed(grid: Grid, signal: np.ndarray) -> Grid:
+    return kick_timed(straightened(replace(grid, warp=(), kicks=(), anchors=()), signal), signal)
+
+
+@dataclass(frozen=True)
+class Followed:
+    anchors: tuple[tuple[float, float], ...]
+    residual_ms: float
+    inliers: float
+
+
+def found(mono: np.ndarray, rate: int, tracker: Detector) -> Grid | None:
+    beats, logits = tracker(mono, rate)
+    duration = len(mono) / rate
+    fitted = fit(beats, logits, duration, low_band(mono, rate))
+    if fitted is None:
+        return None
+    signal = qa_signal(mono, rate)
+    straight = timed(fitted, signal)
+    if straight.settled(duration).steady:
+        return straight
+    return chosen(straight, followed(cleaned(beats, duration), np.asarray(logits, dtype=np.float64)), signal)
+
+
+def chosen(straight: Grid, follow: Followed | None, signal: np.ndarray) -> Grid:
+    lined = replace(straight, anchors=((0.0, straight.bar_zero), (1.0, straight.bar_zero + straight.period)))
+    anchored = replace(straight, warp=(), kicks=(), anchors=follow.anchors) if follow else None
+    candidates = [lined, *([kick_timed(anchored, signal), anchored] if anchored else [])]
+    low = kick_band(signal, QA_RATE)
+    scored = [(spread, candidate) for candidate in candidates if (spread := checked(candidate, low)) is not None]
+    if scored:
+        spread, best = min(scored, key=lambda pair: pair[0])
+        return best if spread <= CHECKED_MS else straight
+    trusted = follow is not None and follow.residual_ms <= FOLLOW_MS and follow.inliers >= FOLLOW_INLIERS
+    return anchored if trusted and anchored else straight
+
+
+def checked(grid: Grid, low: np.ndarray) -> float | None:
+    fine = QA_RATE / KICK_STEP
+    beats = np.arange(math.ceil(grid.beat(KICK_LEAD)), math.floor(grid.beat((len(low) - 2) / fine - KICK_TAIL)) + 1)
+    if len(beats) < BEATS_PER_BAR * MIN_CHECKED:
+        return None
+    lags = realigned_lags(low, fine, grid.times(beats), beats // BEATS_PER_BAR)
+    clear = lags.correlation >= CHECK_CORRELATION
+    if clear.sum() < MIN_CHECKED or clear.mean() < CHECK_SHARE:
+        return None
+    return float(np.percentile(np.abs(lags.seconds[clear] - np.median(lags.seconds[clear])), CHECK_PERCENTILE) * 1000)
+
+
+def followed(times: np.ndarray, logits: np.ndarray) -> Followed | None:
+    if len(times) < MIN_BEATS:
+        return None
+    line = tracked(times)
+    beat_line = folded(times, line, logits)
+    if beat_line.period > line.period * (1 + SEARCH):
+        return None
+    index, kept = numbered(times, beat_line)
+    if len(index) < MIN_BEATS:
+        return None
+    knots = knotted(index)
+    inliers = reduce(lambda chosen, _: near_curve(index, kept, knots, chosen, beat_line.period), range(REFITS), np.ones(len(index), dtype=bool))
+    values = smoothed(index, kept, knots, inliers)
+    residual_ms = float(np.sqrt(np.mean((kept - np.interp(index, knots, values))[inliers] ** 2)) * 1000)
+    first = int(index.min())
+    beats = np.arange(first, int(index.max()) + 1)
+    phase, _ = downbeat(voted(beats - first, np.rint(np.interp(beats, knots, values) * FPS).astype(int), logits))
+    zero = first + phase
+    return Followed(tuple((float(knot - zero), float(value)) for knot, value in zip(knots, values)), residual_ms, float(inliers.mean()))
+
+
+def numbered(times: np.ndarray, line: Line) -> tuple[np.ndarray, np.ndarray]:
+    position = counted(times, line.period)
+    turns = np.exp(2j * np.pi * (position - np.rint(position)))
+    near = (np.abs(times[:, None] - times[None, :]) <= FOLLOW_SECONDS).astype(np.float64)
+    drift = np.unwrap(np.angle(near @ turns)) / (2 * np.pi)
+    index = np.rint(position - drift)
+    miss = np.abs(position - drift - index)
+    keep = miss <= TOLERANCE
+    order = np.lexsort((miss[keep], index[keep]))
+    first = np.concatenate([[True], np.diff(index[keep][order]) > 0])
+    chosen = np.sort(order[first])
+    return index[keep][chosen], times[keep][chosen]
+
+
+def counted(times: np.ndarray, period: float) -> np.ndarray:
+    gaps = np.diff(times)
+    middles = (times[1:] + times[:-1]) / 2
+    steps = np.maximum(np.rint(gaps / period), 1.0)
+    single = gaps / steps
+    whole = np.abs(gaps / (steps * period) - 1.0) <= 2 * TOLERANCE
+    near = (np.abs(middles[:, None] - middles[None, whole]) <= FOLLOW_SECONDS) if whole.any() else np.zeros((len(gaps), 0), bool)
+    local = np.array([np.median(single[whole][row]) if row.any() else period for row in near])
+    return np.concatenate([[0.0], np.cumsum(gaps / local)])
+
+
+def knotted(index: np.ndarray) -> np.ndarray:
+    start = math.floor(index.min() / KICK_BLOCK_BEATS) * KICK_BLOCK_BEATS
+    return np.arange(start, index.max() + KICK_BLOCK_BEATS, KICK_BLOCK_BEATS, dtype=np.float64)
+
+
+def smoothed(index: np.ndarray, times: np.ndarray, knots: np.ndarray, chosen: np.ndarray) -> np.ndarray:
+    basis = np.clip(1.0 - np.abs(index[chosen, None] - knots[None, :]) / KICK_BLOCK_BEATS, 0.0, None)
+    bends = SMOOTHING * np.diff(np.eye(len(knots)), n=2, axis=0)
+    target = np.concatenate([times[chosen], np.zeros(len(bends))])
+    return np.linalg.lstsq(np.vstack([basis, bends]), target, rcond=None)[0]
+
+
+def near_curve(index: np.ndarray, times: np.ndarray, knots: np.ndarray, chosen: np.ndarray, period: float) -> np.ndarray:
+    values = smoothed(index, times, knots, chosen)
+    close = np.abs(times - np.interp(index, knots, values)) <= TOLERANCE * period
+    return close if close.sum() >= MIN_BEATS else chosen
 
 
 def low_band(mono: np.ndarray, rate: int) -> np.ndarray:
@@ -378,11 +503,14 @@ def span(times: np.ndarray, line: Line) -> tuple[int, int]:
 
 def vote(line: Line, first: int, last: int, logits: np.ndarray) -> np.ndarray:
     index = np.arange(first, last + 1)
-    frames = np.rint(line.time(index) * FPS).astype(int)
+    return voted(index - first, np.rint(line.time(index) * FPS).astype(int), logits)
+
+
+def voted(counted: np.ndarray, frames: np.ndarray, logits: np.ndarray) -> np.ndarray:
     inside = (frames >= 0) & (frames < len(logits))
     window = frames[inside][None, :] + np.arange(-LOGIT_FRAMES, LOGIT_FRAMES + 1)[:, None]
     peaks = logits[np.clip(window, 0, len(logits) - 1)].max(axis=0)
-    phases = (index[inside] - first) % BEATS_PER_BAR
+    phases = counted[inside] % BEATS_PER_BAR
     counts = np.bincount(phases, minlength=BEATS_PER_BAR)
     return np.bincount(phases, weights=expit(peaks), minlength=BEATS_PER_BAR) / np.maximum(counts, 1)
 

@@ -44,6 +44,12 @@ KIND_LABELS: dict[str, str] = {
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 
 
+def stretched(values: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    before = ys[0] + (values - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0])
+    after = ys[-1] + (values - xs[-1]) * (ys[-1] - ys[-2]) / (xs[-1] - xs[-2])
+    return np.where(values < xs[0], before, np.where(values > xs[-1], after, np.interp(values, xs, ys)))
+
+
 @dataclass(frozen=True)
 class Grid:
     bpm: float
@@ -53,6 +59,7 @@ class Grid:
     downbeat_confidence: float
     warp: tuple[tuple[float, float], ...] = ()
     kicks: tuple[int, ...] = ()
+    anchors: tuple[tuple[float, float], ...] = ()
 
     @property
     def period(self) -> float:
@@ -66,10 +73,27 @@ class Grid:
     def mixable(self) -> bool:
         return self.steady and self.downbeat_confidence >= CLEAR_DOWNBEAT
 
+    @property
+    def gridded(self) -> bool:
+        return self.steady or bool(self.anchors)
+
     def settled(self, duration: float) -> "Grid":
         blocks = duration / (KICK_BLOCK_BEATS * self.period)
-        held = self.residual_ms <= LOOSE_RMS_MS and blocks > 0 and len(self.kicks) >= KICKED_SHARE * blocks
+        kicked = blocks > 0 and len(self.kicks) >= KICKED_SHARE * blocks
+        held = not self.anchors and self.residual_ms <= LOOSE_RMS_MS and kicked
         return replace(self, steady=self.steady or held)
+
+    def base(self, beats: np.ndarray) -> np.ndarray:
+        if not self.anchors:
+            return self.bar_zero + beats * self.period
+        numbers, seconds = np.asarray(self.anchors, dtype=np.float64).T
+        return stretched(beats, numbers, seconds)
+
+    def unbased(self, seconds: np.ndarray) -> np.ndarray:
+        if not self.anchors:
+            return (seconds - self.bar_zero) / self.period
+        numbers, times = np.asarray(self.anchors, dtype=np.float64).T
+        return stretched(seconds, times, numbers)
 
     def offset(self, seconds: np.ndarray) -> np.ndarray:
         if not self.warp:
@@ -78,12 +102,12 @@ class Grid:
         return np.interp(seconds, centres, shifts)
 
     def times(self, beats: np.ndarray) -> np.ndarray:
-        steady = self.bar_zero + np.asarray(beats, dtype=np.float64) * self.period
+        steady = self.base(np.asarray(beats, dtype=np.float64))
         return steady + self.offset(steady)
 
     def beats(self, seconds: np.ndarray) -> np.ndarray:
         moments = np.asarray(seconds, dtype=np.float64)
-        return (moments - self.offset(moments) - self.bar_zero) / self.period
+        return self.unbased(moments - self.offset(moments))
 
     def time(self, beat: float) -> float:
         return float(self.times(np.array([beat]))[0])

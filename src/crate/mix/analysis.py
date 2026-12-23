@@ -48,8 +48,7 @@ def analyser(models_dir: Path, progress: Progress) -> Analyser:
     tracker = grid.Tracker(models_dir, report=downloads.reporting(progress, "the beat model", 0.0))
 
     def beats(mono: np.ndarray, rate: int) -> Grid | None:
-        found = grid.analyse(mono, rate, tracker)
-        return grid.refine(found, mono, rate) if found else None
+        return grid.found(mono, rate, tracker)
 
     voices = vocals.Voices(models_dir)
     return lambda path: examine(path, audio.decode(path), beats, voices)

@@ -609,15 +609,15 @@ def test_ends_with_status_130_and_no_trace_on_ctrl_c(
     [
         (grids.Tally(wanted=3, ready=3), "No new tracks to analyse"),
         (grids.Tally(wanted=5, left=5), "Analysed no tracks; stopped with 5 to go: run crate grids again to carry on"),
-        (grids.Tally(wanted=9, analysed=6, steady=5), "Analysed 6 tracks, 5 with a steady beat grid"),
+        (grids.Tally(wanted=9, analysed=6, steady=5), "Analysed 6 tracks, 5 with a beat grid"),
         (
             grids.Tally(wanted=9, analysed=1, steady=1, failed=2, crashed=1, missing=2, left=3),
-            "Analysed 1 track, 1 with a steady beat grid; 2 couldn't be analysed; 1 track crashed the analysis and will be tried again;"
+            "Analysed 1 track, 1 with a beat grid; 2 couldn't be analysed; 1 track crashed the analysis and will be tried again;"
             " 2 tracks couldn't be found; stopped with 3 to go: run crate grids again to carry on",
         ),
         (
             grids.Tally(wanted=4, ready=1, analysed=1, steady=1, timedout=2),
-            "Analysed 1 track, 1 with a steady beat grid; 2 tracks took longer than 10 minutes and will be tried again",
+            "Analysed 1 track, 1 with a beat grid; 2 tracks took longer than 10 minutes and will be tried again",
         ),
     ],
 )

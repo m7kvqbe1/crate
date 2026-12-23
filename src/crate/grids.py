@@ -116,7 +116,7 @@ def outcomes(pool: ProcessPool, paths: list[str], window: int, stop: threading.E
 
 
 def tallied(tally: Tally, outcome: Outcome) -> Tally:
-    steady = isinstance(outcome, Analysis) and outcome.grid.steady
+    steady = isinstance(outcome, Analysis) and outcome.grid.gridded
     return replace(
         tally,
         missing=tally.missing + (outcome is Retry.MISSING),

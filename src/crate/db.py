@@ -90,7 +90,11 @@ def retry_short_tracks(connection: sqlite3.Connection) -> None:
     connection.execute("DELETE FROM mix_analysis WHERE data IS NULL AND error LIKE 'ValueError: only % bars, need 32'")
 
 
-UPGRADES: tuple[Upgrade, ...] = (retry_short_tracks,)
+def retry_unsteady_tracks(connection: sqlite3.Connection) -> None:
+    connection.execute("DELETE FROM mix_analysis WHERE data IS NOT NULL AND json_extract(data, '$.grid.steady') = 0")
+
+
+UPGRADES: tuple[Upgrade, ...] = (retry_short_tracks, retry_unsteady_tracks)
 
 
 class NewerLibrary(Exception):

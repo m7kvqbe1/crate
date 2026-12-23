@@ -119,6 +119,30 @@ def test_an_unwarped_grid_is_a_straight_line() -> None:
     assert np.array_equal(grid.times(beats), grid.bar_zero + beats * grid.period)
 
 
+ANCHORS = ((0.0, 1.0), (16.0, 8.5), (32.0, 15.9))
+
+
+@pytest.mark.parametrize("beat", [-8.0, 0.0, 5.0, 16.0, 24.0, 40.0])
+def test_an_anchored_grid_follows_its_anchors_and_inverts(beat: float) -> None:
+    grid = Grid(124.0, 0.0, False, 30.0, 0.9, anchors=ANCHORS)
+    assert grid.beat(grid.time(beat)) == pytest.approx(beat)
+
+
+def test_an_anchored_grid_carries_on_at_its_end_tempos() -> None:
+    grid = Grid(124.0, 0.0, False, 30.0, 0.9, anchors=ANCHORS)
+    assert (grid.time(8.0), grid.time(-16.0), grid.time(48.0)) == pytest.approx((4.75, -6.5, 23.3))
+
+
+@pytest.mark.parametrize(("steady", "anchors", "gridded"), [(True, (), True), (False, ANCHORS, True), (False, (), False)])
+def test_a_grid_goes_on_the_deck_when_steady_or_followed(steady: bool, anchors: tuple[tuple[float, float], ...], gridded: bool) -> None:
+    assert Grid(124.0, 0.0, steady, 30.0, 0.9, anchors=anchors).gridded is gridded
+
+
+def test_a_followed_grid_never_settles_into_a_steady_one() -> None:
+    grid = Grid(120.0, 0.0, False, 18.0, 0.9, kicks=tuple(range(10)), anchors=ANCHORS)
+    assert not grid.settled(80.0).steady
+
+
 def test_grid_maps_bars_and_beats() -> None:
     grid = Grid(120.0, 0.5, True, 5.0, 0.9)
     assert (grid.period, grid.bar_seconds, grid.bar_time(2), grid.beat(1.5)) == (0.5, 2.0, 4.5, 2.0)
