@@ -1,7 +1,7 @@
 import math
 import re
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from crate.mix import analysis
@@ -40,11 +40,9 @@ def kick_share(grid: Grid, duration: float) -> float:
     return min(len(grid.kicks) / blocks, 1.0) if blocks > 0 else 0.0
 
 
-def beatless(connection: sqlite3.Connection, paths: Iterable[str]) -> frozenset[str]:
-    wanted = list(dict.fromkeys(paths))
-    stored = analysis.stored_grids(connection, wanted)
-    kickless = {path for path, (grid, duration) in stored.items() if kick_share(grid, duration) < BEAT_SHARE}
-    return analysis.beatless(connection, wanted) | kickless
+def beatless(connection: sqlite3.Connection, paths: Iterable[str], grids: Mapping[str, tuple[Grid, float]]) -> frozenset[str]:
+    kickless = {path for path, (grid, duration) in grids.items() if kick_share(grid, duration) < BEAT_SHARE}
+    return analysis.beatless(connection, paths) | kickless
 
 
 def is_tool(track: "Track", flat: bool, spoken_styles: list[int]) -> bool:
