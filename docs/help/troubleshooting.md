@@ -146,6 +146,7 @@ Check, in order:
 2. It's `.flac`, `.mp3`, `.aiff`, `.aif`, `.wav` or `.m4a`, and its name doesn't start with `._`.
 3. It isn't under **Couldn't analyse** on the **Library** tab.
 4. It isn't in **Unsorted**.
+5. It isn't in one of the [Tools](../crates/how-crates-are-made.md#tools) crates, such as a short intro or an acapella.
 
 ### Couldn't analyse
 

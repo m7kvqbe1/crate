@@ -73,7 +73,7 @@ It's marked `!`, later steps are skipped, and **Output** says why. See [Troubles
 
 ## What an update keeps
 
-- **Saved crates** (<kbd>F9</kbd>) keep their names, folders and tracks. New tracks join the closest one or form new crates. See [How crates are made](../crates/how-crates-are-made.md).
+- **Saved crates** (<kbd>F9</kbd>) keep their names, folders and tracks. New tracks join the closest one or form new crates, and new DJ tools go to [Tools](../crates/how-crates-are-made.md#tools). See [How crates are made](../crates/how-crates-are-made.md).
 - **Unsaved crate changes**: with **Cluster** ticked, Crate offers **Save and update** first.
 - **Tempo and Roles playlists** are rebuilt every time.
 - **Runs** aren't touched.
