@@ -3,8 +3,8 @@ import { api } from "./api";
 import { crateName } from "./format";
 import { prefs } from "./prefs.svelte";
 import { player } from "./session.svelte";
-import { store, type ListRef } from "./store.svelte";
-import type { RemoteCommand, RemoteInfo, RemoteState, NowPlaying } from "./types";
+import { failure, store, type ListRef } from "./store.svelte";
+import type { NowPlaying, RemoteCommand, RemoteInfo, RemoteSetup, RemoteState } from "./types";
 
 export const REPORT_EVERY_MS = 5000;
 export const RETRY_MS = 3000;
@@ -108,18 +108,32 @@ function wait(ms: number): Promise<void> {
 }
 
 export class PhoneRemote {
-  info = $state<RemoteInfo | null>(null);
-  #stopped = false;
+  setup = $state<RemoteSetup | null>(null);
+  #session = 0;
+  #unwatch: (() => void) | null = null;
 
-  async #listen(): Promise<void> {
-    while (!this.#stopped) {
+  get info(): RemoteInfo | null {
+    const setup = this.setup;
+    return setup?.enabled && setup.code ? { urls: setup.urls, code: setup.code } : null;
+  }
+
+  get on(): boolean {
+    return this.setup?.enabled ?? false;
+  }
+
+  async #listen(session: number): Promise<void> {
+    while (session === this.#session) {
       const waiting = await api.remoteCommands().catch(() => null);
+      if (session !== this.#session) {
+        return;
+      }
       if (!waiting) {
         await wait(RETRY_MS);
         continue;
       }
-      this.info = { urls: waiting.urls, code: waiting.code };
-      waiting.commands.forEach(obey);
+      const { commands, ...setup } = waiting;
+      this.setup = setup;
+      commands.forEach(obey);
     }
   }
 
@@ -152,23 +166,46 @@ export class PhoneRemote {
     });
   }
 
+  #halt(): void {
+    this.#session += 1;
+    this.#unwatch?.();
+    this.#unwatch = null;
+  }
+
+  #apply(setup: RemoteSetup): void {
+    this.setup = setup;
+    if (!setup.enabled) {
+      this.#halt();
+      return;
+    }
+    if (!this.#unwatch) {
+      this.#session += 1;
+      this.#unwatch = this.#watch();
+      void this.#listen(this.#session);
+    }
+  }
+
+  async turn(on: boolean): Promise<boolean> {
+    try {
+      this.#apply(await api.switchRemote(on));
+      return true;
+    } catch (error) {
+      store.flash(failure(error, `Couldn't turn the phone remote ${on ? "on" : "off"}`), "error");
+      return false;
+    }
+  }
+
   start(): () => void {
-    const stopWatching = { run: (): void => undefined };
+    const session = this.#session;
     void api
       .remote()
-      .catch(() => null)
       .then((found) => {
-        if (!found?.enabled || this.#stopped) {
-          return;
+        if (session === this.#session) {
+          this.#apply(found);
         }
-        this.info = { urls: found.urls, code: found.code };
-        stopWatching.run = this.#watch();
-        void this.#listen();
-      });
-    return () => {
-      this.#stopped = true;
-      stopWatching.run();
-    };
+      })
+      .catch(() => null);
+    return () => this.#halt();
   }
 }
 

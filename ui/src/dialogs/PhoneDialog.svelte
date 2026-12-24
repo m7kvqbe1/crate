@@ -37,7 +37,7 @@
       <p>If that address doesn't load, try <span class="url">{info.urls[1]}</span>.</p>
     {/if}
   {:else}
-    <p>The phone remote is off. Start Crate with CRATE_REMOTE=1 to turn it on.</p>
+    <p>The phone remote is off. Turn it on in Setup (F2).</p>
   {/if}
   {#snippet buttons()}
     <Button label=" Close " primary onclick={onclose} />
