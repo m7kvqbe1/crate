@@ -1882,6 +1882,13 @@ def test_says_why_the_phone_remote_cannot_start(mixes: Config, phone: remote.Rem
     assert "phone" not in settings.load(mixes.settings_path)
 
 
+def test_forgets_paired_phones_from_the_page(mixes: Config, phone: remote.Remote) -> None:
+    token = phone.pairing.pair(phone.pairing.code)
+    with serving(mixes, review.Jobs(unused), phone=phone) as port:
+        assert post(port, {}, "/api/remote/forget") == (200, {"enabled": False, "urls": [], "code": None, "phones": 0})
+    assert not phone.pairing.knows(token)
+
+
 @pytest.mark.parametrize(("saved", "on"), [({}, False), ({"phone": False}, False), ({"phone": True}, True)])
 def test_starts_the_phone_remote_with_crate_only_when_it_was_left_on(
     mixes: Config, phone: remote.Remote, capsys: pytest.CaptureFixture[str], saved: settings.Settings, on: bool

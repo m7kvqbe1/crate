@@ -154,6 +154,13 @@ class Pairing:
     def count(self) -> int:
         return len(self._phones)
 
+    def forget(self) -> None:
+        with self._lock:
+            self._phones = set()
+            self._wrong = 0
+            self.code = fresh_code()
+            written(self._path, json.dumps({"phones": []}, indent=1))
+
 
 def host_name(host: str) -> str:
     if host.startswith("["):
@@ -223,6 +230,10 @@ class Remote:
                 running.shutdown()
                 running.server_close()
                 self.relay.nudge()
+
+    def forget(self) -> None:
+        self.pairing.forget()
+        self.relay.nudge()
 
     def urls(self) -> list[str]:
         return [f"http://{host}:{self.port}/remote" for host in (self.name, self.address) if host] if self.on else []
@@ -341,11 +352,11 @@ class Phone(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        version = -1
+        version, token = -1, self.token()
         with contextlib.suppress(OSError):
             while True:
                 version, update = self.remote.relay.latest(version, BEAT_SECONDS)
-                if not self.remote.serving(self.server):
+                if not (self.remote.serving(self.server) and self.remote.pairing.knows(token)):
                     return
                 self.wfile.write(f"data: {json.dumps(update)}\n\n".encode())
                 self.wfile.flush()

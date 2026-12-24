@@ -195,6 +195,14 @@ export class PhoneRemote {
     }
   }
 
+  async forget(): Promise<void> {
+    try {
+      this.#apply(await api.forgetPhones());
+    } catch (error) {
+      store.flash(failure(error, "Couldn't forget the paired phones"), "error");
+    }
+  }
+
   start(): () => void {
     const session = this.#session;
     void api
