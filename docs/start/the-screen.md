@@ -87,7 +87,7 @@ For a pointer that matches the text-mode look, open **Setup** (<kbd>F2</kbd>), t
 
 **Help** shows your version, a link to these docs and every key. In a copy that can install new versions, it also has **Check for a new version** or **Restart to update**.
 
-**Setup** has the clip length, **Auto-advance to the next track** and **Text-mode mouse cursor**. A copy that can install new versions also has **Check for a new version once a day**, on to begin with. See [Settings](../reference/settings.md).
+**Setup** has the clip length, the number of crates, **Auto-advance to the next track** and **Text-mode mouse cursor**. A copy that can install new versions also has **Check for a new version once a day**, on to begin with. See [Settings](../reference/settings.md).
 
 In any dialog, <kbd>Enter</kbd> confirms and <kbd>Esc</kbd> cancels.
 

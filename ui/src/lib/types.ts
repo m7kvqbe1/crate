@@ -51,6 +51,8 @@ export type ClipLength = 15 | 30 | 60 | 120 | "full";
 
 export type Zoom = 1 | 1.25 | 1.5 | 1.75 | 2;
 
+export type CrateCount = 20 | 30 | 40 | 50 | 60 | 80;
+
 export type Prefs = {
   auto: boolean;
   textMouse: boolean;
@@ -62,6 +64,7 @@ export type Prefs = {
 
 export type Settings = Partial<Prefs> & {
   clip: ClipLength;
+  crates?: CrateCount;
   discogs?: boolean;
   newVersions?: boolean;
   newVersionChecked?: string;
