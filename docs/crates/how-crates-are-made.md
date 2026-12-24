@@ -26,16 +26,22 @@ Duplicates of one recording are sorted once: see [Two copies of one recording](.
 ## How a crate gets its name
 
 ```text
-Deep House · Tech House, Minimal · 120–126
+Deep House · 120–126
 ```
 
 | Part | What it is |
 | --- | --- |
-| `Deep House` | The leading style |
-| `Tech House, Minimal` | Up to two styles that set it apart, when strong enough |
+| `Deep House` | The crate's main style |
 | `120–126` | Its [tempo](#the-tempo) in BPM, ignoring the slowest and fastest tenth |
 
-Two crates with the same name in a folder are numbered `(1)`, `(2)` and so on.
+A style goes in a name only when it's true of most of the crate's tracks:
+
+- at least half of them carry it, from [Discogs](../library/discogs.md) or the genre tag
+- or at least 65% of them sound like it, three times the share across your library, and Discogs gives it to at least one track in your library that sounds like it
+
+The name is the crate's main style within its [folder](#folders), such as `Deep House` in **House**. A style both carried and heard comes before one only carried, and that comes before one only heard. A crate with no such style takes its folder's word, such as `House` or `Techno`, with `Breaks` for **Breakbeat**. A crate whose tracks sound only loosely alike takes a style only when its tracks both carry it and sound like it.
+
+Names never use artists, labels or numbers, apart from the tempo. Two crates with the same name in a folder are numbered `(1)`, `(2)` and so on.
 
 ### The tempo
 
@@ -50,11 +56,11 @@ A saved crate keeps its name, apart from the tempo at the end. Each [rebuild](#w
 
 ### Folders
 
-Electronic crates are filed under their leading style, such as `Techno`. Others go under their genre, such as `Jazz`. DJ tools go under [Tools](#tools).
+Each crate goes under the family most of its tracks belong to, by their styles and by how they sound, such as `House`, `Techno`, `Jazz` or `Funk & Soul`. DJ tools go under [Tools](#tools).
 
 ### The name in the app
 
-The **Crates** tab drops the folder from the name and shows the tempo beside it, so the crate above shows as `Tech House, Minimal` under **Deep House**. That tempo follows your edits and the same rules, from the grids of the last rebuild. rekordbox and your decks get the full name, with its tempo from the last rebuild.
+The **Crates** tab shows the tempo beside the name, so the crate above shows as `Deep House` under **House**. A name that starts with its folder drops it, so `Deep House · Minimal` under **Deep House** shows as `Minimal`. That tempo follows your edits and the same rules, from the grids of the last rebuild. rekordbox and your decks get the full name, with its tempo from the last rebuild.
 
 ## Unsorted
 
