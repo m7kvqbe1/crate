@@ -32,9 +32,20 @@ Deep House · Tech House, Minimal · 120–126
 | --- | --- |
 | `Deep House` | The leading style |
 | `Tech House, Minimal` | Up to two styles that set it apart, when strong enough |
-| `120–126` | Its tempo in BPM, ignoring the slowest and fastest tenth |
+| `120–126` | Its [tempo](#the-tempo) in BPM, ignoring the slowest and fastest tenth |
 
 Two crates with the same name in a folder are numbered `(1)`, `(2)` and so on.
+
+### The tempo
+
+A crate's tempo comes from its tracks' [beat grids](../decks/beat-grids.md), taking each track's [tempo](tempo-and-roles.md#where-the-tempo-comes-from) as the Tempo tab does. Tracks without a grid don't count. The name has no tempo when:
+
+- fewer than half of the crate's tracks have a beat grid
+- its tempo spreads too wide to help: the fastest is more than 37% faster than the slowest, leaving out the slowest and fastest tenth
+
+Crate finds the grids after each update, so the first crates of a new library have no tempo in their names. The next update gives new crates theirs.
+
+A saved crate keeps its name, apart from the tempo at the end. Each [rebuild](#what-a-rebuild-keeps) brings that up to date, or takes it off when it spreads too wide, and leaves it as it was while fewer than half of the crate's tracks have a grid. A name with no tempo, such as one you typed, stays as it is.
 
 ### Folders
 
@@ -42,7 +53,7 @@ Electronic crates are filed under their leading style, such as `Techno`. Others 
 
 ### The name in the app
 
-The **Crates** tab drops the folder from the name and shows the tempo beside it, so the crate above shows as `Tech House, Minimal` under **Deep House**. That tempo follows your edits. rekordbox and your decks get the full name.
+The **Crates** tab drops the folder from the name and shows the tempo beside it, so the crate above shows as `Tech House, Minimal` under **Deep House**. That tempo follows your edits and the same rules, from the grids of the last rebuild. rekordbox and your decks get the full name, with its tempo from the last rebuild.
 
 ## Unsorted
 
@@ -75,7 +86,7 @@ Tools never join your other crates, and other tracks never join the three Tools 
 
 Until you first save, every rebuild sorts the whole library afresh. Once you've saved with <kbd>F9</kbd>, a rebuild:
 
-1. Keeps each saved crate's name, folder and tracks, tools included: a tool in a saved crate stays there.
+1. Keeps each saved crate's name, folder and tracks, tools included: a tool in a saved crate stays there. Only the [tempo](#the-tempo) at the end of a name changes.
 2. Adds new tracks to the closest saved crate, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder.
 3. Groups the leftovers into crates marked **new**.
 4. Puts the rest in Unsorted.

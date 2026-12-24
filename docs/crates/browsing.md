@@ -26,7 +26,7 @@ Double-click a track to play it.
 
 ## What the list shows
 
-Each row has the crate's name, its tempo range in BPM (Crates tab only) and its track count. **new** marks crates the latest update made. See [How crates are made](how-crates-are-made.md).
+Each row has the crate's name, its [tempo range](how-crates-are-made.md#the-tempo) in BPM (Crates tab only) and its track count. **new** marks crates the latest update made. See [How crates are made](how-crates-are-made.md).
 
 ## Filter the list
 

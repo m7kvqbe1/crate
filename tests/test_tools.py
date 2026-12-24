@@ -110,4 +110,4 @@ def test_counts_tracks_without_a_steady_kick_as_beatless(tmp_path: Path) -> None
             analysis.store(connection, f"/music/{name}.flac", 1.0, outcome)
         connection.execute("UPDATE tracks SET mtime = 9.0 WHERE path = '/music/changed.flac'")
         connection.execute(f"UPDATE mix_analysis SET version = {analysis.GRID_VERSION - 1} WHERE path = '/music/old.flac'")
-        assert tools.beatless(connection, paths) == {"/music/sparse.flac", "/music/flat.flac"}
+        assert tools.beatless(connection, paths, analysis.stored_grids(connection, paths)) == {"/music/sparse.flac", "/music/flat.flac"}

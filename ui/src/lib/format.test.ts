@@ -106,21 +106,33 @@ group("crateName", () => {
 
 group("bpmRange", () => {
   const tracks = {
-    a: track({ bpm: 121.6 }),
-    b: track({ bpm: 126.2 }),
-    c: track({ bpm: 122 }),
+    a: track({ bpm: 60.8, tempo: 121.6 }),
+    b: track({ bpm: 126.2, tempo: 126.2 }),
+    c: track({ bpm: 122, tempo: 122 }),
+    slow: track({ tempo: 100 }),
+    edge: track({ tempo: 137 }),
+    fast: track({ tempo: 137.5 }),
+    gridless: track({ bpm: 90 }),
+    unknown: track({ bpm: 175 }),
     ...Object.fromEntries(
-      Array.from({ length: 20 }, (_, index) => [`t${index}`, track({ bpm: 100 + index })]),
+      Array.from({ length: 20 }, (_, index) => [`t${index}`, track({ bpm: 50, tempo: 100 + index })]),
     ),
   };
 
   it.each([
     [["a", "b", "c"], "122–126"],
     [["a", "c"], "122"],
+    [["a", "c", "gridless"], "122"],
+    [["a", "gridless"], "122"],
+    [["a", "gridless", "unknown"], ""],
+    [["gridless"], ""],
+    [["slow", "edge"], "100–137"],
+    [["slow", "fast"], ""],
+    [["a", "c", "missing"], "122"],
     [["missing"], ""],
     [Array.from({ length: 20 }, (_, index) => `t${index}`), "102–118"],
     [[], ""],
-  ])("spans the middle of %j as %s", (paths, range) => {
+  ])("spans the middle of the beat-grid tempos of %j as %s", (paths, range) => {
     expect(bpmRange(paths, tracks)).toBe(range);
   });
 });

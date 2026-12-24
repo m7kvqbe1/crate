@@ -1,5 +1,6 @@
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +49,47 @@ def test_groups_tracks_that_sound_alike(tracks: list[Track]) -> None:
 
 def test_names_and_files_playlists_by_style(tracks: list[Track]) -> None:
     vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, [])}
+    assert vibes == {"Deep House": "Deep House", "Techno": "Techno", "Jazz": "Fusion"}
+
+
+def test_names_crates_by_the_tempo_of_their_beat_grids(tracks: list[Track]) -> None:
+    halved = [replace(track, bpm=track.bpm / 2) for track in tracks]
+    tempos = {track.path: track.bpm for track in tracks}
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(halved, CLASSES, [], tempos=tempos)}
     assert vibes == {"Deep House": "Deep House · 120–120", "Techno": "Techno · 132–132", "Jazz": "Fusion · 100–100"}
+
+
+@pytest.mark.parametrize(
+    "deep",
+    [
+        [124.0 + n for n in range(7)],
+        [100.0] * 8 + [150.0] * 7,
+    ],
+)
+def test_leaves_the_tempo_out_of_a_name_when_under_half_is_gridded_or_it_spreads_too_wide(
+    tracks: list[Track], deep: list[float]
+) -> None:
+    tempos = dict(zip([track.path for track in tracks if track.path.startswith("/0/")], deep))
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, [], tempos=tempos)}
+    assert vibes == {"Deep House": "Deep House", "Techno": "Techno", "Jazz": "Fusion"}
+
+
+@pytest.mark.parametrize(
+    ("saved", "deep", "name"),
+    [
+        ("Deep House · 60–61", [120.0] * 15, "Deep House · 120–120"),
+        ("Deep House · Minimal · 60–61 (2)", [120.0] * 15, "Deep House · Minimal · 120–120 (2)"),
+        ("Deep House · 60–61", [100.0] * 8 + [150.0] * 7, "Deep House"),
+        ("Deep House · 60–61 (2)", [100.0] * 8 + [150.0] * 7, "Deep House (2)"),
+        ("Deep House · 60–61", [120.0] * 7, "Deep House · 60–61"),
+        ("Sunday", [120.0] * 15, "Sunday"),
+        ("Side B · 2", [120.0] * 15, "Side B · 2"),
+    ],
+)
+def test_brings_the_tempo_in_a_saved_crates_name_up_to_date(tracks: list[Track], saved: str, deep: list[float], name: str) -> None:
+    paths = [track.path for track in tracks if track.path.startswith("/0/")]
+    curated: list[Curated] = [{"name": saved, "folder": "Mine", "tracks": paths}]
+    assert cluster.vibe_playlists(tracks, CLASSES, curated, tempos=dict(zip(paths, deep)))[0]["name"] == name
 
 
 def test_new_tracks_join_the_closest_curated_playlist(tracks: list[Track]) -> None:
@@ -131,6 +172,23 @@ def test_bands_bpm(bpm: float, name: str) -> None:
     assert cluster.band_name([cluster.bpm_band(bpm)]) == name
 
 
+@pytest.mark.parametrize(("bpm", "name"), [(119.6, "120–123 BPM"), (119.4, "116–119 BPM"), (64.0, "Under 80 BPM")])
+def test_rounds_a_tempo_before_banding_it(bpm: float, name: str) -> None:
+    rng = np.random.default_rng(1)
+    assert [mix["name"] for mix in cluster.mix_playlists([make_track(f"/{n}.flac", 0, bpm, rng) for n in range(3)])] == [name]
+
+
+def test_bands_gridded_tracks_by_their_grid_tempo() -> None:
+    rng = np.random.default_rng(1)
+    halved = [make_track(f"/h/{n}.flac", 0, 64, rng) for n in range(3)]
+    gridless = [make_track(f"/g/{n}.flac", 0, 121, rng) for n in range(3)]
+    mixes = cluster.mix_playlists(halved + gridless, {track.path: 128.4 for track in halved})
+    assert [(mix["name"], sorted(mix["tracks"])) for mix in mixes] == [
+        ("120–123 BPM", [track.path for track in gridless]),
+        ("128–131 BPM", [track.path for track in halved]),
+    ]
+
+
 def test_splits_busy_bands_by_energy() -> None:
     rng = np.random.default_rng(1)
     busy = [make_track(f"/b/{n}.flac", 0, 121, rng) for n in range(cluster.SPLIT_BAND_OVER + 5)]
@@ -193,7 +251,7 @@ def test_leaves_spoken_word_styles_out_of_names() -> None:
     rng = np.random.default_rng(3)
     classes = ["Electronic---Deep House", "Non-Music---Comedy", "Electronic---Techno", "Jazz---Fusion"]
     talky = [Track(**{**make_track(f"/{n}.flac", 1, 120, rng).__dict__, "activations": np.array([0.4, 0.9, 0.05, 0.05], dtype=np.float32)}) for n in range(12)]
-    assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House · 120–120"
+    assert cluster.vibe_playlists(talky, classes, [])[0]["name"] == "Deep House"
 
 
 def test_files_crates_of_a_genre_with_commas_under_one_ampersand_each() -> None:
