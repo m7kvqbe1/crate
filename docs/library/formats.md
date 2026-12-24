@@ -50,7 +50,16 @@ Crate doesn't retry failed tracks by itself. Either:
 
 ## Two copies of one recording
 
-When two tracks share an artist and title, are within five seconds in length and sound the same, Crate sorts only one. It keeps the lossless one (`.flac`, `.wav`, `.aiff`, `.aif`), or else the bigger file. A radio edit and an extended mix are both kept.
+Crate sorts one copy of each recording. Two tracks are one recording when they:
+
+- share an artist and title, are within 5 seconds in length and sound the same
+- have the same audio: they sound identical and are within a second in length, whatever their tags say
+- are the same song and version by the same artist, sound the same and are within 8 seconds in length
+- are the same song and version by the same artist, sound alike and are within 1.5 seconds and 1 BPM, such as two masters of one mix
+
+In the last two, names are compared loosely. Case, accents and punctuation don't count, nor do a track number such as `A1`, a year, the artist's name at the start of a title, a small spelling difference, or words such as Original Mix and Remastered. A version word on one side only, such as Dub, Instrumental or Remix, keeps both tracks, as do different numbers, such as Part 2 and Part 3. Untitled tracks, such as `Untitled` or `Track 2`, never match this way.
+
+Crate keeps the lossless copy (`.flac`, `.wav`, `.aiff`, `.aif`), or else the bigger file. The other copies stay in your music folders, but leave your crates, saved ones too, and the Tempo and Role playlists. A radio edit and an extended mix are both kept.
 
 ## What ffmpeg does
 

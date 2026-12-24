@@ -1,3 +1,4 @@
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -185,6 +186,47 @@ def recording(path: str, title: str | None, duration: float, direction: list[flo
 )
 def test_keeps_one_copy_of_each_recording(tracks: list[Track], kept: list[str]) -> None:
     assert [track.path for track in cluster.distinct(tracks)] == kept
+
+
+def copy_of(path: str, title: str, size: int) -> Track:
+    return Track(
+        path=path, artist="Velvet Orchard", title=title, bpm=124, key="8A", rms_db=-10, danceability=1, onset_rate=4, styles=(),
+        activations=np.zeros(2, dtype=np.float32), embedding=np.array([1, 0], dtype=np.float32), duration=300, size=size,
+    )
+
+
+@pytest.mark.parametrize(
+    ("tracks", "kept"),
+    [
+        ([copy_of("/a.mp3", "Night Drive", 900), copy_of("/b.flac", "Harbour Lights", 100)], ["/b.flac"]),
+        ([copy_of("/a.mp3", "Night Drive", 100), copy_of("/b.mp3", "Harbour Lights", 900)], ["/b.mp3"]),
+        ([copy_of("/a.mp3", "Night Drive", 500), copy_of("/b.mp3", "Harbour Lights", 500)], ["/a.mp3"]),
+    ],
+)
+def test_keeps_the_best_copy_of_a_recording_under_another_name(tracks: list[Track], kept: list[str]) -> None:
+    assert [track.path for track in cluster.without_copies(tracks)] == kept
+
+
+def stored(connection: sqlite3.Connection, path: str, title: str, size: int, duration: float, sound: list[float]) -> None:
+    connection.execute("INSERT OR IGNORE INTO releases (key, artist, source) VALUES ('r', 'Velvet Orchard', 'tags')")
+    connection.execute(
+        "INSERT INTO tracks (path, root, size, mtime, title, release_key) VALUES (?, '/music', ?, 0, ?, 'r')", (path, size, title)
+    )
+    connection.execute(
+        "INSERT INTO analysis (path, mtime, duration, bpm, key, scale, rms_db, danceability, onset_rate, activations, embedding)"
+        " VALUES (?, 0, ?, 124, 'A', 'minor', -9, 1, 4, ?, ?)",
+        (path, duration, np.zeros(2, dtype=np.float16).tobytes(), np.array(sound, dtype=np.float16).tobytes()),
+    )
+
+
+def test_drops_the_copies_distinct_leaves_after_it_runs(tmp_path: Path) -> None:
+    with closing(db.connect(tmp_path / "crate.db")) as connection:
+        stored(connection, "/music/p.flac", "Night Drive", 100, 300, [1, 0.346])
+        stored(connection, "/music/q.mp3", "Night Drive", 900, 303, [1, 0])
+        stored(connection, "/music/r.mp3", "Harbour Lights", 500, 303, [1, 0])
+        stored(connection, "/music/s.flac", "Lantern", 100, 400, [0, 1])
+        stored(connection, "/music/t.mp3", "Lantern (Original Mix)", 900, 400, [0, 1])
+        assert [track.path for track in cluster.load_tracks(connection)] == ["/music/p.flac", "/music/r.mp3", "/music/s.flac"]
 
 
 @pytest.mark.parametrize(
