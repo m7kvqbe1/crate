@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import seeded
 
-from crate import db, propose, roles, tools
+from crate import cluster, db, propose, roles, settings, tools
 from crate.cluster import Playlist
 from crate.config import Config
 from crate.mix import analysis
@@ -52,6 +52,23 @@ def test_takes_crate_ranges_and_tempo_bands_from_the_beat_grids(tmp_path: Path, 
     assert {vibe["name"].rsplit(" · ", 1)[-1] for vibe in playlists["vibes"] if vibe["id"] != "unsorted"} == {"120–120"}
     assert [mix["name"] for mix in playlists["mixes"]] == ["120–123 BPM"]
     assert playlists["tempos"] == {f"/music/{number}.flac": 120.0 for number in range(12)}
+
+
+@pytest.mark.parametrize(("stored", "crates"), [(None, 40), ({"crates": 20}, 20)])
+def test_sorts_into_the_number_of_crates_in_the_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stored: settings.Settings | None, crates: int
+) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.style_model(config)
+    seeded.analysed(config, range(12))
+    if stored:
+        settings.update(config.settings_path, stored)
+    asked: list[int] = []
+    sort = cluster.vibe_playlists
+    monkeypatch.setattr(cluster, "vibe_playlists", lambda *args: asked.append(args[-1]) or sort(*args))
+    monkeypatch.setattr(roles, "moods", lambda models_dir, tracks: {head: np.zeros(len(tracks), dtype=np.float32) for head in roles.MOODS})
+    propose.propose(config)
+    assert asked == [crates]
 
 
 def test_counts_crates_without_the_unsorted_list() -> None:

@@ -47,6 +47,13 @@ def test_groups_tracks_that_sound_alike(tracks: list[Track]) -> None:
     assert sorted(sorted({path.split("/")[1] for path in vibe["tracks"]}) for vibe in vibes) == [["0"], ["1"], ["2"]]
 
 
+@pytest.mark.parametrize("crates", [2, 3])
+def test_sorts_a_new_library_into_the_number_of_crates_set(tracks: list[Track], crates: int) -> None:
+    vibes = cluster.vibe_playlists(tracks, CLASSES, [], crates=crates)
+    assert len(vibes) == crates
+    assert sorted(path for vibe in vibes for path in vibe["tracks"]) == sorted(track.path for track in tracks)
+
+
 def test_names_and_files_playlists_by_style(tracks: list[Track]) -> None:
     vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, [])}
     assert vibes == {"Deep House": "Deep House", "Techno": "Techno", "Jazz": "Fusion"}
@@ -138,6 +145,20 @@ def test_files_dj_tools_in_crates_of_their_own(tracks: list[Track]) -> None:
     assert sorted(sorted({path.split("/")[1] for path in paths}) for paths in music) == [["0"], ["1"], ["2"]]
 
 
+def test_leaves_dj_tools_out_of_the_sound_of_the_library(tracks: list[Track]) -> None:
+    music = list(range(len(tracks)))
+    matrix = cluster.music_features(with_tools(tracks), CLASSES, music)
+    assert np.array_equal(matrix[music], cluster.crate_features(tracks, CLASSES))
+    assert not matrix[len(tracks) :].any()
+
+
+def test_gives_each_track_the_same_unit_length_fingerprint_every_time(tracks: list[Track]) -> None:
+    first = cluster.crate_features(tracks, CLASSES)
+    assert first.dtype == np.float64
+    assert np.allclose(np.linalg.norm(first, axis=1), 1)
+    assert np.array_equal(first, cluster.crate_features(tracks, CLASSES))
+
+
 def test_keeps_tools_in_the_saved_crates_they_are_in(tracks: list[Track]) -> None:
     deep = [track.path for track in tracks if track.path.startswith("/0/")]
     curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [*deep, "/tools/1.flac"]}]
@@ -227,6 +248,57 @@ def test_merges_playlists_that_sound_alike() -> None:
         [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17],
         list(range(6, 12)),
     ]
+
+
+def around(direction: list[float], count: int, rng: np.random.Generator) -> np.ndarray:
+    return np.array(direction) + rng.normal(scale=0.02, size=(count, len(direction)))
+
+
+def test_merges_big_playlists_that_sound_alike() -> None:
+    matrix = cluster.normalise_rows(around([1, 0, 0, 0], 160, np.random.default_rng(2)))
+    assert cluster.merge_similar(matrix, [list(range(80)), list(range(80, 160))]) == [list(range(160))]
+
+
+def test_breaks_up_a_small_group_that_does_not_hang_together() -> None:
+    rng = np.random.default_rng(3)
+    matrix = cluster.normalise_rows(np.vstack([
+        around([1, 0, 0, 0], 15, rng), around([0, 1, 0, 0], 15, rng), around([0.89, 0, 0.45, 0], 4, rng), around([0, 0, 0, 1], 4, rng),
+    ]))
+    groups, unsorted = cluster.grouped(matrix, [list(range(15)), list(range(15, 30)), list(range(30, 38))], 0.9)
+    assert sorted(map(sorted, groups)) == [[*range(15), 30, 31, 32, 33], list(range(15, 30))]
+    assert unsorted == [34, 35, 36, 37]
+
+
+def test_settles_each_track_in_the_crate_it_sits_closest_to() -> None:
+    rng = np.random.default_rng(4)
+    matrix = cluster.normalise_rows(np.vstack([around([1, 0, 0, 0], 14, rng), around([0, 1, 0, 0], 16, rng)]))
+    groups, unsorted = cluster.grouped(matrix, [list(range(15)), list(range(15, 30))], 0.9)
+    assert sorted(map(sorted, groups)) == [list(range(14)), list(range(14, 30))]
+    assert unsorted == []
+
+
+@pytest.mark.parametrize(("crates", "expected"), [(2, [[*range(30)], [*range(30, 60)]]), (4, [[*range(n, n + 15)] for n in range(0, 60, 15)])])
+def test_sorts_into_the_number_of_crates_asked_for(crates: int, expected: list[list[int]]) -> None:
+    rng = np.random.default_rng(5)
+    near = [0.25, 0.968]
+    matrix = cluster.normalise_rows(np.vstack([
+        around([1, 0, 0, 0], 15, rng), around([*near, 0, 0], 15, rng), around([0, 0, 1, 0], 15, rng), around([0, 0, *near], 15, rng),
+    ]))
+    groups, unsorted = cluster.sized_groups(matrix, list(range(60)), crates)
+    assert sorted(map(sorted, groups)) == expected
+    assert unsorted == []
+
+
+def test_files_a_discogs_style_under_the_class_heard_most_at_a_quarter_of_what_is_heard() -> None:
+    classes = ["Electronic---Disco", "Funk / Soul---Disco", "Electronic---Techno"]
+    rng = np.random.default_rng(6)
+    heard = [[0.1, 0.6, 0.3], [0.0, 0.0, 1.0], [0.2, 0.5, 0.3]]
+    tracks = [
+        replace(make_track(f"/{n}.flac", 0, 120, rng, ("Disco",)), activations=np.array(row, dtype=np.float32)) for n, row in enumerate(heard)
+    ]
+    style = cluster.crate_features(tracks, classes)[1, -len(classes):]
+    assert style[0] == 0
+    assert style[1] / style[2] == pytest.approx(cluster.TAG_WEIGHT)
 
 
 def test_orders_mix_playlists_by_camelot_key() -> None:
