@@ -12,7 +12,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
-from crate import camelot
+from crate import camelot, copies
 from crate.files import load_json
 
 MIN_CLUSTER = 6
@@ -80,7 +80,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
         ORDER BY t.path
         """
     ).fetchall()
-    return distinct([
+    return without_copies(distinct([
         Track(
             path=row["path"],
             artist=row["artist"],
@@ -99,7 +99,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
         )
         for row in rows
         for styles, source in [release_styles(row["styles"], row["genre"])]
-    ])
+    ]))
 
 
 def song_name(track: Track) -> str:
@@ -109,6 +109,10 @@ def song_name(track: Track) -> str:
 def same_recording(a: Track, b: Track) -> bool:
     sound = float(a.embedding @ b.embedding) / max(float(np.linalg.norm(a.embedding) * np.linalg.norm(b.embedding)), 1e-9)
     return abs(a.duration - b.duration) <= SAME_RECORDING_SECONDS and sound >= SAME_RECORDING_SOUND
+
+
+def preference(track: Track) -> tuple[bool, int, str]:
+    return not track.path.lower().endswith(LOSSLESS), -track.size, track.path
 
 
 def keep_best(candidates: list[Track]) -> list[Track]:
@@ -123,9 +127,14 @@ def distinct(tracks: list[Track]) -> list[Track]:
     preferred = [
         kept
         for _, group in groupby(named, key=song_name)
-        for kept in keep_best(sorted(group, key=lambda track: (not track.path.lower().endswith(LOSSLESS), -track.size, track.path)))
+        for kept in keep_best(sorted(group, key=preference))
     ]
     return sorted([*preferred, *(track for track in tracks if not song_name(track))], key=lambda track: track.path)
+
+
+def without_copies(tracks: list[Track]) -> list[Track]:
+    dropped = {track.path for group in copies.groups(tracks) for track in sorted(group, key=preference)[1:]}
+    return [track for track in tracks if track.path not in dropped]
 
 
 def genre_tags(genre: str | None) -> list[str]:
