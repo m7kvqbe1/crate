@@ -2,6 +2,7 @@ import json
 import re
 import sqlite3
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import reduce
 from itertools import groupby
@@ -12,7 +13,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
-from crate import camelot, copies
+from crate import camelot, copies, tools
 from crate.files import load_json
 
 MIN_CLUSTER = 6
@@ -289,17 +290,33 @@ def load_curated(path: Path, backups: Path) -> list[Curated]:
     return load_json(path, backups, [])
 
 
-def vibe_playlists(tracks: list[Track], classes: list[str], curated: list[Curated]) -> list[Playlist]:
+def tool_homes(curated: list[Curated]) -> dict[str, int]:
+    saved = {(playlist["folder"], playlist["name"]): index for index, playlist in enumerate(curated)}
+    return {name: saved[(tools.FOLDER, name)] for name in tools.CRATES if (tools.FOLDER, name) in saved}
+
+
+def vibe_playlists(
+    tracks: list[Track], classes: list[str], curated: list[Curated], kinds: Mapping[str, str] | None = None
+) -> list[Playlist]:
+    kind_of = kinds or {}
     matrix = features(tracks, classes)
     styles = style_vectors(tracks, classes)
     energy = energies(tracks)
     position = {track.path: i for i, track in enumerate(tracks)}
     kept = [[position[path] for path in playlist["tracks"] if path in position] for playlist in curated]
     placed = {member for group in kept for member in group}
-    joined = nearest_group(matrix, [group for group in kept if group], [i for i in range(len(tracks)) if i not in placed])
-    nonempty = [index for index, group in enumerate(kept) if group]
-    grown = [group + [member for member, target in joined.items() if nonempty[target] == index] for index, group in enumerate(kept)]
-    leftover = [i for i in range(len(tracks)) if i not in placed and i not in joined]
+    loose = [i for i in range(len(tracks)) if i not in placed]
+    music = [i for i in loose if kind_of.get(tracks[i].path) not in tools.CRATES]
+    spare = {name: [i for i in loose if kind_of.get(tracks[i].path) == name] for name in tools.CRATES}
+    homes = tool_homes(curated)
+    joinable = [index for index, group in enumerate(kept) if group and index not in homes.values()]
+    joined = nearest_group(matrix, [kept[index] for index in joinable], music)
+    absorbed = {index: spare[name] for name, index in homes.items()}
+    grown = [
+        group + [member for member, target in joined.items() if joinable[target] == index] + absorbed.get(index, [])
+        for index, group in enumerate(kept)
+    ]
+    leftover = [i for i in music if i not in joined]
     fresh, unsorted = cluster_groups(matrix, leftover)
     existing: list[Playlist] = [
         {"id": f"curated-{index}", "name": playlist["name"], "folder": playlist["folder"],
@@ -313,13 +330,20 @@ def vibe_playlists(tracks: list[Track], classes: list[str], curated: list[Curate
         for index, group in enumerate(fresh)
         for name, folder, description in [describe(group, tracks, styles, classes, energy)]
     ]
+    toolboxes: list[Playlist] = [
+        {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER, "description": describe(group, tracks, styles, classes, energy)[2],
+         "new": bool(curated), "tracks": by_bpm(group, tracks)}
+        for index, name in enumerate(tools.CRATES)
+        for group in [spare[name]]
+        if group and name not in homes
+    ]
     rest: list[Playlist] = (
         [{"id": "unsorted", "name": "Unsorted", "folder": "Unsorted",
           "description": f"{len(unsorted)} tracks that didn't sit well with any group", "tracks": by_bpm(unsorted, tracks)}]
         if unsorted
         else []
     )
-    return existing + unique_names(sorted(proposed, key=lambda p: (p["folder"], p["name"]))) + rest
+    return existing + unique_names(sorted(proposed, key=lambda p: (p["folder"], p["name"]))) + toolboxes + rest
 
 
 def bpm_band(bpm: float) -> int:

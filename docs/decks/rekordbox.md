@@ -29,6 +29,10 @@ Crate
 │   ├── Deep House
 │   │   ├── Deep House · 118-122
 │   │   └── Deep House · Tech House · 122-126
+│   ├── Tools
+│   │   ├── Acapellas & Vocals
+│   │   ├── Loops & Locked Grooves
+│   │   └── Intros, Skits & Sketches
 │   └── Unsorted
 ├── Tempo
 │   └── 120-123 BPM
@@ -41,7 +45,7 @@ Crate
     └── Friday opener
 ```
 
-- `Crates`: your crates in their folders. Tracks that fit no crate are in `Unsorted`.
+- `Crates`: your crates in their folders. DJ tools are in [Tools](../crates/how-crates-are-made.md#tools), and tracks that fit no crate are in `Unsorted`.
 - `Tempo`: one playlist per tempo band, in key order.
 - `Roles` and `Runs`: left out when you have none.
 
