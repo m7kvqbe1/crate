@@ -9,6 +9,11 @@
   const QUIET = 4;
   const { onclose }: Props = $props();
   const info = $derived(phoneRemote.info);
+  const phones = $derived(phoneRemote.setup?.phones ?? 0);
+  const paired = $derived(
+    ({ 0: "No phones paired.", 1: "1 phone paired." } as Record<number, string>)[phones] ??
+      `${phones} phones paired.`,
+  );
   const url = $derived(info ? pairingUrl(info) : "");
   const modules = $derived(url ? encode(url, { ecc: "M" }).data : []);
   const size = $derived(modules.length + QUIET * 2);
@@ -39,8 +44,10 @@
   {:else}
     <p>The phone remote is off. Turn it on in Setup (F2).</p>
   {/if}
+  <p>{paired}</p>
   {#snippet buttons()}
     <Button label=" Close " primary onclick={onclose} />
+    <Button label=" Forget phones " disabled={!phones} onclick={() => void phoneRemote.forget()} />
   {/snippet}
 </Dialog>
 

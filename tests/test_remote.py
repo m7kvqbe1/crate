@@ -211,6 +211,17 @@ def test_turning_off_ends_what_a_phone_is_watching(phone: remote.Remote) -> None
     assert response.fp.readline() == b""
 
 
+def test_forgetting_phones_unpairs_them_and_changes_the_code(phone: remote.Remote, tmp_path: Path) -> None:
+    cookie = paired(phone)
+    response = watching(phone, cookie)
+    code = phone.pairing.code
+    phone.forget()
+    assert response.fp.readline() == b""
+    assert ask(phone, "POST", "/remote/command", {"action": "next"}, cookie).status == 401
+    assert (phone.pairing.code != code, phone.summary()["phones"]) == (True, 0)
+    assert json.loads((tmp_path / "remote.json").read_text()) == {"phones": []}
+
+
 def test_says_when_another_app_has_the_port(phone: remote.Remote, tmp_path: Path) -> None:
     second = switchable(tmp_path, phone.port)
     with pytest.raises(OSError) as raised:

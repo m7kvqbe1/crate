@@ -808,6 +808,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
             "/api/usb/eject": self.eject_stick,
             "/api/remote": self.switch_remote,
+            "/api/remote/forget": lambda _: (self.phone.forget(), self.send_json(self.phone.summary())),
             "/api/remote/state": self.save_remote_state,
         }
         if self.path not in routes:

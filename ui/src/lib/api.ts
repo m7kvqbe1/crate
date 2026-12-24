@@ -94,6 +94,7 @@ export const api = {
   library: () => get<Library>("/api/library"),
   remote: () => get<RemoteSetup>("/api/remote"),
   switchRemote: (on: boolean) => post<RemoteSetup>("/api/remote", { on }),
+  forgetPhones: () => post<RemoteSetup>("/api/remote/forget", {}),
   remoteCommands: () => get<RemoteWaiting>("/api/remote/commands"),
   reportRemote: (state: RemoteState) => post<{ sent: boolean }>("/api/remote/state", state),
   settings: () => get<Settings>("/api/settings"),

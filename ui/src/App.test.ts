@@ -5985,4 +5985,18 @@ group("phone remote", () => {
     expect(screen.queryByRole("dialog", { name: "Phone remote" })).not.toBeInTheDocument();
     expect(await switchedOn(user)).toBe(false);
   });
+
+  it("forgets the paired phones and says how many there are", async () => {
+    remoteStarts({ ...ON, phones: 2 });
+    const forgot = capture<object>("post", "/api/remote/forget", () => ({ ...ON, code: "654321" }));
+    const user = await renderApp();
+    await user.click(await screen.findByRole("button", { name: /^Phone: / }));
+    const dialog = screen.getByRole("dialog", { name: "Phone remote" });
+    expect(dialog).toHaveTextContent("2 phones paired.");
+    await user.click(within(dialog).getByRole("button", { name: "Forget phones" }));
+    await waitFor(() => expect(dialog).toHaveTextContent("No phones paired."));
+    expect(forgot).toEqual([{}]);
+    expect(dialog).toHaveTextContent(`Or open ${URL} and enter 654321.`);
+    expect(within(dialog).getByRole("button", { name: "Forget phones" })).toBeDisabled();
+  });
 });
