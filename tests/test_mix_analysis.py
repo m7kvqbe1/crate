@@ -194,6 +194,16 @@ def test_knows_which_tracks_have_no_beat(tmp_path: Path) -> None:
         assert analysis.beatless(connection, list(LIBRARY)) == frozenset()
 
 
+def test_reads_stored_grids_with_the_length_they_were_measured_over(tmp_path: Path) -> None:
+    config = library(tmp_path)
+    analysis.ensure(config, list(LIBRARY), analyse=Fake(failing=frozenset({"/music/c.flac"})))
+    execute(config, f"UPDATE mix_analysis SET version = {analysis.GRID_VERSION - 1} WHERE path = ?", "/music/b.flac")
+    with closing(db.connect(config.database_path)) as connection:
+        stored = analysis.stored_grids(connection, list(LIBRARY))
+    assert stored == {"/music/a.flac": (hand_built("/music/a.flac").grid, 81.3)}
+    assert {path: grid for path, (grid, _) in stored.items()} == analysis.grids(config, list(LIBRARY))
+
+
 def test_keeps_a_tracks_last_good_analysis_and_retries_when_reanalysing_it_fails(tmp_path: Path) -> None:
     config = library(tmp_path)
     analysis.ensure(config, ["/music/b.flac"], analyse=Fake())

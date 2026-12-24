@@ -29,6 +29,7 @@ summary: The words Crate uses, and what each means.
 | Folder | The heading a crate is filed under. Change it with **Edit** |
 | Unfiled | The folder for a crate you made without naming one |
 | Unsorted | The crate for tracks that fit no group, and for a dissolved crate's tracks |
+| [Tools](../crates/how-crates-are-made.md#tools) | The folder of crates for DJ tools: acapellas, loops, intros and skits |
 | new | The label on a crate that appeared in the last update |
 | [Mark](../crates/editing.md) | To pick out tracks, with <kbd>X</kbd> or a click on the number, so the next action covers them all |
 | Merge | To move all of one crate's tracks into another |

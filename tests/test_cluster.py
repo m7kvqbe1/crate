@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from crate import cluster, db
+from crate import cluster, db, tools
 from crate.cluster import Curated, Track
 
 CLASSES = ["Electronic---Deep House", "Electronic---Techno", "Jazz---Fusion", "Funk / Soul---Disco"]
@@ -73,6 +73,54 @@ def test_describes_a_saved_crate_like_a_new_one(tracks: list[Track]) -> None:
 def test_drops_curated_tracks_that_have_gone(tracks: list[Track]) -> None:
     curated: list[Curated] = [{"name": "Gone", "folder": "Mine", "tracks": ["/missing.flac"]}]
     assert "Gone" not in [vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, curated)]
+
+
+DJ_TOOLS = {"/tools/1.flac": tools.VOCALS, "/tools/2.flac": tools.VOCALS, "/tools/3.flac": tools.LOOPS}
+
+
+def with_tools(tracks: list[Track]) -> list[Track]:
+    rng = np.random.default_rng(6)
+    return tracks + [make_track(path, 0, bpm, rng) for path, bpm in zip(DJ_TOOLS, (96, 90, 110))]
+
+
+def toolboxes(vibes: list[cluster.Playlist]) -> list[tuple[str, str, list[str], bool]]:
+    return [(vibe["id"], vibe["name"], vibe["tracks"], vibe.get("new", False)) for vibe in vibes if vibe["folder"] == tools.FOLDER]
+
+
+def test_files_dj_tools_in_crates_of_their_own(tracks: list[Track]) -> None:
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, [], DJ_TOOLS)
+    assert toolboxes(vibes) == [
+        ("tools-0", "Acapellas & Vocals", ["/tools/2.flac", "/tools/1.flac"], False),
+        ("tools-1", "Loops & Locked Grooves", ["/tools/3.flac"], False),
+    ]
+    music = [vibe["tracks"] for vibe in vibes if vibe["folder"] != tools.FOLDER]
+    assert sorted(sorted({path.split("/")[1] for path in paths}) for paths in music) == [["0"], ["1"], ["2"]]
+
+
+def test_keeps_tools_in_the_saved_crates_they_are_in(tracks: list[Track]) -> None:
+    deep = [track.path for track in tracks if track.path.startswith("/0/")]
+    curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [*deep, "/tools/1.flac"]}]
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS)
+    assert sorted(next(vibe for vibe in vibes if vibe["name"] == "Sunday")["tracks"]) == sorted([*deep, "/tools/1.flac"])
+    assert toolboxes(vibes) == [
+        ("tools-0", "Acapellas & Vocals", ["/tools/2.flac"], True),
+        ("tools-1", "Loops & Locked Grooves", ["/tools/3.flac"], True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("folder", "vocals"),
+    [
+        (tools.FOLDER, ("curated-0", "Acapellas & Vocals", ["/tools/2.flac", "/tools/1.flac"], False)),
+        ("Mine", ("tools-0", "Acapellas & Vocals", ["/tools/2.flac"], True)),
+    ],
+)
+def test_adds_new_tools_to_a_saved_tools_crate_in_the_tools_folder(
+    tracks: list[Track], folder: str, vocals: tuple[str, str, list[str], bool]
+) -> None:
+    curated: list[Curated] = [{"name": tools.VOCALS, "folder": folder, "tracks": ["/tools/1.flac"]}]
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS)
+    assert toolboxes(vibes) == [vocals, ("tools-1", "Loops & Locked Grooves", ["/tools/3.flac"], True)]
 
 
 @pytest.mark.parametrize(
