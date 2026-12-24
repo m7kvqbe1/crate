@@ -28,6 +28,7 @@ class Settings(TypedDict, total=False):
     discogs: bool
     newVersions: bool
     newVersionChecked: str
+    phone: bool
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -78,6 +79,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "shuffle": (true_or_false, "shuffle must be true or false"),
     "discogs": (true_or_false, "discogs must be true or false"),
     "newVersions": (true_or_false, "newVersions must be true or false"),
+    "phone": (true_or_false, "phone must be true or false"),
     "newVersionChecked": (moment, "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"),
 }
 
