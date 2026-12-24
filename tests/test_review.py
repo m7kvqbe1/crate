@@ -12,11 +12,12 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+import fake_grids
 import fake_steps
 import fake_sticks
 import fakes
@@ -30,7 +31,7 @@ from crate import cli, cluster, db, discogs, models, review, roles, runs, settin
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device.usb import ExportError, Options
-from crate.mix import generate
+from crate.mix import analysis, generate
 from crate.mix.model import Json, MixOptions, encode
 from crate.pipeline import GRACE_SECONDS, Pipeline, Resuming, Status
 
@@ -103,20 +104,31 @@ def track(path: str, activations: list[float]) -> Track:
 def test_tags_each_track_with_its_dance_family() -> None:
     classes = ["Electronic---Techno", "Electronic---Ambient", "Electronic---Deep House"]
     tracks = [track("/a", [0.9, 0.1, 0.0]), track("/b", [0.1, 0.8, 0.1]), track("/c", [0.0, 0.2, 0.7])]
-    info = review.track_info(tracks, classes, {})
+    info = review.track_info(tracks, classes, {}, {})
     assert [info[path]["family"] for path in ("/a", "/b", "/c")] == ["Techno", None, "House"]
 
 
 def test_names_each_heard_style_once() -> None:
     classes = ["Electronic---Electro", "Hip Hop---Electro", "Electronic---Freestyle", "Electronic---Techno"]
-    info = review.track_info([track("/a", [0.9, 0.7, 0.5, 0.3])], classes, {})
+    info = review.track_info([track("/a", [0.9, 0.7, 0.5, 0.3])], classes, {}, {})
     assert info["/a"]["heard"] == ["Electro", "Freestyle", "Techno"]
 
 
 @pytest.mark.parametrize("source", ["discogs", "genre"])
 def test_says_where_each_track_got_its_styles(source: cluster.StyleSource) -> None:
-    info = review.track_info([replace(track("/a", [0.9]), styles=("Electro",), style_source=source)], ["Electronic---Electro"], {})
+    info = review.track_info([replace(track("/a", [0.9]), styles=("Electro",), style_source=source)], ["Electronic---Electro"], {}, {})
     assert (info["/a"]["styles"], info["/a"]["style_source"]) == (["Electro"], source)
+
+
+def test_sends_each_tracks_tempo_from_the_last_cluster(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.analysed(config, range(3))
+    with closing(db.connect(config.database_path)) as connection:
+        analysis.store(connection, "/music/1.flac", 1.0, fake_grids.steady("/music/1.flac"))
+    config.playlists_path.write_text(json.dumps({**review.UNBUILT_LIBRARY, "tempos": {"/music/0.flac": 126.0}}))
+    found = review.library(config)
+    assert [(info["bpm"], info["tempo"]) for info in found["tracks"].values()] == [(124.0, 126.0), (124.0, None), (124.0, None)]
+    assert "tempos" not in found
 
 
 def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[str, Json]:

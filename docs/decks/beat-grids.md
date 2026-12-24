@@ -17,7 +17,7 @@ Tracks with no beat at all, such as ambient pieces, aren't counted in that warni
 220 tracks have no beat, so no grid
 ```
 
-The same grids go into [rekordbox.xml](rekordbox.md).
+The same grids go into [rekordbox.xml](rekordbox.md), and set the tempo of your [crates](../crates/how-crates-are-made.md#the-tempo) and [Tempo playlists](../crates/tempo-and-roles.md#where-the-tempo-comes-from).
 
 ## Which tracks get one
 

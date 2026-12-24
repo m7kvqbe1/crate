@@ -13,6 +13,15 @@ Open it with <kbd>Alt</kbd>+<kbd>T</kbd>. Every sorted track is in one band, suc
 
 ![The Tempo tab, with the list of tempo bands on the left and the tracks of one band on the right, in Camelot key order](../img/tempo-tab.png "A tempo band open on the Tempo tab")
 
+### Where the tempo comes from
+
+A track's tempo comes from its [beat grid](../decks/beat-grids.md), rounded to a whole BPM, so a track at 119.6 BPM is in `120–123 BPM`. A grid rarely takes a track for half or double its speed, as the tempo measured in the **Analyse** step sometimes does. The **BPM** column still shows the measured tempo.
+
+Crate goes by the measured tempo instead when:
+
+- the track has no beat grid yet
+- the two differ by more than 2% and only the measured tempo is usual for the track's style, such as 90 BPM rather than 180 for hip-hop
+
 ### The bands
 
 - 4 BPM wide, from `80–83 BPM` to `156–159 BPM`, plus `Under 80 BPM` and `160+ BPM`.
