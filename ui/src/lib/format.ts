@@ -1,4 +1,4 @@
-import type { ClipLength, Playlist, Track, Verdict } from "./types";
+import type { ClipLength, CrateCount, Playlist, Track, Verdict } from "./types";
 
 const DIGITS: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
@@ -29,6 +29,10 @@ export const CLIP_LENGTHS: [ClipLength, string][] = [
   [120, "2 minutes"],
   ["full", "Full track"],
 ];
+
+export const CRATE_COUNTS: CrateCount[] = [20, 30, 40, 50, 60, 80];
+
+export const DEFAULT_CRATES: CrateCount = 40;
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 

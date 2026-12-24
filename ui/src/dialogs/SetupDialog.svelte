@@ -2,7 +2,7 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
-  import { CLIP_LENGTHS } from "../lib/format";
+  import { CLIP_LENGTHS, CRATE_COUNTS, DEFAULT_CRATES } from "../lib/format";
   import { newVersion } from "../lib/newversion.svelte";
   import { prefs } from "../lib/prefs.svelte";
   import { store } from "../lib/store.svelte";
@@ -17,10 +17,16 @@
 
   const { onclose }: Props = $props();
   const opened = newVersion.everyDay;
-  const draft = $state({ clip: store.settings.clip, ...prefs, newVersions: opened });
+  const draft = $state({
+    clip: store.settings.clip,
+    crates: store.settings.crates ?? DEFAULT_CRATES,
+    ...prefs,
+    newVersions: opened,
+  });
 
   async function save(): Promise<void> {
     await store.saveClip(draft.clip);
+    await store.saveCrates(draft.crates);
     if (draft.newVersions !== opened) {
       await newVersion.keep(draft.newVersions);
     }
@@ -47,6 +53,21 @@
     {/each}
   </div>
   <div class="opts hint">Clips start about a third of the way in. Full tracks play from the start.</div>
+  <div class="label" id="crates-label">C<u>r</u>ates</div>
+  <div class="opts" role="radiogroup" aria-labelledby="crates-label">
+    {#each CRATE_COUNTS as count (count)}
+      <Choice
+        kind="radio"
+        name="crates"
+        label={`About ${count}`}
+        checked={draft.crates === count}
+        onchange={() => (draft.crates = count)}
+      />
+    {/each}
+  </div>
+  <div class="opts hint">
+    How many crates a sort from scratch aims for. Crates you've saved stay as they are.
+  </div>
   <div class="label">Options</div>
   <div class="opts">
     {#each FLAGS as [key, label] (key)}

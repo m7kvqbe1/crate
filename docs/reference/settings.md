@@ -8,6 +8,7 @@ summary: Every setting Crate remembers, where to change it and its values.
 | Setting | Values | Default | Change it |
 | --- | --- | --- | --- |
 | Clip length | 15 seconds, 30 seconds, 1 minute, 2 minutes or full track | 30 seconds | Setup |
+| Crates | About 20, 30, 40, 50, 60 or 80 | About 40 | Setup |
 | Auto-advance | On or off | On | Setup, <kbd>C</kbd>, or the Deck |
 | Shuffle | On or off | Off | <kbd>Shift</kbd>+<kbd>S</kbd>, or the Deck |
 | Text-mode mouse cursor | On or off | Off | Setup |
@@ -24,11 +25,15 @@ Changes save straight away. <kbd>F9</kbd> isn't needed.
 
 <kbd>F2</kbd> or <kbd>,</kbd> opens it. **OK** or <kbd>Enter</kbd> applies. **Cancel** or <kbd>Esc</kbd> discards.
 
-![The Setup dialog, with Clip length choices from 15 seconds to Full track, and tick boxes for Auto-advance to the next track and Text-mode mouse cursor](../img/setup-dialog.png "The Setup dialog")
+![The Setup dialog, with Clip length choices from 15 seconds to Full track, Crates choices from About 20 to About 80, and tick boxes for Auto-advance to the next track and Text-mode mouse cursor](../img/setup-dialog.png "The Setup dialog")
 
 ## Clip length
 
 How much of a track plays when you audition it, from about a third of the way in. Short tracks, and **Full track**, play from the start. Applies from the next track. Mixes always play whole.
+
+## Crates
+
+How many crates a sort from scratch aims for. Crate sorts from scratch until you first save, and gets as close to the number as the music allows. [Tools](../crates/how-crates-are-made.md#tools) and Unsorted come on top. Crates you've saved stay as they are. See [How crates are made](../crates/how-crates-are-made.md#how-tracks-are-grouped).
 
 ## Auto-advance
 
@@ -97,6 +102,7 @@ The Deck is remembered, in `deck.json`.
 | Name | Setting | Values |
 | --- | --- | --- |
 | `clip` | Clip length | `15`, `30`, `60`, `120` or `"full"` |
+| `crates` | Crates. 40 if missing | `20`, `30`, `40`, `50`, `60` or `80` |
 | `roots` | Music folders | 1 to 20 different absolute paths |
 | `auto` | Auto-advance | `true` or `false` |
 | `textMouse` | Text-mode mouse cursor | `true` or `false` |

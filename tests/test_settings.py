@@ -32,6 +32,8 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"roots": "/Music"}',
         '{"zoom": 1.1}',
         '{"zoom": true}',
+        '{"crates": 45}',
+        '{"crates": 40.0}',
     ],
 )
 def test_falls_back_to_defaults_for_settings_it_cannot_use(tmp_path: Path, stored: str) -> None:
@@ -83,6 +85,9 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"newVersions": False},
         {"newVersionChecked": "2026-12-20T09:30:00.123Z"},
         {"newVersionChecked": "2026-12-20T09:30:00+01:00"},
+        {"crates": 20},
+        {"crates": 40},
+        {"crates": 80},
         {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5, "shuffle": False},
     ],
 )
@@ -97,6 +102,7 @@ VOLUME_RULE = "volume must be a number from 0 to 1"
 ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
 DISCOGS_RULE = "discogs must be true or false"
 CHECKED_RULE = "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"
+CRATES_RULE = "crates must be one of 20, 30, 40, 50, 60, 80"
 
 
 @pytest.mark.parametrize(
@@ -129,6 +135,11 @@ CHECKED_RULE = "newVersionChecked must be a date and time with a time zone, such
         ({"zoom": "1.5"}, ZOOM_RULE),
         ({"zoom": None}, ZOOM_RULE),
         ({"zoom": math.nan}, ZOOM_RULE),
+        ({"crates": 45}, CRATES_RULE),
+        ({"crates": 40.0}, CRATES_RULE),
+        ({"crates": True}, CRATES_RULE),
+        ({"crates": "40"}, CRATES_RULE),
+        ({"crates": None}, CRATES_RULE),
     ],
 )
 def test_refuses_options_it_cannot_use(changes: dict[str, object], error: str) -> None:

@@ -11,9 +11,10 @@ A list of tracks that belong together, slowest first. A track is in one crate at
 
 Crate compares tracks on [how they sound](../library/listening.md) and on their styles, from the audio and from [Discogs](../library/discogs.md) or the genre tag.
 
-- A group needs at least 6 tracks to become a crate.
-- Similar groups are joined, up to 150 tracks.
-- Tracks from smaller groups join the closest crate, or go to [Unsorted](#unsorted).
+- A group needs at least 6 tracks to become a crate. A group of fewer than 12 also has to sound close together, or it's broken up.
+- Similar groups are joined, however big they get. A sort from scratch keeps joining them until there are about as many crates as the [Crates](../reference/settings.md#crates) setting asks for: 40 unless you change it.
+- Tracks from smaller groups join the closest crate if they're near enough to it, or go to [Unsorted](#unsorted).
+- Then each track moves to the crate it sounds closest to, until no track moves.
 - DJ tools, such as acapellas and loops, aren't grouped: they go to [Tools](#tools).
 
 Tracks that couldn't be analysed aren't sorted: see [File formats](../library/formats.md).
@@ -84,11 +85,11 @@ Tools never join your other crates, and other tracks never join the three Tools 
 
 ## What a rebuild keeps
 
-Until you first save, every rebuild sorts the whole library afresh. Once you've saved with <kbd>F9</kbd>, a rebuild:
+Until you first save, every rebuild sorts the whole library from scratch. Once you've saved with <kbd>F9</kbd>, a rebuild:
 
 1. Keeps each saved crate's name, folder and tracks, tools included: a tool in a saved crate stays there. Only the [tempo](#the-tempo) at the end of a name changes.
 2. Adds new tracks to the closest saved crate, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder.
-3. Groups the leftovers into crates marked **new**.
+3. Groups the leftovers into crates marked **new**. The [Crates](../reference/settings.md#crates) setting doesn't apply to these.
 4. Puts the rest in Unsorted.
 
 Saved crates drop tracks that have left your library, and vanish when empty.

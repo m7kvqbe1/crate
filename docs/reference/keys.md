@@ -127,7 +127,7 @@ On the Library tab, the Welcome screen and the USB tab: <kbd>Tab</kbd> moves bet
 
 | Dialog | Letters |
 | --- | --- |
-| Setup | <kbd>C</kbd> **Clip length** |
+| Setup | <kbd>C</kbd> **Clip length**, <kbd>R</kbd> **Crates** |
 | New crate, Edit crate | <kbd>N</kbd> **Name**, <kbd>F</kbd> **Folder** |
 | Move to, Merge into | <kbd>F</kbd> **Find a crate** |
 | Add to | <kbd>F</kbd> **Find a run** |

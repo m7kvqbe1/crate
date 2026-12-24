@@ -3451,6 +3451,45 @@ group("setup", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));
   });
 
+  it("saves how many crates a sort from scratch aims for, and says so", async () => {
+    const saved = savedSettings();
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(dialog).getByRole("radio", { name: "About 40" })).toBeChecked();
+    expect(dialog).toHaveTextContent(
+      "How many crates a sort from scratch aims for. Crates you've saved stay as they are.",
+    );
+    await user.click(within(dialog).getByRole("radio", { name: "About 20" }));
+    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(saved).toEqual({ clip: 30, crates: 20 }));
+    expect(screen.getByRole("status")).toHaveTextContent("A sort from scratch makes about 20 crates");
+  });
+
+  it("opens Setup on the number of crates saved, and saves nothing when it stays", async () => {
+    const saved = savedSettings({ crates: 60 });
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(within(dialog).getByRole("radio", { name: "About 60" })).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    expect(saved).toEqual({ clip: 30, crates: 60 });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says when it couldn't save the number of crates", async () => {
+    const saved = savedSettings();
+    server.use(http.post("/api/settings", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("radio", { name: "About 80" }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Couldn't save the number of crates: disk full",
+    );
+    expect(saved.crates).toBeUndefined();
+  });
+
   it("turns auto-advance off and on from the Deck or with C", async () => {
     const posted = capture<Partial<Settings>>("post", "/api/settings", (body) => settings(body));
     const play = vi.spyOn(HTMLMediaElement.prototype, "play");

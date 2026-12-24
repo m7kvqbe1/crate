@@ -13,6 +13,7 @@ LENGTHS: dict[str, Length] = {**{str(seconds): seconds for seconds in CLIP_LENGT
 DEFAULT_LENGTH = 30
 MAX_ROOTS = 20
 ZOOMS = (1, 1.25, 1.5, 1.75, 2)
+CRATE_COUNTS = (20, 30, 40, 50, 60, 80)
 SAVING = threading.Lock()
 
 
@@ -28,6 +29,7 @@ class Settings(TypedDict, total=False):
     discogs: bool
     newVersions: bool
     newVersionChecked: str
+    crates: int
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -67,6 +69,10 @@ def zoom_level(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and value in ZOOMS
 
 
+def crate_count(value: object) -> bool:
+    return type(value) is int and value in CRATE_COUNTS
+
+
 RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "clip": (clip_length, f"clip must be one of {', '.join(LENGTHS)}"),
     "roots": (folder_paths, f"roots must be a list of 1 to {MAX_ROOTS} different absolute folder paths"),
@@ -79,6 +85,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "discogs": (true_or_false, "discogs must be true or false"),
     "newVersions": (true_or_false, "newVersions must be true or false"),
     "newVersionChecked": (moment, "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"),
+    "crates": (crate_count, f"crates must be one of {', '.join(map(str, CRATE_COUNTS))}"),
 }
 
 
