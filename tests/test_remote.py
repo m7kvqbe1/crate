@@ -81,16 +81,19 @@ def test_accepts_only_known_commands(payload: object, expected: remote.Json | No
     assert remote.command(payload) == expected
 
 
+MIXES = [{"id": "a", "name": "Warm-up", "seconds": 600, "tracks": 9, "file": "mix.mp3"}, {"id": "b", "name": "Unmade", "file": None}]
+
+
+def switchable(home: Path, port: int = 0) -> remote.Remote:
+    return remote.Remote(remote.Relay(), remote.Pairing(home / "remote.json"), port, lambda: MIXES, lambda: ("mac.local", None))
+
+
 @pytest.fixture
 def phone(tmp_path: Path) -> Iterator[remote.Remote]:
-    mixes = [{"id": "a", "name": "Warm-up", "seconds": 600, "tracks": 9, "file": "mix.mp3"}, {"id": "b", "name": "Unmade", "file": None}]
-    found = remote.Remote(remote.Relay(), remote.Pairing(tmp_path / "remote.json"), 0, "mac.local", None)
-    running = remote.listener(found, lambda: mixes)
-    found.port = running.server_port
-    threading.Thread(target=running.serve_forever, daemon=True).start()
+    found = switchable(tmp_path)
+    found.turn_on()
     yield found
-    running.shutdown()
-    running.server_close()
+    found.turn_off()
 
 
 def ask(phone: remote.Remote, method: str, path: str, body: object = None, headers: dict[str, str] | None = None) -> http.client.HTTPResponse:
@@ -172,3 +175,45 @@ def test_refuses_requests_addressed_to_another_site(phone: remote.Remote, host: 
 @pytest.mark.parametrize("host", ["mac.local:7275", "Mac.Local", "192.168.1.9:7275", "[fe80::1]:7275", "localhost:7275", "127.0.0.1"])
 def test_answers_requests_addressed_to_this_mac(phone: remote.Remote, host: str) -> None:
     assert ask(phone, "GET", "/remote/mixes", headers={"Host": host}).status == 401
+
+
+def test_says_nothing_about_where_to_go_while_off(tmp_path: Path) -> None:
+    assert switchable(tmp_path).summary() == {"enabled": False, "urls": [], "code": None, "phones": 0}
+
+
+def test_turning_on_says_where_to_go_and_turning_off_closes_the_port(phone: remote.Remote) -> None:
+    port = phone.port
+    assert phone.summary() == {"enabled": True, "urls": [f"http://mac.local:{port}/remote"], "code": phone.pairing.code, "phones": 0}
+    phone.turn_off()
+    with pytest.raises(ConnectionRefusedError):
+        ask(phone, "GET", "/remote")
+    phone.turn_on()
+    assert (phone.port, ask(phone, "GET", "/remote").status) == (port, 200)
+
+
+def test_a_phone_stays_paired_when_the_remote_goes_off_and_on(phone: remote.Remote) -> None:
+    cookie = paired(phone)
+    phone.turn_off()
+    phone.turn_on()
+    assert ask(phone, "POST", "/remote/command", {"action": "next"}, cookie).status == 202
+
+
+def watching(phone: remote.Remote, cookie: dict[str, str]) -> http.client.HTTPResponse:
+    response = ask(phone, "GET", "/remote/events", headers=cookie)
+    response.fp.readline()
+    response.fp.readline()
+    return response
+
+
+def test_turning_off_ends_what_a_phone_is_watching(phone: remote.Remote) -> None:
+    response = watching(phone, paired(phone))
+    phone.turn_off()
+    assert response.fp.readline() == b""
+
+
+def test_says_when_another_app_has_the_port(phone: remote.Remote, tmp_path: Path) -> None:
+    second = switchable(tmp_path, phone.port)
+    with pytest.raises(OSError) as raised:
+        second.turn_on()
+    assert remote.not_started(second.port, raised.value).startswith(f"another app is using port {phone.port}")
+    assert not second.on
