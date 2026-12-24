@@ -77,3 +77,70 @@ SYNONYMS = {
     "jungle": ("drum n bass", "Drum n Bass"),
     "drum n bass": ("drum n bass", "Drum n Bass"),
 }
+
+ADJECTIVES = {
+    "style:acid": ("Acid", {"house", "techno", "electro", "breakbeat", "trance"}),
+    "style:minimal": ("Minimal", {"house"}),
+    "style:ambient": ("Ambient", {"techno", "house", "downtempo", "experimental", "drum n bass", "dubstep", "breakbeat", "electro"}),
+    "style:experimental": ("Experimental", {"techno", "ambient", "downtempo", "electro", "breakbeat", "drum n bass", "dubstep",
+                                             "hip hop", "house", "rock", "jazz", "classical"}),
+    "style:industrial": ("Industrial", {"techno", "experimental", "electro"}),
+    "style:dub techno": ("Dubby", {"house", "ambient", "downtempo", "dubstep"}),
+    "style:dub": ("Dubby", {"techno", "house", "ambient", "downtempo", "dubstep", "drum n bass"}),
+    "style:tech house": ("Tech House", {"techno"}),
+    "style:electro": ("Electro", {"techno", "breakbeat"}),
+    "style:disco": ("Disco", {"house", "funk & soul"}),
+    "style:nu-disco": ("Nu-Disco", {"house"}),
+    "style:downtempo": ("Downtempo", {"ambient", "experimental", "hip hop", "house"}),
+    "style:trip hop": ("Trip Hop", {"hip hop"}),
+    "style:idm": ("IDM", {"techno", "electro", "ambient", "breakbeat"}),
+    "style:abstract": ("Abstract", {"techno", "ambient", "hip hop"}),
+    "style:drone": ("Drone", {"experimental"}),
+    "style:jazz-funk": ("Jazz-Funk", {"disco", "jazz"}),
+    "style:afrobeat": ("Afrobeat", {"jazz"}),
+    "style:psychedelic rock": ("Psychedelic", {"funk & soul", "pop"}),
+    "style:hardcore": ("Hardcore", {"techno"}),
+    "style:progressive house": ("Progressive", {"trance", "breakbeat"}),
+    "style:progressive breaks": ("Progressive Breaks", {"house", "techno"}),
+    "style:breakbeat": ("Breakbeat", {"electro"}),
+    "style:soul": ("Soulful", {"house", "downtempo", "hip hop", "disco", "jazz"}),
+    "style:funk": ("Funky", {"house", "disco", "hip hop", "downtempo", "jazz"}),
+    "genre:jazz": ("Jazzy", {"house", "downtempo", "hip hop", "latin", "funk & soul"}),
+}
+
+CROSSOVER = {"house": "Housey", "techno": "Techy", "trance": "Trancey", "breakbeat": "Breaky", "jazz": "Jazzy",
+             "funk & soul": "Soulful", "electro": "Electro", "disco": "Disco", "ambient": "Ambient",
+             "experimental": "Experimental", "downtempo": "Downtempo", "hip hop": "Hip Hop", "rock": "Rock",
+             "uk garage": "UK Garage"}
+
+CROSSOVER_OK = {  # folder family -> families it may show as a crossover adjective
+    "house": {"techno", "trance", "breakbeat", "jazz", "funk & soul", "disco", "ambient", "uk garage"},
+    "techno": {"house", "trance", "breakbeat", "electro", "ambient", "experimental"},
+    "electro": {"techno", "house", "breakbeat", "experimental"},
+    "breakbeat": {"house", "techno", "electro", "trance"},
+    "trance": {"techno", "house", "breakbeat"},
+    "uk garage": {"house", "breakbeat"},
+    "drum n bass": {"experimental", "ambient", "breakbeat"},
+    "dubstep": {"experimental", "techno", "ambient"},
+    "ambient": {"techno", "experimental", "downtempo"},
+    "experimental": {"techno", "ambient", "downtempo", "electro"},
+    "downtempo": {"ambient", "experimental", "hip hop", "jazz", "funk & soul", "house"},
+    "disco": {"house", "funk & soul"},
+    "funk & soul": {"disco", "jazz", "downtempo"},
+    "hip hop": {"downtempo", "jazz", "funk & soul"},
+    "jazz": {"funk & soul", "latin"},
+    "latin": {"jazz", "funk & soul"},
+    "rock": {"pop", "experimental"},
+    "pop": {"rock", "funk & soul"},
+}
+
+STEMS = {"housey": "house", "techy": "tech", "techno": "tech", "trancey": "trance", "breaky": "break", "breaks": "break",
+         "breakbeat": "break", "funky": "funk", "jazzy": "jazz", "dubby": "dub", "soulful": "soul", "disco": "disco"}
+
+ERA_DISPLAY = {1950: "50s", 1960: "60s", 1970: "70s", 1980: "80s", 1990: "90s", 2000: "00s", 2010: "2010s", 2020: "2020s"}
+
+NOUN_MODIFIERS = frozenset({"Tech House", "Progressive Breaks", "Breaks", "Trip Hop", "Hip Hop", "Rock", "UK Garage"})
+FLAVOUR = frozenset({"Housey", "Techy", "Trancey", "Breaky", "Dubby", "Jazzy", "Funky", "Soulful"})
+TOKEN_FORMS = {"breaks": "breakbeat"}
+COMPOUNDS = {"uk garage": "uk-garage"}
+DEEP_TECH = frozenset({"style:deep house", "style:tech house"})

@@ -58,6 +58,7 @@ class Track:
     size: int = 0
     style_source: StyleSource = "discogs"
     genres: tuple[str, ...] = ()
+    year: int = 0
 
 
 class Playlist(TypedDict, total=False):
@@ -78,7 +79,7 @@ class Curated(TypedDict):
 def load_tracks(connection: sqlite3.Connection) -> list[Track]:
     rows = connection.execute(
         """
-        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, t.size, r.styles, r.genres, a.duration,
+        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, t.size, r.styles, r.genres, r.year, a.duration,
                a.bpm, a.key, a.scale, a.rms_db, a.danceability, a.onset_rate, a.activations, a.embedding
         FROM tracks t
         JOIN analysis a ON a.path = t.path AND a.error IS NULL
@@ -103,6 +104,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
             size=row["size"] or 0,
             style_source=source,
             genres=tuple(json.loads(row["genres"] or "[]")),
+            year=int(row["year"] or 0),
         )
         for row in rows
         for styles, source in [release_styles(row["styles"], row["genre"])]
@@ -370,11 +372,13 @@ def vibe_playlists(
     kinds: Mapping[str, str] | None = None,
     tempos: Mapping[str, float] | None = None,
     crates: int = CRATES,
+    vocal: frozenset[str] = frozenset(),
+    beatless: frozenset[str] = frozenset(),
 ) -> list[Playlist]:
     kind_of = kinds or {}
     tempo_of = tempos or {}
     matrix = music_features(tracks, classes, [i for i, track in enumerate(tracks) if kind_of.get(track.path) not in tools.CRATES])
-    library = naming.library(tracks, classes)
+    library = naming.library(tracks, classes, vocal, beatless, tempo_of)
     energy = energies(tracks)
     position = {track.path: i for i, track in enumerate(tracks)}
     kept = [[position[path] for path in playlist["tracks"] if path in position] for playlist in curated]
@@ -391,7 +395,8 @@ def vibe_playlists(
         for index, group in enumerate(kept)
     ]
     leftover = [i for i in music if i not in joined]
-    fresh, unsorted = cluster_groups(matrix, leftover) if placed else sized_groups(matrix, leftover, crates)
+    grouped_once, unsorted = cluster_groups(matrix, leftover) if placed else sized_groups(matrix, leftover, crates)
+    fresh, named = (grouped_once, naming.names(library, grouped_once)) if placed else naming.folded(library, grouped_once)
     existing: list[Playlist] = [
         {"id": f"curated-{index}", "name": saved_name(playlist["name"], [tempo_of.get(tracks[i].path) for i in group]),
          "folder": playlist["folder"], "description": description(group, energy, library),
@@ -402,7 +407,7 @@ def vibe_playlists(
     proposed: list[Playlist] = [
         {"id": f"vibe-{index}", "name": with_range(name, group, tracks, tempo_of), "folder": folder,
          "description": description(group, energy, library), "new": bool(curated), "tracks": by_bpm(group, tracks)}
-        for index, (group, (folder, name)) in enumerate(zip(fresh, naming.names(library, fresh)))
+        for index, (group, (folder, name)) in enumerate(zip(fresh, named))
     ]
     toolboxes: list[Playlist] = [
         {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER,

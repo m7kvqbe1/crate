@@ -26,13 +26,14 @@ Duplicates of one recording are sorted once: see [Two copies of one recording](.
 ## How a crate gets its name
 
 ```text
-Deep House · 120–126
+Fast Acid House · 124–128
 ```
 
 | Part | What it is |
 | --- | --- |
-| `Deep House` | The crate's main style |
-| `120–126` | Its [tempo](#the-tempo) in BPM, ignoring the slowest and fastest tenth |
+| `Fast Acid` | [Words that tell it apart](#words-that-tell-crates-apart) from crates like it, when it needs them |
+| `House` | The crate's main style |
+| `124–128` | Its [tempo](#the-tempo) in BPM, ignoring the slowest and fastest tenth |
 
 A style goes in a name only when it's true of most of the crate's tracks:
 
@@ -41,7 +42,27 @@ A style goes in a name only when it's true of most of the crate's tracks:
 
 The name is the crate's main style within its [folder](#folders), such as `Deep House` in **House**. A style both carried and heard comes before one only carried, and that comes before one only heard. A crate with no such style takes its folder's word, such as `House` or `Techno`, with `Breaks` for **Breakbeat**. A crate whose tracks sound only loosely alike takes a style only when its tracks both carry it and sound like it.
 
-Names never use artists, labels or numbers, apart from the tempo. Two crates with the same name in a folder are numbered `(1)`, `(2)` and so on.
+Names never use artists, labels or numbers, apart from an era and the tempo. Two crates left with the same name in a folder are numbered `(1)`, `(2)` and so on.
+
+### Words that tell crates apart
+
+When two crates would read the same, or one name sits inside another as `House` does inside `Deep House`, Crate adds up to three words that are true of a crate:
+
+| Word | True when |
+| --- | --- |
+| Another style, such as `Acid` or `Housey` | It passes the rules above |
+| An era, such as `90s` | At least half the crate's tracks have a year, two-thirds of those are from one decade, and that's at least one and a half times the decade's share across your library |
+| `Fast` or `Slow` | Its middle tempo is at least 4 BPM faster or slower than the rest of its folder's, and at least 2 BPM from the whole folder's. A track from it is faster, or slower, than one from the rest of the folder at least three times in four, and at least 60% of its tracks sit on that side of halfway. Both sides need 5 tracks with a beat grid |
+| `Vocal` | At least 60% of its tracks have a voice, and that's at least a quarter more than the other crates in its folder, or your library when it's alone. A crate that sounds most like electro or techno needs 75%, because vocoders can sound like voices |
+| `Beatless` | At least half its tracks have no beat Crate can find. An electronic track counts when its beat grid has no kick drum |
+
+A crate named only by its folder's word, such as `House` next to other House crates, takes a word too when one is true. Crate picks the words for all crates at once. It uses as few as it can, and prefers words that set a crate furthest apart from the rest of its folder and the four crates that sound most like it.
+
+The words go in this order: tempo, era, `Vocal` or `Beatless`, a flavour such as `Housey` or `Techy`, then other styles. A style that's a name of its own joins with `&`, as in `Minimal & Tech House`, and Deep House with Tech House reads `Deep Tech House`.
+
+### Look-alike crates
+
+A sort from scratch merges two crates in the same folder when one is among the four that sound most like the other, no true word tells them apart, and the merged crate gets a name that tells it apart from the rest of its folder. It can end with fewer crates than the [Crates](../reference/settings.md#crates) setting asks for. Crates you've saved are never merged.
 
 ### The tempo
 

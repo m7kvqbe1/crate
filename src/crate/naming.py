@@ -1,20 +1,34 @@
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from functools import reduce
+from itertools import combinations
 from typing import TYPE_CHECKING
 
 import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import coo_matrix
 
 from crate.vocabulary import (
+    ADJECTIVES,
     ALIASES,
+    COMPOUNDS,
+    CROSSOVER,
+    CROSSOVER_OK,
+    DEEP_TECH,
     ELECTRONIC_FAMILY,
+    ERA_DISPLAY,
     FAMILY_DISPLAY,
     FAMILY_HEAD,
+    FLAVOUR,
     FOLDER_SYNONYMS,
     GENRE_DISPLAY,
     GENRE_FAMILY,
+    NOUN_MODIFIERS,
+    STEMS,
     SYNONYMS,
+    TOKEN_FORMS,
     UNNAMED,
 )
 
@@ -34,6 +48,37 @@ LOOSE_HOMOGENEITY = 0.25
 LOOSE_CORE = 0.15
 BARS = 5
 CHUNK = 1024
+CROSSOVER_SCORE = 0.4
+BEATLESS_SHARE = 0.5
+VOCAL_SHARE = 0.6
+VOCAL_SIBLINGS = 1.25
+VOCAL_MACHINE = 0.75
+MACHINE_STYLES = ("Electro", "Techno")
+TEMPO_GAP = 4.0
+TEMPO_AUC = 0.75
+TEMPO_SHARE = 0.6
+TEMPO_TRACKS = 5
+ERA_SHARE = 2 / 3
+ERA_LIFT = 1.5
+ERA_DATED = 0.5
+FIRST_YEAR = 1900
+LOOKALIKES = 4
+KAPPA = 20.0
+RATE_FLOOR = 1e-4
+Z_DISTINCT = 2.0
+Z_FLOOR = -1.0
+MAX_MODIFIERS = 3
+MAX_STYLE_WORDS = 2
+COST_CLASH = 1000.0
+CLASH_WEIGHT = {"same name": 3.0, "same words": 2.0, "nested": 1.0}
+COST_WORD = 10.0
+COST_TIER = {2: 0.0, 1: 2.0, 0: 4.0}
+COST_ERA = 0.5
+LIFT_BONUS = 0.1
+MAX_LIFT = 3.0
+STYLE_KINDS = frozenset({"sub", "adj", "cross"})
+LOOSE_KINDS = frozenset({"cross", "era", "tempo", "voice", "rhythm"})
+ONE_EACH = ("tempo", "era", "voice")
 BANNED = frozenset({"style:gangsta"})
 TIER = {"tags+heard": 2, "tags": 1, "heard": 0}
 SHOWN = {"Breakbeat": "Breaks"}
@@ -59,6 +104,15 @@ class Library:
     fam_either5: np.ndarray
     fam_either5_rate: np.ndarray
     space: np.ndarray
+    neighbours: np.ndarray
+    activations: np.ndarray
+    short_names: list[str]
+    decade: np.ndarray
+    decades: dict[int, float]
+    vocal: np.ndarray
+    beatless: np.ndarray
+    bpm: np.ndarray
+    gridded: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -71,6 +125,9 @@ class Crate:
     fam_either: np.ndarray
     fam_either5: np.ndarray
     fam_score: np.ndarray
+    vocal: float
+    beatless: float
+    leading: str
     loose: bool
 
 
@@ -80,6 +137,37 @@ class Head:
     display: str
     kind: str
     source: str
+
+
+@dataclass(frozen=True)
+class Word:
+    key: str
+    display: str
+    kind: str
+    evidence: np.ndarray
+    coverage: float
+    source: str
+    z: float = 0.0
+    lift: float = 0.0
+
+
+@dataclass(frozen=True)
+class Entry:
+    family: str
+    head: Head
+    pool: list[Word]
+    siblings: list[int]
+    near: list[int]
+
+
+@dataclass(frozen=True)
+class Option:
+    crate: int
+    words: tuple[Word, ...]
+    name: str
+    tokens: frozenset[str]
+    stems: frozenset[str]
+    cost: float
 
 
 def canonical(style: str) -> str:
@@ -236,7 +324,26 @@ def normalise_rows(matrix: np.ndarray) -> np.ndarray:
     return matrix / np.where(norms == 0, 1, norms)
 
 
-def library(tracks: Sequence["Track"], classes: list[str]) -> Library:
+def decades(decade: np.ndarray) -> dict[int, float]:
+    dated = decade[decade > 0]
+    return {int(value): float((dated == value).mean()) for value in np.unique(dated)}
+
+
+def beatless(tracks: Sequence["Track"], classes: list[str], gridless: frozenset[str], kickless: frozenset[str]) -> frozenset[str]:
+    genres = sorted({name.split("---")[0] for name in classes})
+    activations = np.array([track.activations for track in tracks]).reshape(len(tracks), len(classes))
+    loudest = np.stack([activations[:, [name.split("---")[0] == genre for name in classes]].sum(axis=1) for genre in genres], axis=1)
+    electronic = frozenset(track.path for track, top in zip(tracks, loudest.argmax(axis=1)) if genres[top] == "Electronic")
+    return gridless | (kickless & electronic)
+
+
+def library(
+    tracks: Sequence["Track"],
+    classes: list[str],
+    vocal: frozenset[str] = frozenset(),
+    silent: frozenset[str] = frozenset(),
+    tempos: Mapping[str, float] | None = None,
+) -> Library:
     keys, display = terms(tracks, classes)
     column = {key.partition(":")[2]: index for index, key in enumerate(keys)}
     activations = np.array([track.activations for track in tracks]).reshape(len(tracks), len(classes))
@@ -252,6 +359,10 @@ def library(tracks: Sequence["Track"], classes: list[str]) -> Library:
     fam_either5 = fam_tag | by_family(heard, family_of, families)
     top_family = class_families(classes, keys, family_of)[activations.argmax(axis=1)]
     precise = activations.astype(np.float64)
+    tempo_of = tempos or {}
+    years = np.array([track.year for track in tracks], dtype=int).reshape(len(tracks))
+    decade = np.where(years >= FIRST_YEAR, (years // 10) * 10, 0)
+    space = centred(tracks)
     return Library(
         keys=keys,
         display=display,
@@ -266,7 +377,16 @@ def library(tracks: Sequence["Track"], classes: list[str]) -> Library:
         fam_top1=top_family[:, None] == np.array(families)[None, :],
         fam_either5=fam_either5,
         fam_either5_rate=fam_either5.mean(axis=0),
-        space=centred(tracks),
+        space=space,
+        neighbours=neighbours(space),
+        activations=precise,
+        short_names=[name.split("---")[-1] for name in classes],
+        decade=decade,
+        decades=decades(decade),
+        vocal=np.array([track.path in vocal for track in tracks], dtype=bool),
+        beatless=np.array([track.path in silent for track in tracks], dtype=bool),
+        bpm=np.array([tempo_of.get(track.path, np.nan) for track in tracks], dtype=float),
+        gridded=np.array([track.path in tempo_of for track in tracks], dtype=bool),
     )
 
 
@@ -276,20 +396,33 @@ def nearest(space: np.ndarray, chunk: np.ndarray, count: int) -> np.ndarray:
     return np.argpartition(-similarity, count, axis=1)[:, :count]
 
 
-def fit(space: np.ndarray, groups: list[list[int]]) -> list[tuple[float, float]]:
-    labels = np.full(len(space), -1)
+def neighbours(space: np.ndarray) -> np.ndarray:
+    if len(space) < 2:
+        return np.zeros((len(space), 0), dtype=int)
+    count = min(NEIGHBOURS, len(space) - 1)
+    return np.vstack([nearest(space, chunk, count) for chunk in np.array_split(np.arange(len(space)), -(-len(space) // CHUNK))])
+
+
+def fit(lib: Library, groups: list[list[int]]) -> list[tuple[float, float]]:
+    labels = np.full(len(lib.space), -1)
     for number, group in enumerate(groups):
         labels[group] = number
     members = np.flatnonzero(labels >= 0)
-    count = max(min(NEIGHBOURS, len(space) - 1), 1)
-    near = np.vstack([nearest(space, chunk, count) for chunk in np.array_split(members, max(1, -(-len(members) // CHUNK)))])
-    share = (labels[near] == labels[members][:, None]).mean(axis=1)
+    share = (labels[lib.neighbours[members]] == labels[members][:, None]).mean(axis=1)
 
     def homogeneity(group: list[int]) -> float:
-        total = space[group].astype(np.float64).sum(axis=0)
+        total = lib.space[group].astype(np.float64).sum(axis=0)
         return float((total @ total - len(group)) / max(len(group) * (len(group) - 1), 1))
 
     return [(homogeneity(group), float((share[labels[members] == number] >= CORE_SHARE).mean())) for number, group in enumerate(groups)]
+
+
+def leading(lib: Library, rows: np.ndarray) -> str:
+    mean = lib.activations[rows].mean(axis=0)
+    pooled: dict[str, float] = {}
+    for name, value in zip(lib.short_names, mean):
+        pooled[name] = pooled.get(name, 0.0) + float(value)
+    return max(pooled, key=lambda name: pooled[name])
 
 
 def crate(lib: Library, group: list[int], loose: bool = False) -> Crate:
@@ -307,6 +440,9 @@ def crate(lib: Library, group: list[int], loose: bool = False) -> Crate:
         fam_either=(lib.fam_tag[rows] | lib.fam_top1[rows]).mean(axis=0),
         fam_either5=lib.fam_either5[rows].mean(axis=0),
         fam_score=(fam_tag + fam_top1) / 2,
+        vocal=float(lib.vocal[rows].mean()),
+        beatless=float(lib.beatless[rows].mean()),
+        leading=leading(lib, rows),
         loose=loose,
     )
 
@@ -355,14 +491,316 @@ def head(lib: Library, found: Crate, family: str) -> Head:
 def crates(lib: Library, groups: list[list[int]]) -> list[Crate]:
     return [
         crate(lib, group, homogeneity < LOOSE_HOMOGENEITY or core < LOOSE_CORE)
-        for group, (homogeneity, core) in zip(groups, fit(lib.space, groups) if groups else [])
+        for group, (homogeneity, core) in zip(groups, fit(lib, groups) if groups else [])
     ]
 
 
-def names(lib: Library, groups: list[list[int]]) -> list[tuple[str, str]]:
+def evidence(lib: Library, j: int, how: str) -> np.ndarray:
+    return {"tags": lib.tag[:, j], "heard": lib.heard[:, j], "tags+heard": lib.tag[:, j] | lib.heard[:, j]}[how]
+
+
+def crossover(lib: Library, found: Crate, family: int, display: str) -> Word | None:
+    name = lib.families[family]
+    if found.fam_either[family] >= FAMILY_TRUE and found.fam_score[family] >= CROSSOVER_SCORE:
+        return Word(FAMILY_HEAD[name], display, "cross", lib.fam_tag[:, family] | lib.fam_top1[:, family], float(found.fam_either[family]), "family")
+    j = lib.keys.index(FAMILY_HEAD[name]) if FAMILY_HEAD[name] in lib.keys else None
+    how = source(found, j) if j is not None else None
+    return Word(lib.keys[j], display, "cross", evidence(lib, j, how), coverage(found, j), how) if j is not None and how else None
+
+
+def style_words(lib: Library, found: Crate, family: str) -> Iterator[Word]:
+    for j, key in enumerate(lib.keys):
+        how = source(found, j)
+        if not how:
+            continue
+        shown = strip(lib.display[j], family) if lib.family_of[j] == family and key != FAMILY_HEAD.get(family) else None
+        if shown:
+            yield Word(key, shown, "sub", evidence(lib, j, how), coverage(found, j), how)
+        if key in ADJECTIVES and family in ADJECTIVES[key][1]:
+            yield Word(key, ADJECTIVES[key][0], "adj", evidence(lib, j, how), coverage(found, j), how)
+    for index, other in enumerate(lib.families):
+        crossed = crossover(lib, found, index, CROSSOVER[other]) if other != family and other in CROSSOVER_OK.get(family, set()) and other in CROSSOVER else None
+        if crossed:
+            yield crossed
+    if found.beatless >= BEATLESS_SHARE:
+        yield Word("rhythm:beatless", "Beatless", "rhythm", lib.beatless, found.beatless, "beat grid")
+
+
+def candidate_words(lib: Library, found: Crate, family: str) -> list[Word]:
+    banned = folder_words(family)
+
+    def keep(words: dict[str, Word], word: Word) -> dict[str, Word]:
+        better = word.display not in words or words[word.display].coverage < word.coverage
+        return {**words, word.display: word} if better and not tokens(word.display) & banned else words
+
+    return list(reduce(keep, style_words(lib, found, family), {}).values())
+
+
+def era_words(lib: Library, found: Crate) -> list[Word]:
+    years = lib.decade[found.rows]
+    dated = years[years > 0]
+    if len(dated) < ERA_DATED * len(found.rows):
+        return []
+    return [
+        Word(f"era:{decade}", ERA_DISPLAY[decade], "era", lib.decade == decade, share, "year")
+        for decade, count in Counter(dated.tolist()).items()
+        for share in [count / len(dated)]
+        if share >= ERA_SHARE and share >= ERA_LIFT * lib.decades[decade] and decade in ERA_DISPLAY
+    ]
+
+
+def vocal_word(lib: Library, found: Crate, siblings: list[Crate]) -> Word | None:
+    reference = float(np.mean([sibling.vocal for sibling in siblings])) if siblings else float(lib.vocal.mean())
+    needed = max(VOCAL_SHARE, VOCAL_SIBLINGS * reference, VOCAL_MACHINE if found.leading in MACHINE_STYLES else 0.0)
+    return Word("voice:vocal", "Vocal", "voice", lib.vocal, found.vocal, "voice model") if found.vocal >= needed else None
+
+
+def tempo_word(lib: Library, found: Crate, siblings: list[Crate]) -> Word | None:
+    mine = lib.bpm[found.rows][lib.gridded[found.rows]]
+    theirs = np.concatenate([lib.bpm[sibling.rows][lib.gridded[sibling.rows]] for sibling in siblings]) if siblings else mine[:0]
+    if len(mine) < TEMPO_TRACKS or len(theirs) < TEMPO_TRACKS:
+        return None
+    gap = float(np.median(mine) - np.median(theirs))
+    auc = float((mine[:, None] > theirs[None, :]).mean() + 0.5 * (mine[:, None] == theirs[None, :]).mean())
+    offset = float(np.median(mine) - np.median(np.concatenate([mine, theirs])))
+    middle = (np.median(mine) + np.median(theirs)) / 2
+    fast, slow = float((mine > middle).mean()), float((mine < middle).mean())
+    if gap >= TEMPO_GAP and auc >= TEMPO_AUC and offset >= TEMPO_GAP / 2 and fast >= TEMPO_SHARE:
+        return Word("tempo:fast", "Fast", "tempo", lib.gridded & (lib.bpm > middle), fast, "beat grids")
+    if gap <= -TEMPO_GAP and auc <= 1 - TEMPO_AUC and offset <= -TEMPO_GAP / 2 and slow >= TEMPO_SHARE:
+        return Word("tempo:slow", "Slow", "tempo", lib.gridded & (lib.bpm < middle), slow, "beat grids")
+    return None
+
+
+def stems(text: str) -> frozenset[str]:
+    return frozenset(STEMS.get(token, token) for token in tokens(text))
+
+
+def name_tokens(text: str) -> frozenset[str]:
+    joined = reduce(lambda text, compound: text.replace(compound, COMPOUNDS[compound].replace("-", "_")), COMPOUNDS, text.lower())
+    return frozenset(TOKEN_FORMS.get(token, token) for token in WORD_BREAK.split(joined) if token and token not in STOP_WORDS)
+
+
+def pool(lib: Library, found: Crate, family: str, top: Head, siblings: list[Crate]) -> list[Word]:
+    extras = [word for word in (vocal_word(lib, found, siblings), tempo_word(lib, found, siblings)) if word]
+    words = [replace(word, display=SHOWN.get(word.display, word.display)) for word in candidate_words(lib, found, family)]
+    allowed = [word for word in [*words, *era_words(lib, found), *extras] if not found.loose or word.kind in LOOSE_KINDS or word.source == "tags+heard"]
+    return [word for word in allowed if word.key not in BANNED and word.key != top.key and not stems(word.display) & stems(top.display)]
+
+
+def fightin_words(inside: float, size: int, outside: float, others: int, rate: float) -> float:
+    a, b = KAPPA * rate, KAPPA * (1 - rate)
+    p_in, p_bg = (inside + a) / (size + KAPPA), (outside + a) / (others + KAPPA)
+    delta = np.log(p_in / (1 - p_in)) - np.log(p_bg / (1 - p_bg))
+    return float(delta / np.sqrt(1 / (inside + a) + 1 / (max(size - inside, 0) + b) + 1 / (outside + a) + 1 / (max(others - outside, 0) + b)))
+
+
+def scored(lib: Library, words: list[Word], found: Crate, rivals: list[Crate]) -> list[Word]:
+    rows = np.concatenate([rival.rows for rival in rivals]) if rivals else np.setdiff1d(np.arange(len(lib.tag)), found.rows)
+
+    def score(word: Word) -> Word:
+        rate = float(np.clip(word.evidence.mean(), RATE_FLOOR, 1 - RATE_FLOOR))
+        inside, outside = float(word.evidence[found.rows].sum()), float(word.evidence[rows].sum())
+        p_in = (inside + KAPPA * rate) / (len(found.rows) + KAPPA)
+        p_bg = (outside + KAPPA * rate) / (len(rows) + KAPPA)
+        return replace(word, z=fightin_words(inside, len(found.rows), outside, len(rows), rate), lift=float(np.log(p_in / p_bg)))
+
+    return [score(word) for word in words]
+
+
+def order(word: Word) -> int:
+    return {"tempo": 0, "era": 1, "voice": 2, "rhythm": 2}.get(word.kind, 3 if word.display in FLAVOUR else 4)
+
+
+def render(top: Head, words: Sequence[Word]) -> str:
+    deep_tech = DEEP_TECH <= {top.key} | {word.key for word in words}
+    shown = [word for word in words if not (deep_tech and word.key in DEEP_TECH)]
+    before = [word.display for word in sorted(shown, key=lambda word: (order(word), word.display)) if word.display not in NOUN_MODIFIERS]
+    nouns = [word.display for word in shown if word.display in NOUN_MODIFIERS]
+    return " & ".join([" ".join([*before, "Deep Tech House" if deep_tech else top.display]), *nouns])
+
+
+def clash(first: str, second: str) -> str | None:
+    if first == second:
+        return "same name"
+    if stems(first) == stems(second):
+        return "same words"
+    return "nested" if name_tokens(first) < name_tokens(second) or name_tokens(second) < name_tokens(first) else None
+
+
+def tier(word: Word) -> int:
+    return 2 if word.z >= Z_DISTINCT else 1 if word.z >= Z_FLOOR else 0
+
+
+def word_cost(word: Word) -> float:
+    return COST_WORD + COST_TIER[tier(word)] + (COST_ERA if word.kind == "era" else 0.0) - LIFT_BONUS * float(np.clip(word.lift, 0, MAX_LIFT))
+
+
+def valid(words: tuple[Word, ...]) -> bool:
+    slots = ["voice" if word.kind == "rhythm" else word.kind for word in words]
+    roots = [stems(word.display) for word in words]
+    return (
+        len(words) <= MAX_MODIFIERS
+        and all(slots.count(slot) <= 1 for slot in ONE_EACH)
+        and sum(word.kind in STYLE_KINDS for word in words) <= MAX_STYLE_WORDS
+        and sum(word.display in NOUN_MODIFIERS for word in words) <= 1
+        and not any(roots[i] & roots[j] for i, j in combinations(range(len(roots)), 2))
+    )
+
+
+def bare(entry: Entry, words: tuple[Word, ...]) -> bool:
+    return bool(entry.siblings) and not words and entry.head.kind == "family"
+
+
+def options(number: int, entry: Entry) -> list[Option]:
+    return [
+        Option(number, words, name, name_tokens(name), stems(name), sum(map(word_cost, words)) + (COST_CLASH if bare(entry, words) else 0.0))
+        for size in range(MAX_MODIFIERS + 1)
+        for words in combinations(entry.pool, size)
+        if valid(words)
+        for name in [render(entry.head, words)]
+    ]
+
+
+def option_clash(first: Option, second: Option) -> str | None:
+    if first.name == second.name:
+        return "same name"
+    if first.stems == second.stems:
+        return "same words"
+    return "nested" if first.tokens < second.tokens or second.tokens < first.tokens else None
+
+
+def solve(entries: list[Entry], similarity: np.ndarray) -> list[tuple[Word, ...]]:
+    choices = [option for number, entry in enumerate(entries) for option in options(number, entry)]
+    index = [[i for i, option in enumerate(choices) if option.crate == number] for number in range(len(entries))]
+    roots = [frozenset().union(*(choices[i].stems for i in found)) for found in index]
+    rows: list[tuple[int, int, int]] = []
+    pairs: list[tuple[int, int, str]] = []
+    for a, b in combinations(range(len(entries)), 2):
+        if not roots[a] & roots[b]:
+            continue
+        slack: dict[str, int] = {}
+        for i in index[a]:
+            for j in index[b]:
+                why = option_clash(choices[i], choices[j])
+                if why is None:
+                    continue
+                if why not in slack:
+                    slack[why] = len(pairs)
+                    pairs.append((a, b, why))
+                rows.append((i, j, slack[why]))
+    width = len(choices)
+    clash_cells = [(row, column, value) for row, (i, j, k) in enumerate(rows) for column, value in ((i, 1.0), (j, 1.0), (width + k, -1.0))]
+    choice_cells = [(len(rows) + number, i, 1.0) for number, found in enumerate(index) for i in found]
+    cells = clash_cells + choice_cells
+    matrix = coo_matrix(
+        ([value for _, _, value in cells], ([row for row, _, _ in cells], [column for _, column, _ in cells])),
+        shape=(len(rows) + len(entries), width + len(pairs)),
+    ).tocsr()
+    cost = np.array([option.cost for option in choices] + [COST_CLASH * CLASH_WEIGHT[why] * (2.0 - similarity[a, b]) for a, b, why in pairs])
+    result = milp(
+        cost,
+        constraints=LinearConstraint(matrix, np.r_[np.full(len(rows), -np.inf), np.ones(len(entries))], np.ones(len(rows) + len(entries))),
+        integrality=np.ones(width + len(pairs)),
+        bounds=Bounds(np.zeros(width + len(pairs)), np.ones(width + len(pairs))),
+    )
+    if result.x is None:
+        return [() for _ in entries]
+    return [tuple(sorted(choices[max(found, key=lambda i: result.x[i])].words, key=lambda word: (order(word), word.display))) for found in index]
+
+
+def similarities(lib: Library, groups: list[list[int]]) -> np.ndarray:
+    centres = normalise_rows(np.array([lib.space[group].mean(axis=0) for group in groups]))
+    return centres @ centres.T
+
+
+def lookalikes(similarity: np.ndarray) -> list[list[int]]:
+    apart = similarity.copy()
+    np.fill_diagonal(apart, -np.inf)
+    return [np.argsort(-row)[:LOOKALIKES].tolist() for row in apart]
+
+
+def entries(lib: Library, groups: list[list[int]], similarity: np.ndarray) -> list[Entry]:
     found = crates(lib, groups)
-    families = [lib.families[folder(lib, each)] for each in found]
-    return [(FAMILY_DISPLAY[family], head(lib, each, family).display) for each, family in zip(found, families)]
+    families = [folder(lib, each) for each in found]
+    near = lookalikes(similarity)
+
+    def entry(number: int) -> Entry:
+        family = lib.families[families[number]]
+        siblings = [other for other, each in enumerate(families) if each == families[number] and other != number]
+        rivals = siblings + [other for other in near[number] if families[other] != families[number]]
+        top = head(lib, found[number], family)
+        words = pool(lib, found[number], family, top, [found[sibling] for sibling in siblings])
+        return Entry(family, top, scored(lib, words, found[number], [found[rival] for rival in rivals]), siblings, near[number])
+
+    return [entry(number) for number in range(len(groups))]
+
+
+def chosen(lib: Library, groups: list[list[int]]) -> tuple[list[Entry], list[tuple[Word, ...]], np.ndarray]:
+    similarity = similarities(lib, groups) if groups else np.zeros((0, 0))
+    found = entries(lib, groups, similarity)
+    return found, solve(found, similarity) if found else [], similarity
+
+
+def shown(found: list[Entry], words: list[tuple[Word, ...]]) -> list[tuple[str, str]]:
+    return [(FAMILY_DISPLAY[entry.family], render(entry.head, chosen_words)) for entry, chosen_words in zip(found, words)]
+
+
+def names(lib: Library, groups: list[list[int]]) -> list[tuple[str, str]]:
+    found, words, _ = chosen(lib, groups)
+    return shown(found, words)
+
+
+def stuck(a: int, b: int, why: str, named: list[str]) -> list[int]:
+    if why != "nested":
+        return [a, b]
+    return [a] if name_tokens(named[a]) < name_tokens(named[b]) else [b]
+
+
+def stuck_on(found: list[Entry], words: list[tuple[Word, ...]]) -> dict[int, set[int]]:
+    named = [render(entry.head, chosen_words) for entry, chosen_words in zip(found, words)]
+    clashing = [
+        (side, b if side == a else a)
+        for a, b in combinations(range(len(found)), 2)
+        if found[a].family == found[b].family
+        for why in [clash(named[a], named[b])]
+        if why
+        for side in stuck(a, b, why, named)
+    ]
+    held = {number for number, (entry, chosen_words) in enumerate(zip(found, words)) if bare(entry, chosen_words)}
+    return {number: {other for side, other in clashing if side == number} for number in held | {side for side, _ in clashing}}
+
+
+def look_alike_pairs(found: list[Entry], words: list[tuple[Word, ...]], similarity: np.ndarray) -> list[tuple[int, int]]:
+    stuck_crates = stuck_on(found, words)
+
+    def partner(number: int) -> int:
+        return max(stuck_crates[number] or set(found[number].siblings), key=lambda other: (similarity[number, other], -other))
+
+    return sorted(
+        {
+            (min(number, other), max(number, other))
+            for number in stuck_crates
+            for other in [partner(number)]
+            if other in found[number].near or number in found[other].near
+        },
+        key=lambda pair: (-similarity[pair], pair),
+    )
+
+
+def settle(
+    lib: Library, groups: list[list[int]], found: list[Entry], words: list[tuple[Word, ...]], similarity: np.ndarray
+) -> tuple[list[list[int]], list[tuple[str, str]]]:
+    for keep, gone in look_alike_pairs(found, words, similarity):
+        trial = [group + groups[gone] if number == keep else group for number, group in enumerate(groups) if number != gone]
+        named = chosen(lib, trial)
+        if keep not in stuck_on(named[0], named[1]):
+            return settle(lib, trial, *named)
+    return groups, shown(found, words)
+
+
+def folded(lib: Library, groups: list[list[int]]) -> tuple[list[list[int]], list[tuple[str, str]]]:
+    return settle(lib, groups, *chosen(lib, groups))
 
 
 def bars(lib: Library, group: list[int]) -> list[tuple[str, float]]:
