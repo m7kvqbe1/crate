@@ -5,6 +5,7 @@
   import { CLIP_LENGTHS } from "../lib/format";
   import { newVersion } from "../lib/newversion.svelte";
   import { prefs } from "../lib/prefs.svelte";
+  import { phoneRemote } from "../lib/remote.svelte";
   import { store } from "../lib/store.svelte";
 
   type Props = { onclose: () => void };
@@ -17,7 +18,8 @@
 
   const { onclose }: Props = $props();
   const opened = newVersion.everyDay;
-  const draft = $state({ clip: store.settings.clip, ...prefs, newVersions: opened });
+  const phoneWas = phoneRemote.on;
+  const draft = $state({ clip: store.settings.clip, ...prefs, newVersions: opened, phone: phoneWas });
 
   async function save(): Promise<void> {
     await store.saveClip(draft.clip);
@@ -26,10 +28,20 @@
     }
   }
 
+  async function switchPhone(): Promise<void> {
+    if (draft.phone === phoneWas) {
+      return;
+    }
+    if ((await phoneRemote.turn(draft.phone)) && draft.phone) {
+      store.dialog = { kind: "phone" };
+    }
+  }
+
   function apply(): void {
     store.savePrefs({ auto: draft.auto, textMouse: draft.textMouse });
     void save();
     onclose();
+    void switchPhone();
   }
 </script>
 
@@ -64,6 +76,18 @@
   {#if newVersion.shown}
     <div class="opts hint">Crate asks GitHub for the newest version and sends nothing about you.</div>
   {/if}
+  <div class="label">Phone remote</div>
+  <div class="opts">
+    <Choice
+      kind="check"
+      label="Control Crate from a phone on the same Wi-Fi"
+      checked={draft.phone}
+      onchange={() => (draft.phone = !draft.phone)}
+    />
+  </div>
+  <div class="opts hint">
+    Pair a phone once by scanning a QR code. Only phones on your Wi-Fi can reach Crate.
+  </div>
   {#snippet buttons()}
     <Button label="   OK   " primary onclick={apply} />
     <Button label=" Cancel " onclick={onclose} />

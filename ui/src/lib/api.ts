@@ -93,6 +93,7 @@ export function mixFileUrl(id: string, name: string): string {
 export const api = {
   library: () => get<Library>("/api/library"),
   remote: () => get<RemoteSetup>("/api/remote"),
+  switchRemote: (on: boolean) => post<RemoteSetup>("/api/remote", { on }),
   remoteCommands: () => get<RemoteWaiting>("/api/remote/commands"),
   reportRemote: (state: RemoteState) => post<{ sent: boolean }>("/api/remote/state", state),
   settings: () => get<Settings>("/api/settings"),

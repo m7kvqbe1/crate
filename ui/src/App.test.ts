@@ -8,6 +8,7 @@ import type {
   MixOptions,
   MixSummary,
   Playlist,
+  RemoteSetup,
   Run,
   Settings,
   StepName,
@@ -5903,5 +5904,85 @@ group("zoom", () => {
     expect(badge()).not.toBeInTheDocument();
     await user.keyboard("{F1}");
     expect(keyFor("Zoom in or out with your browser")).toBe("⌘+  ⌘−");
+  });
+});
+
+group("phone remote", () => {
+  const SWITCH = "Control Crate from a phone on the same Wi-Fi";
+  const URL = "http://mac.local:7275/remote";
+  const OFF: RemoteSetup = { enabled: false, urls: [], code: null, phones: 0 };
+  const ON: RemoteSetup = { enabled: true, urls: [URL], code: "123456", phones: 0 };
+
+  function remoteStarts(setup: RemoteSetup): { on: boolean }[] {
+    server.use(
+      http.get("/api/remote", () => HttpResponse.json(setup)),
+      http.get("/api/remote/commands", () => delay("infinite")),
+      http.post("/api/remote/state", () => HttpResponse.json({ sent: true })),
+    );
+    return capture<{ on: boolean }>("post", "/api/remote", ({ on }) => (on ? ON : OFF));
+  }
+
+  function phoneButton(): HTMLElement | null {
+    return screen.queryByRole("button", { name: /^Phone: / });
+  }
+
+  async function switchedOn(user: User): Promise<boolean> {
+    await user.keyboard("{F2}");
+    const checked = (screen.getByRole("checkbox", { name: SWITCH }) as HTMLInputElement).checked;
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    return checked;
+  }
+
+  async function flip(user: User): Promise<void> {
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("checkbox", { name: SWITCH }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
+  }
+
+  it("turns on in Setup and shows the QR code to pair a phone", async () => {
+    const posted = remoteStarts(OFF);
+    const user = await renderApp();
+    expect(await switchedOn(user)).toBe(false);
+    expect(phoneButton()).not.toBeInTheDocument();
+    await flip(user);
+    const dialog = await screen.findByRole("dialog", { name: "Phone remote" });
+    expect(posted).toEqual([{ on: true }]);
+    expect(within(dialog).getByRole("img", { name: "QR code for the phone remote" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(`Or open ${URL} and enter 123456.`);
+    expect(phoneButton()).toHaveTextContent("Phone: mac.local:7275/remote · code 123456 · QR");
+  });
+
+  it("turns off in Setup and hides the phone button", async () => {
+    const posted = remoteStarts(ON);
+    const user = await renderApp();
+    await waitFor(() => expect(phoneButton()).toBeInTheDocument());
+    expect(await switchedOn(user)).toBe(true);
+    await flip(user);
+    await waitFor(() => expect(phoneButton()).not.toBeInTheDocument());
+    expect(posted).toEqual([{ on: false }]);
+    expect(screen.queryByRole("dialog", { name: "Phone remote" })).not.toBeInTheDocument();
+    expect(await switchedOn(user)).toBe(false);
+  });
+
+  it("leaves the remote alone when Setup is saved without touching it", async () => {
+    const posted = remoteStarts(OFF);
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(posted).toEqual([]);
+  });
+
+  it("says why it can't turn on", async () => {
+    remoteStarts(OFF);
+    const busy = "another app is using port 7275. Quit it, or set CRATE_REMOTE_PORT to another port";
+    server.use(http.post("/api/remote", () => HttpResponse.json({ error: busy }, { status: 409 })));
+    const user = await renderApp();
+    await flip(user);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(`Couldn't turn the phone remote on: ${busy}`),
+    );
+    expect(screen.queryByRole("dialog", { name: "Phone remote" })).not.toBeInTheDocument();
+    expect(await switchedOn(user)).toBe(false);
   });
 });

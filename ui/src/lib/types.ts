@@ -64,6 +64,7 @@ export type Settings = Partial<Prefs> & {
   discogs?: boolean;
   newVersions?: boolean;
   newVersionChecked?: string;
+  phone?: boolean;
 };
 
 export type DeckState =
@@ -327,9 +328,9 @@ export type RemoteCommand =
 
 export type RemoteInfo = { urls: string[]; code: string };
 
-export type RemoteSetup = ({ enabled: true } & RemoteInfo) | { enabled: false };
+export type RemoteSetup = { enabled: boolean; urls: string[]; code: string | null; phones: number };
 
-export type RemoteWaiting = RemoteInfo & { commands: RemoteCommand[] };
+export type RemoteWaiting = RemoteSetup & { commands: RemoteCommand[] };
 
 export type NowPlaying = {
   kind: "track" | "mix";
