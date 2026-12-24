@@ -34,7 +34,7 @@ Press <kbd>/</kbd> and type. Crates whose name or folder contains every word sta
 
 ## What the track pane shows
 
-Above the tracks: the crate's name, a chart of its top five styles, and a line such as `48 tracks, mid energy · 120–126 BPM`.
+Above the tracks: the crate's name, a chart of up to five styles true of most of its tracks, and a line such as `48 tracks, mid energy · 120–126 BPM`. Each bar is the share of tracks that carry or sound like the style, by the rules in [How a crate gets its name](how-crates-are-made.md#how-a-crate-gets-its-name).
 
 | Column | Shows |
 | --- | --- |
