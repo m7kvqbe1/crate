@@ -19,6 +19,8 @@ const STYLE_SHARE = /^(.*) (\d+)%$/;
 const LEADING_COUNT = /^\d+ tracks?([,:]?)\s*/;
 const FOLDER_LABELS: Record<string, string> = { Mix: "Tempo" };
 const SEPARATORS: Record<string, string> = { ":": ": ", ",": ", ", "": " " };
+const GRIDDED_SHARE = 0.5;
+const MAX_SPREAD = 1.37;
 
 export const CLIP_LENGTHS: [ClipLength, string][] = [
   [15, "15 seconds"],
@@ -100,10 +102,16 @@ export function folderLabel(folder: string): string {
 }
 
 export function bpmRange(paths: string[], tracks: Record<string, Track>): string {
-  const tempos = paths.flatMap((path) => (tracks[path] ? [tracks[path].bpm] : [])).sort((a, b) => a - b);
+  const known = paths.flatMap((path) => (tracks[path] ? [tracks[path]] : []));
+  const tempos = known.flatMap((track) => (track.tempo === null ? [] : [track.tempo])).sort((a, b) => a - b);
   const low = tempos[Math.floor(tempos.length / 10)];
   const high = tempos[Math.floor((tempos.length * 9) / 10)];
-  if (low === undefined || high === undefined) {
+  if (
+    low === undefined ||
+    high === undefined ||
+    tempos.length < GRIDDED_SHARE * known.length ||
+    high / low > MAX_SPREAD
+  ) {
     return "";
   }
   const [from, to] = [low.toFixed(0), high.toFixed(0)];

@@ -13,7 +13,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
-from crate import camelot, copies, tools
+from crate import camelot, copies, tempo, tools
 from crate.files import load_json
 
 MIN_CLUSTER = 6
@@ -29,6 +29,7 @@ SPLIT_BAND_OVER = 150
 MIN_BAND = 30
 UNNAMEABLE_GENRES = ("Non-Music", "Children's")
 LIST_COMMA = re.compile(r",\s+(?:&\s+)?")
+TRAILING_TEMPO = re.compile(r" · \d+–\d+(?= \(\d+\)$|$)")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 SAME_RECORDING_SECONDS = 5
 SAME_RECORDING_SOUND = 0.94
@@ -249,7 +250,9 @@ def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[in
     return grown, [member for member in noise if member not in joined]
 
 
-def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray) -> tuple[str, str, str]:
+def describe(
+    group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray, tempos: Mapping[str, float]
+) -> tuple[str, str, str]:
     nameable = np.array([not name.startswith(UNNAMEABLE_GENRES) for name in classes])
     weights = styles[group].mean(axis=0) * nameable
     top = weights.argsort()[::-1]
@@ -260,17 +263,23 @@ def describe(group: list[int], tracks: list[Track], styles: np.ndarray, classes:
     names = [leading, ", ".join(distinct)] if distinct else [leading]
     genre, _, style = classes[top[0]].partition("---")
     folder = style if genre == "Electronic" else genre
-    bpms = sorted(tracks[i].bpm for i in group)
-    low, high = bpms[len(bpms) // 10], bpms[(len(bpms) * 9) // 10]
+    span = tempo.crate_range([tempos.get(tracks[i].path) for i in group])
     mood = ENERGY_TIERS[min(int(float(np.mean(energy[group])) * 3), 2)]
     shown = list(dict.fromkeys(classes[i].split("---")[-1] for i in top))[:5]
     strongest = {name: next(i for i in top if classes[i].split("---")[-1] == name) for name in shown}
     summary = ", ".join(f"{name} {weights[strongest[name]] / weights[top[0]]:.0%}" for name in shown)
     return (
-        f"{' · '.join(names)} · {low:.0f}–{high:.0f}",
+        " · ".join([*names, span] if span else names),
         LIST_COMMA.sub(" & ", folder),
         f"{len(group)} tracks, {mood}. Styles: {summary}",
     )
+
+
+def saved_name(name: str, tempos: list[float | None]) -> str:
+    if not tempo.gridded_enough(tempos):
+        return name
+    span = tempo.crate_range(tempos)
+    return TRAILING_TEMPO.sub(f" · {span}" if span else "", name)
 
 
 def by_bpm(group: list[int], tracks: list[Track]) -> list[str]:
@@ -296,9 +305,14 @@ def tool_homes(curated: list[Curated]) -> dict[str, int]:
 
 
 def vibe_playlists(
-    tracks: list[Track], classes: list[str], curated: list[Curated], kinds: Mapping[str, str] | None = None
+    tracks: list[Track],
+    classes: list[str],
+    curated: list[Curated],
+    kinds: Mapping[str, str] | None = None,
+    tempos: Mapping[str, float] | None = None,
 ) -> list[Playlist]:
     kind_of = kinds or {}
+    tempo_of = tempos or {}
     matrix = features(tracks, classes)
     styles = style_vectors(tracks, classes)
     energy = energies(tracks)
@@ -319,8 +333,9 @@ def vibe_playlists(
     leftover = [i for i in music if i not in joined]
     fresh, unsorted = cluster_groups(matrix, leftover)
     existing: list[Playlist] = [
-        {"id": f"curated-{index}", "name": playlist["name"], "folder": playlist["folder"],
-         "description": describe(group, tracks, styles, classes, energy)[2], "tracks": by_bpm(group, tracks)}
+        {"id": f"curated-{index}", "name": saved_name(playlist["name"], [tempo_of.get(tracks[i].path) for i in group]),
+         "folder": playlist["folder"], "description": describe(group, tracks, styles, classes, energy, tempo_of)[2],
+         "tracks": by_bpm(group, tracks)}
         for index, (playlist, group) in enumerate(zip(curated, grown))
         if group
     ]
@@ -328,10 +343,11 @@ def vibe_playlists(
         {"id": f"vibe-{index}", "name": name, "folder": folder, "description": description, "new": bool(curated),
          "tracks": by_bpm(group, tracks)}
         for index, group in enumerate(fresh)
-        for name, folder, description in [describe(group, tracks, styles, classes, energy)]
+        for name, folder, description in [describe(group, tracks, styles, classes, energy, tempo_of)]
     ]
     toolboxes: list[Playlist] = [
-        {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER, "description": describe(group, tracks, styles, classes, energy)[2],
+        {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER,
+         "description": describe(group, tracks, styles, classes, energy, tempo_of)[2],
          "new": bool(curated), "tracks": by_bpm(group, tracks)}
         for index, name in enumerate(tools.CRATES)
         for group in [spare[name]]
@@ -377,10 +393,11 @@ def by_key(group: list[int], tracks: list[Track], energy: np.ndarray) -> list[st
     return [tracks[i].path for i in sorted(group, key=lambda i: (camelot.sort_key(tracks[i].key), energy[i]))]
 
 
-def mix_playlists(tracks: list[Track]) -> list[Playlist]:
+def mix_playlists(tracks: list[Track], tempos: Mapping[str, float] | None = None) -> list[Playlist]:
+    tempo_of = tempos or {}
     energy = energies(tracks)
     tiers = np.minimum((energy * 3).astype(int), 2)
-    bands = [bpm_band(track.bpm) for track in tracks]
+    bands = [bpm_band(round(tempo_of.get(track.path, track.bpm))) for track in tracks]
     runs = band_runs(Counter(bands))
     members = {run[0]: [i for i, band in enumerate(bands) if band in run] for run in runs}
     return [

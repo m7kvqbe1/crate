@@ -2,6 +2,7 @@ export type Track = {
   artist: string;
   title: string;
   bpm: number;
+  tempo: number | null;
   key: string | null;
   energy: number;
   styles: string[];

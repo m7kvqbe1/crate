@@ -14,7 +14,7 @@ import threading
 import traceback
 import types
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
@@ -111,13 +111,16 @@ def heard(track: Track, classes: list[str]) -> list[str]:
     return list(dict.fromkeys(classes[i].split("---")[-1] for i in np.argsort(track.activations)[::-1][:6]))[:3]
 
 
-def track_info(tracks: list[Track], classes: list[str], durations: dict[str, float]) -> dict[str, dict[str, object]]:
+def track_info(
+    tracks: list[Track], classes: list[str], durations: dict[str, float], tempos: Mapping[str, float]
+) -> dict[str, dict[str, object]]:
     energy = cluster.energies(tracks)
     return {
         track.path: {
             "artist": track.artist or "",
             "title": track.title or Path(track.path).stem,
             "bpm": round(track.bpm, 1),
+            "tempo": tempos.get(track.path),
             "key": track.key,
             "energy": round(float(level), 2),
             "styles": list(track.styles),
@@ -139,7 +142,8 @@ def library(config: Config) -> dict[str, object]:
     connection = db.connect(config.database_path)
     tracks = cluster.load_tracks(connection)
     durations = dict(connection.execute("SELECT path, duration FROM analysis WHERE error IS NULL").fetchall())
-    playlists = json.loads(config.playlists_path.read_text()) if config.playlists_path.exists() else UNBUILT_LIBRARY
+    built = json.loads(config.playlists_path.read_text()) if config.playlists_path.exists() else UNBUILT_LIBRARY
+    playlists = {key: value for key, value in built.items() if key != "tempos"}
     saved = [
         {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
         for run in runs.load(config.runs_path, config.backups_dir)
@@ -149,7 +153,7 @@ def library(config: Config) -> dict[str, object]:
     return {
         **playlists,
         "runs": saved,
-        "tracks": track_info(tracks, classes, durations),
+        "tracks": track_info(tracks, classes, durations, built.get("tempos", {})),
         "families": roles.offered(families),
         "default_family": roles.default_family(families),
     }
