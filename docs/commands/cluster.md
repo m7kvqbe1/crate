@@ -16,7 +16,7 @@ command: cluster
 
 It replaces last run's playlists with:
 
-- **Crates**: tracks that sound alike, named from their styles. Tracks that fit none go into Unsorted. See [How crates are made](../crates/how-crates-are-made.md).
+- **Crates**: tracks that sound alike, named from their styles. Tracks that fit none go into Unsorted, and DJ tools, such as acapellas and loops, into [Tools](../crates/how-crates-are-made.md#tools). See [How crates are made](../crates/how-crates-are-made.md).
 - **Tempo playlists**: tracks by tempo band, in key order, for the Tempo tab.
 - **Role playlists**: warm-up, peak time and closing for each family with at least 40 tracks, for the Roles tab. See [Tempo and roles](../crates/tempo-and-roles.md).
 

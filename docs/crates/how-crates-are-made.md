@@ -14,6 +14,7 @@ Crate compares tracks on [how they sound](../library/listening.md) and on their 
 - A group needs at least 6 tracks to become a crate.
 - Similar groups are joined, up to 150 tracks.
 - Tracks from smaller groups join the closest crate, or go to [Unsorted](#unsorted).
+- DJ tools, such as acapellas and loops, aren't grouped: they go to [Tools](#tools).
 
 Tracks that couldn't be analysed aren't sorted: see [File formats](../library/formats.md).
 
@@ -37,7 +38,7 @@ Two crates with the same name in a folder are numbered `(1)`, `(2)` and so on.
 
 ### Folders
 
-Electronic crates are filed under their leading style, such as `Techno`. Others go under their genre, such as `Jazz`.
+Electronic crates are filed under their leading style, such as `Techno`. Others go under their genre, such as `Jazz`. DJ tools go under [Tools](#tools).
 
 ### The name in the app
 
@@ -47,12 +48,35 @@ The **Crates** tab drops the folder from the name and shows the tempo beside it,
 
 Tracks that fit no group. It comes last, and only appears when it has tracks. Each update tries them again, so they can move into crates as your library grows.
 
+## Tools
+
+DJ tools aren't music to sort by sound, so they go to three crates of their own in a folder called `Tools`, slowest first:
+
+| Crate | What goes in |
+| --- | --- |
+| `Acapellas & Vocals` | Tools with a word such as acapella, scratchapella or vocals only in the title |
+| `Loops & Locked Grooves` | Tools with loop or locked groove in the title |
+| `Intros, Skits & Sketches` | Every other tool |
+
+Each appears only when it has tracks.
+
+A track is a tool when:
+
+- its title says it is one, such as acapella, skit, interview, snippet, locked groove or DJ tool, whatever its length
+- its title has intro, outro, interlude, reprise, prologue, epilogue, segue, excerpt or loop in it, and it's shorter than 90 seconds, or shorter than 3 minutes with no beat
+- it's shorter than a minute
+- it sounds like speech, such as spoken word, an interview or comedy, and has no beat
+
+No beat means Crate found no beat in the track, or heard a kick drum in fewer than half of its 4-bar stretches. Crate finds this out when it [analyses the track for a beat grid](../decks/beat-grids.md#how-tracks-get-analysed), and a track it hasn't analysed yet counts as having a beat.
+
+Tools never join your other crates, and other tracks never join the three Tools crates. The Tempo and Role playlists treat tools like any other track.
+
 ## What a rebuild keeps
 
 Until you first save, every rebuild sorts the whole library afresh. Once you've saved with <kbd>F9</kbd>, a rebuild:
 
-1. Keeps each saved crate's name, folder and tracks.
-2. Adds new tracks to the closest saved crate.
+1. Keeps each saved crate's name, folder and tracks, tools included: a tool in a saved crate stays there.
+2. Adds new tracks to the closest saved crate, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder.
 3. Groups the leftovers into crates marked **new**.
 4. Puts the rest in Unsorted.
 

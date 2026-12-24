@@ -1,6 +1,7 @@
 import json
+from contextlib import closing
 
-from crate import cluster, db, progress, roles
+from crate import cluster, db, progress, roles, tools
 from crate.analyse import style_classes
 from crate.cluster import Playlist, Track
 from crate.config import Config
@@ -20,12 +21,13 @@ def tally(tracks: int, vibes: list[Playlist], mixes: list[Playlist], sets: list[
     }
 
 
-def proposals(config: Config, tracks: list[Track], report: progress.Report) -> Proposals:
+def proposals(config: Config, tracks: list[Track], beatless: frozenset[str], report: progress.Report) -> Proposals:
     if not tracks:
         return [], [], []
     classes = style_classes(config.models_dir)
     report(0.3, "grouping vibes")
-    vibes = cluster.vibe_playlists(tracks, classes, cluster.load_curated(config.curated_path, config.backups_dir))
+    curated = cluster.load_curated(config.curated_path, config.backups_dir)
+    vibes = cluster.vibe_playlists(tracks, classes, curated, tools.kinds(tracks, classes, beatless))
     report(0.7, "banding tempo playlists")
     mixes = cluster.mix_playlists(tracks)
     report(0.75, "finding roles")
@@ -36,8 +38,10 @@ def proposals(config: Config, tracks: list[Track], report: progress.Report) -> P
 def propose(config: Config) -> dict[str, int]:
     report = progress.reporter(interval=0)
     report(0.0, "loading tracks")
-    tracks = cluster.load_tracks(db.connect(config.database_path))
-    vibes, mixes, sets = proposals(config, tracks, report)
+    with closing(db.connect(config.database_path)) as connection:
+        tracks = cluster.load_tracks(connection)
+        beatless = tools.beatless(connection, [track.path for track in tracks])
+    vibes, mixes, sets = proposals(config, tracks, beatless, report)
     written(config.playlists_path, json.dumps({"vibes": vibes, "mixes": mixes, "roles": sets}, indent=1))
     report(1.0, "done")
     return tally(len(tracks), vibes, mixes, sets)

@@ -114,6 +114,21 @@ def beatless(connection: sqlite3.Connection, paths: Iterable[str]) -> frozenset[
     )
 
 
+def stored_grids(connection: sqlite3.Connection, paths: Iterable[str]) -> dict[str, tuple[Grid, float]]:
+    wanted = list(dict.fromkeys(paths))
+    current = mtimes(connection, wanted)
+    return {
+        str(path): (decode(Grid, json.loads(grid)).settled(duration), duration)
+        for chunk in chunks(wanted)
+        for path, mtime, version, grid, duration in connection.execute(
+            "SELECT path, mtime, version, json_extract(data, '$.grid'), json_extract(data, '$.duration')"
+            f" FROM mix_analysis WHERE data IS NOT NULL AND path IN ({placeholders(chunk)})",
+            chunk,
+        )
+        if GRID_VERSION <= version <= ANALYSIS_VERSION and mtime == current[path]
+    }
+
+
 def cached(connection: sqlite3.Connection, paths: Iterable[str]) -> dict[str, Analysis | None]:
     wanted = list(dict.fromkeys(paths))
     stored = rows(connection, wanted, ANALYSIS_VERSION)
