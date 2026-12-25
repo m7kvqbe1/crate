@@ -74,6 +74,32 @@ def test_saves_edited_vibes_as_curated_playlists(tmp_path: Path) -> None:
     assert json.loads(config.playlists_path.read_text())["mixes"] == [{"name": "120–123 BPM"}]
 
 
+def test_saves_which_names_and_folders_crate_gave(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text(json.dumps({"vibes": [], "merge_coherence": 0.8}))
+    vibes: list[Playlist] = [
+        {"id": "vibe-1", "name": "Deep House", "folder": "House", "tracks": ["/a.flac"], "auto_name": True, "auto_folder": True},
+        {"id": "vibe-2", "name": "Sunday", "folder": "House", "tracks": ["/b.flac"], "auto_name": False, "auto_folder": True},
+    ]
+    review.save(config, vibes)
+    assert json.loads(config.curated_path.read_text()) == [
+        {"name": "Deep House", "folder": "House", "tracks": ["/a.flac"], "auto_name": True, "auto_folder": True},
+        {"name": "Sunday", "folder": "House", "tracks": ["/b.flac"], "auto_folder": True},
+    ]
+    assert json.loads(config.playlists_path.read_text())["merge_coherence"] == 0.8
+
+
+def test_forgets_which_names_crate_gave_once_an_older_version_saves_the_crates(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.analysed(config, range(1))
+    config.playlists_path.write_text(json.dumps(review.UNBUILT_LIBRARY))
+    review.save(config, [{"id": "curated-0", "name": "Sunday", "folder": "House", "tracks": ["/music/0.flac"], "auto_name": True, "auto_folder": True}])
+    assert [vibe.get("auto_name") for vibe in review.library(config)["vibes"]] == [True]
+    config.curated_path.write_text(json.dumps([{"name": "Sunday", "folder": "House", "tracks": ["/music/0.flac"]}]))
+    found = review.library(config)
+    assert ([sorted(vibe) for vibe in found["vibes"]], "curated_hash" in found) == ([["folder", "id", "name", "tracks"]], False)
+
+
 def test_keeps_the_crates_when_saving_them_fails_part_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = Config(home=tmp_path, roots=())
     config.playlists_path.write_text(json.dumps({"vibes": [], "mixes": []}))

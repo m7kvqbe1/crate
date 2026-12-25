@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import json
 import logging
 import os
@@ -76,6 +77,10 @@ def backed_up(target: Path, backups: Path, text: str) -> None:
     written(folder / f"{latest + 1}-{moment()}.json", text)
     for old in backups_of(target, backups)[:-BACKUPS_KEPT]:
         old.unlink(missing_ok=True)
+
+
+def fingerprint(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
 
 
 def save_json(target: Path, backups: Path, value: object) -> None:

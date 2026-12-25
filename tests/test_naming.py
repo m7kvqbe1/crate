@@ -189,6 +189,31 @@ def test_adds_the_most_telling_word_only_where_names_would_clash() -> None:
     assert chosen(entries, np.eye(3)) == ["Acid House", "Slow House", "Reggae"]
 
 
+@pytest.mark.parametrize(("kept", "name"), [(None, "Acid House"), ("Acid House", "Slow House")])
+def test_steers_new_names_clear_of_names_that_stay(kept: str | None, name: str) -> None:
+    entries = [replace(entry("House", (1,)), pinned=kept), entry("House", (0,), word("Acid", "adj", z=5.0), word("Slow", "tempo", z=1.0))]
+    assert chosen(entries, np.eye(2))[1] == name
+
+
+@pytest.mark.parametrize(
+    ("near", "saved", "new", "loose", "folded"),
+    [
+        ([1], "Deep House", "Deep House", False, {1: 0}),
+        ([], "Deep House", "Deep House", False, {}),
+        ([1], "Deep House", "House", True, {1: 0}),
+        ([1], "Deep House", "House", False, {1: 0}),
+        ([1], "House", "Deep House", False, {}),
+        ([1], "Deep House", "Acid House", False, {}),
+    ],
+)
+def test_folds_a_new_crate_into_a_saved_one_only_when_no_word_tells_them_apart_and_they_sound_alike(
+    near: list[int], saved: str, new: str, loose: bool, folded: dict[int, int]
+) -> None:
+    described = [replace(entry("House", (1,)), near=near), entry("House", (0,))]
+    remembered = [naming.Saved(saved, "House", True, True), None]
+    assert naming.twins(described, remembered, [("House", saved), ("House", new)], [False, loose], np.eye(2)) == folded
+
+
 def test_leaves_a_clash_no_word_settles_between_the_two_most_alike_crates() -> None:
     entries = [entry("House", (1, 2), word("Acid", "adj")), entry("House", (0, 2), word("Acid", "adj")), entry("House", (0, 1))]
     similarity = np.array([[1.0, 0.9, 0.1], [0.9, 1.0, 0.1], [0.1, 0.1, 1.0]])

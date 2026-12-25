@@ -73,7 +73,7 @@ A crate's tempo comes from its tracks' [beat grids](../decks/beat-grids.md), tak
 
 Crate finds the grids after each update, so the first crates of a new library have no tempo in their names. The next update gives new crates theirs.
 
-A saved crate keeps its name, apart from the tempo at the end. Each [rebuild](#what-a-rebuild-keeps) brings that up to date, or takes it off when it spreads too wide, and leaves it as it was while fewer than half of the crate's tracks have a grid. A name with no tempo, such as one you typed, stays as it is.
+Each [rebuild](#what-a-rebuild-keeps) brings the tempo in a saved crate's name up to date, or takes it off when it spreads too wide, and leaves it as it was while fewer than half of the crate's tracks have a grid. In a name Crate gave, the tempo only moves when its slowest or fastest end shifts by 3 BPM or more. A name with no tempo, such as one you typed, stays as it is.
 
 ### Folders
 
@@ -114,12 +114,14 @@ Tools never join your other crates, and other tracks never join the three Tools 
 
 Until you first save, every rebuild sorts the whole library from scratch. Once you've saved with <kbd>F9</kbd>, a rebuild:
 
-1. Keeps each saved crate's name, folder and tracks, tools included: a tool in a saved crate stays there. Only the [tempo](#the-tempo) at the end of a name changes.
-2. Adds new tracks to the closest saved crate, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder.
-3. Groups the leftovers into crates marked **new**. The [Crates](../reference/settings.md#crates) setting doesn't apply to these.
-4. Puts the rest in Unsorted.
+1. Keeps each saved crate's tracks, tools included: a tool in a saved crate stays there.
+2. Keeps the names and folders you typed, and the names of [Tools](#tools) crates wherever you put them. Only the [tempo](#the-tempo) at the end of a name changes.
+3. Keeps each name Crate gave while every word in it is still true of the crate's tracks and, if Crate chose the folder too, the folder is still one of their families. Otherwise the crate gets a new name, and a new folder unless you chose the folder.
+4. Sorts the whole library again, as finely as the sort your saved crates came from. A group where 12 or more tracks aren't in a saved crate, and make up at least half of it, becomes a crate marked **new**. If it sounds like a saved crate in the same folder and no word in its name tells the two apart, it joins that crate instead.
+5. Adds the other tracks to the closest crate, if they sound close enough, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder. A new crate left with fewer than 12 tracks is broken up.
+6. Puts the rest in Unsorted.
 
-Saved crates drop tracks that have left your library, and vanish when empty.
+Saved crates drop tracks that have left your library, and vanish when empty. The [Crates](../reference/settings.md#crates) setting doesn't apply to a rebuild.
 
 > [!WARNING]
 > A rebuild uses your last save. Save before an update that includes **Cluster**. See [Editing crates](editing.md).

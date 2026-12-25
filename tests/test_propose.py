@@ -10,6 +10,7 @@ import seeded
 from crate import cluster, db, heads, notes, propose, settings, tools
 from crate.cluster import Playlist
 from crate.config import Config
+from crate.files import fingerprint, save_json
 from crate.mix import analysis
 
 NOTHING = {"tracks": 0, "crates": 0, "unsorted": 0, "tempo playlists": 0, "role playlists": 0}
@@ -22,7 +23,16 @@ def silent(models_dir: Path, tracks: list[cluster.Track], head: str) -> np.ndarr
 def test_writes_no_crates_for_an_empty_library(tmp_path: Path) -> None:
     config = Config(home=tmp_path, roots=())
     assert propose.propose(config) == NOTHING
-    assert json.loads(config.playlists_path.read_text()) == {"vibes": [], "mixes": [], "roles": [], "tempos": {}}
+    assert json.loads(config.playlists_path.read_text()) == {"vibes": [], "mixes": [], "roles": [], "tempos": {}, "merge_coherence": 0.775, "curated_hash": ""}
+
+
+def test_marks_the_crates_with_the_saved_crates_they_were_made_from_once_a_broken_file_is_put_back(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    save_json(config.curated_path, config.backups_dir, [{"name": "Sunday", "folder": "Mine", "tracks": []}])
+    save_json(config.curated_path, config.backups_dir, [])
+    config.curated_path.write_text("{not json")
+    propose.propose(config)
+    assert json.loads(config.playlists_path.read_text())["curated_hash"] == fingerprint(config.curated_path) != ""
 
 
 def test_files_dj_tools_in_the_tools_crates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,6 +100,24 @@ def test_sorts_into_the_number_of_crates_in_the_settings(
     monkeypatch.setattr(heads, "predict", silent)
     propose.propose(config)
     assert asked == [crates]
+
+
+@pytest.mark.parametrize(("stored", "threshold"), [({}, cluster.MERGE_COHERENCE), ({"merge_coherence": 0.8}, 0.8)])
+def test_refreshes_saved_crates_at_the_threshold_they_were_sorted_with(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stored: dict[str, float], threshold: float
+) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.style_model(config)
+    seeded.analysed(config, range(12))
+    config.playlists_path.write_text(json.dumps({"vibes": [], **stored}))
+    config.curated_path.write_text(json.dumps([{"name": "Sunday", "folder": "Mine", "tracks": ["/music/0.flac"]}]))
+    asked: list[float] = []
+    sort = cluster.vibe_playlists
+    monkeypatch.setattr(cluster, "vibe_playlists", lambda *args, **kwargs: asked.append(kwargs["merge_coherence"]) or sort(*args, **kwargs))
+    monkeypatch.setattr(heads, "predict", silent)
+    propose.propose(config)
+    assert asked == [threshold]
+    assert json.loads(config.playlists_path.read_text())["merge_coherence"] == threshold
 
 
 def test_counts_crates_without_the_unsorted_list() -> None:
