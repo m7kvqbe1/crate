@@ -40,9 +40,10 @@ def plugged(tmp_path: Path, *names: str) -> list[Path]:
 
 
 class FakeExport:
-    def __init__(self, layout: usb.Layout | None = None, failure: Exception | None = None) -> None:
+    def __init__(self, layout: usb.Layout | None = None, failure: Exception | None = None, held: bool = False) -> None:
         self.layout = layout or usb.Layout(0, 0, (), 0, 0, (), ())
         self.failure = failure
+        self.held = held
         self.reached = threading.Event()
         self.carry_on = threading.Event()
         self.ran: list[tuple[Path, usb.Options]] = []
@@ -67,7 +68,7 @@ class FakeExport:
         self.ran.append((target, options))
         report(usb.Progress("converting", "/music/a.flac", 1, 2))
         self.reached.set()
-        self.wait(stop)
+        self.wait(None if self.held else stop)
         if stop is not None and stop.is_set():
             raise usb.Stopped("stopped after converting 1 of 2 files")
         if self.failure:
