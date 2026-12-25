@@ -206,9 +206,23 @@ it.each([
   ).toEqual(shown);
 });
 
-it("groups in first-seen order", () => {
-  expect(groupBy(["b1", "a1", "b2"], (item) => item.slice(0, 1))).toEqual([
-    ["b", ["b1", "b2"]],
-    ["a", ["a1"]],
-  ]);
+it.each<[string[], [string, string[]][]]>([
+  [[], []],
+  [
+    ["b1", "a1", "b2"],
+    [
+      ["b", ["b1", "b2"]],
+      ["a", ["a1"]],
+    ],
+  ],
+  [
+    ["c1", "a1", "c2", "b1", "a2", "c3"],
+    [
+      ["c", ["c1", "c2", "c3"]],
+      ["a", ["a1", "a2"]],
+      ["b", ["b1"]],
+    ],
+  ],
+])("groups %j in first-seen order of keys and items", (items, groups) => {
+  expect(groupBy(items, (item) => item.slice(0, 1))).toEqual(groups);
 });

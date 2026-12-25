@@ -201,12 +201,15 @@ export const VERDICT_COLOUR: Record<Verdict, "lgreen" | "yellow" | "lred"> = {
 };
 
 export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
-  return [
-    ...items
-      .reduce(
-        (groups, item) => groups.set(key(item), [...(groups.get(key(item)) ?? []), item]),
-        new Map<string, T[]>(),
-      )
-      .entries(),
-  ];
+  const groups = new Map<string, T[]>();
+  items.forEach((item) => {
+    const name = key(item);
+    const group = groups.get(name);
+    if (group) {
+      group.push(item);
+      return;
+    }
+    groups.set(name, [item]);
+  });
+  return [...groups];
 }
