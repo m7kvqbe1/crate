@@ -77,6 +77,7 @@ Press <kbd>D</kbd> or choose **Delete** (or <kbd>F8</kbd> in the list of runs), 
 | <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>Alt</kbd>+<kbd>↓</kbd> | Move tracks |
 | <kbd>U</kbd> | Add tracks to another run |
+| <kbd>G</kbd> | Open the highlighted track's crate |
 | <kbd>F8</kbd> | Take tracks out, or delete the run from the list of runs |
 | <kbd>D</kbd> | Delete the run |
 

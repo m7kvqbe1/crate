@@ -33,9 +33,15 @@ Press <kbd>/</kbd> and type. Artists whose name contains every word stay, whatev
 
 <kbd>Enter</kbd> or a double-click plays the highlighted track, then the rest of the list in the order showing. <kbd>A</kbd> auditions the list from the top, <kbd>F3</kbd> or <kbd>→</kbd> opens [What goes next](../playing/what-goes-next.md), <kbd>U</kbd> adds the highlighted track to a [run](../playing/runs.md) and <kbd>F</kbd> shows it in Finder. See [Listen](browsing.md#listen) for the rest.
 
+## Open a track's crate
+
+Under the tracks, the line starts with the highlighted track's **Crate**, such as `Deep House › Soulful, Jazzy`. Press <kbd>G</kbd> or <kbd>F4</kbd>, or click the crate, to open it on the **Crates** tab with the track highlighted. <kbd>F4</kbd> is dimmed when the track is in no crate.
+
+It works the same on the **Tempo**, **Roles** and **Runs** tabs, but on Runs <kbd>F4</kbd> stays **Rename**. It follows moves you haven't saved yet.
+
 ## Tracks is read-only
 
-You can't mark, move or take out tracks here. To move a track, open its crate on the **Crates** tab and [move it from there](editing.md#move-tracks-to-another-crate).
+You can't mark, move or take out tracks here. To move a track, press <kbd>G</kbd> to open its crate, then [move it from there](editing.md#move-tracks-to-another-crate).
 
 ## See also
 

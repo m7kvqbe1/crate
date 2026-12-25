@@ -5,7 +5,7 @@ summary: Two sets of playlists for playing out. Tempo holds every track by tempo
 
 ## What the two tabs have in common
 
-Both are rebuilt from scratch in every **Cluster** step of a [library update](../library/updating.md). You can't edit them, but [browsing](browsing.md) and <kbd>F3</kbd> for [what goes next](../playing/what-goes-next.md) work as usual. For a list of your own, build a [run](../playing/runs.md).
+Both are rebuilt from scratch in every **Cluster** step of a [library update](../library/updating.md). You can't edit them, but [browsing](browsing.md) and <kbd>F3</kbd> for [what goes next](../playing/what-goes-next.md) work as usual. <kbd>G</kbd> or <kbd>F4</kbd> [opens the highlighted track's crate](finding-tracks.md#open-a-track-s-crate). For a list of your own, build a [run](../playing/runs.md).
 
 ## The Tempo tab
 

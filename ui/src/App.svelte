@@ -55,6 +55,7 @@
       dirty: store.unsaved,
       hasPlaylist: Boolean(store.playlist),
       hasTrack: Boolean(store.cursorPath),
+      hasCrate: Boolean(store.cursorPath && store.crateOf(store.cursorPath)),
       playable: Boolean(store.cursorPath && store.cursorPath in store.tracks),
       unsorted: store.playlist?.id === UNSORTED,
       desktop: inDesktop,

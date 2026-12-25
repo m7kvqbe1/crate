@@ -5,6 +5,7 @@ export type Action =
   | "setup"
   | "next"
   | "edit"
+  | "crate"
   | "rename"
   | "mix"
   | "move"
@@ -32,6 +33,7 @@ export type Context = {
   dirty: boolean;
   hasPlaylist: boolean;
   hasTrack: boolean;
+  hasCrate: boolean;
   playable: boolean;
   unsorted: boolean;
   desktop: boolean;
@@ -71,6 +73,7 @@ const EDIT: Slot = {
   action: "edit",
   enabled: (context) => context.hasPlaylist && !context.unsorted,
 };
+const CRATE: Slot = { label: "Crate", action: "crate", enabled: (context) => context.hasCrate };
 
 const CRATES: Record<Pane, (Slot | null)[]> = {
   lists: [
@@ -126,7 +129,7 @@ const RUNS: Record<Pane, (Slot | null)[]> = {
   ],
 };
 
-const READ_ONLY: (Slot | null)[] = [HELP, SETUP, NEXT, null, null, null, null, null, SAVE, QUIT];
+const READ_ONLY: (Slot | null)[] = [HELP, SETUP, NEXT, CRATE, null, null, null, null, SAVE, QUIT];
 const MIXES: (Slot | null)[] = [
   HELP,
   SETUP,

@@ -57,6 +57,10 @@
           "does": "Leave the filter, or clear it"
         },
         {
+          "keys": "G",
+          "does": "Open the highlighted track's crate"
+        },
+        {
           "keys": "O",
           "does": "Order by artist, title, BPM, key or energy"
         },
