@@ -24,10 +24,9 @@
     return () => clearInterval(timer);
   });
 
-  const stamp = $derived(
+  const clock = $derived(
     `${now.value.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })} ${now.value.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`,
   );
-  const clock = $derived(`Crate │ ${stamp}`);
   const shape = $derived(offer ? offerShape(offer, room(viewport.width, clock, zoom), status) : null);
 </script>
 
