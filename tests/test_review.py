@@ -1833,18 +1833,67 @@ def test_winding_down_stops_the_stick_being_written(tmp_path: Path, capsys: pyte
 
 def test_the_phone_remote_is_off_unless_asked_for(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
-        assert get_json(port, "/api/remote") == {"enabled": False}
+        assert get_json(port, "/api/remote") == {"enabled": False, "urls": [], "code": None, "phones": 0}
         assert post(port, {"paused": True}, "/api/remote/state")[0] == 400
         assert request(port, "/api/remote/commands")[0] == 404
 
 
-def test_relays_between_the_phone_and_the_page(mixes: Config) -> None:
-    phone = remote.Remote(remote.Relay(), remote.Pairing(mixes.home / "remote.json"), 7275, "mac.local", "192.168.1.9")
+def phone_remote(config: Config, port: int = 0) -> remote.Remote:
+    pairing = remote.Pairing(config.home / "remote.json")
+    return remote.Remote(remote.Relay(), pairing, port, lambda: [], lambda: ("mac.local", "192.168.1.9"))
+
+
+@pytest.fixture
+def phone(mixes: Config) -> Iterator[remote.Remote]:
+    found = phone_remote(mixes)
+    yield found
+    found.turn_off()
+
+
+def test_relays_between_the_phone_and_the_page(mixes: Config, phone: remote.Remote) -> None:
+    phone.turn_on()
     phone.relay.send({"action": "toggle"})
     with serving(mixes, review.Jobs(unused), phone=phone) as port:
-        assert get_json(port, "/api/remote")["urls"] == ["http://mac.local:7275/remote", "http://192.168.1.9:7275/remote"]
+        urls = [f"http://mac.local:{phone.port}/remote", f"http://192.168.1.9:{phone.port}/remote"]
+        assert get_json(port, "/api/remote")["urls"] == urls
         waiting = get_json(port, "/api/remote/commands")
         assert waiting["commands"] == [{"action": "toggle"}]
         assert waiting["code"] == phone.pairing.code
         assert post(port, {"paused": True}, "/api/remote/state") == (200, {"sent": True})
     assert phone.relay.latest(0, 0)[1]["state"] == {"paused": True}
+
+
+def test_turns_the_phone_remote_on_and_off_from_the_page_and_remembers(mixes: Config, phone: remote.Remote) -> None:
+    with serving(mixes, review.Jobs(unused), phone=phone) as port:
+        status, summary = post(port, {"on": True}, "/api/remote")
+        assert (status, summary["enabled"], summary["code"]) == (200, True, phone.pairing.code)
+        assert settings.load(mixes.settings_path).get("phone") is True
+        assert post(port, {"on": False}, "/api/remote") == (200, {"enabled": False, "urls": [], "code": None, "phones": 0})
+        assert settings.load(mixes.settings_path).get("phone") is False
+        assert post(port, {"on": "yes"}, "/api/remote")[0] == 400
+
+
+def test_says_why_the_phone_remote_cannot_start(mixes: Config, phone: remote.Remote) -> None:
+    phone.turn_on()
+    second = phone_remote(mixes, phone.port)
+    with serving(mixes, review.Jobs(unused), phone=second) as port:
+        status, reply = post(port, {"on": True}, "/api/remote")
+    assert (status, reply["error"].startswith(f"another app is using port {phone.port}")) == (409, True)
+    assert "phone" not in settings.load(mixes.settings_path)
+
+
+def test_forgets_paired_phones_from_the_page(mixes: Config, phone: remote.Remote) -> None:
+    token = phone.pairing.pair(phone.pairing.code)
+    with serving(mixes, review.Jobs(unused), phone=phone) as port:
+        assert post(port, {}, "/api/remote/forget") == (200, {"enabled": False, "urls": [], "code": None, "phones": 0})
+    assert not phone.pairing.knows(token)
+
+
+@pytest.mark.parametrize(("saved", "on"), [({}, False), ({"phone": False}, False), ({"phone": True}, True)])
+def test_starts_the_phone_remote_with_crate_only_when_it_was_left_on(
+    mixes: Config, phone: remote.Remote, capsys: pytest.CaptureFixture[str], saved: settings.Settings, on: bool
+) -> None:
+    settings.update(mixes.settings_path, saved)
+    review.start_phone_remote(phone, mixes)
+    assert phone.on is on
+    assert ("on your phone and enter " + phone.pairing.code in capsys.readouterr().out) is on

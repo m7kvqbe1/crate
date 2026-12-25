@@ -438,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
         helpers: setup.Helpers,
         usb: sticks.Sticks,
         beats: Resuming,
-        phone: remote.Remote | None,
+        phone: remote.Remote,
         request: socket.socket,
         client_address: tuple[str, int],
         server: socketserver.BaseServer,
@@ -513,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
             "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
             "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
-            "/api/remote": lambda: self.send_json(self.phone.summary() if self.phone else {"enabled": False}),
+            "/api/remote": lambda: self.send_json(self.phone.summary()),
             "/api/remote/commands": self.send_remote_commands,
         }
         patterns = {
@@ -573,15 +573,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send_file(target, content_type)
 
     def send_remote_commands(self) -> None:
-        if self.phone is None:
+        if not self.phone.on:
             self.send_failure(HTTPStatus.NOT_FOUND)
             return
         commands = self.phone.relay.take(remote.WAIT_SECONDS)
         self.send_json({"commands": commands, **self.phone.summary()})
 
+    def switch_remote(self, payload: Json) -> None:
+        wanted = payload.get("on") if isinstance(payload, dict) else None
+        if not isinstance(wanted, bool):
+            self.send_json({"error": "on must be true or false"}, HTTPStatus.BAD_REQUEST)
+            return
+        if not wanted:
+            self.phone.turn_off()
+            settings.update(self.config.settings_path, {"phone": False})
+            self.send_json(self.phone.summary())
+            return
+        try:
+            self.phone.turn_on()
+        except OSError as error:
+            self.send_json({"error": remote.not_started(self.phone.port, error)}, HTTPStatus.CONFLICT)
+            return
+        settings.update(self.config.settings_path, {"phone": True})
+        self.send_json(self.phone.summary())
+
     def save_remote_state(self, payload: Json) -> None:
         state = remote.desktop_state(payload)
-        if self.phone is None or state is None:
+        if not self.phone.on or state is None:
             self.send_json({"error": "the phone remote is off, or that isn't a state"}, HTTPStatus.BAD_REQUEST)
             return
         self.phone.relay.report(state)
@@ -789,6 +807,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": self.start_usb,
             "/api/usb/stop": lambda payload: self.send_json(encode(self.usb.halt())),
             "/api/usb/eject": self.eject_stick,
+            "/api/remote": self.switch_remote,
+            "/api/remote/forget": lambda _: (self.phone.forget(), self.send_json(self.phone.summary())),
             "/api/remote/state": self.save_remote_state,
         }
         if self.path not in routes:
@@ -816,7 +836,14 @@ def server(
     phone: remote.Remote | None = None,
 ) -> ThreadingHTTPServer:
     handler = partial(
-        Handler, config, jobs, pipeline, helpers or setup.Helpers(), usb or sticks.Sticks(), beats or Resuming(Pipeline(plan=BEAT_GRIDS)), phone
+        Handler,
+        config,
+        jobs,
+        pipeline,
+        helpers or setup.Helpers(),
+        usb or sticks.Sticks(),
+        beats or Resuming(Pipeline(plan=BEAT_GRIDS)),
+        phone or phone_remote(config),
     )
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
@@ -826,7 +853,7 @@ class PortInUse(Exception):
 
 
 def bound(
-    config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming, phone: remote.Remote | None
+    config: Config, port: int, jobs: Jobs, pipeline: Pipeline, usb: sticks.Sticks, beats: Resuming, phone: remote.Remote
 ) -> ThreadingHTTPServer:
     try:
         return server(config, port, jobs, pipeline, usb=usb, beats=beats, phone=phone)
@@ -871,16 +898,20 @@ def stop_on_signals(running: ThreadingHTTPServer) -> None:
             signal.signal(number, stop)
 
 
-def phone_remote(config: Config) -> tuple[remote.Remote | None, ThreadingHTTPServer | None]:
-    if not remote.wanted():
-        return None, None
+def phone_remote(config: Config) -> remote.Remote:
+    pairing = remote.Pairing(config.home / "remote.json", lambda code: tell(f"Phone remote: new pairing code {code}"))
+    return remote.Remote(remote.Relay(), pairing, remote.chosen_port(), lambda: mix_list(config.mixes_dir))
+
+
+def start_phone_remote(phone: remote.Remote, config: Config) -> None:
+    if not settings.load(config.settings_path).get("phone", False):
+        return
     try:
-        phone, listening = remote.start(config.home, lambda: mix_list(config.mixes_dir), lambda code: tell(f"Phone remote: new pairing code {code}"))
+        phone.turn_on()
     except OSError as error:
-        tell(f"Phone remote didn't start: {error.strerror or error}")
-        return None, None
+        tell(f"Phone remote didn't start: {remote.not_started(phone.port, error)}")
+        return
     tell(f"Phone remote: open {' or '.join(phone.urls())} on your phone and enter {phone.pairing.code}")
-    return phone, listening
 
 
 def serve(
@@ -890,7 +921,8 @@ def serve(
     beats = Resuming(Pipeline(plan=BEAT_GRIDS))
     steps = pipeline or Pipeline(then=beats.resume)
     writing = sticks.Sticks()
-    phone, listening = phone_remote(config)
+    phone = phone_remote(config)
+    start_phone_remote(phone, config)
     running = bound(config, port, mixing, steps, writing, beats, phone)
     stop_on_signals(running)
     if stop_with is not None:
@@ -898,7 +930,5 @@ def serve(
     print(f"Review page: http://127.0.0.1:{running.server_port}/  (Ctrl+C to stop)", flush=True)
     running.serve_forever()
     running.server_close()
-    if listening:
-        listening.shutdown()
-        listening.server_close()
+    phone.turn_off()
     wind_down(mixing, steps, writing, beats)

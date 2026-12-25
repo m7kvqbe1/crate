@@ -1,4 +1,5 @@
 import contextlib
+import errno
 import hashlib
 import ipaddress
 import json
@@ -12,7 +13,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
@@ -47,13 +48,15 @@ Json = dict[str, object]
 Mixes = Callable[[], list[Json]]
 
 
-def wanted() -> bool:
-    return os.environ.get("CRATE_REMOTE") == "1"
-
-
 def chosen_port() -> int:
     given = os.environ.get("CRATE_REMOTE_PORT", "")
     return int(given) if given.isdigit() else PORT
+
+
+def not_started(port: int, error: OSError) -> str:
+    if error.errno == errno.EADDRINUSE:
+        return f"another app is using port {port}. Quit it, or set CRATE_REMOTE_PORT to another port"
+    return str(error.strerror or error)
 
 
 def fresh_code() -> str:
@@ -72,6 +75,11 @@ class Relay:
         self._commands: deque[Json] = deque(maxlen=QUEUED)
         self._clock = clock
         self._seen = -math.inf
+
+    def nudge(self) -> None:
+        with self._changed:
+            self._version += 1
+            self._changed.notify_all()
 
     def report(self, state: Json) -> None:
         with self._changed:
@@ -143,6 +151,16 @@ class Pairing:
     def knows(self, token: str | None) -> bool:
         return bool(token) and digest(token or "") in self._phones
 
+    def count(self) -> int:
+        return len(self._phones)
+
+    def forget(self) -> None:
+        with self._lock:
+            self._phones = set()
+            self._wrong = 0
+            self.code = fresh_code()
+            written(self._path, json.dumps({"phones": []}, indent=1))
+
 
 def host_name(host: str) -> str:
     if host.startswith("["):
@@ -172,19 +190,56 @@ def lan_address() -> str | None:
     return None
 
 
+def lan_hosts() -> tuple[str, str | None]:
+    return lan_name(), lan_address()
+
+
 @dataclass
 class Remote:
     relay: Relay
     pairing: Pairing
     port: int
-    name: str
-    address: str | None
+    mixes: Mixes
+    hosts: Callable[[], tuple[str, str | None]] = lan_hosts
+    name: str = ""
+    address: str | None = None
+    _running: ThreadingHTTPServer | None = field(default=None, init=False, repr=False)
+    _switching: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+
+    @property
+    def on(self) -> bool:
+        return self._running is not None
+
+    def serving(self, server: socketserver.BaseServer) -> bool:
+        return server is self._running
+
+    def turn_on(self) -> None:
+        with self._switching:
+            if self._running:
+                return
+            self.name, self.address = self.hosts()
+            running = DualStack(("::", self.port), partial(Phone, self))
+            self.port = running.server_port
+            self._running = running
+            threading.Thread(target=running.serve_forever, name="phone-remote", daemon=True).start()
+
+    def turn_off(self) -> None:
+        with self._switching:
+            running, self._running = self._running, None
+            if running:
+                running.shutdown()
+                running.server_close()
+                self.relay.nudge()
+
+    def forget(self) -> None:
+        self.pairing.forget()
+        self.relay.nudge()
 
     def urls(self) -> list[str]:
-        return [f"http://{host}:{self.port}/remote" for host in (self.name, self.address) if host]
+        return [f"http://{host}:{self.port}/remote" for host in (self.name, self.address) if host] if self.on else []
 
     def summary(self) -> Json:
-        return {"enabled": True, "urls": self.urls(), "code": self.pairing.code}
+        return {"enabled": self.on, "urls": self.urls(), "code": self.pairing.code if self.on else None, "phones": self.pairing.count()}
 
 
 def seconds(value: object) -> bool:
@@ -229,11 +284,8 @@ def phone_mixes(summaries: list[Json]) -> list[Json]:
 
 
 class Phone(BaseHTTPRequestHandler):
-    def __init__(
-        self, remote: Remote, mixes: Mixes, request: socket.socket, client_address: tuple[str, int], server: socketserver.BaseServer
-    ) -> None:
+    def __init__(self, remote: Remote, request: socket.socket, client_address: tuple[str, int], server: socketserver.BaseServer) -> None:
         self.remote = remote
-        self.mixes = mixes
         super().__init__(request, client_address, server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -291,7 +343,7 @@ class Phone(BaseHTTPRequestHandler):
 
     def send_mixes(self) -> None:
         if self.paired():
-            self.send_json(phone_mixes(self.mixes()))
+            self.send_json(phone_mixes(self.remote.mixes()))
 
     def send_events(self) -> None:
         if not self.paired():
@@ -300,10 +352,12 @@ class Phone(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        version = -1
+        version, token = -1, self.token()
         with contextlib.suppress(OSError):
             while True:
                 version, update = self.remote.relay.latest(version, BEAT_SECONDS)
+                if not (self.remote.serving(self.server) and self.remote.pairing.knows(token)):
+                    return
                 self.wfile.write(f"data: {json.dumps(update)}\n\n".encode())
                 self.wfile.flush()
 
@@ -357,19 +411,6 @@ class DualStack(ThreadingHTTPServer):
             self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = "crate", self.server_address[1]
-
-
-def listener(remote: Remote, mixes: Mixes) -> ThreadingHTTPServer:
-    return DualStack(("::", remote.port), partial(Phone, remote, mixes))
-
-
-def start(home: Path, mixes: Mixes, announce: Callable[[str], None]) -> tuple[Remote, ThreadingHTTPServer]:
-    pairing = Pairing(home / "remote.json", announce)
-    remote = Remote(Relay(), pairing, chosen_port(), lan_name(), lan_address())
-    running = listener(remote, mixes)
-    remote.port = running.server_port
-    threading.Thread(target=running.serve_forever, name="phone-remote", daemon=True).start()
-    return remote, running
 
 
 def desktop_state(payload: object) -> Json | None:

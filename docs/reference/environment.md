@@ -1,6 +1,6 @@
 ---
 title: Environment variables
-summary: CRATE_HOME is the only one you might set. The rest are for Crate's own use or for development.
+summary: CRATE_HOME and CRATE_REMOTE_PORT are the only ones you might set. The rest are for Crate's own use or for development.
 ---
 
 ## CRATE_HOME
@@ -19,6 +19,16 @@ Everything in [the library folder](files.md) moves with it. The Discogs token an
 The Mac app reads it only if started from an environment that sets it. Opened from Finder or the Dock, it uses `~/.crate`.
 
 Don't run an update or a stick write in the app and the command at once.
+
+## CRATE_REMOTE_PORT
+
+The port the [phone remote](../playing/phone-remote.md) listens on. Default: `7275`. Set it if another app already uses that port.
+
+```console
+$ CRATE_REMOTE_PORT=7276 uv run crate review
+```
+
+As with `CRATE_HOME`, the Mac app reads it only if started from an environment that sets it.
 
 ## CRATE_SORT_HOME
 
