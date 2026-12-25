@@ -129,7 +129,7 @@
         "Ctrl+z": () => run("undo"),
       },
     };
-    return { a: () => run("audition"), f: () => run("reveal"), ...byTab[tab] };
+    return { a: () => run("audition"), f: () => run("reveal"), g: () => run("crate"), ...byTab[tab] };
   }
 
   $effect(() => {

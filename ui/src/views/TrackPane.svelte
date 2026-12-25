@@ -19,7 +19,7 @@
   } from "../lib/format";
   import { mixes } from "../lib/mixes.svelte";
   import { player } from "../lib/session.svelte";
-  import { REBUILT, store, type ListTab } from "../lib/store.svelte";
+  import { HINTS, store, type ListTab } from "../lib/store.svelte";
   import { UNSORTED } from "../lib/crates";
   import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
   import { playListed, reorder, takeOut, type Command } from "../lib/actions";
@@ -42,6 +42,9 @@
   const described = $derived(playlist ? describe(playlist.description, paths.length) : null);
   const range = $derived(bpmRange(paths, store.tracks));
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
+  const cursorCrate = $derived(
+    tab !== "crates" && store.cursorPath ? store.crateOf(store.cursorPath) : undefined,
+  );
   const isRun = $derived(tab === "runs");
   const isTracks = $derived(tab === "tracks");
   const digits = $derived(Math.max(3, String(paths.length).length));
@@ -241,8 +244,8 @@
           <Button label="&Delete" onclick={() => onaction("delete")} />
         {/if}
       </div>
-      {#if REBUILT[tab]}
-        <div class="hint">{REBUILT[tab]}</div>
+      {#if HINTS[tab]}
+        <div class="hint">{HINTS[tab]}</div>
       {:else if isRun}
         <div class="hint">Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.</div>
       {/if}
@@ -403,12 +406,27 @@
       <div class="spacer" aria-hidden="true" style:height="{(paths.length - to) * ROW}px"></div>
     </div>
     <ScrollBar target={scroller.value} rows={paths.length} />
-    <div class="status" aria-live="polite">
-      {#if cursorTrack}
+    <div
+      class="status"
+      aria-live="polite"
+      style:--crate={cursorCrate ? `${crateTitle(cursorCrate).length}ch` : null}
+    >
+      {#if cursorCrate}
+        <span class="k">Crate</span>
+        <button
+          type="button"
+          class="v link crate"
+          title="Open this crate (G)"
+          aria-label="Open {crateName(cursorCrate)}"
+          onclick={() => onaction("crate")}
+        >
+          {crateTitle(cursorCrate)}
+        </button>
+      {/if}{#if cursorTrack}
         <span class="k">Folder</span>
         <button
           type="button"
-          class="v reveal"
+          class="v link"
           title="Show in Finder (F)"
           aria-label="Show {cursorTrack.title} in Finder"
           onclick={() => onaction("reveal")}
@@ -701,13 +719,25 @@
     color: var(--white);
   }
 
-  .reveal {
+  .link {
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: top;
     text-decoration: underline dotted;
     text-underline-offset: 3px;
   }
 
-  .reveal:hover,
-  .reveal:focus-visible {
+  .crate {
+    max-width: calc(100% - 30ch);
+  }
+
+  .crate ~ .link {
+    max-width: calc(100% - 16ch - min(var(--crate), 100% - 30ch));
+  }
+
+  .link:hover,
+  .link:focus-visible {
     background: var(--cyan);
     color: var(--black);
   }

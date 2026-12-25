@@ -8,6 +8,7 @@ function context(overrides: Partial<Context> = {}): Context {
     dirty: false,
     hasPlaylist: true,
     hasTrack: true,
+    hasCrate: true,
     playable: true,
     unsorted: false,
     desktop: true,
@@ -60,10 +61,14 @@ it.each([
     context({ pane: "lists", hasTrack: false, playable: false }),
     ["1Help", "2Setup", "3Next-", "4Edit", "5Re-sort", "6Merge", "7New-", "8Dissolve", "9Save-", "10Quit"],
   ],
-  [context({ tab: "tracks" }), ["1Help", "2Setup", "3Next", "", "", "", "", "", "9Save-", "10Quit"]],
+  [context({ tab: "tracks" }), ["1Help", "2Setup", "3Next", "4Crate", "", "", "", "", "9Save-", "10Quit"]],
   [
-    context({ tab: "tempo", hasTrack: false, playable: false }),
-    ["1Help", "2Setup", "3Next-", "", "", "", "", "", "9Save-", "10Quit"],
+    context({ tab: "tracks", pane: "lists", hasCrate: false }),
+    ["1Help", "2Setup", "3Next", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
+  ],
+  [
+    context({ tab: "tempo", hasTrack: false, hasCrate: false, playable: false }),
+    ["1Help", "2Setup", "3Next-", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "runs" }),
@@ -100,7 +105,7 @@ it.each([
   ],
   [
     context({ tab: "roles", dirty: true }),
-    ["1Help", "2Setup", "3Next", "", "", "", "", "", "9Save", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Crate", "", "", "", "", "9Save", "10Quit"],
   ],
   [
     context({ tab: "library", updating: true, failed: true }),

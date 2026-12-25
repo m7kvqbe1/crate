@@ -57,13 +57,13 @@ The others change with the tab:
 | Key | Crates | Tracks, Tempo, Roles | Runs | Mixes | Library | USB |
 | --- | --- | --- | --- | --- | --- | --- |
 | <kbd>F3</kbd> | Next | Next | Next | | | |
-| <kbd>F4</kbd> | Edit | | Rename | | | |
+| <kbd>F4</kbd> | Edit | Crate | Rename | | | |
 | <kbd>F5</kbd> | Re-sort | | Mix | Mix | Update | Write |
 | <kbd>F6</kbd> | Merge or Move | | | Stop | Retry | Check |
 | <kbd>F7</kbd> | New | | | | | Eject |
 | <kbd>F8</kbd> | Dissolve | | Delete or Remove | Delete | Stop | Stop |
 
-On **Crates**, <kbd>F6</kbd> is **Merge** in the list and **Move** in the tracks, and **Dissolve** only works in the list. On **Runs**, <kbd>F8</kbd> is **Delete** in the list and **Remove** in the tracks.
+On **Crates**, <kbd>F6</kbd> is **Merge** in the list and **Move** in the tracks, and **Dissolve** only works in the list. On **Runs**, <kbd>F8</kbd> is **Delete** in the list and **Remove** in the tracks. On **Tracks**, **Tempo** and **Roles**, <kbd>F4</kbd> **Crate** opens the highlighted track's crate.
 
 While **What goes next** is open, the bar has only **Help**, **Setup**, **Save** and **Quit**. Function keys work while you type in a field, but not while a dialog is open.
 

@@ -201,6 +201,13 @@ const COMMANDS: Record<Command, () => void> = {
     }
   },
   edit: () => openFor(sortedCrateId(), (id) => (store.dialog = { kind: "edit-crate", id })),
+  crate: () => {
+    const path = store.tab === "crates" ? null : store.cursorPath;
+    const crate = path ? store.crateOf(path) : undefined;
+    if (path && crate) {
+      store.showInCrate(path, crate.id);
+    }
+  },
   rename: () => openFor(runId(), (id) => (store.dialog = { kind: "rename-run", id })),
   mix: () => {
     const routes: Partial<Record<typeof store.tab, () => void>> = {

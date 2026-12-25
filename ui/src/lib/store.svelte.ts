@@ -68,7 +68,8 @@ function isOrderTab(tab: Tab): tab is OrderTab {
   return isListTab(tab) && tab !== "runs";
 }
 
-export const REBUILT: Partial<Record<ListTab, string>> = {
+export const HINTS: Partial<Record<ListTab, string>> = {
+  tracks: "G opens a track's crate.",
   tempo: "Rebuilt from BPM, energy and key each time an update runs Cluster.",
   roles: "Rebuilt per dance family each time an update runs Cluster.",
 };
@@ -349,6 +350,13 @@ export class Store {
     this.current[tab] = id;
     this.cursor = 0;
     this.marked.clear();
+  }
+
+  showInCrate(path: string, id: string): void {
+    this.setTab("crates");
+    this.open(id);
+    this.pane = "tracks";
+    this.moveCursor(this.paths.indexOf(path));
   }
 
   step(offset: number): void {

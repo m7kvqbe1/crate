@@ -47,7 +47,7 @@ Above the tracks: the crate's name, a chart of up to five styles true of most of
 | **Energy** | Eight blocks, green to red, ranked against your library. Hover for the figure |
 | **Styles** | Discogs or genre-tag styles, then up to three heard in the audio. Hover to see which |
 
-Under the tracks: the highlighted track's **Folder**, styles and dance **Family**. A track marked `not in your library` has gone and can't be played.
+Under the tracks: the highlighted track's **Folder**, styles and dance **Family**. On the other tabs the line starts with its **Crate**: click it or press <kbd>G</kbd> to [open the crate](finding-tracks.md#open-a-track-s-crate). A track marked `not in your library` has gone and can't be played.
 
 ## Order the tracks
 

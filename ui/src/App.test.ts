@@ -20,7 +20,7 @@ import type {
 } from "./lib/types";
 import help from "./lib/help.json";
 import { DAY_MS, HOUR_MS } from "./lib/news";
-import { ROW } from "./lib/rows";
+import { centred, ROW } from "./lib/rows";
 import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
 import {
@@ -597,9 +597,10 @@ group("crates", () => {
   });
 
   it.each([
+    ["Tracks", "a", "G opens a track's crate."],
     ["Tempo", "t", "Rebuilt from BPM, energy and key each time an update runs Cluster."],
     ["Roles", "r", "Rebuilt per dance family each time an update runs Cluster."],
-  ])("says the %s playlists are rebuilt whenever a library update runs Cluster", async (_tab, key, hint) => {
+  ])("gives the %s tab its hint above the tracks", async (_tab, key, hint) => {
     const user = await renderApp();
     await user.keyboard(`{Alt>}${key}{/Alt}`);
     expect(await screen.findByText(hint)).toBeInTheDocument();
@@ -1087,7 +1088,9 @@ group("ordering tracks", () => {
     const rows = [...(help.getByText("Moving around").nextElementSibling?.children ?? [])].map(
       (cell) => cell.textContent,
     );
-    expect(rows.slice(-4)).toEqual([
+    expect(rows.slice(-6)).toEqual([
+      "G",
+      "Open the highlighted track's crate",
       "O",
       "Order by artist, title, BPM, key or energy",
       "Shift+O",
@@ -1173,7 +1176,7 @@ group("tracks", () => {
     const user = await openTracks();
     const crate = () =>
       within(screen.getByRole("option", { name: "Moodymann — Shades of Jae" })).getByTitle(/›/);
-    expect(screen.getByText("Crate")).toBeInTheDocument();
+    expect(screen.getByText("Crate", { selector: ".th" })).toBeInTheDocument();
     expect(screen.queryByText("Styles")).not.toBeInTheDocument();
     expect(crate()).toHaveAttribute("title", "Deep House › Soulful, Jazzy");
     expect(crate()).toHaveTextContent(/^Soulful, Jazzy$/);
@@ -1194,7 +1197,7 @@ group("tracks", () => {
       within(screen.getByRole("contentinfo", { name: "Function keys" }))
         .getAllByRole("button")
         .map((key) => key.textContent),
-    ).toEqual(["1Help", "2Setup", "3Next", "4", "5", "6", "7", "8", "9Save", "10Quit"]);
+    ).toEqual(["1Help", "2Setup", "3Next", "4Crate", "5", "6", "7", "8", "9Save", "10Quit"]);
   });
 
   it("plays a track and queues the list in the order shown", async () => {
@@ -1280,6 +1283,81 @@ group("tracks", () => {
     await user.click(within(artistList()).getByRole("option", { name: /^Moodymann/ }));
     expect(within(first()).getByText("001")).toBeInTheDocument();
     expect(listbox().style.getPropertyValue("--number")).toBe("4ch");
+  });
+
+  it.each([
+    ["G", "g"],
+    ["G in the list of artists", "{Tab}g"],
+    ["F4", "{F4}"],
+  ])("opens the highlighted track's crate with %s, centred on the track", async (_how, keys) => {
+    const user = await renderLongCrate(60);
+    await user.click(within(list()).getByRole("option", { name: /Minimal/ }));
+    await user.keyboard("{Alt>}a{/Alt}");
+    await user.click(screen.getByRole("option", { name: "Artist 40 — Title 40" }));
+    const scrolled = vi.spyOn(Element.prototype, "scrollTop", "set");
+    await user.keyboard(keys);
+    expect(screen.getByRole("button", { name: "Crates" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTitle("Deep House › Soulful, Jazzy")).toBeInTheDocument();
+    expect(highlighted()).toBe("Artist 40 — Title 40");
+    expect(scrolled).toHaveBeenLastCalledWith(centred(39, window.innerHeight));
+    expect(screen.getByRole("listbox", { name: TRACK_LIST })).toHaveFocus();
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(highlighted()).toBe("Artist 40 — Title 40");
+  });
+
+  it.each([
+    ["Tracks", "a", "Basic Channel — Phylyps", "Techno › Minimal"],
+    ["Tempo", "t", "Moodymann — Shades of Jae", "Deep House › Soulful, Jazzy"],
+    ["Roles", "r", "Kerri Chandler — Rain", "Deep House › Soulful, Jazzy"],
+    ["Runs", "u", "Moodymann — Shades of Jae", "Deep House › Soulful, Jazzy"],
+  ])(
+    "names the highlighted track's crate under the tracks on %s and opens it on a click",
+    async (_tab, key, name, crate) => {
+      const user = await renderApp();
+      await user.keyboard(`{Alt>}${key}{/Alt}`);
+      const shown = await screen.findByTitle("Open this crate (G)");
+      expect(shown.parentElement).toHaveTextContent(`Crate ${crate}`);
+      expect(shown.parentElement?.style.getPropertyValue("--crate")).toBe(`${crate.length}ch`);
+      expect(highlighted()).toBe(name);
+      await user.click(shown);
+      expect(screen.getByRole("button", { name: "Crates" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByTitle(crate)).toBeInTheDocument();
+      expect(highlighted()).toBe(name);
+      expect(screen.queryByTitle("Open this crate (G)")).not.toBeInTheDocument();
+    },
+  );
+
+  it("dims F4 and ignores G for a track in no crate", async () => {
+    const user = await openTracks({ "/music/z.mp3": track({ artist: "Zola Fenn", title: "Loose" }) });
+    expect(screen.getByRole("button", { name: "4Crate" })).toBeEnabled();
+    await user.keyboard("{End}");
+    expect(highlighted()).toBe("Zola Fenn — Loose");
+    expect(screen.getByRole("button", { name: "4Crate" })).toBeDisabled();
+    expect(screen.queryByTitle("Open this crate (G)")).not.toBeInTheDocument();
+    await user.keyboard("g{F4}");
+    expect(screen.getByRole("button", { name: "Tracks" })).toHaveAttribute("aria-current", "page");
+    expect(highlighted()).toBe("Zola Fenn — Loose");
+  });
+
+  it("does nothing with G on the Crates tab", async () => {
+    const user = await renderApp();
+    await user.keyboard("x{Tab}g");
+    expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("2 / 3 · 1 marked");
+    expect(list()).toHaveFocus();
+  });
+
+  it("opens the crate a track was moved to before the move is saved", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move track to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}{Alt>}a{/Alt}");
+    await user.click(screen.getByRole("option", { name: "Moodymann — Shades of Jae" }));
+    await user.keyboard("g");
+    expect(screen.getByTitle("Techno › Minimal")).toBeInTheDocument();
+    expect(highlighted()).toBe("Moodymann — Shades of Jae");
   });
 });
 

@@ -28,7 +28,7 @@ By tab:
 | --- | --- | --- | --- | --- | --- | --- |
 | Crates, the list of crates | Next | Edit | Re-sort | Merge | New | Dissolve |
 | Crates, the tracks | Next | Edit | Re-sort | Move | New | |
-| Tracks, Tempo and Roles | Next | | | | | |
+| Tracks, Tempo and Roles | Next | Crate | | | | |
 | Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
 | Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
 | Mixes | | | Mix | Stop | | Delete |
@@ -43,6 +43,7 @@ By tab:
 | Move | Moves the marked tracks, or the highlighted one, to a crate you pick |
 | New | Makes a crate from the marked tracks, or the highlighted one |
 | Dissolve | Moves the open crate's tracks to Unsorted |
+| Crate | Opens the highlighted track's crate on the Crates tab. Dimmed when the track is in no crate |
 | Rename | Renames the open run |
 | Mix | Opens **Make a mix**. On the Runs tab, mixes the open run in its own order |
 | Delete | Deletes the open run, or moves the open mix to the Bin. Asks first |
@@ -85,6 +86,7 @@ On the Crates, Tracks, Tempo, Roles and Runs tabs:
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Move ten at a time |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list while you type in the filter |
 | <kbd>Esc</kbd> | In the filter: back to the list, filter kept. In the list: clears the filter |
+| <kbd>G</kbd> | Tracks, Tempo, Roles and Runs tabs: opens the highlighted track's crate on the Crates tab |
 | <kbd>Del</kbd> or <kbd>Backspace</kbd> | Runs tab, tracks: takes the marked or highlighted tracks out of the run. <kbd>Backspace</kbd> is <kbd>delete</kbd> on a Mac |
 
 Marking works on the Crates and Runs tabs. <kbd>O</kbd> orders the Crates, Tracks, Tempo and Roles tabs. Reorder a run with <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>.
@@ -169,6 +171,7 @@ In the lists and track tables:
 - Crates and Runs tabs: click a track number to mark it. Click **#** to mark all, or clear the marks.
 - Crates, Tracks, Tempo and Roles tabs: click **Artist**, **Title**, **BPM**, **Key** or **Energy** to order by it. Click again to reverse, and a third time for the list's own order.
 - Click the path beside **Folder** to show the track in Finder.
+- Tracks, Tempo, Roles and Runs tabs: click the crate beside **Crate** to open it.
 - Runs tab: click **✕** to take a track out of the run.
 
 In an open mix:
