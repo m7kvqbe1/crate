@@ -225,6 +225,7 @@ const COMMANDS: Record<Command, () => void> = {
     }
   },
   dissolve: () => openFor(sortedCrateId(), (id) => (store.dialog = { kind: "dissolve", id })),
+  resort: () => (store.dialog = { kind: "resort" }),
   delete: () => {
     openFor(runId(), (id) => (store.dialog = { kind: "delete-run", id }));
     openFor(mixId(), (id) => (store.dialog = { kind: "delete-mix", id }));
