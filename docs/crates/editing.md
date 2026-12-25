@@ -98,6 +98,7 @@ When you quit, start an update with **Cluster**, or write a stick, Crate offers 
 | Key | Tracks pane | List of crates |
 | --- | --- | --- |
 | <kbd>F4</kbd> or <kbd>E</kbd> | Edit | Edit |
+| <kbd>F5</kbd> | [Re-sort](how-crates-are-made.md#re-sort-from-scratch) | [Re-sort](how-crates-are-made.md#re-sort-from-scratch) |
 | <kbd>F6</kbd> | Move marked tracks | Merge |
 | <kbd>M</kbd> | Merge | Merge |
 | <kbd>F7</kbd> | New crate | New crate |
