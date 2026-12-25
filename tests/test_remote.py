@@ -107,6 +107,12 @@ def paired(phone: remote.Remote) -> dict[str, str]:
     return {"Cookie": cookie.split(";", 1)[0]}
 
 
+def test_serves_the_page_to_anyone(phone: remote.Remote) -> None:
+    response = ask(phone, "GET", "/remote")
+    assert response.status == 200
+    assert b"CRATE REMOTE" in response.read()
+
+
 @pytest.mark.parametrize(("method", "path"), [("GET", "/remote/mixes"), ("GET", "/remote/events"), ("POST", "/remote/command")])
 def test_refuses_an_unpaired_phone(phone: remote.Remote, method: str, path: str) -> None:
     assert ask(phone, method, path, {"action": "toggle"} if method == "POST" else None).status == 401

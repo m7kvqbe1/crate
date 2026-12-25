@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Crate" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0000aa" />
+    <link rel="apple-touch-icon" href="/remote/icon.png" />
+    <link rel="manifest" href="/remote/manifest.json" />
+    <title>Crate remote</title>
+    <style>
+      @font-face {
+        font-family: "VGA";
+        src: url("/remote/vga.woff") format("woff");
+        font-display: block;
+      }
+
+      :root {
+        --blue: #0000aa;
+        --cyan: #00aaaa;
+        --grey: #aaaaaa;
+        --dgrey: #555555;
+        --lcyan: #55ffff;
+        --lred: #ff5555;
+        --yellow: #ffff55;
+        --white: #ffffff;
+        --black: #000000;
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--blue);
+        color: var(--grey);
+        font: 18px/1.4 "VGA", ui-monospace, monospace;
+        -webkit-text-size-adjust: 100%;
+        user-select: none;
+      }
+
+      body {
+        padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        color: var(--white);
+        margin-bottom: 12px;
+      }
+
+      #link {
+        color: var(--lcyan);
+        font-size: 14px;
+      }
+
+      #link.down {
+        color: var(--lred);
+      }
+
+      .box {
+        border: 3px double var(--grey);
+        padding: 10px 12px;
+        margin-bottom: 12px;
+      }
+
+      .note {
+        color: var(--yellow);
+      }
+
+      #list {
+        color: var(--lcyan);
+        min-height: 1.4em;
+      }
+
+      #title {
+        color: var(--white);
+        font-size: 22px;
+        min-height: 1.4em;
+        overflow-wrap: anywhere;
+      }
+
+      #artist {
+        color: var(--yellow);
+        min-height: 1.4em;
+        overflow-wrap: anywhere;
+      }
+
+      #where {
+        color: var(--grey);
+        font-size: 14px;
+        min-height: 1.4em;
+      }
+
+      #bar {
+        position: relative;
+        height: 28px;
+        margin-top: 10px;
+        background: var(--black);
+        touch-action: none;
+      }
+
+      #fill {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 0;
+        background: var(--cyan);
+      }
+
+      #times {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        margin-top: 4px;
+      }
+
+      .transport {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr 1fr;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      button {
+        font: inherit;
+        color: var(--black);
+        background: var(--grey);
+        border: 0;
+        border-radius: 0;
+        box-shadow: 4px 4px 0 var(--black);
+        min-height: 64px;
+        cursor: pointer;
+      }
+
+      button:active {
+        transform: translate(4px, 4px);
+        box-shadow: none;
+      }
+
+      #toggle {
+        background: var(--lcyan);
+        font-size: 26px;
+      }
+
+      .volume {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      input[type="range"] {
+        flex: 1;
+        accent-color: var(--lcyan);
+        height: 36px;
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .tabs button {
+        min-height: 44px;
+      }
+
+      .tabs button[aria-pressed="true"] {
+        background: var(--white);
+      }
+
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      li button {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        text-align: left;
+        background: var(--blue);
+        color: var(--grey);
+        border: 1px solid var(--dgrey);
+        box-shadow: none;
+      }
+
+      li button:active {
+        transform: none;
+        background: var(--cyan);
+        color: var(--black);
+      }
+
+      li button.current {
+        color: var(--yellow);
+        border-color: var(--yellow);
+      }
+
+      li .count {
+        color: var(--dgrey);
+        white-space: nowrap;
+      }
+
+      #pair input {
+        width: 100%;
+        font: inherit;
+        font-size: 32px;
+        letter-spacing: 0.4em;
+        text-align: center;
+        padding: 10px;
+        margin: 12px 0;
+        color: var(--white);
+        background: var(--black);
+        border: 0;
+        border-radius: 0;
+      }
+
+      #pair button {
+        width: 100%;
+      }
+
+      #problem {
+        color: var(--lred);
+        min-height: 1.4em;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>CRATE REMOTE</span>
+      <span id="link">connecting…</span>
+    </header>
+
+    <form id="pair" class="box" hidden>
+      <div>Enter the pairing code Crate shows on the Mac.</div>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" />
+      <div id="problem"></div>
+      <button type="submit">Pair this phone</button>
+    </form>
+
+    <main id="remote" hidden>
+      <div id="away" class="box note" hidden>Crate's window isn't open on the Mac, so nothing will happen yet.</div>
+
+      <section class="box">
+        <div id="list"></div>
+        <div id="title"></div>
+        <div id="artist"></div>
+        <div id="where"></div>
+        <div id="bar"><div id="fill"></div></div>
+        <div id="times"><span id="time">0:00</span><span id="duration">0:00</span></div>
+      </section>
+
+      <div class="transport">
+        <button id="previous" aria-label="Previous">|&lt;&lt;</button>
+        <button id="toggle" aria-label="Play or pause">&gt;</button>
+        <button id="next" aria-label="Next">&gt;&gt;|</button>
+      </div>
+
+      <div class="box volume">
+        <span>VOL</span>
+        <input id="volume" type="range" min="0" max="10" step="1" value="10" aria-label="Volume" />
+        <span id="level">10</span>
+      </div>
+
+      <div class="tabs">
+        <button id="tab-crates" aria-pressed="true">Crates</button>
+        <button id="tab-mixes" aria-pressed="false">Mixes</button>
+      </div>
+      <ul id="choices"></ul>
+    </main>
+
+    <script>
+      const VOLUME_STEPS = 10;
+      const TICK_MS = 250;
+      const RETRY_MS = 3000;
+      const SEND_VOLUME_MS = 200;
+
+      const seen = { update: null, at: 0, mixes: [], tab: "crates", source: null, dragging: false, volumeTimer: 0 };
+      const scanned = { code: new URLSearchParams(location.hash.slice(1)).get("code") };
+
+      if (scanned.code) {
+        history.replaceState(null, "", location.pathname);
+      }
+
+      function element(id) {
+        return document.getElementById(id);
+      }
+
+      function clock(seconds) {
+        const whole = Math.max(0, Math.floor(seconds || 0));
+        const minutes = Math.floor(whole / 60);
+        return `${minutes}:${String(whole % 60).padStart(2, "0")}`;
+      }
+
+      function state() {
+        return seen.update?.state ?? null;
+      }
+
+      function position() {
+        const current = state();
+        if (!current) {
+          return 0;
+        }
+        const running = current.paused ? 0 : (performance.now() - seen.at) / 1000;
+        const limit = current.duration || Number.POSITIVE_INFINITY;
+        return Math.min(current.time + running, limit);
+      }
+
+      function linked(text, up) {
+        element("link").textContent = text;
+        element("link").classList.toggle("down", !up);
+      }
+
+      async function send(action, extra = {}) {
+        const response = await fetch("/remote/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, ...extra }),
+        }).catch(() => null);
+        if (response?.status === 401) {
+          showPair();
+          return;
+        }
+        if (!response?.ok) {
+          linked("not sent", false);
+        }
+      }
+
+      function showPair() {
+        seen.source?.close();
+        element("remote").hidden = true;
+        element("pair").hidden = false;
+        linked("not paired", false);
+        element("code").focus();
+      }
+
+      function choice(label, count, current, onTap) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        const name = document.createElement("span");
+        const size = document.createElement("span");
+        name.textContent = label;
+        size.textContent = count;
+        size.className = "count";
+        button.append(name, size);
+        button.classList.toggle("current", current);
+        button.addEventListener("click", onTap);
+        item.append(button);
+        return item;
+      }
+
+      function renderChoices() {
+        const current = state();
+        const playing = current?.playing;
+        const crates = (current?.crates ?? []).map((crate) =>
+          choice(crate.name, `${crate.tracks} tracks`, playing?.listId === crate.id, () => send("crate", { id: crate.id })),
+        );
+        const mixes = seen.mixes.map((mix) =>
+          choice(mix.name, clock(mix.seconds), playing?.listId === mix.id, () => send("mix", { id: mix.id })),
+        );
+        element("choices").replaceChildren(...(seen.tab === "crates" ? crates : mixes));
+        element("tab-crates").setAttribute("aria-pressed", String(seen.tab === "crates"));
+        element("tab-mixes").setAttribute("aria-pressed", String(seen.tab === "mixes"));
+      }
+
+      function renderTime() {
+        const current = state();
+        const duration = current?.duration ?? 0;
+        const at = position();
+        element("time").textContent = clock(at);
+        element("duration").textContent = clock(duration);
+        element("fill").style.width = duration ? `${(at / duration) * 100}%` : "0";
+      }
+
+      function render() {
+        const current = state();
+        const playing = current?.playing;
+        element("away").hidden = Boolean(seen.update?.window);
+        element("list").textContent = playing?.list ?? "";
+        element("title").textContent = playing ? playing.title : "Nothing playing";
+        element("artist").textContent = playing?.artist ?? "";
+        element("where").textContent = playing?.index ? `track ${playing.index} of ${playing.of}` : (current?.error ?? "");
+        element("toggle").textContent = current && !current.paused ? "||" : ">";
+        if (current && !seen.dragging) {
+          const level = Math.round((current.muted ? 0 : current.volume) * VOLUME_STEPS);
+          element("volume").value = String(level);
+          element("level").textContent = String(level);
+        }
+        renderTime();
+        renderChoices();
+      }
+
+      function listen() {
+        seen.source?.close();
+        const source = new EventSource("/remote/events");
+        seen.source = source;
+        source.addEventListener("open", () => linked("connected", true));
+        source.addEventListener("message", (event) => {
+          seen.update = JSON.parse(event.data);
+          seen.at = performance.now();
+          linked("connected", true);
+          render();
+        });
+        source.addEventListener("error", () => {
+          linked("reconnecting…", false);
+          if (source.readyState === EventSource.CLOSED) {
+            setTimeout(boot, RETRY_MS);
+          }
+        });
+      }
+
+      async function loadMixes() {
+        const response = await fetch("/remote/mixes").catch(() => null);
+        if (response?.ok) {
+          seen.mixes = await response.json();
+        }
+        return response;
+      }
+
+      async function boot() {
+        const response = await loadMixes();
+        if (!response) {
+          linked("can't reach Crate", false);
+          setTimeout(boot, RETRY_MS);
+          return;
+        }
+        if (response.status === 401) {
+          const code = scanned.code;
+          scanned.code = null;
+          if (code && (await pair(code))) {
+            void boot();
+            return;
+          }
+          showPair();
+          return;
+        }
+        element("pair").hidden = true;
+        element("remote").hidden = false;
+        render();
+        listen();
+      }
+
+      async function pair(code) {
+        const response = await fetch("/remote/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        }).catch(() => null);
+        if (response?.ok) {
+          element("problem").textContent = "";
+          return true;
+        }
+        const body = await response?.json().catch(() => null);
+        element("problem").textContent = body?.error ?? "Couldn't reach Crate";
+        return false;
+      }
+
+      element("pair").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (await pair(element("code").value)) {
+          void boot();
+        }
+      });
+
+      element("toggle").addEventListener("click", () => send("toggle"));
+      element("previous").addEventListener("click", () => send("previous"));
+      element("next").addEventListener("click", () => send("next"));
+
+      element("bar").addEventListener("pointerdown", (event) => {
+        const duration = state()?.duration;
+        if (!duration) {
+          return;
+        }
+        const box = element("bar").getBoundingClientRect();
+        const share = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+        void send("seek", { seconds: share * duration });
+      });
+
+      element("volume").addEventListener("input", () => {
+        seen.dragging = true;
+        const level = Number(element("volume").value);
+        element("level").textContent = String(level);
+        clearTimeout(seen.volumeTimer);
+        seen.volumeTimer = setTimeout(() => send("volume", { level: level / VOLUME_STEPS }), SEND_VOLUME_MS);
+      });
+
+      element("volume").addEventListener("change", () => {
+        seen.dragging = false;
+      });
+
+      element("tab-crates").addEventListener("click", () => {
+        seen.tab = "crates";
+        renderChoices();
+      });
+
+      element("tab-mixes").addEventListener("click", async () => {
+        seen.tab = "mixes";
+        await loadMixes();
+        renderChoices();
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && seen.source?.readyState !== EventSource.OPEN) {
+          void boot();
+        }
+      });
+
+      setInterval(renderTime, TICK_MS);
+      void boot();
+    </script>
+  </body>
+</html>

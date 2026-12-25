@@ -6,6 +6,7 @@
   import ConfirmDialog from "./dialogs/ConfirmDialog.svelte";
   import CrateDialog from "./dialogs/CrateDialog.svelte";
   import HelpDialog from "./dialogs/HelpDialog.svelte";
+  import PhoneDialog from "./dialogs/PhoneDialog.svelte";
   import MakeMixDialog from "./dialogs/MakeMixDialog.svelte";
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
@@ -306,9 +307,9 @@
   {/if}
   <FKeyBar keys={functionKeys} onpress={press} />
   {#if phoneRemote.info}
-    <div class="phone" title={phoneRemote.info.urls.join("\n")}>
-      Phone: {phoneRemote.info.urls[0]?.replace("http://", "")} · code {phoneRemote.info.code}
-    </div>
+    <button type="button" class="phone" onclick={() => (store.dialog = { kind: "phone" })}>
+      Phone: {phoneRemote.info.urls[0]?.replace("http://", "")} · code {phoneRemote.info.code} · QR
+    </button>
   {/if}
 </div>
 
@@ -316,6 +317,8 @@
   <SetupDialog onclose={close} />
 {:else if dialog?.kind === "help"}
   <HelpDialog onclose={close} />
+{:else if dialog?.kind === "phone"}
+  <PhoneDialog onclose={close} />
 {:else if dialog?.kind === "move"}
   <PickCrateDialog
     title="Move {dialog.paths.length === 1 ? 'track' : `${dialog.paths.length} tracks`} to"
@@ -525,9 +528,11 @@
     right: 0;
     bottom: 16px;
     padding: 0 8px;
+    font: inherit;
     color: var(--yellow);
     background: var(--black);
-    user-select: text;
+    border: 0;
+    cursor: pointer;
   }
 
   .screen {

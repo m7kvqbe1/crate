@@ -63,6 +63,7 @@ export const REBUILT: Partial<Record<ListTab, string>> = {
 export type Dialog =
   | { kind: "setup" }
   | { kind: "help" }
+  | { kind: "phone" }
   | { kind: "move"; paths: string[] }
   | { kind: "merge"; source: string }
   | { kind: "new-crate"; paths: string[] }
