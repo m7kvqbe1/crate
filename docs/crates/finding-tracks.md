@@ -7,7 +7,7 @@ summary: The Tracks tab lists every track in your library by artist, searches th
 
 Open it with <kbd>Alt</kbd>+<kbd>A</kbd>. The left pane lists **All tracks**, then every artist from A to Z with their track counts. The right pane shows the tracks of the one you open. It works like [browsing crates](browsing.md), and <kbd>/</kbd> [searches every track](#search).
 
-<!-- shot: tracks-tab | The Tracks tab with All tracks open: All tracks and the artists on the left, every track on the right with the Crate column -->
+![The Tracks tab with dub typed in the Search box: All tracks and the artists whose names have dub in them on the left, and on the right the tracks found, with a Crate column naming the crate each one is in](../img/tracks-tab.png "A search on the Tracks tab")
 
 **All tracks** has every track in your library, one artist after another. Tracks with no artist tag come last, and only there. Tracks that Crate [couldn't analyse](../library/formats.md#tracks-crate-couldn-t-analyse) aren't listed, and [two copies of one recording](../library/formats.md#two-copies-of-one-recording) show once.
 
