@@ -12,6 +12,7 @@ function context(overrides: Partial<Context> = {}): Context {
     unsorted: false,
     desktop: true,
     updating: false,
+    built: true,
     welcome: false,
     exploring: false,
     mixing: false,
@@ -30,22 +31,34 @@ function labels(keys: ReturnType<typeof fkeys>): string[] {
 }
 
 it.each([
-  [context(), ["1Help", "2Setup", "3Next", "4Edit", "", "6Move", "7New", "", "9Save-", "10Quit"]],
+  [context(), ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"]],
+  [
+    context({ updating: true }),
+    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
+  ],
+  [
+    context({ built: false }),
+    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
+  ],
+  [
+    context({ pane: "lists", writing: true }),
+    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Merge", "7New", "8Dissolve", "9Save-", "10Quit"],
+  ],
   [
     context({ pane: "lists", dirty: true }),
-    ["1Help", "2Setup", "3Next", "4Edit", "", "6Merge", "7New", "8Dissolve", "9Save", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Merge", "7New", "8Dissolve", "9Save", "10Quit"],
   ],
   [
     context({ pane: "lists", unsorted: true }),
-    ["1Help", "2Setup", "3Next", "4Edit-", "", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Edit-", "5Re-sort", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
   ],
   [
     context({ unsorted: true }),
-    ["1Help", "2Setup", "3Next", "4Edit-", "", "6Move", "7New", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3Next", "4Edit-", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"],
   ],
   [
     context({ pane: "lists", hasTrack: false, playable: false }),
-    ["1Help", "2Setup", "3Next-", "4Edit", "", "6Merge", "7New-", "8Dissolve", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3Next-", "4Edit", "5Re-sort", "6Merge", "7New-", "8Dissolve", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "tempo", hasTrack: false, playable: false }),

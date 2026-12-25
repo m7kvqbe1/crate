@@ -8,6 +8,7 @@ import type {
   MixOptions,
   MixSummary,
   Playlist,
+  ResortPreview,
   Run,
   Settings,
   StepName,
@@ -27,6 +28,7 @@ import {
   mixSummaries,
   pipelineStatus,
   pipelineStep,
+  resortPreview,
   settings,
   setupStatus,
   gridsStatus,
@@ -662,6 +664,85 @@ group("crates", () => {
       expect(screen.getByRole("listbox", { name: tracks })).toHaveFocus();
     },
   );
+});
+
+group("re-sorting crates", () => {
+  async function openResort(user: User): Promise<HTMLElement> {
+    await waitFor(() => expect(screen.getByRole("button", { name: /Re-sort/ })).toBeEnabled());
+    await user.keyboard("{F5}");
+    return screen.getByRole("dialog", { name: "Re-sort crates" });
+  }
+
+  it("shows what a re-sort would change and saves it once you agree", async () => {
+    const applied = capture<ResortPreview>("post", "/api/resort/apply", () => ({ saved: 2 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    expect(await within(dialog).findByText("3 → 2")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Your names that stay: Sunday.");
+    expect(dialog).toHaveTextContent("Your names that go, as their tracks spread out: Late Night.");
+    const rows = within(within(dialog).getByRole("list", { name: "New crates" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Mine › Sunday 2", "Techno › Dub Techno 1"]);
+    await user.click(within(dialog).getByRole("button", { name: "Re-sort" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(applied).toEqual([{ token: "abc", vibes: resortPreview().vibes, merge_coherence: 0.78 }]);
+  });
+
+  it("offers to undo the last re-sort and says it loses what you've saved since", async () => {
+    server.use(
+      http.get("/api/resort", () =>
+        HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 3, changed: true } }),
+      ),
+    );
+    const undone = capture<object>("post", "/api/resort/undo", () => ({ saved: 3 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    expect(await within(dialog).findByText(/loses the changes you've saved since/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(undone).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("says why a re-sort can't go ahead and sorts again so the next try sends a fresh preview", async () => {
+    const tokens = ["abc", "def"];
+    const sent: string[] = [];
+    server.use(
+      http.post("/api/resort", () => HttpResponse.json({ ...resortPreview(), token: tokens.shift() ?? "" })),
+      http.post("/api/resort/apply", async ({ request }) => {
+        const { token } = (await request.json()) as ResortPreview;
+        sent.push(token);
+        return token === "abc"
+          ? HttpResponse.json(
+              { error: "your saved crates changed since this preview: re-sort again" },
+              { status: 409 },
+            )
+          : HttpResponse.json({ saved: 2 });
+      }),
+    );
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    await within(dialog).findByText("3 → 2");
+    await user.click(within(dialog).getByRole("button", { name: "Re-sort" }));
+    expect(
+      await within(dialog).findByText("Your saved crates changed since this preview: re-sort again"),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Re-sort" })).toBeEnabled());
+    await user.click(within(dialog).getByRole("button", { name: "Re-sort" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(sent).toEqual(["abc", "def"]);
+  });
+
+  it("waits for a first update before offering to re-sort", async () => {
+    server.use(
+      http.get("/api/setup", () =>
+        HttpResponse.json(
+          setupStatus({ first_run: true, library: { tracks: 3412, analysed: 3390, playlists: false } }),
+        ),
+      ),
+    );
+    const user = await mountApp();
+    await user.click(await screen.findByRole("button", { name: "Skip setup for now" }));
+    expect(await screen.findByRole("button", { name: /Re-sort/ })).toBeDisabled();
+  });
 });
 
 group("ordering tracks", () => {

@@ -441,6 +441,11 @@ def saved_fields(playlist: Curated, fresh: tuple[str, str] | None, group: list[i
     return {"name": with_range(name, group, tracks, tempos), "folder": folder if playlist.get("auto_folder") else playlist["folder"], **flags}
 
 
+def unsorted_playlist(paths: list[str]) -> Playlist:
+    description = f"{len(paths)} tracks that didn't sit well with any group"
+    return {"id": "unsorted", "name": "Unsorted", "folder": "Unsorted", "description": description, "tracks": paths}
+
+
 def by_bpm(group: list[int], tracks: list[Track]) -> list[str]:
     return [tracks[i].path for i in sorted(group, key=lambda i: tracks[i].bpm)]
 
@@ -458,6 +463,14 @@ def unique_names(playlists: list[Playlist], taken: frozenset[tuple[str, str]] = 
 
 def load_curated(path: Path, backups: Path) -> list[Curated]:
     return load_json(path, backups, [])
+
+
+def curated_from(vibes: list[Playlist]) -> list[Curated]:
+    return [
+        {"name": vibe["name"].strip(), "folder": vibe["folder"].strip() or "Unfiled", "tracks": vibe["tracks"], **{key: True for key in AUTO if vibe.get(key)}}
+        for vibe in vibes
+        if vibe.get("id") != "unsorted" and vibe["tracks"] and vibe["name"].strip()
+    ]
 
 
 def tool_homes(curated: list[Curated]) -> dict[str, int]:
@@ -534,12 +547,7 @@ def vibe_playlists(
         for group in [spare[name]]
         if group and name not in homes
     ]
-    rest: list[Playlist] = (
-        [{"id": "unsorted", "name": "Unsorted", "folder": "Unsorted",
-          "description": f"{len(unsorted)} tracks that didn't sit well with any group", "tracks": by_bpm(unsorted, tracks)}]
-        if unsorted
-        else []
-    )
+    rest = [unsorted_playlist(by_bpm(unsorted, tracks))] if unsorted else []
     taken = frozenset((playlist["folder"], playlist["name"]) for playlist in existing)
     return Vibes(existing + unique_names(sorted(proposals, key=lambda p: (p["folder"], p["name"])), taken) + toolboxes + rest, threshold)
 

@@ -16,6 +16,7 @@ import {
   usbStatus,
   gridsStatus,
   gridsStep,
+  resortPreview,
 } from "./fixtures";
 
 export const handlers = [
@@ -60,6 +61,10 @@ export const handlers = [
   http.get("/api/setup", () => HttpResponse.json(setupStatus())),
   http.get("/api/usb", () => HttpResponse.json(usbStatus())),
   http.get("/api/grids", () => HttpResponse.json(gridsStatus())),
+  http.get("/api/resort", () => HttpResponse.json({ undo: null })),
+  http.post("/api/resort", () => HttpResponse.json(resortPreview())),
+  http.post("/api/resort/apply", () => HttpResponse.json({ saved: 2 })),
+  http.post("/api/resort/undo", () => HttpResponse.json({ saved: 3 })),
   http.post("/api/grids", () =>
     HttpResponse.json(gridsStatus({ state: "running", steps: [gridsStep()] }), { status: 202 }),
   ),

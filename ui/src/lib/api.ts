@@ -13,6 +13,8 @@ import type {
   PickedFolder,
   PipelineStatus,
   Playlist,
+  ResortPreview,
+  ResortState,
   Run,
   Settings,
   SetupStatus,
@@ -95,6 +97,11 @@ export const api = {
   saveDeck: (deck: DeckState | null) => post<DeckState | null>("/api/deck", deck),
   leaveDeck: (deck: DeckState | null) => post<DeckState | null>("/api/deck", deck, { keepalive: true }),
   saveCrates: (vibes: Playlist[]) => post<{ saved: number }>("/api/save", { vibes }),
+  resort: () => get<ResortState>("/api/resort"),
+  previewResort: () => post<ResortPreview>("/api/resort", {}),
+  applyResort: ({ token, vibes, merge_coherence }: ResortPreview) =>
+    post<{ saved: number }>("/api/resort/apply", { token, vibes, merge_coherence }),
+  undoResort: () => post<{ saved: number }>("/api/resort/undo", {}),
   saveRuns: (runs: Run[], deleted: string[]) =>
     post<{ saved: number; runs: Run[] }>("/api/runs", { runs, deleted }),
   next: (path: string, run: string[]) =>

@@ -78,6 +78,7 @@ export type Dialog =
   | { kind: "new-crate"; paths: string[] }
   | { kind: "edit-crate"; id: string }
   | { kind: "dissolve"; id: string }
+  | { kind: "resort" }
   | { kind: "save-run" }
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }

@@ -100,6 +100,10 @@ class Config:
         return self.home / "backups"
 
     @property
+    def resort_path(self) -> Path:
+        return self.backups_dir / "resort.json"
+
+    @property
     def settings_path(self) -> Path:
         return self.home / "settings.json"
 

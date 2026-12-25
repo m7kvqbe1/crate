@@ -213,6 +213,25 @@ export type GridsJob = {
 
 export type GridsStatus = GridsJob & { waiting: number };
 
+export type ResortCount = { crates: number; unsorted: number };
+
+export type ResortNamed = { name: string; folder: string; tracks: number };
+
+export type ResortPreview = {
+  token: string;
+  vibes: Playlist[];
+  merge_coherence: number;
+  before: ResortCount;
+  after: ResortCount;
+  staying: number;
+  carried: ResortNamed[];
+  dropped: ResortNamed[];
+};
+
+export type ResortUndo = { made: string; crates: number; changed: boolean };
+
+export type ResortState = { undo: ResortUndo | null };
+
 export type PipelineStatus = {
   state: PipelineState;
   steps: PipelineStep[];

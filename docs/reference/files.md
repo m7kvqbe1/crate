@@ -62,6 +62,8 @@ Before a new Crate changes the database layout, it saves `state.db.bak-v1`, numb
 
 Crate keeps the last 10 versions of `curated.json` and `runs.json` in `backups/curated` and `backups/runs`.
 
+`backups/resort.json` holds the crates you had before your last [re-sort](../crates/how-crates-are-made.md#re-sort-from-scratch), so you can undo it. Crate deletes it when you undo.
+
 If one can't be read, Crate renames it `curated.json.broken-` or `runs.json.broken-` plus the date and time, and restores the newest good backup.
 
 ### The rekordbox library

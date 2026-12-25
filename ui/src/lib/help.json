@@ -164,6 +164,10 @@
           "does": "Edit the crate"
         },
         {
+          "keys": "F5",
+          "does": "Re-sort every crate from scratch, keeping names you typed"
+        },
+        {
           "keys": "F6",
           "does": "Move marked tracks or merge"
         },

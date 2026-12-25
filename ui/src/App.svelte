@@ -9,6 +9,7 @@
   import MakeMixDialog from "./dialogs/MakeMixDialog.svelte";
   import PickCrateDialog from "./dialogs/PickCrateDialog.svelte";
   import RenameDialog from "./dialogs/RenameDialog.svelte";
+  import ResortDialog from "./dialogs/ResortDialog.svelte";
   import SetupDialog from "./dialogs/SetupDialog.svelte";
   import {
     applyZoom,
@@ -56,6 +57,7 @@
       unsorted: store.playlist?.id === UNSORTED,
       desktop: inDesktop,
       updating: updater.running,
+      built: Boolean(sources.status?.library.playlists),
       welcome: sources.welcome,
       exploring: store.exploring !== null,
       mixing: mixes.busy,
@@ -363,6 +365,14 @@
     onconfirm={() => {
       store.dissolve(dissolving.id);
       close();
+    }}
+    onclose={close}
+  />
+{:else if dialog?.kind === "resort"}
+  <ResortDialog
+    ondone={() => {
+      close();
+      void store.load();
     }}
     onclose={close}
   />
