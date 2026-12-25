@@ -75,19 +75,27 @@ export function storedName(crate: Pick<Playlist, "name" | "folder">, name: strin
   return !typed || typed === crateName(crate) ? crate.name : typed;
 }
 
+function typed(crate: Playlist, name: string, folder: string): Playlist {
+  return {
+    ...crate,
+    name,
+    folder,
+    ...(crate.auto_name ? { auto_name: name === crate.name } : {}),
+    ...(crate.auto_folder ? { auto_folder: folder === crate.folder } : {}),
+  };
+}
+
 export function editCrate(crates: Playlist[], id: string, fields: CrateFields): Playlist[] {
   const crate = crates.find((each) => each.id === id);
   if (!crate) {
     return crates;
   }
-  const edited = {
-    ...crate,
-    name: storedName(crate, fields.name),
-    folder: fields.folder.trim() || "Unfiled",
-  };
-  if (edited.name === crate.name && edited.folder === crate.folder) {
+  const name = storedName(crate, fields.name);
+  const folder = fields.folder.trim() || "Unfiled";
+  if (name === crate.name && folder === crate.folder) {
     return crates;
   }
+  const edited = typed(crate, name, folder);
   return crates.map((each) => (each.id === id ? edited : each));
 }
 

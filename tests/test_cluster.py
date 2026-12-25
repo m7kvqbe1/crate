@@ -56,31 +56,31 @@ def styled() -> list[Track]:
 
 
 def test_groups_tracks_that_sound_alike(tracks: list[Track]) -> None:
-    vibes = cluster.vibe_playlists(tracks, CLASSES, [])
+    vibes = cluster.vibe_playlists(tracks, CLASSES, []).playlists
     assert sorted(sorted({path.split("/")[1] for path in vibe["tracks"]}) for vibe in vibes) == [["0"], ["1"], ["2"]]
 
 
 @pytest.mark.parametrize("crates", [2, 3])
 def test_sorts_a_new_library_into_the_number_of_crates_set(tracks: list[Track], crates: int) -> None:
-    vibes = cluster.vibe_playlists(tracks, CLASSES, [], crates=crates)
+    vibes = cluster.vibe_playlists(tracks, CLASSES, [], crates=crates).playlists
     assert len(vibes) == crates
     assert sorted(path for vibe in vibes for path in vibe["tracks"]) == sorted(track.path for track in tracks)
 
 
 def test_names_and_files_playlists_by_style(styled: list[Track]) -> None:
-    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(styled, CLASSES, [])}
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(styled, CLASSES, []).playlists}
     assert vibes == {"House": "Deep House", "Techno": "Techno", "Jazz": "Fusion"}
 
 
 def test_names_a_crate_by_its_family_when_no_style_is_true_of_most_of_it(tracks: list[Track]) -> None:
-    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, [])}
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, []).playlists}
     assert vibes == {"House": "House", "Techno": "Techno", "Jazz": "Jazz"}
 
 
 def test_names_crates_by_the_tempo_of_their_beat_grids(styled: list[Track]) -> None:
     halved = [replace(track, bpm=track.bpm / 2) for track in styled]
     tempos = {track.path: track.bpm for track in styled}
-    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(halved, CLASSES, [], tempos=tempos)}
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(halved, CLASSES, [], tempos=tempos).playlists}
     assert vibes == {"House": "Deep House · 120–120", "Techno": "Techno · 132–132", "Jazz": "Fusion · 100–100"}
 
 
@@ -95,7 +95,7 @@ def test_leaves_the_tempo_out_of_a_name_when_under_half_is_gridded_or_it_spreads
     styled: list[Track], deep: list[float]
 ) -> None:
     tempos = dict(zip([track.path for track in styled if track.path.startswith("/0/")], deep))
-    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(styled, CLASSES, [], tempos=tempos)}
+    vibes = {vibe["folder"]: vibe["name"] for vibe in cluster.vibe_playlists(styled, CLASSES, [], tempos=tempos).playlists}
     assert vibes == {"House": "Deep House", "Techno": "Techno", "Jazz": "Fusion"}
 
 
@@ -114,23 +114,144 @@ def test_leaves_the_tempo_out_of_a_name_when_under_half_is_gridded_or_it_spreads
 def test_brings_the_tempo_in_a_saved_crates_name_up_to_date(tracks: list[Track], saved: str, deep: list[float], name: str) -> None:
     paths = [track.path for track in tracks if track.path.startswith("/0/")]
     curated: list[Curated] = [{"name": saved, "folder": "Mine", "tracks": paths}]
-    assert cluster.vibe_playlists(tracks, CLASSES, curated, tempos=dict(zip(paths, deep)))[0]["name"] == name
+    assert cluster.vibe_playlists(tracks, CLASSES, curated, tempos=dict(zip(paths, deep))).playlists[0]["name"] == name
 
 
 def test_new_tracks_join_the_closest_curated_playlist(tracks: list[Track]) -> None:
     curated: list[Curated] = [
         {"name": "Sunday", "folder": "Mine", "tracks": [t.path for t in tracks if t.path.startswith("/0/")][:10]},
     ]
-    vibes = cluster.vibe_playlists(tracks, CLASSES, curated)
+    vibes = cluster.vibe_playlists(tracks, CLASSES, curated).playlists
     sunday = next(vibe for vibe in vibes if vibe["name"] == "Sunday")
     assert len(sunday["tracks"]) == 15
     assert all(vibe.get("new") for vibe in vibes if vibe["name"] != "Sunday")
 
 
+@pytest.mark.parametrize(("loose", "made"), [(12, [12]), (11, [])])
+def test_makes_a_new_crate_only_from_twelve_or_more_unsaved_tracks_that_sound_alike(tracks: list[Track], loose: int, made: list[int]) -> None:
+    jazz = [track for track in tracks if track.path.startswith("/2/")]
+    curated: list[Curated] = [
+        {"name": name, "folder": "Mine", "tracks": [track.path for track in tracks if track.path.startswith(f"/{group}/")]}
+        for group, name in [(0, "Sunday"), (1, "Peak")]
+    ]
+    vibes = cluster.vibe_playlists(tracks[:30] + jazz[:loose], CLASSES, curated).playlists
+    assert [len(vibe["tracks"]) for vibe in vibes if vibe.get("new")] == made
+    assert sum(len(vibe["tracks"]) for vibe in vibes if vibe["id"] == "unsorted") == loose - sum(made)
+
+
+def test_proposes_no_crate_from_unsaved_tracks_that_are_under_half_of_their_group() -> None:
+    near = np.array([2.0, 1.0]) / np.sqrt(5)
+    matrix = np.array([[1.0, 0.0]] * 15 + [near] * 13)
+    grown, fresh, unsorted = cluster.refreshed(matrix, [list(range(15))], list(range(15, 28)), list(range(28)), cluster.MERGE_COHERENCE)
+    assert ([len(group) for group in grown], fresh, unsorted) == ([28], [], [])
+
+
+def test_adds_new_tracks_to_the_saved_crate_they_sound_like(tracks: list[Track]) -> None:
+    rng = np.random.default_rng(1)
+    more = [make_track(f"/0/more-{n}.flac", 0, 120, rng) for n in range(13)]
+    curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [track.path for track in tracks[:15]]}]
+    vibes = cluster.vibe_playlists(tracks[:15] + more, CLASSES, curated).playlists
+    assert [(vibe["name"], len(vibe["tracks"])) for vibe in vibes] == [("Sunday", 28)]
+
+
+def test_breaks_up_a_new_crate_that_drops_under_twelve_tracks() -> None:
+    lean = np.array([2.0, 1.0, 0.0]) / np.sqrt(5)
+    matrix = np.array([[1.0, 0.0, 0.0]] * 3 + [[0.0, 1.0, 0.0]] * 11 + [lean] * 2)
+    moved, alive = cluster.placed(matrix, [[0, 1, 2]], np.arange(3, 16), np.full(13, 1), frozenset({1}))
+    assert (moved.tolist(), alive) == ([-1] * 11 + [0, 0], frozenset())
+
+
+@pytest.mark.parametrize(("closeness", "home"), [(0.65, 0), (0.55, -1)])
+def test_adds_a_new_track_to_a_saved_crate_it_is_close_enough_to(closeness: float, home: int) -> None:
+    matrix = np.array([[1.0, 0.0], [closeness, np.sqrt(1 - closeness**2)]])
+    assert cluster.placed(matrix, [[0]], np.array([1]), np.array([-1]), frozenset())[0].tolist() == [home]
+
+
+def test_refreshes_at_the_threshold_it_is_given_and_reports_the_one_it_found(tracks: list[Track]) -> None:
+    low, high = cluster.SEARCH_RANGE
+    assert low < cluster.vibe_playlists(tracks, CLASSES, []).merge_coherence < high
+    curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [tracks[0].path]}]
+    assert cluster.vibe_playlists(tracks, CLASSES, curated, merge_coherence=0.8).merge_coherence == 0.8
+
+
+@pytest.mark.parametrize(
+    ("name", "folder", "auto_folder", "shown"),
+    [
+        ("Deep House · 118–122", "House", True, ("House", "Deep House · 118–122")),
+        ("Deep House · 110–114", "House", True, ("House", "Deep House · 120–120")),
+        ("Techno · 118–122", "House", True, ("House", "Deep House · 120–120")),
+        ("Techno · 118–122", "Techno", True, ("House", "Deep House · 120–120")),
+        ("Techno · 118–122", "Mine", False, ("Mine", "Deep House · 120–120")),
+    ],
+)
+def test_keeps_a_name_crate_gave_while_it_is_still_true(
+    styled: list[Track], name: str, folder: str, auto_folder: bool, shown: tuple[str, str]
+) -> None:
+    deep = [track.path for track in styled if track.path.startswith("/0/")]
+    curated: list[Curated] = [{"name": name, "folder": folder, "tracks": deep, "auto_name": True, "auto_folder": auto_folder}]
+    saved = cluster.vibe_playlists(styled, CLASSES, curated, tempos=dict.fromkeys(deep, 120.0)).playlists[0]
+    assert (saved["folder"], saved["name"]) == shown
+    assert (saved["auto_name"], saved.get("auto_folder", False)) == (True, auto_folder)
+
+
+def test_keeps_a_name_true_of_another_family_when_you_chose_the_folder() -> None:
+    rng = np.random.default_rng(0)
+    heard_techno = np.array([0.3, 0.9, 0.05, 0.05], dtype=np.float32)
+    deep = [replace(make_track(f"/d/{n}.flac", 0, 124, rng, ("Deep House",), ("Electronic",)), activations=heard_techno) for n in range(10)]
+    techno = [make_track(f"/t/{n}.flac", 1, 130, rng, ("Techno",), ("Electronic",)) for n in range(6)]
+    jazz = [make_track(f"/j/{n}.flac", 2, 100, rng, ("Fusion",), ("Jazz",)) for n in range(15)]
+    curated: list[Curated] = [
+        {"name": "Deep House", "folder": "Mine", "tracks": [track.path for track in deep + techno], "auto_name": True},
+        {"name": "Fusion", "folder": "Jazz", "tracks": [track.path for track in jazz], "auto_name": True, "auto_folder": True},
+    ]
+    saved = cluster.vibe_playlists(deep + techno + jazz, CLASSES, curated).playlists[0]
+    assert (saved["folder"], saved["name"]) == ("Mine", "Deep House")
+
+
+def test_folds_a_new_crate_no_word_tells_apart_into_the_saved_crate_it_sounds_like(styled: list[Track]) -> None:
+    tempos = {track.path: track.bpm for track in styled}
+    first = cluster.vibe_playlists(styled, CLASSES, [], tempos=tempos)
+    curated: list[Curated] = [
+        {"name": vibe["name"], "folder": vibe["folder"], "tracks": vibe["tracks"], "auto_name": True, "auto_folder": True}
+        for vibe in first.playlists
+        if vibe["id"] != "unsorted"
+    ]
+    rng = np.random.default_rng(1)
+    more = [make_track(f"/2/more-{n}.flac", 2, 100, rng, ("Fusion",), ("Jazz",)) for n in range(15)]
+    after = cluster.vibe_playlists(styled + more, CLASSES, curated, tempos={**tempos, **dict.fromkeys((t.path for t in more), 100.0)}, merge_coherence=first.merge_coherence)
+    assert [(vibe["name"], len(vibe["tracks"]), vibe.get("new", False)) for vibe in after.playlists if vibe["folder"] == "Jazz"] == [("Fusion · 100–100", 30, False)]
+
+
+def test_numbers_a_new_crate_clear_of_a_saved_crate_with_its_name() -> None:
+    proposals: list[cluster.Playlist] = [
+        {"id": "vibe-0", "name": "House", "folder": "House", "description": "", "tracks": []},
+        {"id": "vibe-1", "name": "Techno", "folder": "Techno", "description": "", "tracks": []},
+    ]
+    assert [vibe["name"] for vibe in cluster.unique_names(proposals, frozenset({("House", "House")}))] == ["House (2)", "Techno"]
+
+
+@pytest.mark.parametrize(
+    ("name", "tolerance", "kept"),
+    [
+        ("Deep House · 118–122", 3, "Deep House · 118–122"),
+        ("Deep House · 118–122 (2)", 3, "Deep House · 118–122 (2)"),
+        ("Deep House · 117–122", 3, "Deep House · 120–120"),
+        ("Deep House · 118–122", 0, "Deep House · 120–120"),
+    ],
+)
+def test_moves_the_tempo_in_a_name_crate_gave_only_when_an_end_shifts_by_three(name: str, tolerance: int, kept: str) -> None:
+    assert cluster.saved_name(name, [120.0] * 10, tolerance) == kept
+
+
+def test_marks_the_crates_it_names_as_its_own(tracks: list[Track]) -> None:
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, [], DJ_TOOLS).playlists
+    assert all(vibe.get("auto_name") and vibe.get("auto_folder") for vibe in vibes if vibe["id"] != "unsorted")
+
+
 def test_describes_a_saved_crate_like_a_new_one(styled: list[Track]) -> None:
     curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [t.path for t in styled if t.path.startswith("/0/")]}]
-    saved = next(vibe for vibe in cluster.vibe_playlists(styled, CLASSES, curated) if vibe["name"] == "Sunday")
-    fresh = next(vibe for vibe in cluster.vibe_playlists(styled, CLASSES, []) if vibe["folder"] == "House")
+    saved = next(vibe for vibe in cluster.vibe_playlists(styled, CLASSES, curated).playlists if vibe["name"] == "Sunday")
+    fresh = next(vibe for vibe in cluster.vibe_playlists(styled, CLASSES, []).playlists if vibe["folder"] == "House")
     assert saved["tracks"] == fresh["tracks"]
     assert saved["description"] == fresh["description"]
     assert "energy. Styles: Deep House 100%" in saved["description"]
@@ -138,7 +259,7 @@ def test_describes_a_saved_crate_like_a_new_one(styled: list[Track]) -> None:
 
 def test_drops_curated_tracks_that_have_gone(tracks: list[Track]) -> None:
     curated: list[Curated] = [{"name": "Gone", "folder": "Mine", "tracks": ["/missing.flac"]}]
-    assert "Gone" not in [vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, curated)]
+    assert "Gone" not in [vibe["name"] for vibe in cluster.vibe_playlists(tracks, CLASSES, curated).playlists]
 
 
 DJ_TOOLS = {"/tools/1.flac": tools.VOCALS, "/tools/2.flac": tools.VOCALS, "/tools/3.flac": tools.LOOPS}
@@ -153,8 +274,15 @@ def toolboxes(vibes: list[cluster.Playlist]) -> list[tuple[str, str, list[str], 
     return [(vibe["id"], vibe["name"], vibe["tracks"], vibe.get("new", False)) for vibe in vibes if vibe["folder"] == tools.FOLDER]
 
 
+def test_keeps_the_name_of_a_tools_crate_you_moved_to_another_folder(tracks: list[Track]) -> None:
+    vocals = [path for path, kind in DJ_TOOLS.items() if kind == tools.VOCALS]
+    curated: list[Curated] = [{"name": tools.VOCALS, "folder": "Mine", "tracks": vocals, "auto_name": True}]
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS).playlists
+    assert [(vibe["folder"], vibe["name"]) for vibe in vibes if vibe["id"] == "curated-0"] == [("Mine", tools.VOCALS)]
+
+
 def test_files_dj_tools_in_crates_of_their_own(tracks: list[Track]) -> None:
-    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, [], DJ_TOOLS)
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, [], DJ_TOOLS).playlists
     assert toolboxes(vibes) == [
         ("tools-0", "Acapellas & Vocals", ["/tools/2.flac", "/tools/1.flac"], False),
         ("tools-1", "Loops & Locked Grooves", ["/tools/3.flac"], False),
@@ -180,7 +308,7 @@ def test_gives_each_track_the_same_unit_length_fingerprint_every_time(tracks: li
 def test_keeps_tools_in_the_saved_crates_they_are_in(tracks: list[Track]) -> None:
     deep = [track.path for track in tracks if track.path.startswith("/0/")]
     curated: list[Curated] = [{"name": "Sunday", "folder": "Mine", "tracks": [*deep, "/tools/1.flac"]}]
-    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS)
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS).playlists
     assert sorted(next(vibe for vibe in vibes if vibe["name"] == "Sunday")["tracks"]) == sorted([*deep, "/tools/1.flac"])
     assert toolboxes(vibes) == [
         ("tools-0", "Acapellas & Vocals", ["/tools/2.flac"], True),
@@ -199,7 +327,7 @@ def test_adds_new_tools_to_a_saved_tools_crate_in_the_tools_folder(
     tracks: list[Track], folder: str, vocals: tuple[str, str, list[str], bool]
 ) -> None:
     curated: list[Curated] = [{"name": tools.VOCALS, "folder": folder, "tracks": ["/tools/1.flac"]}]
-    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS)
+    vibes = cluster.vibe_playlists(with_tools(tracks), CLASSES, curated, DJ_TOOLS).playlists
     assert toolboxes(vibes) == [vocals, ("tools-1", "Loops & Locked Grooves", ["/tools/3.flac"], True)]
 
 
@@ -302,7 +430,7 @@ def test_sorts_into_the_number_of_crates_asked_for(crates: int, expected: list[l
     matrix = cluster.normalise_rows(np.vstack([
         around([1, 0, 0, 0], 15, rng), around([*near, 0, 0], 15, rng), around([0, 0, 1, 0], 15, rng), around([0, 0, *near], 15, rng),
     ]))
-    groups, unsorted = cluster.sized_groups(matrix, list(range(60)), crates)
+    groups, unsorted, _ = cluster.sized_groups(matrix, list(range(60)), crates)
     assert sorted(map(sorted, groups)) == expected
     assert unsorted == []
 
@@ -341,14 +469,14 @@ def test_leaves_spoken_word_styles_out_of_names() -> None:
     rng = np.random.default_rng(3)
     classes = ["Electronic---Deep House", "Non-Music---Comedy", "Electronic---Techno", "Jazz---Fusion"]
     talky = [Track(**{**make_track(f"/{n}.flac", 1, 120, rng).__dict__, "activations": np.array([0.4, 0.9, 0.05, 0.05], dtype=np.float32)}) for n in range(12)]
-    assert [(vibe["folder"], vibe["name"]) for vibe in cluster.vibe_playlists(talky, classes, [])] == [("House", "House")]
+    assert [(vibe["folder"], vibe["name"]) for vibe in cluster.vibe_playlists(talky, classes, []).playlists] == [("House", "House")]
 
 
 def test_files_a_crate_under_its_family() -> None:
     rng = np.random.default_rng(5)
     classes = ["Folk, World, & Country---Indian Classical", "Electronic---Techno", "Jazz---Fusion", "Funk / Soul---Disco"]
     folk = [make_track(f"/{n}.flac", 0, 140, rng) for n in range(12)]
-    assert cluster.vibe_playlists(folk, classes, [])[0]["folder"] == "Folk & World"
+    assert cluster.vibe_playlists(folk, classes, []).playlists[0]["folder"] == "Folk & World"
 
 
 def test_lists_a_style_once_when_two_genres_share_its_name() -> None:
@@ -358,7 +486,7 @@ def test_lists_a_style_once_when_two_genres_share_its_name() -> None:
         replace(make_track(f"/{n}.flac", 1, 125, rng, ("Electro",)), activations=np.array([0.9, 0.6, 0.5, 0.05], dtype=np.float32))
         for n in range(12)
     ]
-    description = cluster.vibe_playlists(electro, classes, [])[0]["description"]
+    description = cluster.vibe_playlists(electro, classes, []).playlists[0]["description"]
     assert description.split("Styles: ")[1] == "Electro 100%"
 
 

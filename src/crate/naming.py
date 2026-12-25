@@ -4,7 +4,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import reduce
 from itertools import combinations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -158,6 +158,20 @@ class Entry:
     pool: list[Word]
     siblings: list[int]
     near: list[int]
+    pinned: str | None = None
+
+
+@dataclass(frozen=True)
+class Saved:
+    name: str
+    folder: str
+    auto_name: bool
+    auto_folder: bool
+
+
+class Steady(NamedTuple):
+    names: list[tuple[str, str] | None]
+    twins: dict[int, int]
 
 
 @dataclass(frozen=True)
@@ -472,20 +486,23 @@ def folder(lib: Library, found: Crate) -> int:
     return max(fallback or named, key=lambda family: (found.fam_either5[family], found.fam_score[family]))
 
 
-def head(lib: Library, found: Crate, family: str) -> Head:
-    candidates = [
-        j for j, key in enumerate(lib.keys)
-        if lib.family_of[j] == family and key != FAMILY_HEAD.get(family) and key not in BANNED and source(found, j)
-        and (not found.loose or source(found, j) == "tags+heard")
-    ]
-    if not candidates:
-        true = family_true(lib, found, lib.families.index(family))
-        return Head(FAMILY_HEAD[family], FAMILY_NOUN[family], "family", "family" if true else "fallback")
-    best = min(
-        candidates,
+def heads(lib: Library, found: Crate, family: str) -> list[Head]:
+    candidates = sorted(
+        (
+            j for j, key in enumerate(lib.keys)
+            if lib.family_of[j] == family and key != FAMILY_HEAD.get(family) and key not in BANNED and source(found, j)
+            and (not found.loose or source(found, j) == "tags+heard")
+        ),
         key=lambda j: (-TIER[source(found, j) or ""], -(found.tag[j] + found.heard[j]) / 2, SHOWN.get(lib.display[j], lib.display[j])),
     )
-    return Head(lib.keys[best], SHOWN.get(lib.display[best], lib.display[best]), "sub-genre", source(found, best) or "")
+    subs = [Head(lib.keys[j], SHOWN.get(lib.display[j], lib.display[j]), "sub-genre", source(found, j) or "") for j in candidates]
+    true = family_true(lib, found, lib.families.index(family))
+    whole = Head(FAMILY_HEAD[family], FAMILY_NOUN[family], "family", "family" if true else "fallback")
+    return [*subs, whole] if true or not subs else subs
+
+
+def head(lib: Library, found: Crate, family: str) -> Head:
+    return heads(lib, found, family)[0]
 
 
 def crates(lib: Library, groups: list[list[int]]) -> list[Crate]:
@@ -652,12 +669,16 @@ def bare(entry: Entry, words: tuple[Word, ...]) -> bool:
     return bool(entry.siblings) and not words and entry.head.kind == "family"
 
 
+def word_sets(words: Sequence[Word]) -> Iterator[tuple[Word, ...]]:
+    return (chosen for size in range(MAX_MODIFIERS + 1) for chosen in combinations(words, size) if valid(chosen))
+
+
 def options(number: int, entry: Entry) -> list[Option]:
+    if entry.pinned is not None:
+        return [Option(number, (), entry.pinned, name_tokens(entry.pinned), stems(entry.pinned), 0.0)]
     return [
         Option(number, words, name, name_tokens(name), stems(name), sum(map(word_cost, words)) + (COST_CLASH if bare(entry, words) else 0.0))
-        for size in range(MAX_MODIFIERS + 1)
-        for words in combinations(entry.pool, size)
-        if valid(words)
+        for words in word_sets(entry.pool)
         for name in [render(entry.head, words)]
     ]
 
@@ -720,8 +741,7 @@ def lookalikes(similarity: np.ndarray) -> list[list[int]]:
     return [np.argsort(-row)[:LOOKALIKES].tolist() for row in apart]
 
 
-def entries(lib: Library, groups: list[list[int]], similarity: np.ndarray) -> list[Entry]:
-    found = crates(lib, groups)
+def entries(lib: Library, found: list[Crate], similarity: np.ndarray) -> list[Entry]:
     families = [folder(lib, each) for each in found]
     near = lookalikes(similarity)
 
@@ -733,12 +753,12 @@ def entries(lib: Library, groups: list[list[int]], similarity: np.ndarray) -> li
         words = pool(lib, found[number], family, top, [found[sibling] for sibling in siblings])
         return Entry(family, top, scored(lib, words, found[number], [found[rival] for rival in rivals]), siblings, near[number])
 
-    return [entry(number) for number in range(len(groups))]
+    return [entry(number) for number in range(len(found))]
 
 
 def chosen(lib: Library, groups: list[list[int]]) -> tuple[list[Entry], list[tuple[Word, ...]], np.ndarray]:
     similarity = similarities(lib, groups) if groups else np.zeros((0, 0))
-    found = entries(lib, groups, similarity)
+    found = entries(lib, crates(lib, groups), similarity)
     return found, solve(found, similarity) if found else [], similarity
 
 
@@ -749,6 +769,60 @@ def shown(found: list[Entry], words: list[tuple[Word, ...]]) -> list[tuple[str, 
 def names(lib: Library, groups: list[list[int]]) -> list[tuple[str, str]]:
     found, words, _ = chosen(lib, groups)
     return shown(found, words)
+
+
+def true_names(lib: Library, found: Crate, family: str, siblings: list[Crate]) -> frozenset[str]:
+    return frozenset(render(top, words) for top in heads(lib, found, family) for words in word_sets(pool(lib, found, family, top, siblings)))
+
+
+def holds(lib: Library, found: list[Crate], described: list[Entry], number: int, mine: Saved) -> bool:
+    current = described[number].family
+    families = (
+        [family for family in lib.families if FAMILY_DISPLAY.get(family) == mine.folder and family in FAMILY_HEAD]
+        if mine.auto_folder
+        else list(dict.fromkeys([current, *(family for family in lib.families if family in FAMILY_HEAD)]))
+    )
+    return any(
+        (family == current or family_true(lib, found[number], lib.families.index(family)))
+        and mine.name in true_names(lib, found[number], family, [found[other] for other, entry in enumerate(described) if entry.family == family and other != number])
+        for family in families
+    )
+
+
+def final_name(mine: Saved | None, decided: tuple[str, str] | None) -> tuple[str, str]:
+    if mine is None:
+        return decided or ("", "")
+    if decided is None:
+        return mine.folder, mine.name
+    return decided[0] if mine.auto_folder else mine.folder, decided[1]
+
+
+def twins(
+    described: list[Entry], saved: list[Saved | None], finals: list[tuple[str, str]], loose: list[bool], similarity: np.ndarray
+) -> dict[int, int]:
+    def stuck(number: int, other: int) -> bool:
+        why = clash(finals[number][1], finals[other][1])
+        return why is not None and (why != "nested" or name_tokens(finals[number][1]) < name_tokens(finals[other][1]))
+
+    def partner(number: int) -> int | None:
+        mates = [other for other, mine in enumerate(saved) if mine is not None and finals[other][0] == finals[number][0]]
+        candidates = [other for other in mates if stuck(number, other)] or (mates if loose[number] else [])
+        best = max(candidates, key=lambda other: (similarity[number, other], -other), default=None)
+        return best if best is not None and (best in described[number].near or number in described[best].near) else None
+
+    return {number: other for number, mine in enumerate(saved) if mine is None for other in [partner(number)] if other is not None}
+
+
+def steady(lib: Library, groups: list[list[int]], saved: list[Saved | None]) -> Steady:
+    similarity = similarities(lib, groups) if groups else np.zeros((0, 0))
+    found = crates(lib, groups)
+    described = entries(lib, found, similarity)
+    kept = [mine is not None and (not mine.auto_name or holds(lib, found, described, number, mine)) for number, mine in enumerate(saved)]
+    pinned = [replace(entry, pinned=mine.name) if mine is not None and keep else entry for entry, mine, keep in zip(described, saved, kept)]
+    words = solve(pinned, similarity) if pinned else []
+    names = [None if keep else (FAMILY_DISPLAY[entry.family], render(entry.head, chosen)) for entry, chosen, keep in zip(described, words, kept)]
+    finals = [final_name(mine, name) for mine, name in zip(saved, names)]
+    return Steady(names, twins(described, saved, finals, [bare(entry, chosen) for entry, chosen in zip(described, words)], similarity))
 
 
 def stuck(a: int, b: int, why: str, named: list[str]) -> list[int]:

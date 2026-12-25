@@ -140,6 +140,30 @@ group("editCrate", () => {
     const crates = [crate("a", ["slow"])];
     expect(editCrate(crates, "a", { name: "a", folder: "House" })).toBe(crates);
   });
+
+  it.each([
+    [
+      { name: "Dubby", folder: "House" },
+      { auto_name: false, auto_folder: true },
+    ],
+    [
+      { name: "a", folder: "Warm-up" },
+      { auto_name: true, auto_folder: false },
+    ],
+    [
+      { name: "Dubby", folder: "Warm-up" },
+      { auto_name: false, auto_folder: false },
+    ],
+  ])("stops renaming what you type in %j", (fields, expected) => {
+    const named = { ...crate("a", ["slow"]), auto_name: true, auto_folder: true };
+    expect(editCrate([named], "a", fields)[0]).toMatchObject(expected);
+  });
+
+  it("leaves crates you named untouched", () => {
+    expect(editCrate([crate("a", ["slow"])], "a", { name: "Dubby", folder: "House" })[0]).not.toHaveProperty(
+      "auto_name",
+    );
+  });
 });
 
 it("lists folders once, alphabetically", () => {
