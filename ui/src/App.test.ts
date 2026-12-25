@@ -1362,6 +1362,68 @@ group("tracks", () => {
     expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fd\.mp3/);
   });
 
+  it.each([
+    ["⌘F from Crates", [0, 4], "{Alt>}c{/Alt}{Meta>}f{/Meta}"],
+    ["Ctrl+F from Crates", [0, 4], "{Alt>}c{/Alt}{Control>}f{/Control}"],
+    ["/", [4, 4], "/"],
+    ["/ after ⌘F and Esc", [4, 4], "{Meta>}f{/Meta}{Escape}/"],
+    ["⌘F in the search box", [0, 4], "/{Meta>}f{/Meta}"],
+    ["Ctrl+F in the search box", [4, 4], "/{Control>}f{/Control}"],
+  ])("goes to the search box with %s, its selection at %j", async (_how, selection, keys) => {
+    const user = await openTracks();
+    await user.keyboard(`/rain{Enter}${keys}`);
+    const box = screen.getByLabelText<HTMLInputElement>("Search:");
+    expect(screen.getByRole("button", { name: "Tracks" })).toHaveAttribute("aria-current", "page");
+    expect(box).toHaveFocus();
+    expect([box.selectionStart, box.selectionEnd]).toEqual(selection);
+  });
+
+  it("goes to the search box with ⌘F from the Welcome screen", async () => {
+    const listed = signal();
+    server.use(
+      http.get("/api/setup", async () => {
+        await listed.promise;
+        return HttpResponse.json(setupStatus({ first_run: true }));
+      }),
+    );
+    const user = await renderApp();
+    listed.fire();
+    await screen.findByRole("region", { name: "Welcome to Crate" });
+    await user.keyboard("{Meta>}f{/Meta}");
+    expect(screen.queryByRole("region", { name: "Welcome to Crate" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Search:")).toHaveFocus();
+  });
+
+  it.each([
+    ["⌘F", "while What goes next is open", renderApp, "Crates", "{F3}", { metaKey: true }],
+    ["Ctrl+F", "while What goes next is open", renderApp, "Crates", "{F3}", { ctrlKey: true }],
+    ["Ctrl+F", "while you type in the filter", renderApp, "Crates", "/techno", { ctrlKey: true }],
+    ["⌘F", "while you type in the Mixes filter", openMixes, "Mixes", "/house", { metaKey: true }],
+    ["⌘F", "while a dialog is open", renderApp, "Crates", "?", { metaKey: true }],
+  ])("leaves %s to the browser %s", async (_key, _when, open, tab, keys, modifier) => {
+    const user = await open();
+    await user.keyboard(keys);
+    const focused = document.activeElement as HTMLElement;
+    expect(await fireEvent.keyDown(focused, { key: "f", code: "KeyF", ...modifier })).toBe(true);
+    expect(screen.getByRole("button", { name: tab })).toHaveAttribute("aria-current", "page");
+    expect(focused).toHaveFocus();
+  });
+
+  it.each([
+    ["Crates", "c"],
+    ["Tempo", "t"],
+    ["Roles", "r"],
+    ["Runs", "u"],
+  ])("points to the track search when the filter on %s matches nothing", async (name, key) => {
+    const user = await renderApp();
+    await user.keyboard(`{Alt>}${key}{/Alt}/zzz`);
+    expect(screen.getByRole("listbox", { name })).toHaveTextContent(
+      "Nothing matches that filter.⌘F searches every track.",
+    );
+    await user.keyboard("{Meta>}f{/Meta}");
+    expect(screen.getByLabelText("Search:")).toHaveFocus();
+  });
+
   it("says how to find tracks when the library has none", async () => {
     server.use(
       http.get("/api/library", () =>

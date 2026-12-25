@@ -63,9 +63,13 @@ function keptBy(target: EventTarget | null, name: string): boolean {
   return Object.entries(NATIVE).some(([selector, kept]) => kept.includes(name) && target.closest(selector));
 }
 
+function passedBy(target: EventTarget | null, name: string): boolean {
+  return target instanceof HTMLElement && (target.dataset.passes ?? "").split(" ").includes(name);
+}
+
 function reaches(name: string, target: EventTarget | null): boolean {
   if (typingIn(target)) {
-    return passesInputs(name);
+    return passesInputs(name) || passedBy(target, name);
   }
   return !keptBy(target, name);
 }

@@ -102,6 +102,20 @@ group("KeyStack", () => {
   });
 
   it.each([
+    ["Meta+f", true, { metaKey: true }],
+    ["Ctrl+f", false, { ctrlKey: true }],
+    ["f", false, {}],
+  ])("on a field that passes Meta+f on, %s reaches the app: %s", (name, reaches, init) => {
+    const stack = new KeyStack();
+    const handler = vi.fn();
+    stack.push(() => ({ [name]: handler }), PRIORITY.app);
+    const input = document.createElement("input");
+    input.dataset.passes = "Meta+f";
+    stack.handle(press("f", init, input));
+    expect(handler).toHaveBeenCalledTimes(reaches ? 1 : 0);
+  });
+
+  it.each([
     ["text", false],
     ["search", false],
     ["number", false],

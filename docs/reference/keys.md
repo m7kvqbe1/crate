@@ -144,7 +144,7 @@ On the Library tab, the Welcome screen and the USB tab: <kbd>Tab</kbd> moves bet
 
 ## While you type
 
-In a field, letters and numbers are typed. Only <kbd>Esc</kbd>, <kbd>Enter</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Tab</kbd>, <kbd>PgUp</kbd>, <kbd>PgDn</kbd> and the function keys still act.
+In a field, letters and numbers are typed. Only <kbd>Esc</kbd>, <kbd>Enter</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Tab</kbd>, <kbd>PgUp</kbd>, <kbd>PgDn</kbd> and the function keys still act. In the search on Tracks and the filter on Crates, Tempo, Roles and Runs, <kbd>⌘</kbd>+<kbd>F</kbd> acts too.
 
 ## The Deck
 

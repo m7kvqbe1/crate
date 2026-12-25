@@ -154,7 +154,9 @@
       "Shift+Tab": switchPane,
       "/": () => {
         store.pane = "lists";
-        document.getElementById("filter")?.focus();
+        const box = document.querySelector<HTMLInputElement>("#filter");
+        box?.focus();
+        box?.setSelectionRange(box.value.length, box.value.length);
       },
       ...buttonKeys(),
       ...orderKeys(),
