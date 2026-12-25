@@ -57,6 +57,8 @@ An emptied crate isn't saved.
 
 **In rekordbox** shows the full name your decks get. Rename the crate and that becomes exactly what you typed.
 
+Once you've typed a name or a folder, rebuilds keep it. A name or folder Crate gave can change when it stops being true: see [What a rebuild keeps](how-crates-are-made.md#what-a-rebuild-keeps).
+
 ## Dissolve a crate
 
 1. Open the crate and press <kbd>D</kbd>, or choose **Dissolve**.

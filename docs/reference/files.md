@@ -56,6 +56,8 @@ Before a new Crate changes the database layout, it saves `state.db.bak-v1`, numb
 | `curated.json` | Your saved crates. Updates start from these, so your edits survive | You press <kbd>F9</kbd> |
 | `runs.json` | Your runs | You change a run, or run `crate mix --save-run` |
 
+`curated.json` marks the names and folders Crate gave with `auto_name` and `auto_folder`, so a rebuild knows which it may change. Older versions of Crate ignore them, and their next save drops them.
+
 ### Backups of your edits
 
 Crate keeps the last 10 versions of `curated.json` and `runs.json` in `backups/curated` and `backups/runs`.

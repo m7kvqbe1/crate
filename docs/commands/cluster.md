@@ -20,7 +20,7 @@ It replaces last run's playlists with:
 - **Tempo playlists**: tracks by tempo band, in key order, for the Tempo tab.
 - **Role playlists**: warm-up, peak time and closing for each family with at least 40 tracks, for the Roles tab. See [Tempo and roles](../crates/tempo-and-roles.md).
 
-Crates you edited stay as you left them. New tracks join the closest crate, or new ones.
+Saved crates keep their tracks and the names you typed. New tracks join the closest crate, or make new ones. See [What a rebuild keeps](../crates/how-crates-are-made.md#what-a-rebuild-keeps).
 
 Duplicate recordings are sorted once, and failed tracks are left out, so the count can be below `crate scan`'s. The first run downloads the mood models into `~/.crate/models`.
 

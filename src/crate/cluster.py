@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from functools import reduce
 from itertools import groupby
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, NamedTuple, NotRequired, TypedDict
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -19,8 +19,10 @@ from crate.files import load_json
 MIN_CLUSTER = 6
 COHERENCE = 0.8
 MERGE_COHERENCE = 0.775
-JOIN_SIMILARITY = 0.7
 STRAY_SIMILARITY = 0.6
+NEW_CRATE = MIN_CLUSTER * 2
+NEW_SHARE = 0.5
+RANGE_TOLERANCE = 3
 SETTLE_ROUNDS = 100
 TAG_WEIGHT = 0.25
 RESTARTS = 10
@@ -32,7 +34,9 @@ MIN_BPM = 80
 MAX_BPM = 160
 SPLIT_BAND_OVER = 150
 MIN_BAND = 30
-TRAILING_TEMPO = re.compile(r" · \d+–\d+(?= \(\d+\)$|$)")
+TRAILING_TEMPO = re.compile(r" · (\d+)–(\d+)(?= \(\d+\)$|$)")
+NUMBERED = re.compile(r" \(\d+\)$")
+AUTO = ("auto_name", "auto_folder")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 SAME_RECORDING_SECONDS = 5
 SAME_RECORDING_SOUND = 0.94
@@ -67,6 +71,8 @@ class Playlist(TypedDict, total=False):
     folder: str
     description: str
     new: bool
+    auto_name: bool
+    auto_folder: bool
     tracks: list[str]
 
 
@@ -74,6 +80,13 @@ class Curated(TypedDict):
     name: str
     folder: str
     tracks: list[str]
+    auto_name: NotRequired[bool]
+    auto_folder: NotRequired[bool]
+
+
+class Vibes(NamedTuple):
+    playlists: list[Playlist]
+    merge_coherence: float
 
 
 def load_tracks(connection: sqlite3.Connection) -> list[Track]:
@@ -229,7 +242,7 @@ def centroids(matrix: np.ndarray, groups: list[list[int]]) -> np.ndarray:
     return normalise_rows(np.array([matrix[group].mean(axis=0) for group in groups]))
 
 
-def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int], floor: float = JOIN_SIMILARITY) -> dict[int, int]:
+def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int], floor: float) -> dict[int, int]:
     if not groups or not members:
         return {}
     similarity = matrix[members] @ centroids(matrix, groups).T
@@ -310,9 +323,11 @@ def cluster_groups(matrix: np.ndarray, members: list[int], threshold: float = ME
     return grouped(matrix, split(matrix, members), threshold) if members else ([], [])
 
 
-def search(matrix: np.ndarray, parts: list[list[int]], crates: int, low: float, high: float, steps: int) -> tuple[list[list[int]], list[int]]:
+def search(
+    matrix: np.ndarray, parts: list[list[int]], crates: int, low: float, high: float, steps: int
+) -> tuple[list[list[int]], list[int], float]:
     middle = (low + high) / 2
-    found = grouped(matrix, parts, middle)
+    found = (*grouped(matrix, parts, middle), middle)
     count = len(found[0])
     if count == crates or steps == 1:
         return found
@@ -321,8 +336,69 @@ def search(matrix: np.ndarray, parts: list[list[int]], crates: int, low: float, 
     return found if abs(count - crates) <= abs(len(nearer[0]) - crates) else nearer
 
 
-def sized_groups(matrix: np.ndarray, members: list[int], crates: int) -> tuple[list[list[int]], list[int]]:
-    return search(matrix, split(matrix, members), crates, *SEARCH_RANGE, SEARCH_STEPS) if members else ([], [])
+def sized_groups(matrix: np.ndarray, members: list[int], crates: int) -> tuple[list[list[int]], list[int], float]:
+    return search(matrix, split(matrix, members), crates, *SEARCH_RANGE, SEARCH_STEPS) if members else ([], [], MERGE_COHERENCE)
+
+
+def proposed(fresh: list[list[int]], unsaved: set[int]) -> list[list[int]]:
+    return [
+        mine
+        for group in fresh
+        for mine in [[member for member in group if member in unsaved]]
+        if len(mine) >= NEW_CRATE and len(mine) >= NEW_SHARE * len(group)
+    ]
+
+
+def members(saved: list[list[int]], movable: np.ndarray, assignment: np.ndarray, index: int) -> list[int]:
+    mine = movable[assignment == index].tolist()
+    return saved[index] + mine if index < len(saved) else mine
+
+
+def nearest_live(
+    matrix: np.ndarray, saved: list[list[int]], movable: np.ndarray, assignment: np.ndarray, alive: frozenset[int], rows: np.ndarray
+) -> np.ndarray:
+    live = [
+        (index, group)
+        for index in [*range(len(saved)), *sorted(alive)]
+        for group in [members(saved, movable, assignment, index)]
+        if group
+    ]
+    if not live or not len(rows):
+        return np.full(len(rows), -1)
+    similarity = matrix[rows] @ centroids(matrix, [group for _, group in live]).T
+    return np.where(similarity.max(axis=1) >= STRAY_SIMILARITY, np.array([index for index, _ in live])[similarity.argmax(axis=1)], -1)
+
+
+def dissolved(
+    matrix: np.ndarray, saved: list[list[int]], movable: np.ndarray, state: tuple[np.ndarray, frozenset[int]], index: int
+) -> tuple[np.ndarray, frozenset[int]]:
+    moved, alive = state
+    here = moved == index
+    if index not in alive or here.sum() >= NEW_CRATE:
+        return state
+    left = alive - {index}
+    cleared = np.where(here, -1, moved)
+    cleared[here] = nearest_live(matrix, saved, movable, cleared, left, movable[here])
+    return cleared, left
+
+
+def placed(
+    matrix: np.ndarray, saved: list[list[int]], movable: np.ndarray, assignment: np.ndarray, alive: frozenset[int], rounds: int = SETTLE_ROUNDS
+) -> tuple[np.ndarray, frozenset[int]]:
+    first = nearest_live(matrix, saved, movable, assignment, alive, movable)
+    moved, left = reduce(lambda state, index: dissolved(matrix, saved, movable, state, index), sorted(alive), (first, alive))
+    return (moved, left) if np.array_equal(moved, assignment) or rounds == 1 else placed(matrix, saved, movable, moved, left, rounds - 1)
+
+
+def refreshed(
+    matrix: np.ndarray, saved: list[list[int]], loose: list[int], music: list[int], threshold: float
+) -> tuple[list[list[int]], list[list[int]], list[int]]:
+    new = proposed(cluster_groups(matrix, music, threshold)[0], set(loose)) if len(loose) >= NEW_CRATE else []
+    owner = {member: len(saved) + index for index, group in enumerate(new) for member in group}
+    movable = np.array(loose, dtype=int)
+    moved, alive = placed(matrix, saved, movable, np.array([owner.get(member, -1) for member in loose], dtype=int), frozenset(owner.values()))
+    grown = [members(saved, movable, moved, index) for index in range(len(saved))]
+    return grown, [members(saved, movable, moved, index) for index in sorted(alive)], movable[moved == -1].tolist()
 
 
 def description(group: list[int], energy: np.ndarray, library: naming.Library) -> str:
@@ -336,22 +412,46 @@ def with_range(name: str, group: list[int], tracks: list[Track], tempos: Mapping
     return f"{name} · {span}" if span else name
 
 
-def saved_name(name: str, tempos: list[float | None]) -> str:
+def saved_name(name: str, tempos: list[float | None], tolerance: int = 0) -> str:
     if not tempo.gridded_enough(tempos):
         return name
     span = tempo.crate_range(tempos)
+    shown = TRAILING_TEMPO.search(name)
+    if span and shown and all(abs(int(new) - int(old)) < tolerance for new, old in zip(span.split("–"), shown.groups())):
+        return name
     return TRAILING_TEMPO.sub(f" · {span}" if span else "", name)
+
+
+def bare_name(name: str) -> str:
+    return TRAILING_TEMPO.sub("", NUMBERED.sub("", name))
+
+
+def remembered(playlist: Curated) -> naming.Saved:
+    name = bare_name(playlist["name"])
+    auto_name = bool(playlist.get("auto_name")) and name not in tools.CRATES
+    return naming.Saved(name, playlist["folder"], auto_name, bool(playlist.get("auto_folder")))
+
+
+def saved_fields(playlist: Curated, fresh: tuple[str, str] | None, group: list[int], tracks: list[Track], tempos: Mapping[str, float]) -> Playlist:
+    flags: Playlist = {key: True for key in AUTO if playlist.get(key)}
+    heard = [tempos.get(tracks[i].path) for i in group]
+    if fresh is None:
+        return {"name": saved_name(playlist["name"], heard, RANGE_TOLERANCE if playlist.get("auto_name") else 0), "folder": playlist["folder"], **flags}
+    folder, name = fresh
+    return {"name": with_range(name, group, tracks, tempos), "folder": folder if playlist.get("auto_folder") else playlist["folder"], **flags}
 
 
 def by_bpm(group: list[int], tracks: list[Track]) -> list[str]:
     return [tracks[i].path for i in sorted(group, key=lambda i: tracks[i].bpm)]
 
 
-def unique_names(playlists: list[Playlist]) -> list[Playlist]:
+def unique_names(playlists: list[Playlist], taken: frozenset[tuple[str, str]] = frozenset()) -> list[Playlist]:
     keys = [(playlist["folder"], playlist["name"]) for playlist in playlists]
     counts = Counter(keys)
     return [
-        playlist if counts[key] == 1 else {**playlist, "name": f"{playlist['name']} ({keys[: index + 1].count(key)})"}
+        playlist
+        if counts[key] == 1 and key not in taken
+        else {**playlist, "name": f"{playlist['name']} ({keys[: index + 1].count(key) + (key in taken)})"}
         for index, (playlist, key) in enumerate(zip(playlists, keys))
     ]
 
@@ -374,10 +474,12 @@ def vibe_playlists(
     crates: int = CRATES,
     vocal: frozenset[str] = frozenset(),
     beatless: frozenset[str] = frozenset(),
-) -> list[Playlist]:
+    merge_coherence: float = MERGE_COHERENCE,
+) -> Vibes:
     kind_of = kinds or {}
     tempo_of = tempos or {}
-    matrix = music_features(tracks, classes, [i for i, track in enumerate(tracks) if kind_of.get(track.path) not in tools.CRATES])
+    sound = [i for i, track in enumerate(tracks) if kind_of.get(track.path) not in tools.CRATES]
+    matrix = music_features(tracks, classes, sound)
     library = naming.library(tracks, classes, vocal, beatless, tempo_of)
     energy = energies(tracks)
     position = {track.path: i for i, track in enumerate(tracks)}
@@ -388,31 +490,46 @@ def vibe_playlists(
     spare = {name: [i for i in loose if kind_of.get(tracks[i].path) == name] for name in tools.CRATES}
     homes = tool_homes(curated)
     joinable = [index for index, group in enumerate(kept) if group and index not in homes.values()]
-    joined = nearest_group(matrix, [kept[index] for index in joinable], music)
+    joined, fresh, unsorted, threshold = (
+        (*refreshed(matrix, [kept[index] for index in joinable], music, sound, merge_coherence), merge_coherence)
+        if placed
+        else ([], *sized_groups(matrix, music, crates))
+    )
     absorbed = {index: spare[name] for name, index in homes.items()}
-    grown = [
-        group + [member for member, target in joined.items() if joinable[target] == index] + absorbed.get(index, [])
-        for index, group in enumerate(kept)
-    ]
-    leftover = [i for i in music if i not in joined]
-    grouped_once, unsorted = cluster_groups(matrix, leftover) if placed else sized_groups(matrix, leftover, crates)
-    fresh, named = (grouped_once, naming.names(library, grouped_once)) if placed else naming.folded(library, grouped_once)
+    regrown = dict(zip(joinable, joined))
+    grown = [regrown.get(index, group) + absorbed.get(index, []) for index, group in enumerate(kept)]
+    if placed:
+        decided, twins = naming.steady(
+            library, [grown[index] for index in joinable] + fresh, [remembered(curated[index]) for index in joinable] + [None] * len(fresh)
+        )
+        count = len(joinable)
+        folded = {
+            joinable[owner]: [member for number, target in twins.items() if target == owner for member in fresh[number - count]]
+            for owner in set(twins.values())
+        }
+        renamed = dict(zip(joinable, decided))
+        named = [pair for number, pair in enumerate(decided[count:], count) if number not in twins and pair]
+        fresh = [group for number, group in enumerate(fresh, count) if number not in twins]
+    else:
+        folded, renamed = {}, {}
+        fresh, named = naming.folded(library, fresh)
     existing: list[Playlist] = [
-        {"id": f"curated-{index}", "name": saved_name(playlist["name"], [tempo_of.get(tracks[i].path) for i in group]),
-         "folder": playlist["folder"], "description": description(group, energy, library),
-         "tracks": by_bpm(group, tracks)}
+        {"id": f"curated-{index}", **saved_fields(playlist, renamed.get(index), whole, tracks, tempo_of),
+         "description": description(whole, energy, library), "tracks": by_bpm(whole, tracks)}
         for index, (playlist, group) in enumerate(zip(curated, grown))
-        if group
+        for whole in [group + folded.get(index, [])]
+        if whole
     ]
-    proposed: list[Playlist] = [
+    proposals: list[Playlist] = [
         {"id": f"vibe-{index}", "name": with_range(name, group, tracks, tempo_of), "folder": folder,
-         "description": description(group, energy, library), "new": bool(curated), "tracks": by_bpm(group, tracks)}
+         "description": description(group, energy, library), "new": bool(curated), "auto_name": True, "auto_folder": True,
+         "tracks": by_bpm(group, tracks)}
         for index, (group, (folder, name)) in enumerate(zip(fresh, named))
     ]
     toolboxes: list[Playlist] = [
         {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER,
          "description": description(group, energy, library),
-         "new": bool(curated), "tracks": by_bpm(group, tracks)}
+         "new": bool(curated), "auto_name": True, "auto_folder": True, "tracks": by_bpm(group, tracks)}
         for index, name in enumerate(tools.CRATES)
         for group in [spare[name]]
         if group and name not in homes
@@ -423,7 +540,8 @@ def vibe_playlists(
         if unsorted
         else []
     )
-    return existing + unique_names(sorted(proposed, key=lambda p: (p["folder"], p["name"]))) + toolboxes + rest
+    taken = frozenset((playlist["folder"], playlist["name"]) for playlist in existing)
+    return Vibes(existing + unique_names(sorted(proposals, key=lambda p: (p["folder"], p["name"])), taken) + toolboxes + rest, threshold)
 
 
 def bpm_band(bpm: float) -> int:
