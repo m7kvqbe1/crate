@@ -172,6 +172,7 @@ const USB: (Slot | null)[] = [
 
 const LAYOUTS: Record<Tab, (pane: Pane) => (Slot | null)[]> = {
   crates: (pane) => CRATES[pane],
+  tracks: () => READ_ONLY,
   tempo: () => READ_ONLY,
   roles: () => READ_ONLY,
   runs: (pane) => RUNS[pane],

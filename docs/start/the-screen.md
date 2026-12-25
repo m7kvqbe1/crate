@@ -23,6 +23,7 @@ Hold <kbd>Alt</kbd> (⌥) and press a tab's highlighted letter to open it.
 | Tab | Key | What's there |
 | --- | --- | --- |
 | **Crates** | <kbd>Alt</kbd>+<kbd>C</kbd> | Your crates and their tracks. See [Browsing crates](../crates/browsing.md). |
+| **Tracks** | <kbd>Alt</kbd>+<kbd>A</kbd> | Every track in your library, by artist. See [Finding tracks](../crates/finding-tracks.md). |
 | **Tempo** | <kbd>Alt</kbd>+<kbd>T</kbd> | Tempo playlists. See [Tempo and Roles](../crates/tempo-and-roles.md). |
 | **Roles** | <kbd>Alt</kbd>+<kbd>R</kbd> | Warm-up, peak time and closing playlists. |
 | **Runs** | <kbd>Alt</kbd>+<kbd>U</kbd> | Chains of tracks. See [Runs](../playing/runs.md). |
@@ -41,7 +42,7 @@ The right of the menu bar shows:
 
 ## The two panes
 
-The left pane is a list and the right pane shows what you picked. On Crates, Tempo, Roles, Runs and Mixes, the keys act on the highlighted pane, and <kbd>Tab</kbd> switches pane. The bottom border shows where you are, such as `12 of 40` rows let through by the filter or track `3 / 25`. A `*` after **Crate** means unsaved crate edits.
+The left pane is a list and the right pane shows what you picked. On Crates, Tracks, Tempo, Roles, Runs and Mixes, the keys act on the highlighted pane, and <kbd>Tab</kbd> switches pane. The bottom border shows where you are, such as `12 of 40` rows let through by the filter or track `3 / 25`. A `*` after **Crate** means unsaved crate edits.
 
 <kbd>F3</kbd> on a track opens [What goes next](../playing/what-goes-next.md) over the track pane.
 
@@ -53,7 +54,7 @@ A dimmed slot does nothing right now, and an empty one does nothing on this tab.
 
 The others change with the tab:
 
-| Key | Crates | Tempo, Roles | Runs | Mixes | Library | USB |
+| Key | Crates | Tracks, Tempo, Roles | Runs | Mixes | Library | USB |
 | --- | --- | --- | --- | --- | --- | --- |
 | <kbd>F3</kbd> | Next | Next | Next | | | |
 | <kbd>F4</kbd> | Edit | | Rename | | | |

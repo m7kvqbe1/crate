@@ -14,6 +14,7 @@
 Crate listens to your music with neural networks and sorts it into crates of tracks that sound alike. Then it mixes them: real DJ mixes, beatmatched, key-matched and mastered. Take your crates to rekordbox or straight onto a USB stick for your CDJs.
 
 - **Crates**: grouped by sound, style and mood, and yours to edit
+- **Tracks**: every track in your library by artist, with the crate it's in
 - **Roles**: warm-up, peak-time and closing playlists for each dance family with 40 or more tracks
 - **Mixes**: pick a family, length and energy arc; where two vocals would clash, one is taken out
 - **What goes next**: tracks that mix well after any track

@@ -5,7 +5,7 @@ summary: Press F3 on any track to see what in your library mixes in after it, be
 
 ## Open it
 
-Highlight a track in the **Crates**, **Tempo**, **Roles** or **Runs** tab and press <kbd>F3</kbd> (or <kbd>→</kbd> in the tracks pane). The panel lists up to 12 suggestions under **Your run**.
+Highlight a track in the **Crates**, **Tracks**, **Tempo**, **Roles** or **Runs** tab and press <kbd>F3</kbd> (or <kbd>→</kbd> in the tracks pane). The panel lists up to 12 suggestions under **Your run**.
 
 ![The What goes next panel over the Crates tab: Your run holds three tracks, and the list under it shows each suggestion's Score, Alike, Key move, Tempo and Energy](../img/what-goes-next.png "What goes next, three tracks into a run")
 

@@ -18,7 +18,7 @@ With two tracks or more, press <kbd>S</kbd> or choose **Save run…**, change th
 
 ## Make a run from tracks you mark
 
-1. [Mark](../crates/editing.md) tracks in the **Crates** or **Runs** tab, or highlight one in the **Crates**, **Tempo**, **Roles** or **Runs** tab.
+1. [Mark](../crates/editing.md) tracks in the **Crates** or **Runs** tab, or highlight one in the **Crates**, **Tracks**, **Tempo**, **Roles** or **Runs** tab.
 2. Press <kbd>U</kbd>, choose **+ New run…** and press <kbd>Enter</kbd>.
 3. Change the **Name** if you like and press <kbd>Enter</kbd>.
 
