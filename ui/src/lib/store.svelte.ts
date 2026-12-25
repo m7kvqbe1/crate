@@ -1,6 +1,6 @@
 import { SvelteSet } from "svelte/reactivity";
 import { api, ApiError } from "./api";
-import { artists, filterArtists } from "./browse";
+import { ALL, artists, found, haystacks, words } from "./browse";
 import {
   cratesByTrack,
   createCrate,
@@ -69,7 +69,7 @@ function isOrderTab(tab: Tab): tab is OrderTab {
 }
 
 export const HINTS: Partial<Record<ListTab, string>> = {
-  tracks: "G opens a track's crate.",
+  tracks: "/ searches every track. G opens a track's crate.",
   tempo: "Rebuilt from BPM, energy and key each time an update runs Cluster.",
   roles: "Rebuilt per dance family each time an update runs Cluster.",
 };
@@ -141,6 +141,7 @@ export class Store {
   orders = $state<Record<OrderTab, Order>>({ crates: null, tracks: null, tempo: null, roles: null });
   pane = $state<Pane>("tracks");
   filter = $state("");
+  search = $state("");
   dirty = $state(false);
   runsUnsaved = $state(false);
   saving = $state(false);
@@ -163,7 +164,8 @@ export class Store {
   #tracksPath: string | null = null;
   #ordered = $derived(ordered(this.playlist?.tracks ?? [], this.order, this.tracks));
   #artists = $derived(artists(this.tracks));
-  #shownArtists = $derived(filterArtists(this.#artists, this.filter));
+  #haystacks = $derived(haystacks(this.tracks));
+  #found = $derived(found(this.#artists, this.#haystacks, this.search));
   #crateOf = $derived(cratesByTrack(this.crates));
 
   get prefsLoaded(): boolean {
@@ -218,7 +220,7 @@ export class Store {
   playlists(tab: ListTab): Playlist[] {
     const sources: Record<ListTab, () => Playlist[]> = {
       crates: () => this.crates,
-      tracks: () => this.#artists,
+      tracks: () => this.#found,
       tempo: () => this.library?.mixes ?? [],
       roles: () => this.library?.roles ?? [],
       runs: () => this.runs,
@@ -229,9 +231,26 @@ export class Store {
   get visible(): Playlist[] {
     const tab = this.listTab;
     if (tab === "tracks") {
-      return this.#shownArtists;
+      return this.#found;
     }
     return tab ? this.playlists(tab).filter((playlist) => matchesFilter(playlist, this.filter)) : [];
+  }
+
+  get query(): string {
+    return this.tab === "tracks" ? this.search : this.filter;
+  }
+
+  setQuery(text: string): void {
+    if (this.tab !== "tracks") {
+      this.filter = text;
+      return;
+    }
+    const path = this.cursorPath;
+    this.search = text;
+    if (words(text).length) {
+      this.open(ALL);
+    }
+    this.cursor = this.#placeOf(path);
   }
 
   get playlist(): Playlist | null {
@@ -257,8 +276,20 @@ export class Store {
     return tab && playlist ? { tab, id: playlist.id } : null;
   }
 
+  list(ref: ListRef): Playlist | undefined {
+    return this.#unfiltered(ref.tab).find((each) => each.id === ref.id);
+  }
+
+  total(tab: ListTab): number {
+    return this.#unfiltered(tab).length;
+  }
+
+  #unfiltered(tab: ListTab): Playlist[] {
+    return tab === "tracks" ? this.#artists : this.playlists(tab);
+  }
+
   queue(from: ListRef): string[] | null {
-    const playlist = this.playlists(from.tab).find((each) => each.id === from.id);
+    const playlist = this.list(from);
     return playlist
       ? ordered(playlist.tracks, this.orders[from.tab], this.tracks).filter((path) => path in this.tracks)
       : null;

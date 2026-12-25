@@ -401,7 +401,9 @@
           {/if}
         </div>
       {:else}
-        <div class="empty">No tracks here.</div>
+        <div class="empty">
+          {isTracks && store.search ? "No tracks match that search." : "No tracks here."}
+        </div>
       {/each}
       <div class="spacer" aria-hidden="true" style:height="{(paths.length - to) * ROW}px"></div>
     </div>
@@ -743,6 +745,7 @@
   }
 
   .empty {
+    grid-column: 1 / -1;
     padding-top: 16px;
     color: var(--cyan);
     white-space: normal;

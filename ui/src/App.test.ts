@@ -9,6 +9,7 @@ import type {
   MixSummary,
   Playlist,
   RemoteSetup,
+  RemoteState,
   ResortPreview,
   Run,
   Settings,
@@ -597,7 +598,7 @@ group("crates", () => {
   });
 
   it.each([
-    ["Tracks", "a", "G opens a track's crate."],
+    ["Tracks", "a", "/ searches every track. G opens a track's crate."],
     ["Tempo", "t", "Rebuilt from BPM, energy and key each time an update runs Cluster."],
     ["Roles", "r", "Rebuilt per dance family each time an update runs Cluster."],
   ])("gives the %s tab its hint above the tracks", async (_tab, key, hint) => {
@@ -1213,6 +1214,27 @@ group("tracks", () => {
     expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fd\.mp3/);
   });
 
+  it.each([
+    [
+      "every track, when the search came after it started",
+      "oo{Home}{ArrowDown}{Enter}/rain{Escape}",
+      ["Artist"],
+      "b",
+    ],
+    ["only the tracks found, when it started from the search", "o/er{Enter}{Enter}", ["Title", "Title"], "d"],
+  ])("plays on through %s in a new order", async (_label, keys, headings, next) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openTracks();
+    await user.keyboard(keys);
+    for (const heading of headings) {
+      await user.click(screen.getByRole("button", { name: `Order by ${heading}` }));
+    }
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(
+      new RegExp(`path=%2Fmusic%2F${next}\\.mp3`),
+    );
+  });
+
   it("keeps the highlighted track when you come back", async () => {
     const user = await openTracks();
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
@@ -1248,14 +1270,96 @@ group("tracks", () => {
     expect(highlighted()).toBe("Robert Hood — Minus");
   });
 
-  it("filters the artists by name alone, ignoring case and accents", async () => {
-    const user = await openTracks({ "/music/s.mp3": track({ artist: "Søren Holm", title: "Fjord" }) });
-    await user.keyboard("/");
-    await user.keyboard("SOREN");
-    expect(entries()).toEqual(["All tracks 6", "■ Artists", "Søren Holm 1"]);
-    await user.clear(screen.getByLabelText("Filter:"));
-    await user.keyboard("art");
-    expect(entries()).toEqual(["All tracks 6"]);
+  it.each([
+    ["Crates", "Filter:", "c"],
+    ["Tracks", "Search:", "a"],
+    ["Mixes", "Filter:", "m"],
+  ])("labels the box on the %s tab %j", async (_tab, label, key) => {
+    const user = await renderApp();
+    await user.keyboard(`{Alt>}${key}{/Alt}`);
+    expect(screen.getByLabelText(label)).toBe(document.getElementById("filter"));
+  });
+
+  it("searches every track as you type, and says when nothing matches", async () => {
+    const user = await openTracks();
+    await user.keyboard("/rain");
+    expect(entries()).toEqual(["All tracks 1"]);
+    expect(tracks()).toEqual(["Kerri Chandler — Rain"]);
+    await user.keyboard("s");
+    expect(entries()).toEqual(["All tracks 0"]);
+    expect(trackPane()).toHaveTextContent("No tracks match that search.");
+  });
+
+  it("counts the rows a search shows out of the whole list", async () => {
+    const user = await openTracks();
+    const artists = screen.getByRole("region", { name: "Artists" });
+    expect(within(artists).getByText("6 of 6")).toBeInTheDocument();
+    await user.keyboard("/moody");
+    expect(within(artists).getByText("2 of 6")).toBeInTheDocument();
+  });
+
+  it("says No tracks here in an empty crate after a search on Tracks", async () => {
+    const user = await openTracks();
+    await user.keyboard("/zzz{Escape}{Alt>}c{/Alt}{Tab}{Control>}a{/Control}{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move 3 tracks to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByText("No tracks here.")).toBeInTheDocument();
+  });
+
+  it("opens All tracks as you type, keeping the highlight while it matches, else going to row 1", async () => {
+    const user = await openTracks();
+    await user.click(within(artistList()).getByRole("option", { name: /^Robert Hood/ }));
+    await user.keyboard("/o");
+    expect(within(trackPane()).getByTitle("All tracks")).toBeInTheDocument();
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Robert Hood — Minus",
+      "Theo Parrish — Falling Up",
+    ]);
+    expect(highlighted()).toBe("Robert Hood — Minus");
+    await user.keyboard(" a");
+    expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Theo Parrish — Falling Up"]);
+    expect(highlighted()).toBe("Moodymann — Shades of Jae");
+  });
+
+  it("leaves the search box with Esc, then clears the search with Esc, keeping the highlight", async () => {
+    const user = await openTracks();
+    await user.keyboard("/o{Enter}{ArrowDown}/{Escape}");
+    expect(artistList()).toHaveFocus();
+    expect(screen.getByLabelText("Search:")).toHaveValue("o");
+    expect(tracks()).toHaveLength(3);
+    await user.keyboard("{Escape}");
+    expect(screen.getByLabelText("Search:")).toHaveValue("");
+    expect(tracks()).toHaveLength(5);
+    expect(highlighted()).toBe("Robert Hood — Minus");
+  });
+
+  it.each([
+    ["G", "g"],
+    ["Alt+C", "{Alt>}c{/Alt}"],
+  ])("keeps the search, All tracks and the highlight after %s and Alt+A", async (_how, away) => {
+    const user = await openTracks();
+    await user.keyboard(`/o{Enter}{ArrowDown}${away}{Alt>}a{/Alt}`);
+    expect(screen.getByLabelText("Search:")).toHaveValue("o");
+    expect(within(trackPane()).getByTitle("All tracks")).toBeInTheDocument();
+    expect(tracks()).toHaveLength(3);
+    expect(highlighted()).toBe("Robert Hood — Minus");
+  });
+
+  it.each([
+    ["plays the next search result with N", ""],
+    ["queues only the search results again when O orders them", "ooo"],
+    ["keeps the search results queued when O orders another tab", "/{Escape}{Escape}{Alt>}c{/Alt}o"],
+  ])("%s", async (_, keys) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openTracks();
+    await user.keyboard("/r{Enter}{Enter}");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fc\.mp3/);
+    await user.keyboard(`${keys}n`);
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fd\.mp3/);
   });
 
   it("says how to find tracks when the library has none", async () => {
@@ -6524,5 +6628,18 @@ group("phone remote", () => {
     expect(forgot).toEqual([{}]);
     expect(dialog).toHaveTextContent(`Or open ${URL} and enter 654321.`);
     expect(within(dialog).getByRole("button", { name: "Forget phones" })).toBeDisabled();
+  });
+
+  it("names the artist playing while a search on Tracks hides it", async () => {
+    remoteStarts(ON);
+    const reported = capture<RemoteState>("post", "/api/remote/state", () => ({ sent: true }));
+    const user = await renderApp();
+    await user.keyboard("{Alt>}a{/Alt}");
+    await user.click(
+      within(screen.getByRole("listbox", { name: "Artists" })).getByRole("option", { name: /^Moodymann/ }),
+    );
+    await user.keyboard("{Tab}{Enter}/rain{Escape} ");
+    await waitFor(() => expect(reported.at(-1)?.paused).toBe(true));
+    expect(reported.at(-1)?.playing).toMatchObject({ list: "Moodymann", title: "Shades of Jae" });
   });
 });

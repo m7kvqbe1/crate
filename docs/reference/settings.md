@@ -76,7 +76,7 @@ Lets a phone on the same Wi-Fi play, pause and pick what plays. Turning it on op
 
 Reset each time Crate opens:
 
-- List order and filter.
+- List order, filter and search.
 - **Sound** on the USB tab: **Lossless**.
 - Update steps: all ticked, **Discogs** only if the lookup is on.
 - **Phase** or **Why** in an open mix.
