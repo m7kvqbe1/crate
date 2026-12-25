@@ -3,7 +3,7 @@ import { heldBack, NOT_CHECKED, notInstalled } from "./news";
 import { offerShape, room, type Offer, type Shape, type Shown } from "./offer";
 import type { Zoom } from "./types";
 
-const CLOCK = "Crate │ 21 Dec 26 09:47";
+const CLOCK = "21 Dec 26 09:47";
 const ROOM_AT_1120 = room(1120, CLOCK, 1);
 const ROOM_AT_960 = room(960, CLOCK, 1);
 const OFFER: Offer = { version: "1.19.0", blocked: null, waiting: null, installing: false };
@@ -30,9 +30,9 @@ const FAILED: Shown = { text: notInstalled("1.19.0"), tone: "error", restart: tr
 
 group("room in the menu bar", () => {
   it.each<[number, Zoom, number]>([
-    [1120, 1, 66],
-    [960, 1, 46],
-    [1120, 1.25, 60],
+    [1120, 1, 74],
+    [960, 1, 54],
+    [1120, 1.25, 68],
   ])("leaves the right room at %i pixels and %s zoom", (width, zoom, expected) => {
     expect(room(width, CLOCK, zoom)).toBe(expected);
   });
@@ -72,7 +72,7 @@ group("the new version in the menu bar", () => {
       UNSAVED,
       { text: SHORT, button: null },
     ],
-    ["beside runs not saved in a narrow menu bar", OFFER, ROOM_AT_960, RUNS, NOTHING],
+    ["beside runs not saved in a narrow menu bar", OFFER, ROOM_AT_960, RUNS, { text: SHORT, button: null }],
     ["beside a long message", OFFER, ROOM_AT_1120, WRITTEN, { text: SHORT, button: null }],
     [
       "beside a long message when it can't install",
@@ -92,7 +92,13 @@ group("the new version in the menu bar", () => {
       HELD_TWICE,
       { text: null, button: RESTART },
     ],
-    ["beside two reasons in a narrow menu bar", OFFER, ROOM_AT_960, HELD_TWICE, NOTHING],
+    [
+      "beside two reasons in a narrow menu bar",
+      OFFER,
+      ROOM_AT_960,
+      HELD_TWICE,
+      { text: null, button: RESTART },
+    ],
     ["in a narrow menu bar", OFFER, 40, null, { text: SHORT, button: RESTART }],
     ["in a very narrow menu bar", OFFER, 20, null, { text: null, button: RESTART }],
     ["with no room at all", OFFER, 10, null, NOTHING],
