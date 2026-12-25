@@ -13,6 +13,9 @@ import type {
   PickedFolder,
   PipelineStatus,
   Playlist,
+  RemoteSetup,
+  RemoteState,
+  RemoteWaiting,
   Run,
   Settings,
   SetupStatus,
@@ -89,6 +92,9 @@ export function mixFileUrl(id: string, name: string): string {
 
 export const api = {
   library: () => get<Library>("/api/library"),
+  remote: () => get<RemoteSetup>("/api/remote"),
+  remoteCommands: () => get<RemoteWaiting>("/api/remote/commands"),
+  reportRemote: (state: RemoteState) => post<{ sent: boolean }>("/api/remote/state", state),
   settings: () => get<Settings>("/api/settings"),
   saveSettings: (changes: Partial<Settings>) => post<Settings>("/api/settings", changes),
   deck: () => get<DeckState | null>("/api/deck"),

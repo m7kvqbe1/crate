@@ -24,6 +24,7 @@
   import { fkeys, type FKey } from "./lib/commands";
   import { newCrateFolder, UNSORTED } from "./lib/crates";
   import { rememberDeck } from "./lib/deck.svelte";
+  import { phoneRemote } from "./lib/remote.svelte";
   import { crateName } from "./lib/format";
   import { combo, keys, PRIORITY, type KeyMap } from "./lib/keys";
   import { mixes } from "./lib/mixes.svelte";
@@ -200,6 +201,7 @@
     void sources.load();
     void mixes.poll();
     const forget = rememberDeck();
+    const stopRemote = phoneRemote.start();
     const remove = keys.push(appKeys, PRIORITY.app);
     const unwatch = keys.watch(window);
     const listen = (event: KeyboardEvent) => {
@@ -224,6 +226,7 @@
     };
     return () => {
       forget();
+      stopRemote();
       remove();
       unwatch();
       window.removeEventListener("keydown", listen);
@@ -302,6 +305,11 @@
     </div>
   {/if}
   <FKeyBar keys={functionKeys} onpress={press} />
+  {#if phoneRemote.info}
+    <div class="phone" title={phoneRemote.info.urls.join("\n")}>
+      Phone: {phoneRemote.info.urls[0]?.replace("http://", "")} · code {phoneRemote.info.code}
+    </div>
+  {/if}
 </div>
 
 {#if dialog?.kind === "setup"}
@@ -512,6 +520,16 @@
 {/if}
 
 <style>
+  .phone {
+    position: fixed;
+    right: 0;
+    bottom: 16px;
+    padding: 0 8px;
+    color: var(--yellow);
+    background: var(--black);
+    user-select: text;
+  }
+
   .screen {
     display: grid;
     grid-template-rows: 16px minmax(0, 1fr) auto 16px;
