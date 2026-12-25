@@ -32,6 +32,7 @@ Crate never writes to your music folders.
 ├── models/           the analysis and mixing models
 ├── snippets/         audition clips
 ├── deck.json         what was on the Deck
+├── remote.json       the phones paired with the phone remote
 ├── app.log           the Mac app's log
 └── app.log.1         the log before that
 ```
@@ -109,6 +110,10 @@ Partial downloads start with a dot and end in `.part`. Downloads that fail their
 ### The Deck
 
 `deck.json` remembers what was on the Deck and how far in.
+
+### Paired phones
+
+`remote.json` lists the phones paired with the [phone remote](../playing/phone-remote.md), as fingerprints of their keys rather than the keys themselves. **Forget phones** empties it.
 
 ### The log
 

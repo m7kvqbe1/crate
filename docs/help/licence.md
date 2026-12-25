@@ -19,6 +19,8 @@ Crate goes online only for these:
 | Checking for a new version: once a day unless you untick **Check for a new version once a day** in Setup, and when you ask | `github.com`, served from `release-assets.githubusercontent.com` | A request for `latest.json`, naming the software as `tauri-plugin-updater`. Nothing about your version or library. GitHub sees your IP address and the time |
 | **Restart to update** | `github.com`, served from `release-assets.githubusercontent.com` | A download of the new version, about 30 MB |
 
+The [phone remote](../playing/phone-remote.md), when on, answers phones on your own network only and sends nothing over the internet.
+
 Without a Discogs token, or with the lookup off, Crate sends nothing about your library. See [Discogs](../library/discogs.md).
 
 Crate installs only a new version signed with its release key, and only when you choose **Restart to update**. See [Upgrading](upgrading.md#getting-a-new-version). It checks every model file against a checksum it holds, and deletes any that doesn't match.
