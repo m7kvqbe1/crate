@@ -53,6 +53,10 @@
           "does": "Filter the list, or search on Tracks"
         },
         {
+          "keys": "⌘F  Ctrl+F",
+          "does": "Search every track"
+        },
+        {
           "keys": "Esc",
           "does": "Leave the filter or search, or clear it"
         },

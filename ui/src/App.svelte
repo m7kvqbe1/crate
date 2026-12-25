@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import FKeyBar from "./components/FKeyBar.svelte";
   import MenuBar from "./components/MenuBar.svelte";
   import TextMouse from "./components/TextMouse.svelte";
@@ -119,6 +119,18 @@
     store.setTab(tab);
   }
 
+  function focusSearch(): void {
+    const box = document.querySelector<HTMLInputElement>("#filter");
+    box?.focus();
+    box?.select();
+  }
+
+  function findTracks(): void {
+    selectTab("tracks");
+    store.pane = "lists";
+    void tick().then(focusSearch);
+  }
+
   const count = new Intl.NumberFormat("en-GB");
 
   type Writing = Extract<Dialog, { kind: "write-usb" }>;
@@ -179,6 +191,7 @@
     return {
       ...functionMap,
       ...tabMap,
+      ...(store.next ? {} : { "Meta+f": findTracks, "Ctrl+f": findTracks }),
       " ": playOrPause,
       n: () => skip(1),
       p: () => skip(-1),

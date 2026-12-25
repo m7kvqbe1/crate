@@ -29,6 +29,8 @@ Above the tracks is a line such as `31 tracks · 126–131 BPM`. The columns are
 
 The box above the artists is labelled **Search:**. Press <kbd>/</kbd> and type. A track stays when every word you type appears in its artist, title, folder name or file name (without the extension), in any order. Capitals, accents and punctuation are ignored as they are in [artist names](#how-artists-are-listed), and `ø` matches `o`, `æ` `ae`, `œ` `oe`, `ß` `ss`, `ł` `l`, `đ` and `ð` `d`, and `þ` `th`, so `soren` finds `Søren Holm`.
 
+From any tab, <kbd>⌘</kbd>+<kbd>F</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> jumps to the search box and selects what's in it, so typing starts a new search. <kbd>⌘</kbd>+<kbd>F</kbd> also works while you type in the search, or in the filter on Crates, Tempo, Roles and Runs. Neither works in other fields, while a dialog is open, or until you close [What goes next](../playing/what-goes-next.md).
+
 Typing opens **All tracks**, which stays first and counts the tracks that match. The artists narrow to those whose name has every word, and opening one shows all its tracks. The highlight stays on its track while the track still matches, otherwise it goes to the first.
 
 - <kbd>↑</kbd> and <kbd>↓</kbd> step through **All tracks** and the artists left.

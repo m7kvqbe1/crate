@@ -39,6 +39,7 @@ A keyboard-driven Mac app with a text-mode look, plus a `crate` command line. Yo
 | F3 | What goes next |
 | F5 | Make a mix, from the Mixes tab |
 | Alt+letter | Switch tab |
+| ⌘F | Search every track |
 | ? | All the keys |
 
 ## Install

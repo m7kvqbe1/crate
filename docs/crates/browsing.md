@@ -30,7 +30,7 @@ Each row has the crate's name, its [tempo range](how-crates-are-made.md#the-temp
 
 ## Filter the list
 
-Press <kbd>/</kbd> and type. Crates whose name or folder contains every word stay. <kbd>Esc</kbd> leaves the box, and <kbd>Esc</kbd> again clears the filter.
+Press <kbd>/</kbd> and type. Crates whose name or folder contains every word stay. <kbd>Esc</kbd> leaves the box, and <kbd>Esc</kbd> again clears the filter. The filter doesn't look inside crates: to find a track, [search the Tracks tab](finding-tracks.md#search) with <kbd>⌘</kbd>+<kbd>F</kbd>.
 
 ## What the track pane shows
 

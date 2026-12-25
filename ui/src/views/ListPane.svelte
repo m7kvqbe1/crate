@@ -49,6 +49,7 @@
       bind:value={() => store.query, (text) => store.setQuery(text)}
       spellcheck="false"
       autocomplete="off"
+      data-passes="Meta+f"
       onfocus={() => (store.pane = "lists")}
     />
   </div>
@@ -85,7 +86,13 @@
         </div>
       {/each}
     {:else}
-      <div class="empty">{store.filter ? "Nothing matches that filter." : "Nothing here yet."}</div>
+      <div class="empty">
+        {#if store.filter}
+          Nothing matches that filter.<br />⌘F searches every track.
+        {:else}
+          Nothing here yet.
+        {/if}
+      </div>
     {/each}
   </div>
   <ScrollBar target={scroller.value} rows={store.visible.length} />
