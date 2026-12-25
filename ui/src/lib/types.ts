@@ -20,6 +20,8 @@ export type Playlist = {
   description: string;
   tracks: string[];
   new?: boolean;
+  auto_name?: boolean;
+  auto_folder?: boolean;
 };
 
 export type Library = {

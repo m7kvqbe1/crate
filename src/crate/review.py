@@ -28,9 +28,9 @@ import numpy as np
 
 from crate import cluster, db, deck, discogs, ffmpeg, grids, models, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
-from crate.cluster import Curated, Playlist, Track
+from crate.cluster import AUTO, Curated, Playlist, Track
 from crate.config import Config
-from crate.files import save_json, staged, written
+from crate.files import fingerprint, save_json, staged, written
 from crate.mix import outputs
 from crate.mix.model import Json, MixOptions, decode, encode
 from crate.pipeline import BEAT_GRIDS, GRIDS, InvalidSteps, Pipeline, Resuming, stamp
@@ -143,7 +143,11 @@ def library(config: Config) -> dict[str, object]:
     tracks = cluster.load_tracks(connection)
     durations = dict(connection.execute("SELECT path, duration FROM analysis WHERE error IS NULL").fetchall())
     built = json.loads(config.playlists_path.read_text()) if config.playlists_path.exists() else UNBUILT_LIBRARY
-    playlists = {key: value for key, value in built.items() if key != "tempos"}
+    marked = built.get("curated_hash") == fingerprint(config.curated_path)
+    playlists = {
+        **{key: value for key, value in built.items() if key not in ("tempos", "merge_coherence", "curated_hash")},
+        "vibes": [vibe if marked else {key: value for key, value in vibe.items() if key not in AUTO} for vibe in built.get("vibes", [])],
+    }
     saved = [
         {**run, "folder": "Runs", "description": f"{len(run['tracks'])} tracks, in the order you built them"}
         for run in runs.load(config.runs_path, config.backups_dir)
@@ -185,7 +189,7 @@ def library_status(config: Config) -> dict[str, Json]:
 
 def curated_from(vibes: list[Playlist]) -> list[Curated]:
     return [
-        {"name": vibe["name"].strip(), "folder": vibe["folder"].strip() or "Unfiled", "tracks": vibe["tracks"]}
+        {"name": vibe["name"].strip(), "folder": vibe["folder"].strip() or "Unfiled", "tracks": vibe["tracks"], **{key: True for key in AUTO if vibe.get(key)}}
         for vibe in vibes
         if vibe.get("id") != "unsorted" and vibe["tracks"] and vibe["name"].strip()
     ]
@@ -195,7 +199,7 @@ def save(config: Config, vibes: list[Playlist]) -> int:
     curated = curated_from(vibes)
     save_json(config.curated_path, config.backups_dir, curated)
     playlists = json.loads(config.playlists_path.read_text())
-    written(config.playlists_path, json.dumps({**playlists, "vibes": vibes}, indent=1))
+    written(config.playlists_path, json.dumps({**playlists, "vibes": vibes, "curated_hash": fingerprint(config.curated_path)}, indent=1))
     return len(curated)
 
 
