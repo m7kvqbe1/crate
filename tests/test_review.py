@@ -1099,23 +1099,23 @@ def test_stopping_cancels_a_running_mix_and_waits_for_it_to_clean_up(mixes: Conf
 
 
 def test_stops_the_mix_being_made_when_asked_and_makes_the_next_one(mixes: Config) -> None:
-    started = threading.Event()
+    reported = threading.Event()
     unwound = threading.Event()
 
     def runner(config: Config, options: MixOptions, progress: review.Progress) -> Path:
         if options.name == "next":
             return config.mixes_dir / "20261215-0100-next"
-        started.set()
         try:
             while True:
                 progress("rendering 1/15", 0.4)
+                reported.set()
                 time.sleep(0.01)
         finally:
             unwound.set()
 
     with serving(mixes, review.Jobs(runner)) as port:
         assert post(port, {"family": "House"})[0] == 202
-        assert started.wait(5)
+        assert reported.wait(5)
         assert post(port, {}, "/api/mixes/stop") == (200, {"state": "running", "stage": "stopping", "share": 0.4, "mix": None, "error": None, "kind": "mix"})
         assert settled(port) == {"state": "stopped", "stage": "stopping", "share": 0.4, "mix": None, "error": None, "kind": "mix"}
         assert unwound.is_set()
