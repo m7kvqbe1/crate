@@ -778,16 +778,20 @@ group("crates", () => {
   });
 
   it.each([
-    ["Crates", renderApp, "techno", TRACK_LIST],
-    ["Mixes", openMixes, "house", "Tracks in this mix"],
+    ["Enter", "Crates", renderApp, "techno", TRACK_LIST, "Robert Hood — Minus"],
+    ["Tab", "Crates", renderApp, "techno", TRACK_LIST, "Robert Hood — Minus"],
+    ["Enter", "Mixes", openMixes, "house", "Tracks in this mix", "Kerri Chandler — Rain"],
+    ["Tab", "Mixes", openMixes, "house", "Tracks in this mix", "Kerri Chandler — Rain"],
   ])(
-    "goes to the tracks when you press Enter in the filter box on the %s tab",
-    async (_tab, open, text, tracks) => {
+    "goes to the tracks when you press %s in the filter box on the %s tab",
+    async (key, _tab, open, text, tracks, last) => {
       const user = await open();
       await user.keyboard("/");
-      await user.keyboard(`${text}{Enter}x`);
+      await user.keyboard(`${text}{${key}}x{End}`);
       expect(screen.getByLabelText("Filter:")).toHaveValue(text);
-      expect(screen.getByRole("listbox", { name: tracks })).toHaveFocus();
+      const listbox = screen.getByRole("listbox", { name: tracks });
+      expect(listbox).toHaveFocus();
+      expect(within(listbox).getByRole("option", { selected: true })).toHaveAccessibleName(last);
     },
   );
 });

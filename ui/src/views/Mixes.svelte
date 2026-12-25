@@ -52,6 +52,10 @@
     store.pane = pane;
   }
 
+  function switchPane(): void {
+    focusPane(store.pane === "lists" ? "tracks" : "lists");
+  }
+
   function listKeys(): KeyMap {
     return {
       ArrowDown: () => stepMix(1),
@@ -106,8 +110,8 @@
   $effect(() =>
     keys.push(
       () => ({
-        Tab: () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
-        "Shift+Tab": () => (store.pane = store.pane === "lists" ? "tracks" : "lists"),
+        Tab: switchPane,
+        "Shift+Tab": switchPane,
         "/": () => {
           store.pane = "lists";
           document.getElementById("filter")?.focus();
