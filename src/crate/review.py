@@ -26,9 +26,9 @@ from typing import Literal, Union, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from crate import cluster, db, deck, discogs, ffmpeg, grids, models, roles, runs, settings, setup, sticks, suggest
+from crate import cluster, db, deck, discogs, ffmpeg, grids, models, resort, roles, runs, settings, setup, sticks, suggest
 from crate.analyse import style_classes
-from crate.cluster import AUTO, Curated, Playlist, Track
+from crate.cluster import AUTO, Playlist, Track
 from crate.config import Config
 from crate.files import fingerprint, save_json, staged, written
 from crate.mix import outputs
@@ -187,16 +187,8 @@ def library_status(config: Config) -> dict[str, Json]:
     }
 
 
-def curated_from(vibes: list[Playlist]) -> list[Curated]:
-    return [
-        {"name": vibe["name"].strip(), "folder": vibe["folder"].strip() or "Unfiled", "tracks": vibe["tracks"], **{key: True for key in AUTO if vibe.get(key)}}
-        for vibe in vibes
-        if vibe.get("id") != "unsorted" and vibe["tracks"] and vibe["name"].strip()
-    ]
-
-
 def save(config: Config, vibes: list[Playlist]) -> int:
-    curated = curated_from(vibes)
+    curated = cluster.curated_from(vibes)
     save_json(config.curated_path, config.backups_dir, curated)
     playlists = json.loads(config.playlists_path.read_text())
     written(config.playlists_path, json.dumps({**playlists, "vibes": vibes, "curated_hash": fingerprint(config.curated_path)}, indent=1))
@@ -519,6 +511,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
             "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
             "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
+            "/api/resort": lambda: self.send_json({"undo": resort.undo_point(self.config)}),
         }
         patterns = {
             r"/api/mixes/([^/]+)": lambda found: self.send_document(found[1]),
@@ -739,6 +732,46 @@ class Handler(BaseHTTPRequestHandler):
         self.usb.outdate()
         self.send_json(encode(started), HTTPStatus.ACCEPTED)
 
+    def save_crates(self, payload: Json) -> None:
+        with STARTING:
+            saved = save(self.config, payload["vibes"])
+        self.send_json({"saved": saved})
+
+    def preview_resort(self, _: Json) -> None:
+        try:
+            found = resort.preview(self.config)
+        except resort.Refused as refused:
+            self.send_json({"error": str(refused)}, HTTPStatus.CONFLICT)
+            return
+        self.send_json(found)
+
+    def apply_resort(self, payload: Json) -> None:
+        asked = resort.request_from(payload)
+        if isinstance(asked, str):
+            self.send_json({"error": asked}, HTTPStatus.BAD_REQUEST)
+            return
+        self.resorted(lambda: resort.apply(self.config, *asked))
+
+    def undo_resort(self, _: Json) -> None:
+        if not self.config.resort_path.exists():
+            self.send_json({"error": resort.NOTHING_TO_UNDO}, HTTPStatus.NOT_FOUND)
+            return
+        self.resorted(lambda: resort.undo(self.config))
+
+    def resorted(self, change: Callable[[], int]) -> None:
+        with STARTING:
+            stick = self.usb.current()
+            busy = UPDATING if self.pipeline.status().state == "running" else stick_busy(stick) if stick.state == "running" else None
+            try:
+                saved = change() if busy is None else 0
+            except resort.Refused as refused:
+                busy = str(refused)
+        if busy is not None:
+            self.send_json({"error": busy}, HTTPStatus.CONFLICT)
+            return
+        self.usb.outdate()
+        self.send_json({"saved": saved})
+
     def stop_pipeline(self, _: Json) -> None:
         self.pipeline.stop()
         self.send_json(encode(self.pipeline.status()))
@@ -758,7 +791,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         routes: dict[str, Callable[[Json], None]] = {
-            "/api/save": lambda payload: self.send_json({"saved": save(self.config, payload["vibes"])}),
+            "/api/save": self.save_crates,
+            "/api/resort": self.preview_resort,
+            "/api/resort/apply": self.apply_resort,
+            "/api/resort/undo": self.undo_resort,
             "/api/runs": self.save_runs,
             "/api/mixes": self.start_mix,
             "/api/mixes/delete": self.delete_mix,

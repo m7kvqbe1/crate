@@ -121,10 +121,29 @@ Until you first save, every rebuild sorts the whole library from scratch. Once y
 5. Adds the other tracks to the closest crate, if they sound close enough, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder. A new crate left with fewer than 12 tracks is broken up.
 6. Puts the rest in Unsorted.
 
-Saved crates drop tracks that have left your library, and vanish when empty. The [Crates](../reference/settings.md#crates) setting doesn't apply to a rebuild.
+Saved crates drop tracks that have left your library, and vanish when empty. The [Crates](../reference/settings.md#crates) setting doesn't apply to a rebuild. To sort at the setting again, [re-sort](#re-sort-from-scratch).
 
 > [!WARNING]
 > A rebuild uses your last save. Save before an update that includes **Cluster**. See [Editing crates](editing.md).
+
+## Re-sort from scratch
+
+A rebuild keeps your saved crates, so they can drift as your library grows. To start again, press <kbd>F5</kbd> on the **Crates** tab. It's dimmed until your first update has made crates, while you have unsaved changes, and while an update or a stick write runs.
+
+Crate sorts the whole library from scratch, as it does before your first save, aiming for the [Crates](../reference/settings.md#crates) setting. On a big library this takes a little while. Nothing changes until you've seen:
+
+- how many crates and Unsorted tracks you'd have, before and after
+- **Kept together**: the share of tracks in your saved crates that land in one new crate with at least half of their old crate
+- which of your names stay, and which go
+- the new crates
+
+A name you typed moves to the new crate that took the most of its tracks, along with its folder if you chose that too. Two names can't share a crate: the one with more tracks in it wins. When a crate's tracks scatter, its name goes. Names Crate gave are made afresh, including those from older versions.
+
+Press **Re-sort** to save the new crates. A stick gets them at its next write, and rekordbox after the next library update.
+
+### Undo a re-sort
+
+Press <kbd>F5</kbd> again and choose **Undo** to put back the crates you had before re-sorting. Undo lasts however often you save in between. Re-sort again without saving and Undo still goes back to before the first re-sort; re-sort after saving and it goes back to that save. If you've saved since, Crate warns that undoing loses those changes. Tracks added by an update since the re-sort wait in Unsorted until the next update.
 
 ## New tracks
 

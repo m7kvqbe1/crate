@@ -8,6 +8,7 @@ import type {
   PipelineStatus,
   PipelineStep,
   Playlist,
+  ResortPreview,
   Settings,
   SetupStatus,
   StepName,
@@ -291,6 +292,24 @@ export function pipelineStep(name: StepName, overrides: Partial<PipelineStep> = 
     summary: null,
     started: null,
     finished: null,
+    ...overrides,
+  };
+}
+
+export function resortPreview(overrides: Partial<ResortPreview> = {}): ResortPreview {
+  return {
+    token: "abc",
+    vibes: [
+      playlist("curated-0", "Mine", "Sunday", ["/music/a.flac", "/music/b.flac"]),
+      playlist("vibe-1", "Techno", "Dub Techno · 120–126", ["/music/c.flac"]),
+      playlist("unsorted", "Unsorted", "Unsorted", ["/music/d.flac"]),
+    ],
+    merge_coherence: 0.78,
+    before: { crates: 3, unsorted: 0 },
+    after: { crates: 2, unsorted: 1 },
+    staying: 0.6,
+    carried: [{ name: "Sunday", folder: "Mine", tracks: 2 }],
+    dropped: [{ name: "Late Night", folder: "Mine", tracks: 1 }],
     ...overrides,
   };
 }

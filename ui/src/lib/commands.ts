@@ -11,6 +11,7 @@ export type Action =
   | "merge"
   | "new"
   | "dissolve"
+  | "resort"
   | "delete"
   | "remove"
   | "undo"
@@ -35,6 +36,7 @@ export type Context = {
   unsorted: boolean;
   desktop: boolean;
   updating: boolean;
+  built: boolean;
   welcome: boolean;
   exploring: boolean;
   mixing: boolean;
@@ -59,6 +61,11 @@ const RUN_MIX: Slot = {
   action: "mix",
   enabled: (context) => context.hasPlaylist && !context.mixing,
 };
+const RESORT: Slot = {
+  label: "Re-sort",
+  action: "resort",
+  enabled: (context) => context.built && !context.dirty && !context.updating && !context.writing,
+};
 const EDIT: Slot = {
   label: "Edit",
   action: "edit",
@@ -71,7 +78,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     SETUP,
     NEXT,
     EDIT,
-    null,
+    RESORT,
     { label: "Merge", action: "merge", enabled: (context) => context.hasPlaylist },
     { label: "New", action: "new", enabled: (context) => context.hasTrack },
     { label: "Dissolve", action: "dissolve", enabled: (context) => context.hasPlaylist && !context.unsorted },
@@ -83,7 +90,7 @@ const CRATES: Record<Pane, (Slot | null)[]> = {
     SETUP,
     NEXT,
     EDIT,
-    null,
+    RESORT,
     { label: "Move", action: "move", enabled: (context) => context.hasTrack },
     { label: "New", action: "new", enabled: (context) => context.hasTrack },
     null,

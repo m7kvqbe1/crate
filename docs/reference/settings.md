@@ -33,7 +33,7 @@ How much of a track plays when you audition it, from about a third of the way in
 
 ## Crates
 
-How many crates a sort from scratch aims for. Crate sorts from scratch until you first save, and gets as close to the number as the music allows. It then merges [look-alike crates](../crates/how-crates-are-made.md#look-alike-crates), so it can end with fewer. [Tools](../crates/how-crates-are-made.md#tools) and Unsorted come on top. Crates you've saved stay as they are. See [How crates are made](../crates/how-crates-are-made.md#how-tracks-are-grouped).
+How many crates a sort from scratch aims for. Crate sorts from scratch until you first save, and when you [re-sort](../crates/how-crates-are-made.md#re-sort-from-scratch), getting as close to the number as the music allows. It then merges [look-alike crates](../crates/how-crates-are-made.md#look-alike-crates), so it can end with fewer. [Tools](../crates/how-crates-are-made.md#tools) and Unsorted come on top. Crates you've saved stay as they are. See [How crates are made](../crates/how-crates-are-made.md#how-tracks-are-grouped).
 
 ## Auto-advance
 

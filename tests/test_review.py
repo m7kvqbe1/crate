@@ -27,7 +27,7 @@ import seeded
 from fake_steps import STAMP, printing
 from scipy.io import wavfile
 
-from crate import cli, cluster, db, discogs, models, review, roles, runs, settings, setup, sticks
+from crate import cli, cluster, db, discogs, heads, models, resort, review, roles, runs, settings, setup, sticks
 from crate.cluster import Playlist, Track
 from crate.config import Config
 from crate.device.usb import ExportError, Options
@@ -1339,6 +1339,60 @@ def test_waits_for_a_library_update_before_finding_beat_grids(tmp_path: Path) ->
         assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
         assert post(port, {}, "/api/grids") == (409, {"error": review.UPDATING})
         post(port, {}, "/api/pipeline/stop")
+
+
+def test_has_no_re_sort_to_undo_at_first(tmp_path: Path) -> None:
+    with serving(Config(home=tmp_path, roots=()), review.Jobs(unused)) as port:
+        assert get_json(port, "/api/resort") == {"undo": None}
+        assert post(port, {}, "/api/resort/undo") == (404, {"error": resort.NOTHING_TO_UNDO})
+
+
+def test_holds_off_re_sorting_while_the_library_is_being_updated(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    pipeline = fake_steps.pipeline({"scan": fake_steps.SLEEPER})
+    try:
+        with serving(config, review.Jobs(unused), pipeline) as port:
+            assert post(port, {"steps": ["scan"]}, "/api/pipeline")[0] == 202
+            refused = post(port, {"token": "", "vibes": [], "merge_coherence": 0.8}, "/api/resort/apply")
+    finally:
+        pipeline.stop()
+    assert (refused, config.curated_path.exists()) == ((409, {"error": review.UPDATING}), False)
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "error"),
+    [({"token": "stale", "vibes": [], "merge_coherence": 0.8}, 409, resort.CHANGED), ({"vibes": []}, 400, resort.SEND_PREVIEW)],
+)
+def test_re_sorts_only_from_a_current_preview(tmp_path: Path, payload: Json, status: int, error: str) -> None:
+    config = Config(home=tmp_path, roots=())
+    config.playlists_path.write_text(json.dumps(review.UNBUILT_LIBRARY))
+    with serving(config, review.Jobs(unused)) as port:
+        assert post(port, payload, "/api/resort/apply") == (status, {"error": error})
+
+
+def test_holds_off_re_sorting_a_library_that_has_never_been_sorted(tmp_path: Path) -> None:
+    config = Config(home=tmp_path, roots=())
+    with serving(config, review.Jobs(unused)) as port:
+        assert post(port, {}, "/api/resort") == (409, {"error": resort.NOT_BUILT})
+        assert post(port, {"token": "", "vibes": [], "merge_coherence": 0.8}, "/api/resort/apply") == (409, {"error": resort.NOT_BUILT})
+    assert not config.playlists_path.exists()
+
+
+def test_re_sorts_and_undoes_from_the_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(home=tmp_path, roots=())
+    seeded.style_model(config)
+    seeded.analysed(config, range(36))
+    monkeypatch.setattr(heads, "predict", lambda models_dir, tracks, head: np.zeros(len(tracks), dtype=np.float32))
+    saved = [{"name": "Sunday", "folder": "Mine", "tracks": ["/music/0.flac"]}]
+    config.curated_path.write_text(json.dumps(saved))
+    config.playlists_path.write_text(json.dumps(review.UNBUILT_LIBRARY))
+    with serving(config, review.Jobs(unused)) as port:
+        preview = post(port, {}, "/api/resort")[1]
+        assert post(port, {key: preview[key] for key in ("token", "vibes", "merge_coherence")}, "/api/resort/apply") == (200, {"saved": 2})
+        assert get_json(port, "/api/resort")["undo"]["crates"] == 1
+        assert post(port, {}, "/api/resort/undo") == (200, {"saved": 1})
+        assert get_json(port, "/api/resort") == {"undo": None}
+    assert json.loads(config.curated_path.read_text()) == saved
 
 
 def test_a_library_update_pauses_the_beat_grids_and_carries_them_on_after(tmp_path: Path) -> None:
