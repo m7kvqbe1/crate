@@ -17,6 +17,7 @@ summary: Every setting Crate remembers, where to change it and its values.
 | Music folders | 1 to 20 | None | The Library tab or Welcome screen |
 | Discogs lookup | On or off | Off. Saving a token turns it on | **Look up styles on Discogs** |
 | Daily check for a new version | On or off | On | Setup, in a Mac app that can update itself |
+| Phone remote | On or off | Off | Setup |
 
 Changes save straight away. <kbd>F9</kbd> isn't needed.
 
@@ -62,6 +63,10 @@ Whether updates look up styles on Discogs. See [Discogs](../library/discogs.md#t
 
 Asks GitHub at most once a day whether a newer Crate exists. Never installs by itself: choose **Restart to update**. Ticking **Check for a new version once a day** asks straight away. See [Getting a new version](../help/upgrading.md#getting-a-new-version) and [what checking sends](../help/licence.md#what-leaves-your-mac).
 
+## Phone remote
+
+Lets a phone on the same Wi-Fi play, pause and pick what plays. Turning it on opens the QR code to pair a phone. See [Phone remote](../playing/phone-remote.md).
+
 ## What Crate doesn't keep
 
 Reset each time Crate opens:
@@ -106,6 +111,7 @@ The Deck is remembered, in `deck.json`.
 | `shuffle` | Shuffle | `true` or `false` |
 | `discogs` | Discogs lookup | `true` or `false` |
 | `newVersions` | Daily check. On if missing | `true` or `false` |
+| `phone` | Phone remote | `true` or `false` |
 | `newVersionChecked` | Last check, written by Crate | A date and time with a time zone, such as `"2026-12-20T09:30:00Z"` |
 
 Unchanged settings may be missing. To edit by hand, quit Crate first. Invalid entries are ignored and dropped on the next save.
