@@ -1314,9 +1314,8 @@ def test_a_library_update_pauses_the_beat_grids_and_carries_them_on_after(tmp_pa
         assert get_json(port, "/api/grids")["state"] == "stopped"
         assert all(fake_steps.gone(pid) for pid in pids)
         release.touch()
-        assert grids_watched(port, lambda status: status["state"] == "running")["steps"] == [
-            step("grids", "Beat grids", "running", started=STAMP)
-        ]
+        resumed = grids_watched(port, lambda status: status["state"] == "running" and bool(status["log"]))
+        assert resumed["steps"] == [step("grids", "Beat grids", "running", summary=resumed["log"][0], started=STAMP)]
         post(port, {}, "/api/grids/stop")
 
 
