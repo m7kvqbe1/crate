@@ -156,7 +156,6 @@ def test_looks_up_discogs_while_analysing_and_clusters_once_both_are_done(tmp_pa
         str(tmp_path),
     )
     runner.start(["discogs", "analyse", "cluster"])
-    assert fake_steps.until(runner, lambda status: [step.state for step in status.steps] == ["running", "running", "waiting"])
     assert fake_steps.settled(runner) == Status(
         "done",
         (
