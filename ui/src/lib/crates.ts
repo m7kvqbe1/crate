@@ -123,6 +123,10 @@ export function neighbour(
   return (following ?? preceding)?.id ?? null;
 }
 
+export function cratesByTrack(crates: Playlist[]): Map<string, Playlist> {
+  return new Map(crates.flatMap((crate) => crate.tracks.map((path) => [path, crate] as const)));
+}
+
 export function matchesFilter(playlist: Pick<Playlist, "name" | "folder">, filter: string): boolean {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   const haystack = `${playlist.folder} ${folderLabel(playlist.folder)} ${playlist.name}`.toLowerCase();

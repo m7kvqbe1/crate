@@ -23,6 +23,7 @@
     "pages": [
       "crates/how-crates-are-made",
       "crates/browsing",
+      "crates/finding-tracks",
       "crates/editing",
       "crates/tempo-and-roles"
     ]

@@ -34,7 +34,7 @@ const DIRECTIONS: Record<Column, Record<Direction, string>> = {
 
 const ARROWS: Record<Direction, string> = { up: "▲", down: "▼" };
 const CAMELOT = /^(\d{1,2})([AB])$/;
-const COLLATOR = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
+export const COLLATOR = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 
 function camelot(key: string | null): number | null {
   const match = CAMELOT.exec(key ?? "");

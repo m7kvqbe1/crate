@@ -13,6 +13,7 @@ import type {
   Run,
   Settings,
   StepName,
+  Track,
   UsbFormat,
   UsbStatus,
   Zoom,
@@ -166,6 +167,7 @@ afterEach(() => {
 
 group("menu bar", () => {
   it.each([
+    ["Tracks", "Every track in your library, by artist (Alt+A)"],
     ["Runs", "Chains of tracks you build with What goes next (Alt+U)"],
     ["Mixes", "DJ mixes made here or with crate mix (Alt+M)"],
   ])("says what the %s tab holds on hover", async (name, title) => {
@@ -181,7 +183,7 @@ group("menu bar", () => {
       within(screen.getByRole("navigation", { name: "Sections" }))
         .getAllByRole("button")
         .map((item) => item.getAttribute("aria-keyshortcuts")),
-    ).toEqual(["Alt+C", "Alt+T", "Alt+R", "Alt+U", "Alt+M", "Alt+L", "Alt+S"]);
+    ).toEqual(["Alt+C", "Alt+A", "Alt+T", "Alt+R", "Alt+U", "Alt+M", "Alt+L", "Alt+S"]);
   });
 });
 
@@ -246,7 +248,9 @@ group("help", () => {
       ["", "Crates"],
       ["{Tab}", "Crates"],
       ["{F3}", "What goes next"],
-      ["{Escape}{Alt>}u{/Alt}", "Runs"],
+      ["{Escape}{Alt>}a{/Alt}", "Artists"],
+      ["{Tab}", "Artists"],
+      ["{Alt>}u{/Alt}", "Runs"],
       ["{Tab}", "Runs"],
       ["{Alt>}m{/Alt}", "Mix"],
       ["{Tab}", "Mix"],
@@ -1105,6 +1109,177 @@ group("ordering tracks", () => {
     await user.keyboard("o");
     expect(screen.queryByRole("button", { name: /^Order by / })).not.toBeInTheDocument();
     expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]);
+  });
+});
+
+group("tracks", () => {
+  function artistList(): HTMLElement {
+    return screen.getByRole("listbox", { name: "Artists" });
+  }
+
+  function entries(): string[] {
+    return [...artistList().children].map((entry) => entry.textContent?.replace(/\s+/g, " ").trim() ?? "");
+  }
+
+  function trackPane(): HTMLElement {
+    return screen.getByRole("region", { name: "Tracks" });
+  }
+
+  async function openTracks(added: Record<string, Track> = {}): Promise<User> {
+    const base = library();
+    server.use(
+      http.get("/api/library", () => HttpResponse.json({ ...base, tracks: { ...base.tracks, ...added } })),
+    );
+    const user = await renderApp();
+    await user.keyboard("{Alt>}a{/Alt}");
+    return user;
+  }
+
+  it("lists All tracks, then every artist A to Z, with Alt+A", async () => {
+    await openTracks();
+    expect(screen.getByRole("button", { name: "Tracks" })).toHaveAttribute("aria-current", "page");
+    expect(entries()).toEqual([
+      "All tracks 5",
+      "■ Artists",
+      "Basic Channel 1",
+      "Kerri Chandler 1",
+      "Moodymann 1",
+      "Robert Hood 1",
+      "Theo Parrish 1",
+    ]);
+    expect(within(trackPane()).getByTitle("All tracks").textContent).toMatch(/^All tracks\s*$/);
+    expect(trackPane()).toHaveTextContent("5 tracks · 118–132 BPM");
+    expect(tracks()).toEqual([
+      "Basic Channel — Phylyps",
+      "Kerri Chandler — Rain",
+      "Moodymann — Shades of Jae",
+      "Robert Hood — Minus",
+      "Theo Parrish — Falling Up",
+    ]);
+  });
+
+  it("opens an artist's tracks in folder order", async () => {
+    const user = await openTracks({
+      "/music/k/1.mp3": track({ artist: "Kiri Vale", title: "Three", folder: "Kiri Vale - Night" }),
+      "/music/k/3.mp3": track({ artist: "Kiri Vale", title: "Two", folder: "Kiri Vale - Morning" }),
+      "/music/k/2.mp3": track({ artist: "Kiri Vale", title: "One", folder: "Kiri Vale - Morning" }),
+    });
+    await user.click(within(artistList()).getByRole("option", { name: /^Kiri Vale/ }));
+    expect(within(trackPane()).getByTitle("Artists › Kiri Vale")).toHaveTextContent("Artists › Kiri Vale");
+    expect(tracks()).toEqual(["Kiri Vale — One", "Kiri Vale — Two", "Kiri Vale — Three"]);
+  });
+
+  it("shows each track's crate in place of its styles and follows unsaved moves", async () => {
+    const user = await openTracks();
+    const crate = () =>
+      within(screen.getByRole("option", { name: "Moodymann — Shades of Jae" })).getByTitle(/›/);
+    expect(screen.getByText("Crate")).toBeInTheDocument();
+    expect(screen.queryByText("Styles")).not.toBeInTheDocument();
+    expect(crate()).toHaveAttribute("title", "Deep House › Soulful, Jazzy");
+    expect(crate()).toHaveTextContent(/^Soulful, Jazzy$/);
+    await user.keyboard("{Alt>}c{/Alt}{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move track to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}{Alt>}a{/Alt}");
+    expect(crate()).toHaveAttribute("title", "Techno › Minimal");
+  });
+
+  it("marks nothing and offers no Move, New or Remove", async () => {
+    const user = await openTracks();
+    await user.keyboard("x{Shift>}{ArrowDown}{/Shift}{Control>}a{/Control}");
+    expect(trackPane()).not.toHaveTextContent(/marked|√/);
+    expect(
+      within(screen.getByRole("contentinfo", { name: "Function keys" }))
+        .getAllByRole("button")
+        .map((key) => key.textContent),
+    ).toEqual(["1Help", "2Setup", "3Next", "4", "5", "6", "7", "8", "9Save", "10Quit"]);
+  });
+
+  it("plays a track and queues the list in the order shown", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await openTracks();
+    await user.keyboard("oo{Home}{Enter}");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fb\.mp3/);
+    await user.keyboard("n");
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).src).toMatch(/path=%2Fmusic%2Fd\.mp3/);
+  });
+
+  it("keeps the highlighted track when you come back", async () => {
+    const user = await openTracks();
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(highlighted()).toBe("Robert Hood — Minus");
+    await user.keyboard("{Alt>}c{/Alt}{ArrowDown}");
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(highlighted()).toBe("Robert Hood — Minus");
+  });
+
+  it("keeps the highlighted track when an update moves it down the list", async () => {
+    const user = await openTracks();
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    const base = library();
+    server.use(
+      http.get("/api/library", () =>
+        HttpResponse.json({
+          ...base,
+          tracks: { "/music/0.mp3": track({ artist: "Aya Moss", title: "First" }), ...base.tracks },
+        }),
+      ),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(
+          pipelineStatus({ state: "done", steps: [pipelineStep("cluster", { state: "done" })] }),
+        ),
+      ),
+    );
+    await user.keyboard("{F5}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Library updated"));
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(tracks()[0]).toBe("Aya Moss — First");
+    expect(highlighted()).toBe("Robert Hood — Minus");
+  });
+
+  it("filters the artists by name alone, ignoring case and accents", async () => {
+    const user = await openTracks({ "/music/s.mp3": track({ artist: "Søren Holm", title: "Fjord" }) });
+    await user.keyboard("/");
+    await user.keyboard("SOREN");
+    expect(entries()).toEqual(["All tracks 6", "■ Artists", "Søren Holm 1"]);
+    await user.clear(screen.getByLabelText("Filter:"));
+    await user.keyboard("art");
+    expect(entries()).toEqual(["All tracks 6"]);
+  });
+
+  it("says how to find tracks when the library has none", async () => {
+    server.use(
+      http.get("/api/library", () =>
+        HttpResponse.json({ ...library(), vibes: [], mixes: [], roles: [], runs: [], tracks: {} }),
+      ),
+    );
+    const user = await mountApp();
+    await screen.findByRole("listbox", { name: "Crates" });
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(within(trackPane()).getByRole("paragraph")).toHaveTextContent(
+      "No tracks yet. Update the library (Alt+L) to find them.",
+    );
+    expect(artistList()).toHaveTextContent("Nothing here yet.");
+  });
+
+  it("numbers a list of a thousand tracks or more with four digits", async () => {
+    const user = await renderLongCrate(1000);
+    const listbox = () => screen.getByRole("listbox", { name: TRACK_LIST });
+    const header = () =>
+      screen.getByRole("button", { name: "Mark every track" }).parentElement as HTMLElement;
+    const first = () => within(listbox()).getAllByRole("option")[0] as HTMLElement;
+    expect(within(first()).getByText("0001")).toBeInTheDocument();
+    expect(listbox().style.getPropertyValue("--number")).toBe("5ch");
+    expect(header().style.getPropertyValue("--number")).toBe("5ch");
+    await user.keyboard("{Alt>}a{/Alt}");
+    expect(within(first()).getByText("0001")).toBeInTheDocument();
+    await user.click(within(artistList()).getByRole("option", { name: /^Moodymann/ }));
+    expect(within(first()).getByText("001")).toBeInTheDocument();
+    expect(listbox().style.getPropertyValue("--number")).toBe("4ch");
   });
 });
 

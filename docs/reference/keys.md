@@ -28,7 +28,7 @@ By tab:
 | --- | --- | --- | --- | --- | --- | --- |
 | Crates, the list of crates | Next | Edit | Re-sort | Merge | New | Dissolve |
 | Crates, the tracks | Next | Edit | Re-sort | Move | New | |
-| Tempo and Roles | Next | | | | | |
+| Tracks, Tempo and Roles | Next | | | | | |
 | Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
 | Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
 | Mixes | | | Mix | Stop | | Delete |
@@ -64,6 +64,7 @@ Click the tab's name, or hold <kbd>Alt</kbd> (<kbd>⌥</kbd> on a Mac) and press
 | Key | Tab |
 | --- | --- |
 | <kbd>Alt</kbd>+<kbd>C</kbd> | Crates |
+| <kbd>Alt</kbd>+<kbd>A</kbd> | Tracks |
 | <kbd>Alt</kbd>+<kbd>T</kbd> | Tempo |
 | <kbd>Alt</kbd>+<kbd>R</kbd> | Roles |
 | <kbd>Alt</kbd>+<kbd>U</kbd> | Runs |
@@ -77,7 +78,7 @@ Click the tab's name, or hold <kbd>Alt</kbd> (<kbd>⌥</kbd> on a Mac) and press
 
 ## More keys in the lists
 
-On the Crates, Tempo, Roles and Runs tabs:
+On the Crates, Tracks, Tempo, Roles and Runs tabs:
 
 | Key | What it does |
 | --- | --- |
@@ -86,7 +87,7 @@ On the Crates, Tempo, Roles and Runs tabs:
 | <kbd>Esc</kbd> | In the filter: back to the list, filter kept. In the list: clears the filter |
 | <kbd>Del</kbd> or <kbd>Backspace</kbd> | Runs tab, tracks: takes the marked or highlighted tracks out of the run. <kbd>Backspace</kbd> is <kbd>delete</kbd> on a Mac |
 
-Marking works on the Crates and Runs tabs. <kbd>O</kbd> orders the Crates, Tempo and Roles tabs. Reorder a run with <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>.
+Marking works on the Crates and Runs tabs. <kbd>O</kbd> orders the Crates, Tracks, Tempo and Roles tabs. Reorder a run with <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>.
 
 ## More keys in What goes next
 
@@ -162,11 +163,11 @@ The player along the bottom.
 
 In the lists and track tables:
 
-- Click a crate, playlist, run or mix to open it.
+- Click a crate, artist, playlist, run or mix to open it.
 - Click a track to highlight it. Double-click to play it.
 - Click the narrow column after the track number to play or pause.
 - Crates and Runs tabs: click a track number to mark it. Click **#** to mark all, or clear the marks.
-- Crates, Tempo and Roles tabs: click **Artist**, **Title**, **BPM**, **Key** or **Energy** to order by it. Click again to reverse, and a third time for the list's own order.
+- Crates, Tracks, Tempo and Roles tabs: click **Artist**, **Title**, **BPM**, **Key** or **Energy** to order by it. Click again to reverse, and a third time for the list's own order.
 - Click the path beside **Folder** to show the track in Finder.
 - Runs tab: click **✕** to take a track out of the run.
 

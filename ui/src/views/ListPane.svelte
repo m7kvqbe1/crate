@@ -7,7 +7,13 @@
 
   type Props = { tab: ListTab };
 
-  const TITLES: Record<ListTab, string> = { crates: "Crates", tempo: "Tempo", roles: "Roles", runs: "Runs" };
+  const TITLES: Record<ListTab, string> = {
+    crates: "Crates",
+    tracks: "Artists",
+    tempo: "Tempo",
+    roles: "Roles",
+    runs: "Runs",
+  };
 
   const { tab }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
@@ -57,7 +63,9 @@
     onfocus={() => (store.pane = "lists")}
   >
     {#each groups as [folder, playlists] (folder)}
-      <div class="folder" role="presentation">■ {folderLabel(folder)}</div>
+      {#if folder}
+        <div class="folder" role="presentation">■ {folderLabel(folder)}</div>
+      {/if}
       {#each playlists as playlist (playlist.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
@@ -117,6 +125,10 @@
 
   .folder:first-child {
     padding-top: 8px;
+  }
+
+  .item:first-child {
+    margin-top: 8px;
   }
 
   .item {

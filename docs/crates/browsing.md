@@ -9,7 +9,7 @@ Open the **Crates** tab with <kbd>Alt</kbd>+<kbd>C</kbd>. Crates are on the left
 
 ![The Crates tab with a crate open: folders of crates with their tempo ranges and track counts on the left, and on the right the crate's energy, its chart of styles, its buttons and its tracks](../img/crates-tab.png "A crate open on the Crates tab")
 
-The **Tempo**, **Roles** and **Runs** tabs work the same way.
+The **Tracks**, **Tempo**, **Roles** and **Runs** tabs work the same way. To find a track by its artist, see [Finding tracks](finding-tracks.md).
 
 ## Move around
 

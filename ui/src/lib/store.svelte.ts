@@ -1,6 +1,8 @@
 import { SvelteSet } from "svelte/reactivity";
 import { api, ApiError } from "./api";
+import { artists, filterArtists } from "./browse";
 import {
+  cratesByTrack,
   createCrate,
   dissolveCrate,
   editCrate,
@@ -27,7 +29,7 @@ import type {
   Track,
 } from "./types";
 
-export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
+export type Tab = "crates" | "tracks" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
 export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
 export type OrderTab = Exclude<ListTab, "runs">;
 export type ListRef = { tab: OrderTab; id: string };
@@ -37,6 +39,7 @@ export type Note = { text: string; tone: Tone; full?: string; restart?: boolean 
 
 export const TABS: { id: Tab; label: string; hotkey: number; about?: string }[] = [
   { id: "crates", label: "Crates", hotkey: 0 },
+  { id: "tracks", label: "Tracks", hotkey: 2, about: "Every track in your library, by artist" },
   { id: "tempo", label: "Tempo", hotkey: 0 },
   { id: "roles", label: "Roles", hotkey: 0 },
   { id: "runs", label: "Runs", hotkey: 1, about: "Chains of tracks you build with What goes next" },
@@ -126,9 +129,15 @@ export class Store {
   crates = $state.raw<Playlist[]>([]);
   runs = $state.raw<Playlist[]>([]);
   tab = $state<Tab>("crates");
-  current = $state<Record<ListTab, string | null>>({ crates: null, tempo: null, roles: null, runs: null });
+  current = $state<Record<ListTab, string | null>>({
+    crates: null,
+    tracks: null,
+    tempo: null,
+    roles: null,
+    runs: null,
+  });
   cursor = $state(0);
-  orders = $state<Record<OrderTab, Order>>({ crates: null, tempo: null, roles: null });
+  orders = $state<Record<OrderTab, Order>>({ crates: null, tracks: null, tempo: null, roles: null });
   pane = $state<Pane>("tracks");
   filter = $state("");
   dirty = $state(false);
@@ -150,7 +159,11 @@ export class Store {
   #unsavedPrefs: Partial<Prefs> = {};
   #failedPrefs: Partial<Prefs> = {};
   #prefsTimer: ReturnType<typeof setTimeout> | undefined;
+  #tracksPath: string | null = null;
   #ordered = $derived(ordered(this.playlist?.tracks ?? [], this.order, this.tracks));
+  #artists = $derived(artists(this.tracks));
+  #shownArtists = $derived(filterArtists(this.#artists, this.filter));
+  #crateOf = $derived(cratesByTrack(this.crates));
 
   get prefsLoaded(): boolean {
     return this.#prefsLoaded;
@@ -204,6 +217,7 @@ export class Store {
   playlists(tab: ListTab): Playlist[] {
     const sources: Record<ListTab, () => Playlist[]> = {
       crates: () => this.crates,
+      tracks: () => this.#artists,
       tempo: () => this.library?.mixes ?? [],
       roles: () => this.library?.roles ?? [],
       runs: () => this.runs,
@@ -213,6 +227,9 @@ export class Store {
 
   get visible(): Playlist[] {
     const tab = this.listTab;
+    if (tab === "tracks") {
+      return this.#shownArtists;
+    }
     return tab ? this.playlists(tab).filter((playlist) => matchesFilter(playlist, this.filter)) : [];
   }
 
@@ -248,6 +265,10 @@ export class Store {
 
   get cursorPath(): string | null {
     return this.paths[this.cursor] ?? null;
+  }
+
+  crateOf(path: string): Playlist | undefined {
+    return this.#crateOf.get(path);
   }
 
   get targets(): string[] {
@@ -306,9 +327,12 @@ export class Store {
     if (tab === this.tab) {
       return;
     }
+    if (this.tab === "tracks") {
+      this.#tracksPath = this.cursorPath;
+    }
     this.tab = tab;
     this.filter = "";
-    this.cursor = 0;
+    this.cursor = tab === "tracks" ? this.#placeOf(this.#tracksPath) : 0;
     this.marked.clear();
     const pinned = this.pinned;
     if (pinned?.until === tab) {
@@ -343,8 +367,12 @@ export class Store {
     }
     const path = this.cursorPath;
     this.orders[tab] = order;
-    this.cursor = path ? Math.max(0, this.paths.indexOf(path)) : 0;
+    this.cursor = this.#placeOf(path);
     this.flash(order ? `Ordered ${describeOrder(order)}` : "Back to the list's own order");
+  }
+
+  #placeOf(path: string | null): number {
+    return path ? Math.max(0, this.paths.indexOf(path)) : 0;
   }
 
   moveCursor(index: number): void {

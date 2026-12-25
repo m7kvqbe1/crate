@@ -24,6 +24,7 @@
   import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
   import { playListed, reorder, takeOut, type Command } from "../lib/actions";
   import { centred, ROW, rowsInView, scrolledTo } from "../lib/rows";
+  import type { Playlist } from "../lib/types";
 
   type Props = { tab: ListTab; onaction: (command: Command) => void };
 
@@ -42,9 +43,18 @@
   const range = $derived(bpmRange(paths, store.tracks));
   const cursorTrack = $derived(store.cursorPath ? store.tracks[store.cursorPath] : undefined);
   const isRun = $derived(tab === "runs");
-  const titles: Record<ListTab, string> = { crates: "Crate", tempo: "Tempo", roles: "Role", runs: "Run" };
+  const isTracks = $derived(tab === "tracks");
+  const digits = $derived(Math.max(3, String(paths.length).length));
+  const titles: Record<ListTab, string> = {
+    crates: "Crate",
+    tracks: "Tracks",
+    tempo: "Tempo",
+    roles: "Role",
+    runs: "Run",
+  };
   const EMPTY: Record<ListTab, string[]> = {
     crates: ["No crates yet. Update the library (Alt+L) to make them."],
+    tracks: ["No tracks yet. Update the library (Alt+L) to find them."],
     tempo: ["No tempo playlists yet. Update the library (Alt+L) to make them."],
     roles: ["No role playlists yet. Update the library (Alt+L) to make them."],
     runs: [
@@ -53,12 +63,17 @@
     ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
+  const parent = $derived(playlist?.folder ? `${folderLabel(playlist.folder)} › ` : "");
   const clearing = $derived(store.marked.size > 0);
   const orderable = $derived(store.orderTab !== null);
 
   function nextOrder(column: Column): string {
     const next = clicked(store.order, column);
     return next ? `Order ${describeOrder(next)}` : "Back to the list's own order";
+  }
+
+  function crateTitle(crate: Playlist): string {
+    return `${folderLabel(crate.folder)} › ${crateName(crate)}`;
   }
 
   function marker(path: string): string {
@@ -187,9 +202,8 @@
 >
   {#if playlist}
     <div class="head" class:charted={Boolean(described?.styles.length)}>
-      <div class="crumb" title="{folderLabel(playlist.folder)} › {heading}">
-        <span class="folder-name">{folderLabel(playlist.folder)} ›</span>
-        <span class="name">{heading}</span>
+      <div class="crumb" title="{parent}{heading}">
+        {#if parent}<span class="folder-name">{parent}</span>{/if}<span class="name">{heading}</span>
         {#if playlist.new}<span class="fresh" title="New since the last update">new</span>{/if}
       </div>
       {#if described?.styles.length}
@@ -234,7 +248,7 @@
       {/if}
     </div>
     <div class="rule"></div>
-    <div class="grid header" class:run={isRun}>
+    <div class="grid header" class:run={isRun} class:crated={isTracks} style:--number="{digits + 1}ch">
       {#if store.markable}
         <button
           type="button"
@@ -267,12 +281,14 @@
           <span class="th" class:r={column === "bpm"} aria-hidden="true">{HEADINGS[column]}</span>
         {/if}
       {/each}
-      <span class="th" aria-hidden="true">Styles</span>
+      <span class="th" aria-hidden="true">{isTracks ? "Crate" : "Styles"}</span>
       {#if isRun}<span class="th" aria-hidden="true"></span>{/if}
     </div>
     <div
       class="scroll grid tracks-grid"
       class:run={isRun}
+      class:crated={isTracks}
+      style:--number="{digits + 1}ch"
       role="listbox"
       tabindex="0"
       aria-label={store.order ? `Tracks, ${describeOrder(store.order)}` : "Tracks"}
@@ -317,10 +333,10 @@
                 mark(index);
               }}
             >
-              {store.marked.has(path) ? " √ " : ordinal(index)}
+              {store.marked.has(path) ? " √ " : ordinal(index, digits)}
             </button>
           {:else}
-            <span class="n">{ordinal(index)}</span>
+            <span class="n">{ordinal(index, digits)}</span>
           {/if}
           {#if track}
             <button
@@ -341,13 +357,20 @@
             <span class="bp">{track.bpm.toFixed(1)}</span>
             <span class="ky">{track.key ?? ""}</span>
             <span class="en"><Meter level={track.energy} /></span>
-            <span class="hd">
-              {#each styleTags(track) as tag, tagIndex (tagIndex)}
-                <span class="tag" class:listed={tag.source !== "heard"} title={STYLE_SOURCES[tag.source]}>
-                  {tag.name}
-                </span>
-              {/each}
-            </span>
+            {#if isTracks}
+              {@const crate = store.crateOf(path)}
+              <span class="hd" title={crate ? crateTitle(crate) : undefined}>
+                {crate ? crateName(crate) : ""}
+              </span>
+            {:else}
+              <span class="hd">
+                {#each styleTags(track) as tag, tagIndex (tagIndex)}
+                  <span class="tag" class:listed={tag.source !== "heard"} title={STYLE_SOURCES[tag.source]}>
+                    {tag.name}
+                  </span>
+                {/each}
+              </span>
+            {/if}
           {:else}
             <span></span>
             <span class="ar"></span>
@@ -501,13 +524,18 @@
   }
 
   .grid {
+    --columns: var(--number, 4ch) 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch;
     display: grid;
-    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch minmax(0, 40ch);
+    grid-template-columns: var(--columns) minmax(0, 40ch);
     padding-right: 1ch;
   }
 
   .grid.run {
-    grid-template-columns: 4ch 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch minmax(0, 36ch) 2ch;
+    grid-template-columns: var(--columns) minmax(0, 36ch) 2ch;
+  }
+
+  .grid.crated {
+    grid-template-columns: var(--columns) minmax(6ch, 24ch);
   }
 
   .tracks-grid {

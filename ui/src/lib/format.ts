@@ -190,8 +190,8 @@ export function signed(value: number): string {
   return (Number(value) || 0).toFixed(1).replace("-", "−");
 }
 
-export function ordinal(index: number): string {
-  return pad(index + 1, 3);
+export function ordinal(index: number, width: number): string {
+  return pad(index + 1, width);
 }
 
 export const VERDICT_COLOUR: Record<Verdict, "lgreen" | "yellow" | "lred"> = {
