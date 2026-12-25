@@ -28,6 +28,7 @@
   const { tab, onaction }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
   const playlist = $derived(store.playlist);
+  const openId = $derived(store.playlist?.id ?? null);
   const paths = $derived(store.paths);
   const focused = $derived(store.pane === "tracks");
   const described = $derived(playlist ? describe(playlist.description, paths.length) : null);
@@ -113,7 +114,7 @@
   });
 
   $effect(() => {
-    void playlist?.id;
+    void openId;
     if (scroller.value) {
       scroller.value.scrollTop = 0;
     }

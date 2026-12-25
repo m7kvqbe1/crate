@@ -36,6 +36,7 @@ import {
   gridsStep,
   stickVolume,
   suggestions,
+  track,
   usbJob,
   usbPlan,
   usbStatus,
@@ -100,6 +101,23 @@ async function mountApp(before: () => Promise<void> = async () => {}) {
 async function renderApp() {
   const user = await mountApp();
   await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+  return user;
+}
+
+async function renderLongCrate(count: number) {
+  const base = library();
+  const paths = Array.from({ length: count }, (_, index) => `/music/long/${index + 1}.mp3`);
+  const added = Object.fromEntries(
+    paths.map((path, index) => [path, track({ artist: `Artist ${index + 1}`, title: `Title ${index + 1}` })]),
+  );
+  const vibes = base.vibes.map((crate) => (crate.id === "vibe-1" ? { ...crate, tracks: paths } : crate));
+  server.use(
+    http.get("/api/library", () =>
+      HttpResponse.json({ ...base, vibes, tracks: { ...base.tracks, ...added } }),
+    ),
+  );
+  const user = await mountApp();
+  await screen.findByRole("option", { name: "Artist 1 — Title 1" });
   return user;
 }
 
@@ -457,6 +475,22 @@ group("crates", () => {
       ["vibe-1", ["/music/c.mp3"]],
       ["vibe-2", ["/music/a.mp3", "/music/b.mp3", "/music/e.mp3", "/music/d.mp3"]],
     ]);
+  });
+
+  it("keeps a long crate's scroll place after moving a track out of it", async () => {
+    const user = await renderLongCrate(60);
+    await user.click(screen.getByRole("option", { name: "Artist 40 — Title 40" }));
+    const scrolled = vi.spyOn(Element.prototype, "scrollTop", "set");
+    await user.keyboard("{F6}");
+    await user.type(
+      within(screen.getByRole("dialog", { name: "Move track to" })).getByRole("combobox"),
+      "minimal",
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("Moved 1 track to Minimal");
+    expect(scrolled).not.toHaveBeenCalled();
+    await user.keyboard("{Tab}{ArrowDown}");
+    expect(scrolled).toHaveBeenLastCalledWith(0);
   });
 
   it("saves crate changes from another tab", async () => {
