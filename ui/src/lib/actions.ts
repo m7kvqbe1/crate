@@ -96,12 +96,18 @@ export function skip(offset: number): void {
   startList();
 }
 
+function alreadyQueued(queue: string[]): string[] {
+  const playing = player.playing;
+  const kept = new Set(playing?.kind === "track" ? playing.queue : []);
+  return queue.filter((path) => kept.has(path));
+}
+
 export function reorder(order: Order): void {
   store.setOrder(order);
   const from = player.from;
-  const queue = from ? store.queue(from) : null;
+  const queue = from && from.tab === store.orderTab ? store.queue(from) : null;
   if (queue) {
-    player.requeue(queue);
+    player.requeue(from?.tab === "tracks" ? alreadyQueued(queue) : queue);
   }
 }
 

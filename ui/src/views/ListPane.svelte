@@ -17,7 +17,6 @@
 
   const { tab }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
-  const all = $derived(store.playlists(tab));
   const groups = $derived(groupBy(store.visible, (playlist) => playlist.folder));
   const currentId = $derived(store.playlist?.id ?? null);
   const focused = $derived(store.pane === "lists");
@@ -41,13 +40,13 @@
   });
 </script>
 
-<Window title={TITLES[tab]} foot="{store.visible.length} of {all.length}" {focused}>
+<Window title={TITLES[tab]} foot="{store.visible.length} of {store.total(tab)}" {focused}>
   <div class="filter">
-    <label for="filter">Filter:</label>
+    <label for="filter">{tab === "tracks" ? "Search:" : "Filter:"}</label>
     <input
       id="filter"
       class="filter-input"
-      bind:value={store.filter}
+      bind:value={() => store.query, (text) => store.setQuery(text)}
       spellcheck="false"
       autocomplete="off"
       onfocus={() => (store.pane = "lists")}

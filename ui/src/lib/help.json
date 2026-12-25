@@ -50,11 +50,11 @@
         },
         {
           "keys": "/",
-          "does": "Filter the list"
+          "does": "Filter the list, or search on Tracks"
         },
         {
           "keys": "Esc",
-          "does": "Leave the filter, or clear it"
+          "does": "Leave the filter or search, or clear it"
         },
         {
           "keys": "G",

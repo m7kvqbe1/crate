@@ -117,7 +117,7 @@
           focusPane("lists");
           return;
         }
-        store.filter = "";
+        store.setQuery("");
       },
     };
   }

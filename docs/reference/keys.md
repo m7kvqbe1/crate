@@ -84,8 +84,8 @@ On the Crates, Tracks, Tempo, Roles and Runs tabs:
 | Key | What it does |
 | --- | --- |
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Move ten at a time |
-| <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list while you type in the filter |
-| <kbd>Esc</kbd> | In the filter: back to the list, filter kept. In the list: clears the filter |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list while you type in the filter or the search |
+| <kbd>Esc</kbd> | In the box: back to the list, filter or search kept. In the list: clears the filter, or on the Tracks tab the search, keeping the highlighted track |
 | <kbd>G</kbd> | Tracks, Tempo, Roles and Runs tabs: opens the highlighted track's crate on the Crates tab |
 | <kbd>Del</kbd> or <kbd>Backspace</kbd> | Runs tab, tracks: takes the marked or highlighted tracks out of the run. <kbd>Backspace</kbd> is <kbd>delete</kbd> on a Mac |
 

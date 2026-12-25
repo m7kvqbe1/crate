@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { artists, filterArtists, fold } from "./browse";
+import { artists, found, fold, haystacks } from "./browse";
 import { track } from "../test/fixtures";
 import type { Track } from "./types";
 
@@ -124,18 +124,56 @@ group("artists", () => {
   });
 });
 
-it.each([
-  ["", ["All tracks", "Kiri Vale", "Kiri Vale & Ocelot", "Søren Holm"]],
-  ["SOREN", ["All tracks", "Søren Holm"]],
-  ["ocelot kiri", ["All tracks", "Kiri Vale & Ocelot"]],
-  ["art", ["All tracks"]],
-])("keeps All tracks and the artists whose names match %j", (filter, names) => {
-  const lists = artists(
-    library([
-      ["/1", { artist: "Søren Holm" }],
-      ["/2", { artist: "Kiri Vale & Ocelot" }],
-      ["/3", { artist: "Kiri Vale" }],
-    ]),
+it.each<[string, string, Partial<Track>]>([
+  [
+    "/m/Night/01 Ocelot.flac",
+    "kiri vale dawn night 01 ocelot",
+    { artist: "Kiri Vale", title: "Dawn", folder: "Night" },
+  ],
+  [
+    "/m/Straße.mp3",
+    "soren holm pepes bar oeuvres strasse",
+    { artist: "SØREN HOLM", title: "Pépé's Bar", folder: "Œuvres" },
+  ],
+  ["/m/no extension", "no extension", { artist: "", title: "", folder: "" }],
+])("searches %j by its artist, title, folder and file name as %j", (path, haystack, overrides) => {
+  expect(haystacks(library([[path, overrides]])).get(path)).toBe(haystack);
+});
+
+group("found", () => {
+  const tracks = library([
+    ["/c/1.mp3", { artist: "Søren Holm", title: "Fjord", folder: "Coast" }],
+    ["/w/swim.mp3", { artist: "Kiri Vale & Ocelot", title: "Night", folder: "Water" }],
+    ["/s/2.mp3", { artist: "Kiri Vale", title: "Dawn", folder: "Singles" }],
+    ["/s/3.mp3", { artist: "Kiri Vale", title: "Dusk", folder: "Singles" }],
+  ]);
+  const lists = artists(tracks);
+
+  it.each(["", "  ", "!!!", "– ’ ."])("returns the lists unchanged for %j", (search) => {
+    expect(found(lists, haystacks(tracks), search)).toBe(lists);
+  });
+
+  it.each([
+    ["SØREN", ["All tracks: /c/1.mp3", "Søren Holm: /c/1.mp3"]],
+    ["night OCELOT", ["All tracks: /w/swim.mp3"]],
+    ["coast", ["All tracks: /c/1.mp3"]],
+    ["swim", ["All tracks: /w/swim.mp3"]],
+    ["dawn kiri", ["All tracks: /s/2.mp3"]],
+    [
+      "vale kiri",
+      [
+        "All tracks: /s/2.mp3 /s/3.mp3 /w/swim.mp3",
+        "Kiri Vale: /s/2.mp3 /s/3.mp3",
+        "Kiri Vale & Ocelot: /w/swim.mp3",
+      ],
+    ],
+    ["zzz", ["All tracks: "]],
+  ])(
+    "keeps All tracks first with every track that has each word of %j, and the artists named by them",
+    (search, listed) => {
+      expect(
+        found(lists, haystacks(tracks), search).map((list) => `${list.name}: ${list.tracks.join(" ")}`),
+      ).toEqual(listed);
+    },
   );
-  expect(filterArtists(lists, filter).map((list) => list.name)).toEqual(names);
 });

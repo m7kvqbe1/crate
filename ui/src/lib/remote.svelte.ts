@@ -72,7 +72,7 @@ export function nowPlaying(): NowPlaying | null {
   }
   const track = store.tracks[playing.path];
   const from = playing.from;
-  const list = from ? store.playlists(from.tab).find((playlist) => playlist.id === from.id) : undefined;
+  const list = from ? store.list(from) : undefined;
   return {
     kind: "track",
     list: list ? crateName(list) : null,

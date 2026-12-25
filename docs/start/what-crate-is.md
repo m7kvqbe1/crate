@@ -8,7 +8,7 @@ summary: Crate sorts your music into crates of tracks that sound alike, makes DJ
 | | What it is | Read more |
 | --- | --- | --- |
 | **Crates** | Groups of tracks that sound alike. Your edits survive the next sort. | [How crates are made](../crates/how-crates-are-made.md), [Editing crates](../crates/editing.md) |
-| **Tracks** | Every track by artist, with the crate it's in. | [Finding tracks](../crates/finding-tracks.md) |
+| **Tracks** | Every track by artist, searchable, with the crate it's in. | [Finding tracks](../crates/finding-tracks.md) |
 | **Roles** | Warm-up, peak time and closing playlists for each dance family with 40 or more tracks, plus tempo playlists. | [Tempo and Roles](../crates/tempo-and-roles.md) |
 | **Mixes** | Pick a family, a length and an energy arc, and get one beatmatched MP3. | [Make a mix](../mixes/make-a-mix.md) |
 | **What goes next** | Press <kbd>F3</kbd> on a track to see what mixes well after it, and chain your picks into a run. | [What goes next](../playing/what-goes-next.md), [Runs](../playing/runs.md) |
