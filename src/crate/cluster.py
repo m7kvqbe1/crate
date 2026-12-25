@@ -13,13 +13,12 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
-from crate import camelot, copies, tempo, tools
+from crate import camelot, copies, naming, tempo, tools
 from crate.files import load_json
 
 MIN_CLUSTER = 6
 COHERENCE = 0.8
 MERGE_COHERENCE = 0.775
-DISTINCT_WEIGHT = 0.25
 JOIN_SIMILARITY = 0.7
 STRAY_SIMILARITY = 0.6
 SETTLE_ROUNDS = 100
@@ -33,8 +32,6 @@ MIN_BPM = 80
 MAX_BPM = 160
 SPLIT_BAND_OVER = 150
 MIN_BAND = 30
-UNNAMEABLE_GENRES = ("Non-Music", "Children's")
-LIST_COMMA = re.compile(r",\s+(?:&\s+)?")
 TRAILING_TEMPO = re.compile(r" · \d+–\d+(?= \(\d+\)$|$)")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 SAME_RECORDING_SECONDS = 5
@@ -60,6 +57,7 @@ class Track:
     duration: float = 0.0
     size: int = 0
     style_source: StyleSource = "discogs"
+    genres: tuple[str, ...] = ()
 
 
 class Playlist(TypedDict, total=False):
@@ -80,7 +78,7 @@ class Curated(TypedDict):
 def load_tracks(connection: sqlite3.Connection) -> list[Track]:
     rows = connection.execute(
         """
-        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, t.size, r.styles, a.duration,
+        SELECT t.path, coalesce(t.artist, r.artist) AS artist, t.title, t.genre, t.size, r.styles, r.genres, a.duration,
                a.bpm, a.key, a.scale, a.rms_db, a.danceability, a.onset_rate, a.activations, a.embedding
         FROM tracks t
         JOIN analysis a ON a.path = t.path AND a.error IS NULL
@@ -104,6 +102,7 @@ def load_tracks(connection: sqlite3.Connection) -> list[Track]:
             duration=row["duration"] or 0.0,
             size=row["size"] or 0,
             style_source=source,
+            genres=tuple(json.loads(row["genres"] or "[]")),
         )
         for row in rows
         for styles, source in [release_styles(row["styles"], row["genre"])]
@@ -324,29 +323,15 @@ def sized_groups(matrix: np.ndarray, members: list[int], crates: int) -> tuple[l
     return search(matrix, split(matrix, members), crates, *SEARCH_RANGE, SEARCH_STEPS) if members else ([], [])
 
 
-def describe(
-    group: list[int], tracks: list[Track], styles: np.ndarray, classes: list[str], energy: np.ndarray, tempos: Mapping[str, float]
-) -> tuple[str, str, str]:
-    nameable = np.array([not name.startswith(UNNAMEABLE_GENRES) for name in classes])
-    weights = styles[group].mean(axis=0) * nameable
-    top = weights.argsort()[::-1]
-    lift = weights / np.maximum(styles.mean(axis=0), 1e-6)
-    notable = [i for i in np.argsort(lift)[::-1] if i != top[0] and weights[i] >= weights[top[0]] * DISTINCT_WEIGHT]
-    leading = classes[top[0]].split("---")[-1]
-    distinct = [name for name in dict.fromkeys(classes[i].split("---")[-1] for i in notable) if name != leading][:2]
-    names = [leading, ", ".join(distinct)] if distinct else [leading]
-    genre, _, style = classes[top[0]].partition("---")
-    folder = style if genre == "Electronic" else genre
-    span = tempo.crate_range([tempos.get(tracks[i].path) for i in group])
+def description(group: list[int], energy: np.ndarray, library: naming.Library) -> str:
     mood = ENERGY_TIERS[min(int(float(np.mean(energy[group])) * 3), 2)]
-    shown = list(dict.fromkeys(classes[i].split("---")[-1] for i in top))[:5]
-    strongest = {name: next(i for i in top if classes[i].split("---")[-1] == name) for name in shown}
-    summary = ", ".join(f"{name} {weights[strongest[name]] / weights[top[0]]:.0%}" for name in shown)
-    return (
-        " · ".join([*names, span] if span else names),
-        LIST_COMMA.sub(" & ", folder),
-        f"{len(group)} tracks, {mood}. Styles: {summary}",
-    )
+    styles = ", ".join(f"{name} {share:.0%}" for name, share in naming.bars(library, group))
+    return f"{len(group)} tracks, {mood}." + (f" Styles: {styles}" if styles else "")
+
+
+def with_range(name: str, group: list[int], tracks: list[Track], tempos: Mapping[str, float]) -> str:
+    span = tempo.crate_range([tempos.get(tracks[i].path) for i in group])
+    return f"{name} · {span}" if span else name
 
 
 def saved_name(name: str, tempos: list[float | None]) -> str:
@@ -389,7 +374,7 @@ def vibe_playlists(
     kind_of = kinds or {}
     tempo_of = tempos or {}
     matrix = music_features(tracks, classes, [i for i, track in enumerate(tracks) if kind_of.get(track.path) not in tools.CRATES])
-    styles = style_vectors(tracks, classes)
+    library = naming.library(tracks, classes)
     energy = energies(tracks)
     position = {track.path: i for i, track in enumerate(tracks)}
     kept = [[position[path] for path in playlist["tracks"] if path in position] for playlist in curated]
@@ -409,20 +394,19 @@ def vibe_playlists(
     fresh, unsorted = cluster_groups(matrix, leftover) if placed else sized_groups(matrix, leftover, crates)
     existing: list[Playlist] = [
         {"id": f"curated-{index}", "name": saved_name(playlist["name"], [tempo_of.get(tracks[i].path) for i in group]),
-         "folder": playlist["folder"], "description": describe(group, tracks, styles, classes, energy, tempo_of)[2],
+         "folder": playlist["folder"], "description": description(group, energy, library),
          "tracks": by_bpm(group, tracks)}
         for index, (playlist, group) in enumerate(zip(curated, grown))
         if group
     ]
     proposed: list[Playlist] = [
-        {"id": f"vibe-{index}", "name": name, "folder": folder, "description": description, "new": bool(curated),
-         "tracks": by_bpm(group, tracks)}
-        for index, group in enumerate(fresh)
-        for name, folder, description in [describe(group, tracks, styles, classes, energy, tempo_of)]
+        {"id": f"vibe-{index}", "name": with_range(name, group, tracks, tempo_of), "folder": folder,
+         "description": description(group, energy, library), "new": bool(curated), "tracks": by_bpm(group, tracks)}
+        for index, (group, (folder, name)) in enumerate(zip(fresh, naming.names(library, fresh)))
     ]
     toolboxes: list[Playlist] = [
         {"id": f"tools-{index}", "name": name, "folder": tools.FOLDER,
-         "description": describe(group, tracks, styles, classes, energy, tempo_of)[2],
+         "description": description(group, energy, library),
          "new": bool(curated), "tracks": by_bpm(group, tracks)}
         for index, name in enumerate(tools.CRATES)
         for group in [spare[name]]
