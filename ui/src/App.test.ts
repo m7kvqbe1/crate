@@ -19,6 +19,7 @@ import type {
 } from "./lib/types";
 import help from "./lib/help.json";
 import { DAY_MS, HOUR_MS } from "./lib/news";
+import { ROW } from "./lib/rows";
 import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
 import {
@@ -491,6 +492,91 @@ group("crates", () => {
     expect(scrolled).not.toHaveBeenCalled();
     await user.keyboard("{Tab}{ArrowDown}");
     expect(scrolled).toHaveBeenLastCalledWith(0);
+  });
+
+  it("draws only the rows in view of a long crate", async () => {
+    await renderLongCrate(400);
+    const rows = within(screen.getByRole("listbox", { name: TRACK_LIST })).getAllByRole("option");
+    expect(rows.length).toBeLessThanOrEqual(70);
+    expect(rows.map((row) => row.getAttribute("aria-setsize"))).toEqual(rows.map(() => "400"));
+  });
+
+  it("draws the last track of a long crate when End highlights it", async () => {
+    const user = await renderLongCrate(400);
+    const listbox = screen.getByRole("listbox", { name: TRACK_LIST });
+    await user.keyboard("{End}");
+    expect(highlighted()).toBe("Artist 400 — Title 400");
+    expect(listbox).toHaveAttribute("aria-activedescendant", "row-399");
+    expect(screen.getByRole("option", { name: "Artist 400 — Title 400" })).toHaveAttribute(
+      "aria-posinset",
+      "400",
+    );
+    expect(within(listbox).getAllByRole("option").length).toBeLessThanOrEqual(70);
+    await user.keyboard("{Home}");
+    expect(highlighted()).toBe("Artist 1 — Title 1");
+    expect(listbox).toHaveAttribute("aria-activedescendant", "row-0");
+  });
+
+  it("brings a far track fully into view once it is drawn", async () => {
+    const user = await renderLongCrate(400);
+    const placed = vi.spyOn(Element.prototype, "scrollIntoView");
+    await user.keyboard("{End}");
+    expect(placed).toHaveBeenCalledWith({ block: "nearest" });
+    expect(placed.mock.contexts).toContain(screen.getByRole("option", { name: "Artist 400 — Title 400" }));
+  });
+
+  it("scrolls a long crate by the list's own height", async () => {
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(320);
+    const user = await renderLongCrate(400);
+    const listbox = screen.getByRole("listbox", { name: TRACK_LIST });
+    await user.keyboard("{End}");
+    expect(listbox.scrollTop).toBe(400 * ROW - 320);
+  });
+
+  it("draws the rows a long crate is scrolled to and keeps room for the rest", async () => {
+    await renderLongCrate(400);
+    const listbox = screen.getByRole("listbox", { name: TRACK_LIST });
+    listbox.scrollTop = 200 * ROW;
+    await fireEvent.scroll(listbox);
+    expect(listbox).not.toHaveAttribute("aria-activedescendant");
+    const labels = within(listbox)
+      .getAllByRole("option")
+      .map((row) => row.getAttribute("aria-label"));
+    const spacers = [...listbox.querySelectorAll<HTMLElement>(":scope > [aria-hidden=true]")];
+    expect(labels).toContain("Artist 201 — Title 201");
+    expect(labels).not.toContain("Artist 1 — Title 1");
+    expect(
+      spacers.reduce((height, spacer) => height + parseFloat(spacer.style.height), labels.length * ROW),
+    ).toBe(400 * ROW);
+  });
+
+  it("marks a row far down a long crate with the mouse", async () => {
+    const user = await renderLongCrate(400);
+    await user.keyboard("{End}");
+    const row = screen.getByRole("option", { name: "Artist 398 — Title 398" });
+    await user.click(within(row).getByRole("button", { name: "Mark" }));
+    expect(within(row).getByRole("button", { name: "Mark" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("398 / 400 · 1 marked");
+  });
+
+  it("keeps the highlighted row drawn after merging a long crate", async () => {
+    const user = await renderLongCrate(400);
+    await user.keyboard("{End}{Tab}m");
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("Merged Soulful, Jazzy into Minimal");
+    expect(highlighted()).not.toBeNull();
+    expect(screen.getByRole("listbox", { name: TRACK_LIST })).toHaveAttribute(
+      "aria-activedescendant",
+      "row-399",
+    );
+  });
+
+  it("doesn't re-centre a long crate as the highlight moves", async () => {
+    const user = await renderLongCrate(400);
+    await user.click(screen.getByRole("option", { name: "Artist 40 — Title 40" }));
+    const scrolled = vi.spyOn(Element.prototype, "scrollTop", "set");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it("saves crate changes from another tab", async () => {

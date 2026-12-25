@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
   import Button from "../components/Button.svelte";
   import Meter from "../components/Meter.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
@@ -22,14 +23,20 @@
   import { UNSORTED } from "../lib/crates";
   import { arrow, clicked, COLUMNS, describeOrder, HEADINGS, type Column } from "../lib/order";
   import { playListed, reorder, takeOut, type Command } from "../lib/actions";
+  import { centred, ROW, rowsInView, scrolledTo } from "../lib/rows";
 
   type Props = { tab: ListTab; onaction: (command: Command) => void };
 
   const { tab, onaction }: Props = $props();
   const scroller = $state<{ value: HTMLElement | null }>({ value: null });
+  const view = $state({ top: 0, height: 0 });
   const playlist = $derived(store.playlist);
   const openId = $derived(store.playlist?.id ?? null);
   const paths = $derived(store.paths);
+  const height = $derived(view.height || window.innerHeight);
+  const { from, to } = $derived(rowsInView(paths.length, view.top, height));
+  const drawn = $derived(paths.slice(from, to));
+  const cursorDrawn = $derived(store.cursor >= from && store.cursor < to);
   const focused = $derived(store.pane === "tracks");
   const described = $derived(playlist ? describe(playlist.description, paths.length) : null);
   const range = $derived(bpmRange(paths, store.tracks));
@@ -107,16 +114,65 @@
     }
   }
 
+  function measure(): void {
+    const element = scroller.value;
+    if (element) {
+      view.top = element.scrollTop;
+      view.height = element.clientHeight;
+    }
+  }
+
+  function scrollList(top: number): void {
+    const element = scroller.value;
+    if (element) {
+      element.scrollTop = top;
+      view.top = element.scrollTop;
+    }
+  }
+
+  function rowAt(index: number): Element | null {
+    return scroller.value?.querySelector(`[data-index="${index}"]`) ?? null;
+  }
+
+  function reveal(cursor: number): void {
+    const row = rowAt(cursor);
+    if (row) {
+      row.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (cursor < paths.length) {
+      scrollList(scrolledTo(cursor, view.top, height));
+      void tick().then(() => rowAt(cursor)?.scrollIntoView({ block: "nearest" }));
+    }
+  }
+
+  $effect(() => {
+    const element = scroller.value;
+    if (!element) {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    element.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  });
+
   $effect(() => {
     void paths;
-    const row = scroller.value?.querySelector(`[data-index="${store.cursor}"]`);
-    row?.scrollIntoView({ block: "nearest" });
+    const cursor = store.cursor;
+    if (scroller.value) {
+      untrack(() => reveal(cursor));
+    }
   });
 
   $effect(() => {
     void openId;
     if (scroller.value) {
-      scroller.value.scrollTop = 0;
+      untrack(() => scrollList(centred(store.cursor, height)));
     }
   });
 </script>
@@ -221,11 +277,13 @@
       tabindex="0"
       aria-label={store.order ? `Tracks, ${describeOrder(store.order)}` : "Tracks"}
       aria-multiselectable={store.markable}
-      aria-activedescendant={paths.length ? `row-${store.cursor}` : undefined}
+      aria-activedescendant={cursorDrawn ? `row-${store.cursor}` : undefined}
       bind:this={scroller.value}
       onfocus={() => (store.pane = "tracks")}
     >
-      {#each paths as path, index (`${index}:${path}`)}
+      <div class="spacer" aria-hidden="true" style:height="{from * ROW}px"></div>
+      {#each drawn as path, offset (`${from + offset}:${path}`)}
+        {@const index = from + offset}
         {@const track = store.tracks[path]}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
@@ -235,6 +293,8 @@
           class:marked={store.marked.has(path)}
           role="option"
           aria-selected={index === store.cursor}
+          aria-setsize={paths.length}
+          aria-posinset={index + 1}
           title={trackHover(track, path)}
           aria-label={track
             ? `${track.artist} — ${track.title}`
@@ -317,6 +377,7 @@
       {:else}
         <div class="empty">No tracks here.</div>
       {/each}
+      <div class="spacer" aria-hidden="true" style:height="{(paths.length - to) * ROW}px"></div>
     </div>
     <ScrollBar target={scroller.value} rows={paths.length} />
     <div class="status" aria-live="polite">
@@ -450,8 +511,12 @@
   }
 
   .tracks-grid {
-    grid-auto-rows: 16px;
+    grid-auto-rows: auto;
     align-content: start;
+  }
+
+  .spacer {
+    grid-column: 1 / -1;
   }
 
   .th {
@@ -468,6 +533,7 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
+    height: 16px;
     cursor: default;
   }
 
