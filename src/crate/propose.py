@@ -2,7 +2,7 @@ import json
 from collections.abc import Mapping
 from contextlib import closing
 
-from crate import cluster, db, progress, roles, tempo, tools
+from crate import cluster, db, progress, roles, settings, tempo, tools
 from crate.analyse import style_classes
 from crate.cluster import Playlist, Track
 from crate.config import Config
@@ -33,7 +33,8 @@ def proposals(
     tempos = tempo.tempos(tracks, classes, grids)
     report(0.3, "grouping vibes")
     curated = cluster.load_curated(config.curated_path, config.backups_dir)
-    vibes = cluster.vibe_playlists(tracks, classes, curated, tools.kinds(tracks, classes, beatless), tempos)
+    crates = settings.load(config.settings_path).get("crates", cluster.CRATES)
+    vibes = cluster.vibe_playlists(tracks, classes, curated, tools.kinds(tracks, classes, beatless), tempos, crates)
     report(0.7, "banding tempo playlists")
     mixes = cluster.mix_playlists(tracks, tempos)
     report(0.75, "finding roles")

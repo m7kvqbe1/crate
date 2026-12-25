@@ -11,11 +11,21 @@ import {
   UNSORTED,
   type CrateFields,
 } from "./crates";
-import { clipLabel, crateName } from "./format";
+import { clipLabel, crateName, DEFAULT_CRATES } from "./format";
 import { describeOrder, ordered, type Order } from "./order";
 import { shifted } from "./runs";
 import { changedPrefs, forgetLegacyPrefs, hasPrefs, legacyPrefs, prefs, validPrefs } from "./prefs.svelte";
-import type { ClipLength, Library, Playlist, Prefs, Run, Settings, Suggestion, Track } from "./types";
+import type {
+  ClipLength,
+  CrateCount,
+  Library,
+  Playlist,
+  Prefs,
+  Run,
+  Settings,
+  Suggestion,
+  Track,
+} from "./types";
 
 export type Tab = "crates" | "tempo" | "roles" | "runs" | "mixes" | "library" | "usb";
 export type ListTab = Exclude<Tab, "mixes" | "library" | "usb">;
@@ -651,6 +661,18 @@ export class Store {
       );
     } catch (error) {
       this.flash(failure(error, "Couldn't save the clip length"), "error");
+    }
+  }
+
+  async saveCrates(crates: CrateCount): Promise<void> {
+    if (crates === (this.settings.crates ?? DEFAULT_CRATES)) {
+      return;
+    }
+    try {
+      this.settings = await api.saveSettings({ crates });
+      this.flash(`A sort from scratch makes about ${crates} crates`);
+    } catch (error) {
+      this.flash(failure(error, "Couldn't save the number of crates"), "error");
     }
   }
 

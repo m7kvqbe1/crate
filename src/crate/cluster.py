@@ -18,10 +18,16 @@ from crate.files import load_json
 
 MIN_CLUSTER = 6
 COHERENCE = 0.8
-MERGE_COHERENCE = 0.77
-MERGE_LIMIT = 150
+MERGE_COHERENCE = 0.775
 DISTINCT_WEIGHT = 0.25
 JOIN_SIMILARITY = 0.7
+STRAY_SIMILARITY = 0.6
+SETTLE_ROUNDS = 100
+TAG_WEIGHT = 0.25
+RESTARTS = 10
+SEARCH_RANGE = (0.5, 0.9)
+SEARCH_STEPS = 16
+CRATES = 40
 BPM_BAND = 4
 MIN_BPM = 80
 MAX_BPM = 160
@@ -174,11 +180,42 @@ def style_vectors(tracks: list[Track], classes: list[str]) -> np.ndarray:
     return normalise_rows(heard + normalise_rows(tagged))
 
 
-def features(tracks: list[Track], classes: list[str]) -> np.ndarray:
+def reduced_embeddings(tracks: list[Track]) -> np.ndarray:
     embeddings = normalise_rows(np.array([track.embedding for track in tracks]))
     components = min(32, len(tracks) - 1, embeddings.shape[1])
-    reduced = normalise_rows(PCA(n_components=components, random_state=0).fit_transform(embeddings))
-    return normalise_rows(np.hstack([reduced, style_vectors(tracks, classes)]))
+    return normalise_rows(PCA(n_components=components, random_state=0).fit_transform(embeddings))
+
+
+def features(tracks: list[Track], classes: list[str]) -> np.ndarray:
+    return normalise_rows(np.hstack([reduced_embeddings(tracks), style_vectors(tracks, classes)]))
+
+
+def tag_vectors(tracks: list[Track], classes: list[str], heard: np.ndarray) -> np.ndarray:
+    loudest = heard.mean(axis=0)
+    index = {name: max(positions, key=lambda position: loudest[position]) for name, positions in style_index(classes).items()}
+    return normalise_rows(np.array(
+        [
+            np.bincount([index[style.lower()] for style in track.styles if style.lower() in index], minlength=len(classes)).clip(max=1)
+            for track in tracks
+        ],
+        dtype=float,
+    ))
+
+
+def crate_features(tracks: list[Track], classes: list[str]) -> np.ndarray:
+    embedded = normalise_rows(np.array([track.embedding for track in tracks], dtype=np.float64))
+    components = min(32, len(tracks) - 1, embedded.shape[1])
+    reduced = normalise_rows(PCA(n_components=components, svd_solver="full").fit_transform(embedded))
+    heard = np.array([track.activations for track in tracks], dtype=np.float64).reshape(len(tracks), len(classes))
+    style = normalise_rows(normalise_rows(heard) + TAG_WEIGHT * tag_vectors(tracks, classes, heard))
+    return normalise_rows(np.hstack([reduced, style]))
+
+
+def music_features(tracks: list[Track], classes: list[str], music: list[int]) -> np.ndarray:
+    found = crate_features([tracks[i] for i in music], classes) if len(music) > 1 else np.zeros((len(music), 1))
+    matrix = np.zeros((len(tracks), found.shape[1]))
+    matrix[music] = found
+    return matrix
 
 
 def energies(tracks: list[Track]) -> np.ndarray:
@@ -191,7 +228,7 @@ def centroids(matrix: np.ndarray, groups: list[list[int]]) -> np.ndarray:
     return normalise_rows(np.array([matrix[group].mean(axis=0) for group in groups]))
 
 
-def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int]) -> dict[int, int]:
+def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int], floor: float = JOIN_SIMILARITY) -> dict[int, int]:
     if not groups or not members:
         return {}
     similarity = matrix[members] @ centroids(matrix, groups).T
@@ -199,7 +236,7 @@ def nearest_group(matrix: np.ndarray, groups: list[list[int]], members: list[int
     return {
         member: int(group)
         for member, group, score in zip(members, best, similarity.max(axis=1))
-        if score >= JOIN_SIMILARITY
+        if score >= floor
     }
 
 
@@ -211,43 +248,80 @@ def coherence(matrix: np.ndarray, members: list[int]) -> float:
 def split(matrix: np.ndarray, members: list[int]) -> list[list[int]]:
     if len(members) < MIN_CLUSTER * 2 or coherence(matrix, members) >= COHERENCE:
         return [members]
-    labels = KMeans(n_clusters=2, n_init=4, random_state=0).fit_predict(matrix[members])
+    labels = KMeans(n_clusters=2, n_init=RESTARTS, random_state=0).fit_predict(matrix[members])
     halves = [[member for member, label in zip(members, labels) if label == side] for side in (0, 1)]
     return [group for half in halves if half for group in split(matrix, half)]
 
 
-def mergeable_pair(matrix: np.ndarray, groups: list[list[int]]) -> tuple[int, int] | None:
-    similarity = np.triu(centroids(matrix, groups) @ centroids(matrix, groups).T, k=1)
-    ranked = zip(*np.unravel_index(np.argsort(similarity, axis=None)[::-1], similarity.shape))
-    return next(
-        (
-            (int(i), int(j))
-            for i, j in ranked
-            if i < j
-            and len(groups[i]) + len(groups[j]) <= MERGE_LIMIT
-            and coherence(matrix, groups[i] + groups[j]) >= MERGE_COHERENCE
-        ),
-        None,
-    )
+def merge_similar(matrix: np.ndarray, groups: list[list[int]], threshold: float = MERGE_COHERENCE) -> list[list[int]]:
+    merged = list(groups)
+    sums = np.array([matrix[group].sum(axis=0) for group in merged]).reshape(len(merged), matrix.shape[1])
+    gram = sums @ sums.T
+    sizes = np.array([len(group) for group in merged], dtype=float)
+    while len(merged) > 1:
+        squares = np.diag(gram)
+        together = np.sqrt(np.maximum(squares[:, None] + squares[None, :] + 2 * gram, 0)) / (sizes[:, None] + sizes[None, :])
+        passing = np.triu(together >= threshold, k=1)
+        if not passing.any():
+            return merged
+        norms = np.sqrt(squares)
+        i, j = np.unravel_index(np.argmax(np.where(passing, gram / np.outer(norms, norms), -np.inf)), gram.shape)
+        rest = np.array([k for k in range(len(merged)) if k not in (i, j)], dtype=int)
+        row = (gram[i] + gram[j])[rest]
+        gram = np.block([[gram[np.ix_(rest, rest)], row[:, None]], [row[None, :], np.array([[gram[i, i] + gram[j, j] + 2 * gram[i, j]]])]])
+        sizes = np.append(sizes[rest], sizes[i] + sizes[j])
+        merged = [merged[k] for k in rest] + [merged[i] + merged[j]]
+    return merged
 
 
-def merge_similar(matrix: np.ndarray, groups: list[list[int]]) -> list[list[int]]:
-    pair = mergeable_pair(matrix, groups) if len(groups) > 1 else None
-    if pair is None:
-        return groups
-    rest = [group for index, group in enumerate(groups) if index not in pair]
-    return merge_similar(matrix, rest + [groups[pair[0]] + groups[pair[1]]])
+def standing(matrix: np.ndarray, group: list[int]) -> bool:
+    return len(group) >= MIN_CLUSTER * 2 or coherence(matrix, group) >= COHERENCE
 
 
-def cluster_groups(matrix: np.ndarray, members: list[int]) -> tuple[list[list[int]], list[int]]:
-    if not members:
-        return [], []
-    parts = split(matrix, members)
-    groups = merge_similar(matrix, [part for part in parts if len(part) >= MIN_CLUSTER])
-    noise = [member for part in parts if len(part) < MIN_CLUSTER for member in part]
-    joined = nearest_group(matrix, groups, noise)
+def regrow(matrix: np.ndarray, groups: list[list[int]], stray: list[int]) -> tuple[list[list[int]], list[int]]:
+    joined = nearest_group(matrix, groups, stray, STRAY_SIMILARITY)
     grown = [group + [member for member, target in joined.items() if target == index] for index, group in enumerate(groups)]
-    return grown, [member for member in noise if member not in joined]
+    return grown, [member for member in stray if member not in joined]
+
+
+def settle(matrix: np.ndarray, groups: list[list[int]], unsorted: list[int], rounds: int = SETTLE_ROUNDS) -> tuple[list[list[int]], list[int]]:
+    members = np.array([member for group in groups for member in group] + unsorted, dtype=int)
+    similarity = matrix[members] @ centroids(matrix, groups).T
+    nearest = similarity.argmax(axis=1)
+    placed = (np.arange(len(members)) < len(members) - len(unsorted)) | (similarity.max(axis=1) >= STRAY_SIMILARITY)
+    moved = [members[placed & (nearest == index)].tolist() for index in range(len(groups))]
+    kept = [group for group in moved if len(group) >= MIN_CLUSTER]
+    grown, left = regrow(matrix, kept, [member for group in moved if len(group) < MIN_CLUSTER for member in group])
+    remaining = left + members[~placed].tolist()
+    unchanged = sorted(map(sorted, grown)) == sorted(map(sorted, groups)) and sorted(remaining) == sorted(unsorted)
+    return (grown, remaining) if unchanged or rounds == 1 else settle(matrix, grown, remaining, rounds - 1)
+
+
+def grouped(matrix: np.ndarray, parts: list[list[int]], threshold: float) -> tuple[list[list[int]], list[int]]:
+    merged = merge_similar(matrix, [part for part in parts if len(part) >= MIN_CLUSTER], threshold)
+    groups = [group for group in merged if standing(matrix, group)]
+    noise = [member for part in parts if len(part) < MIN_CLUSTER for member in part]
+    grown, unsorted = regrow(matrix, groups, noise + [member for group in merged if not standing(matrix, group) for member in group])
+    return settle(matrix, grown, unsorted) if grown else (grown, unsorted)
+
+
+def cluster_groups(matrix: np.ndarray, members: list[int], threshold: float = MERGE_COHERENCE) -> tuple[list[list[int]], list[int]]:
+    return grouped(matrix, split(matrix, members), threshold) if members else ([], [])
+
+
+def search(matrix: np.ndarray, parts: list[list[int]], crates: int, low: float, high: float, steps: int) -> tuple[list[list[int]], list[int]]:
+    middle = (low + high) / 2
+    found = grouped(matrix, parts, middle)
+    count = len(found[0])
+    if count == crates or steps == 1:
+        return found
+    finer = 0 < count < crates
+    nearer = search(matrix, parts, crates, middle if finer else low, high if finer else middle, steps - 1)
+    return found if abs(count - crates) <= abs(len(nearer[0]) - crates) else nearer
+
+
+def sized_groups(matrix: np.ndarray, members: list[int], crates: int) -> tuple[list[list[int]], list[int]]:
+    return search(matrix, split(matrix, members), crates, *SEARCH_RANGE, SEARCH_STEPS) if members else ([], [])
 
 
 def describe(
@@ -310,10 +384,11 @@ def vibe_playlists(
     curated: list[Curated],
     kinds: Mapping[str, str] | None = None,
     tempos: Mapping[str, float] | None = None,
+    crates: int = CRATES,
 ) -> list[Playlist]:
     kind_of = kinds or {}
     tempo_of = tempos or {}
-    matrix = features(tracks, classes)
+    matrix = music_features(tracks, classes, [i for i, track in enumerate(tracks) if kind_of.get(track.path) not in tools.CRATES])
     styles = style_vectors(tracks, classes)
     energy = energies(tracks)
     position = {track.path: i for i, track in enumerate(tracks)}
@@ -331,7 +406,7 @@ def vibe_playlists(
         for index, group in enumerate(kept)
     ]
     leftover = [i for i in music if i not in joined]
-    fresh, unsorted = cluster_groups(matrix, leftover)
+    fresh, unsorted = cluster_groups(matrix, leftover) if placed else sized_groups(matrix, leftover, crates)
     existing: list[Playlist] = [
         {"id": f"curated-{index}", "name": saved_name(playlist["name"], [tempo_of.get(tracks[i].path) for i in group]),
          "folder": playlist["folder"], "description": describe(group, tracks, styles, classes, energy, tempo_of)[2],
