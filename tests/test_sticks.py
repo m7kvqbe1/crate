@@ -311,7 +311,7 @@ def test_writes_one_stick_at_a_time(tmp_path: Path) -> None:
 def test_stops_when_asked(tmp_path: Path, check: bool, said: str) -> None:
     config = library(tmp_path, {})
     (path,) = plugged(tmp_path, "TOMDJ")
-    fake = FakeExport()
+    fake = FakeExport(held=True)
     found = sticks.Sticks(preview=fake.preview, write=fake.write, mounts=lambda: [path])
     found.start(config, path, "aiff", check=check)
     assert fake.reached.wait(5)

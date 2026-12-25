@@ -1769,12 +1769,13 @@ def test_writes_only_to_sticks_that_are_plugged_in(tmp_path: Path, payload: dict
 def test_stops_writing_the_stick_from_the_page(tmp_path: Path) -> None:
     config = fake_sticks.library(tmp_path, {})
     (path,) = fake_sticks.plugged(tmp_path, "TOMDJ")
-    fake = fake_sticks.FakeExport()
+    fake = fake_sticks.FakeExport(held=True)
     usb = sticks.Sticks(preview=fake.preview, write=fake.write, inspect=fake_sticks.stick, mounts=lambda: [path])
     with serving(config, review.Jobs(unused), usb=usb) as port:
         post_json(port, "/api/usb", {"target": str(path), "format": "aiff"})
         assert fake.reached.wait(5)
         status, stopping = post_json(port, "/api/usb/stop", {})
+        fake.carry_on.set()
     assert isinstance(stopping, dict)
     assert (status, stopping["state"], stopping["step"]) == (200, "running", sticks.STOPPING)
     assert fake_sticks.settle(usb).state == "stopped"
