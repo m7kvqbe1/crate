@@ -128,7 +128,7 @@ Saved crates drop tracks that have left your library, and vanish when empty. The
 
 ## Re-sort from scratch
 
-A rebuild keeps your saved crates, so they can drift as your library grows. To start again, press <kbd>F5</kbd> on the **Crates** tab. It's dimmed until your first update has made crates, while you have unsaved changes, and while an update or a stick write runs.
+A rebuild keeps your saved crates, so they can drift as your library grows. To start again, press <kbd>F5</kbd> on the **Crates** tab. It's dimmed until your first update has made crates, while you have unsaved changes, and while an update runs or a stick is being written or checked.
 
 Crate sorts the whole library from scratch, as it does before your first save, aiming for the [Crates](../reference/settings.md#crates) setting. On a big library this takes a little while. Nothing changes until you've seen:
 
