@@ -57,7 +57,7 @@ The others change with the tab:
 | --- | --- | --- | --- | --- | --- | --- |
 | <kbd>F3</kbd> | Next | Next | Next | | | |
 | <kbd>F4</kbd> | Edit | | Rename | | | |
-| <kbd>F5</kbd> | | | Mix | Mix | Update | Write |
+| <kbd>F5</kbd> | Re-sort | | Mix | Mix | Update | Write |
 | <kbd>F6</kbd> | Merge or Move | | | Stop | Retry | Check |
 | <kbd>F7</kbd> | New | | | | | Eject |
 | <kbd>F8</kbd> | Dissolve | | Delete or Remove | Delete | Stop | Stop |
