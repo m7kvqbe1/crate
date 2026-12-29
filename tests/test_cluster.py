@@ -194,6 +194,35 @@ def test_keeps_a_name_crate_gave_while_it_is_still_true(
     assert (saved["auto_name"], saved.get("auto_folder", False)) == (True, auto_folder)
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "names"),
+    [
+        (("Deep House · 118–118", True), ("Deep House · 124–124", True), ["Deep House · 118–118 (1)", "Deep House · 124–124 (2)"]),
+        (("Deep House", False), ("Deep House · 124–124", True), ["Deep House", "Deep House · 124–124 (2)"]),
+        (("Deep House · 118–118 (2)", True), ("Deep House · 124–124 (1)", True), ["Deep House · 118–118 (2)", "Deep House · 124–124 (1)"]),
+        (("Deep House · 118–118", True), ("Deep House · 124–124 (2)", True), ["Deep House · 118–118", "Deep House · 124–124 (2)"]),
+    ],
+)
+def test_numbers_saved_crates_whose_names_crate_gave_read_the_same(first: tuple[str, bool], second: tuple[str, bool], names: list[str]) -> None:
+    rng = np.random.default_rng(0)
+    apart = np.zeros(64, dtype=np.float32)
+    apart[40:48] = 1
+    slow = [make_track(f"/a/{n}.flac", 0, 118, rng, ("Deep House",), ("Electronic",)) for n in range(10)]
+    quick = [
+        replace(make_track(f"/b/{n}.flac", 0, 124, rng, ("Deep House",), ("Electronic",)), embedding=apart + rng.normal(scale=0.05, size=64).astype(np.float32))
+        for n in range(10)
+    ]
+    techno = [make_track(f"/t/{n}.flac", 1, 132, rng, ("Techno",), ("Electronic",)) for n in range(15)]
+    jazz = [make_track(f"/j/{n}.flac", 2, 100, rng, ("Fusion",), ("Jazz",)) for n in range(15)]
+    halves = [[track.path for track in slow], [track.path for track in quick]]
+    curated: list[Curated] = [
+        {"name": name, "folder": "House", "tracks": half, "auto_name": auto, "auto_folder": auto} for (name, auto), half in zip((first, second), halves)
+    ]
+    tempos = {**dict.fromkeys(halves[0], 118.0), **dict.fromkeys(halves[1], 124.0)}
+    playlists = cluster.vibe_playlists(slow + quick + techno + jazz, CLASSES, curated, tempos=tempos).playlists
+    assert [playlist["name"] for playlist in playlists[:2]] == names
+
+
 def test_keeps_a_name_true_of_another_family_when_you_chose_the_folder() -> None:
     rng = np.random.default_rng(0)
     heard_techno = np.array([0.3, 0.9, 0.05, 0.05], dtype=np.float32)
@@ -222,12 +251,19 @@ def test_folds_a_new_crate_no_word_tells_apart_into_the_saved_crate_it_sounds_li
     assert [(vibe["name"], len(vibe["tracks"]), vibe.get("new", False)) for vibe in after.playlists if vibe["folder"] == "Jazz"] == [("Fusion · 100–100", 30, False)]
 
 
-def test_numbers_a_new_crate_clear_of_a_saved_crate_with_its_name() -> None:
-    proposals: list[cluster.Playlist] = [
-        {"id": "vibe-0", "name": "House", "folder": "House", "description": "", "tracks": []},
-        {"id": "vibe-1", "name": "Techno", "folder": "Techno", "description": "", "tracks": []},
-    ]
-    assert [vibe["name"] for vibe in cluster.unique_names(proposals, frozenset({("House", "House")}))] == ["House (2)", "Techno"]
+@pytest.mark.parametrize(
+    ("staying", "new", "names"),
+    [
+        (["House"], ["House"], ["House (2)"]),
+        (["House · 118–126"], ["House · 121–127"], ["House · 121–127 (2)"]),
+        (["House · 118–126 (1)", "House · 120–124 (2)"], ["House · 121–127"], ["House · 121–127 (3)"]),
+        (["House · 118–126 (2)"], ["House · 121–127", "House · 122–128"], ["House · 121–127 (1)", "House · 122–128 (3)"]),
+    ],
+)
+def test_numbers_new_crates_clear_of_the_names_that_stay(staying: list[str], new: list[str], names: list[str]) -> None:
+    playlists: list[cluster.Playlist] = [{"name": name, "folder": "House"} for name in staying + new]
+    renamed = cluster.unique_names(playlists, frozenset(range(len(staying))))
+    assert [playlist["name"] for playlist in renamed] == staying + names
 
 
 @pytest.mark.parametrize(
@@ -460,9 +496,33 @@ def test_ranks_no_energies_for_no_tracks() -> None:
     assert cluster.energies([]).shape == (0,)
 
 
-def test_numbers_duplicate_names() -> None:
-    playlists = [{"folder": "House", "name": "Deep"}, {"folder": "House", "name": "Deep"}, {"folder": "Techno", "name": "Deep"}]
-    assert [p["name"] for p in cluster.unique_names(playlists)] == ["Deep (1)", "Deep (2)", "Deep"]
+@pytest.mark.parametrize(
+    ("crates", "names"),
+    [
+        ([("House", "Deep"), ("House", "Deep"), ("Techno", "Deep")], ["Deep (1)", "Deep (2)", "Deep"]),
+        ([("House", "House · 115–130"), ("House", "House · 119–127")], ["House · 115–130 (1)", "House · 119–127 (2)"]),
+        ([("House", "House · 115–130"), ("House", "House")], ["House · 115–130 (1)", "House (2)"]),
+        ([("House", "House · 115–130"), ("House", "Deep House · 119–127")], ["House · 115–130", "Deep House · 119–127"]),
+        ([("House", "House · 115–130 (1)"), ("House", "House · 119–127 (1)")], ["House · 115–130 (1)", "House · 119–127 (2)"]),
+    ],
+)
+def test_numbers_crates_whose_names_match_once_the_tempo_is_left_out(crates: list[tuple[str, str]], names: list[str]) -> None:
+    playlists: list[cluster.Playlist] = [{"folder": folder, "name": name} for folder, name in crates]
+    assert [playlist["name"] for playlist in cluster.unique_names(playlists)] == names
+
+
+@pytest.mark.parametrize(
+    ("saved", "names"),
+    [
+        ([("House", "House · 115–130 (1)", True), ("House", "House · 119–127 (1)", True)], ["House · 115–130 (1)", "House · 119–127 (2)"]),
+        ([("House", "House · 119–127 (2)", True), ("House", "Deep House · 118–124", True)], ["House · 119–127", "Deep House · 118–124"]),
+        ([("House", "House · 119–127 (2)", False), ("House", "Deep House · 118–124", True)], ["House · 119–127 (2)", "Deep House · 118–124"]),
+        ([("Tools", "Loops & Locked Grooves", True), ("Tools", "Loops & Locked Grooves · 120–125", True)], ["Loops & Locked Grooves", "Loops & Locked Grooves · 120–125"]),
+    ],
+)
+def test_settles_the_numbers_of_saved_crates(saved: list[tuple[str, str, bool]], names: list[str]) -> None:
+    playlists: list[cluster.Playlist] = [{"folder": folder, "name": name, "auto_name": auto} for folder, name, auto in saved]
+    assert [playlist["name"] for playlist in cluster.unique_names(playlists, cluster.settled(playlists))] == names
 
 
 def test_leaves_spoken_word_styles_out_of_names() -> None:

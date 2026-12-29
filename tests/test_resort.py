@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import seeded
 
-from crate import heads, resort, review, tools
+from crate import heads, propose, resort, review, tools
 from crate.cluster import Curated, Playlist
 from crate.config import Config
 from crate.files import fingerprint, save_json
@@ -87,6 +87,17 @@ def test_previews_a_fresh_sort_that_keeps_your_names_and_writes_nothing(library:
     assert (found["before"], found["after"], found["staying"]) == ({"crates": 0, "unsorted": 0}, {"crates": 2, "unsorted": 9}, 18 / 24)
     assert (found["carried"], found["dropped"]) == ([{"name": "Sunday", "folder": "Mine", "tracks": 18}], [{"name": "Odd ones", "folder": "Mine", "tracks": 6}])
     assert found["token"] == fingerprint(library.curated_path)
+
+
+@pytest.mark.parametrize(("typed", "other"), [("Fast Techno · 130–138", "Fast Techno · 124–129"), ("Fast Techno · 130–138 (2)", "Fast Techno · 124–129 (1)")])
+def test_numbers_a_fresh_crate_that_reads_the_same_as_a_name_you_typed(library: Config, monkeypatch: pytest.MonkeyPatch, typed: str, other: str) -> None:
+    library.curated_path.write_text(json.dumps([crate("Fast Techno", "Techno", range(12), auto_folder=True)]))
+    fresh: list[Playlist] = [
+        {**vibe("vibe-0", range(12)), "name": typed, "folder": "Techno", "auto_name": True, "auto_folder": True},
+        {**vibe("vibe-1", range(12, 24)), "name": other, "folder": "Techno", "auto_name": True, "auto_folder": True},
+    ]
+    monkeypatch.setattr(propose, "vibes", lambda *_: (fresh, 0.8))
+    assert [found["name"] for found in resort.preview(library)["vibes"]] == ["Fast Techno", "Fast Techno · 124–129 (2)"]
 
 
 def test_keeps_an_undo_point_that_outlasts_the_save_backups(library: Config) -> None:

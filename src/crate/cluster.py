@@ -35,7 +35,7 @@ MAX_BPM = 160
 SPLIT_BAND_OVER = 150
 MIN_BAND = 30
 TRAILING_TEMPO = re.compile(r" · (\d+)–(\d+)(?= \(\d+\)$|$)")
-NUMBERED = re.compile(r" \(\d+\)$")
+NUMBERED = re.compile(r" \((\d+)\)$")
 AUTO = ("auto_name", "auto_folder")
 ENERGY_TIERS = ("low energy", "mid energy", "high energy")
 SAME_RECORDING_SECONDS = 5
@@ -426,6 +426,15 @@ def bare_name(name: str) -> str:
     return TRAILING_TEMPO.sub("", NUMBERED.sub("", name))
 
 
+def without_tempo(name: str) -> str:
+    return TRAILING_TEMPO.sub("", name)
+
+
+def number_of(name: str) -> int:
+    found = NUMBERED.search(name)
+    return int(found.group(1)) if found else 1
+
+
 def remembered(playlist: Curated) -> naming.Saved:
     name = bare_name(playlist["name"])
     auto_name = bool(playlist.get("auto_name")) and name not in tools.CRATES
@@ -450,15 +459,43 @@ def by_bpm(group: list[int], tracks: list[Track]) -> list[str]:
     return [tracks[i].path for i in sorted(group, key=lambda i: tracks[i].bpm)]
 
 
-def unique_names(playlists: list[Playlist], taken: frozenset[tuple[str, str]] = frozenset()) -> list[Playlist]:
-    keys = [(playlist["folder"], playlist["name"]) for playlist in playlists]
-    counts = Counter(keys)
-    return [
-        playlist
-        if counts[key] == 1 and key not in taken
-        else {**playlist, "name": f"{playlist['name']} ({keys[: index + 1].count(key) + (key in taken)})"}
-        for index, (playlist, key) in enumerate(zip(playlists, keys))
-    ]
+def free_numbers(taken: frozenset[int], needed: int) -> list[int]:
+    return [number for number in range(1, len(taken) + needed + 1) if number not in taken][:needed]
+
+
+def unique_names(playlists: list[Playlist], fixed: frozenset[int] = frozenset()) -> list[Playlist]:
+    keys = [(playlist["folder"], bare_name(playlist["name"])) for playlist in playlists]
+    shared = {key for key, count in Counter(keys).items() if count > 1}
+    numbers = {
+        key: free_numbers(
+            frozenset(number_of(playlists[index]["name"]) for index in fixed if keys[index] == key),
+            sum(index not in fixed for index, each in enumerate(keys) if each == key),
+        )
+        for key in shared
+    }
+
+    def renamed(index: int) -> str:
+        name = NUMBERED.sub("", playlists[index]["name"])
+        if keys[index] not in shared:
+            return name
+        order = sum(earlier not in fixed for earlier in range(index) if keys[earlier] == keys[index])
+        return f"{name} ({numbers[keys[index]][order]})"
+
+    return [playlist if index in fixed else {**playlist, "name": renamed(index)} for index, playlist in enumerate(playlists)]
+
+
+def settled(playlists: list[Playlist]) -> frozenset[int]:
+    shown = Counter((playlist["folder"], without_tempo(playlist["name"])) for playlist in playlists)
+    alike = Counter((playlist["folder"], bare_name(playlist["name"])) for playlist in playlists)
+
+    def stays(playlist: Playlist) -> bool:
+        if not playlist.get("auto_name") or bare_name(playlist["name"]) in tools.CRATES:
+            return True
+        numbered = NUMBERED.search(playlist["name"]) is not None
+        needed = alike[(playlist["folder"], bare_name(playlist["name"]))] > 1
+        return shown[(playlist["folder"], without_tempo(playlist["name"]))] == 1 and (needed or not numbered)
+
+    return frozenset(index for index, playlist in enumerate(playlists) if stays(playlist))
 
 
 def load_curated(path: Path, backups: Path) -> list[Curated]:
@@ -548,8 +585,8 @@ def vibe_playlists(
         if group and name not in homes
     ]
     rest = [unsorted_playlist(by_bpm(unsorted, tracks))] if unsorted else []
-    taken = frozenset((playlist["folder"], playlist["name"]) for playlist in existing)
-    return Vibes(existing + unique_names(sorted(proposals, key=lambda p: (p["folder"], p["name"])), taken) + toolboxes + rest, threshold)
+    ordered = existing + sorted(proposals, key=lambda p: (p["folder"], p["name"]))
+    return Vibes(unique_names(ordered, settled(existing)) + toolboxes + rest, threshold)
 
 
 def bpm_band(bpm: float) -> int:
