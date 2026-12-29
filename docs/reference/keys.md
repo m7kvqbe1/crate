@@ -26,8 +26,8 @@ By tab:
 
 | Tab and pane | <kbd>F3</kbd> | <kbd>F4</kbd> | <kbd>F5</kbd> | <kbd>F6</kbd> | <kbd>F7</kbd> | <kbd>F8</kbd> |
 | --- | --- | --- | --- | --- | --- | --- |
-| Crates, the list of crates | Next | Edit | | Merge | New | Dissolve |
-| Crates, the tracks | Next | Edit | | Move | New | |
+| Crates, the list of crates | Next | Edit | Re-sort | Merge | New | Dissolve |
+| Crates, the tracks | Next | Edit | Re-sort | Move | New | |
 | Tempo and Roles | Next | | | | | |
 | Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
 | Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
