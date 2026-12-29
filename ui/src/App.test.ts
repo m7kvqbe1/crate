@@ -836,6 +836,26 @@ group("re-sorting crates", () => {
     await waitFor(() => expect(applied).toHaveLength(1));
   });
 
+  it("says Re-sort is still sorting, and for how long, until the preview comes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sorted = signal();
+    server.use(
+      http.post("/api/resort", async () => {
+        await sorted.promise;
+        return HttpResponse.json(resortPreview());
+      }),
+    );
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    expect(within(dialog).getByRole("button", { name: "Sorting…" })).toBeDisabled();
+    expect(dialog).toHaveTextContent(/Sorting your whole library from scratch… 00:0\d/);
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(dialog).toHaveTextContent(/Sorting your whole library from scratch… 01:0\d/);
+    sorted.fire();
+    expect(await within(dialog).findByRole("button", { name: "Re-sort" })).toBeEnabled();
+    expect(dialog).not.toHaveTextContent("Sorting");
+  });
+
   it("offers to undo the last re-sort and says it loses what you've saved since", async () => {
     server.use(
       http.get("/api/resort", () =>

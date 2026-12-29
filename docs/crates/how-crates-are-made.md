@@ -130,7 +130,7 @@ Saved crates drop tracks that have left your library, and vanish when empty. The
 
 A rebuild keeps your saved crates, so they can drift as your library grows. To start again, press <kbd>F5</kbd> on the **Crates** tab. It's dimmed until your first update has made crates, while you have unsaved changes, and while an update runs or a stick is being written or checked.
 
-Crate sorts the whole library from scratch, as it does before your first save, aiming for the [Crates](../reference/settings.md#crates) setting. On a big library this takes a little while. Nothing changes until you've seen:
+Crate sorts the whole library from scratch, as it does before your first save, aiming for the [Crates](../reference/settings.md#crates) setting. On a big library this takes a little while: **Re-sort** reads **Sorting…** and the dialog shows how long it's been going. Nothing changes until you've seen:
 
 - how many crates and Unsorted tracks you'd have, before and after
 - **Kept together**: the share of tracks in your saved crates that land in one new crate with at least half of their old crate
