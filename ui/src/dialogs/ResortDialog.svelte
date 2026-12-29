@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
   import { api } from "../lib/api";
@@ -19,6 +19,7 @@
     error: string;
     busy: boolean;
     sorting: boolean;
+    asking: boolean;
     started: number;
     now: number;
   }>({
@@ -27,6 +28,7 @@
     error: "",
     busy: false,
     sorting: true,
+    asking: false,
     started: Date.now(),
     now: Date.now(),
   });
@@ -91,16 +93,55 @@
     }
   }
 
+  function moveFocus(id: string): void {
+    void tick().then(() => document.getElementById(id)?.focus());
+  }
+
+  function ask(): void {
+    found.asking = true;
+    moveFocus("resort-back");
+  }
+
+  function back(): void {
+    if (found.busy) {
+      return;
+    }
+    found.asking = false;
+    moveFocus("resort-undo");
+  }
+
+  function undo(event: MouseEvent): void {
+    const doubleClicked = event.detail > 1;
+    if (!doubleClicked) {
+      void change(api.undoResort);
+    }
+  }
+
   function names(list: ResortNamed[]): string {
     return list.map((each) => each.name).join(", ");
   }
+
+  function question(undo: ResortUndo): string {
+    const crates = `${undo.crates} crate${undo.crates === 1 ? "" : "s"}`;
+    const warning = undo.changed
+      ? "You'll lose the changes you've saved since, and this can't be undone."
+      : "This can't be undone.";
+    return `Put back the ${crates} you had before re-sorting? ${warning}`;
+  }
 </script>
 
-<Dialog title="Re-sort crates" width={64} onconfirm={apply} oncancel={onclose}>
+<Dialog
+  title="Re-sort crates"
+  width={64}
+  onconfirm={found.asking ? back : apply}
+  oncancel={found.asking ? back : onclose}
+>
   {#if found.error}
     <p class="message problem">{found.error}</p>
   {/if}
-  {#if found.preview}
+  {#if found.asking && found.undo}
+    <p class="message">{question(found.undo)}</p>
+  {:else if found.preview}
     <dl class="plan">
       <dt>Crates</dt>
       <dd>{found.preview.before.crates} → {found.preview.after.crates}</dd>
@@ -124,7 +165,7 @@
   {:else if found.sorting}
     <p class="message">Sorting your whole library from scratch… <span class="time">{waited}</span></p>
   {/if}
-  {#if found.undo}
+  {#if found.undo && !found.asking}
     <p class="message">
       Undo puts back the crates you had before re-sorting{found.undo.changed
         ? ", and loses the changes you've saved since"
@@ -132,16 +173,21 @@
     </p>
   {/if}
   {#snippet buttons()}
-    <Button
-      label={found.sorting ? " Sorting… " : " Re-sort "}
-      primary
-      disabled={!found.preview || found.busy}
-      onclick={apply}
-    />
-    {#if found.undo}
-      <Button label="  Undo  " disabled={found.busy} onclick={() => void change(api.undoResort)} />
+    {#if found.asking}
+      <Button label="  Undo  " disabled={found.busy} onclick={undo} />
+      <Button id="resort-back" label="  Back  " primary disabled={found.busy} onclick={back} />
+    {:else}
+      <Button
+        label={found.sorting ? " Sorting… " : " Re-sort "}
+        primary
+        disabled={!found.preview || found.busy}
+        onclick={apply}
+      />
+      {#if found.undo}
+        <Button id="resort-undo" label="  Undo  " disabled={found.busy} onclick={ask} />
+      {/if}
+      <Button label=" Cancel " onclick={onclose} />
     {/if}
-    <Button label=" Cancel " onclick={onclose} />
   {/snippet}
 </Dialog>
 

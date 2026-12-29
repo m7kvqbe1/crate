@@ -856,7 +856,7 @@ group("re-sorting crates", () => {
     expect(dialog).not.toHaveTextContent("Sorting");
   });
 
-  it("offers to undo the last re-sort and says it loses what you've saved since", async () => {
+  it("asks before undoing the last re-sort and says it loses what you've saved since", async () => {
     server.use(
       http.get("/api/resort", () =>
         HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 3, changed: true } }),
@@ -867,8 +867,94 @@ group("re-sorting crates", () => {
     const dialog = await openResort(user);
     expect(await within(dialog).findByText(/loses the changes you've saved since/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Undo" }));
+    expect(dialog).toHaveTextContent(
+      "Put back the 3 crates you had before re-sorting? You'll lose the changes you've saved since, and this can't be undone.",
+    );
+    expect(undone).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(undone).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["pressing Enter", (user: User) => user.keyboard("{Enter}")],
+    ["pressing Esc", (user: User) => user.keyboard("{Escape}")],
+    ["choosing Back", (user: User) => user.click(screen.getByRole("button", { name: "Back" }))],
+  ])("keeps the preview and doesn't undo when you answer the question by %s", async (_, answer) => {
+    server.use(
+      http.get("/api/resort", () =>
+        HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 1, changed: false } }),
+      ),
+    );
+    const undone = capture<object>("post", "/api/resort/undo", () => ({ saved: 1 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    await within(dialog).findByText("3 → 2");
+    await user.click(await within(dialog).findByRole("button", { name: "Undo" }));
+    expect(dialog).toHaveTextContent("Put back the 1 crate you had before re-sorting? This can't be undone.");
+    expect(within(dialog).getByRole("button", { name: "Back" })).toHaveFocus();
+    await answer(user);
+    expect(within(dialog).getByText("3 → 2")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Undo" })).toHaveFocus();
+    expect(undone).toEqual([]);
+  });
+
+  it("doesn't take the second click of a double-click on Undo as the answer", async () => {
+    server.use(
+      http.get("/api/resort", () =>
+        HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 3, changed: false } }),
+      ),
+    );
+    const undone = capture<object>("post", "/api/resort/undo", () => ({ saved: 3 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    await fireEvent.click(await within(dialog).findByRole("button", { name: "Undo" }), { detail: 1 });
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Undo" }), { detail: 2 });
+    expect(dialog).toHaveTextContent("Put back the 3 crates you had before re-sorting?");
+    expect(within(dialog).getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(undone).toEqual([]);
+  });
+
+  it("keeps the question up while an undo is on its way, even if you press Esc", async () => {
+    const answered = signal();
+    const undone: string[] = [];
+    server.use(
+      http.get("/api/resort", () =>
+        HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 3, changed: false } }),
+      ),
+      http.post("/api/resort/undo", async () => {
+        undone.push("undo");
+        await answered.promise;
+        return HttpResponse.json({ saved: 3 });
+      }),
+    );
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    await user.click(await within(dialog).findByRole("button", { name: "Undo" }));
+    await user.click(within(dialog).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(undone).toHaveLength(1));
+    await user.keyboard("{Escape}");
+    expect(dialog).toHaveTextContent("Put back the 3 crates you had before re-sorting?");
+    answered.fire();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("goes back, not on to re-sort, when you press Enter at the question with only the dialog focused", async () => {
+    server.use(
+      http.get("/api/resort", () =>
+        HttpResponse.json({ undo: { made: "2026-12-25T10:00:00+00:00", crates: 3, changed: false } }),
+      ),
+    );
+    const applied = capture<ResortPreview>("post", "/api/resort/apply", () => ({ saved: 2 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    await within(dialog).findByText("3 → 2");
+    await user.click(await within(dialog).findByRole("button", { name: "Undo" }));
+    await user.click(within(dialog).getByText(/^Put back the 3 crates/));
+    expect(dialog).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(within(dialog).getByText("3 → 2")).toBeInTheDocument();
+    expect(applied).toEqual([]);
   });
 
   it("says why a re-sort can't go ahead and sorts again so the next try sends a fresh preview", async () => {

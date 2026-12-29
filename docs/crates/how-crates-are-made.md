@@ -143,7 +143,7 @@ Press **Re-sort** to save the new crates. A stick gets them at its next write, a
 
 ### Undo a re-sort
 
-Press <kbd>F5</kbd> again and choose **Undo** to put back the crates you had before re-sorting. Undo lasts however often you save in between. Re-sort again without saving and Undo still goes back to before the first re-sort; re-sort after saving and it goes back to that save. If you've saved since, Crate warns that undoing loses those changes. Tracks added by an update since the re-sort wait in Unsorted until the next update.
+Press <kbd>F5</kbd> again and choose **Undo** to put back the crates you had before re-sorting. Crate asks first, as you can't get the re-sorted crates back afterwards: choose **Undo** again to go ahead, or **Back** to keep them. Undo lasts however often you save in between. Re-sort again without saving and Undo still goes back to before the first re-sort; re-sort after saving and it goes back to that save. If you've saved since, Crate warns that undoing loses those changes. Tracks added by an update since the re-sort wait in Unsorted until the next update.
 
 ## New tracks
 
