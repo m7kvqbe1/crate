@@ -3,7 +3,7 @@
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
   import { api } from "../lib/api";
-  import { crateName } from "../lib/format";
+  import { clock, crateName } from "../lib/format";
   import { problemText } from "../lib/sources.svelte";
   import type { ResortNamed, ResortPreview, ResortUndo } from "../lib/types";
 
@@ -19,18 +19,26 @@
     error: string;
     busy: boolean;
     sorting: boolean;
+    started: number;
+    now: number;
   }>({
     preview: null,
     undo: null,
     error: "",
     busy: false,
     sorting: true,
+    started: Date.now(),
+    now: Date.now(),
   });
   const share = new Intl.NumberFormat("en-GB", { style: "percent" });
   const crates = $derived(found.preview?.vibes.filter((vibe) => vibe.id !== "unsorted") ?? []);
+  const waited = $derived(clock((found.now - found.started) / 1000));
 
   function sort(): void {
+    const now = Date.now();
     found.sorting = true;
+    found.started = now;
+    found.now = now;
     void api
       .previewResort()
       .then(
@@ -48,6 +56,14 @@
       );
       sort();
     });
+  });
+
+  $effect(() => {
+    if (!found.sorting) {
+      return;
+    }
+    const timer = setInterval(() => (found.now = Date.now()), 1000);
+    return () => clearInterval(timer);
   });
 
   async function change(send: () => Promise<unknown>, failed: () => void = () => undefined): Promise<void> {
@@ -106,7 +122,7 @@
     </ul>
     <p class="message">rekordbox gets the new crates at your next update, and a stick at its next write.</p>
   {:else if found.sorting}
-    <p class="message">Sorting your whole library from scratch…</p>
+    <p class="message">Sorting your whole library from scratch… <span class="time">{waited}</span></p>
   {/if}
   {#if found.undo}
     <p class="message">
@@ -116,7 +132,12 @@
     </p>
   {/if}
   {#snippet buttons()}
-    <Button label=" Re-sort " primary disabled={!found.preview || found.busy} onclick={apply} />
+    <Button
+      label={found.sorting ? " Sorting… " : " Re-sort "}
+      primary
+      disabled={!found.preview || found.busy}
+      onclick={apply}
+    />
     {#if found.undo}
       <Button label="  Undo  " disabled={found.busy} onclick={() => void change(api.undoResort)} />
     {/if}
@@ -157,7 +178,8 @@
     list-style: none;
   }
 
-  .count {
+  .count,
+  .time {
     color: var(--cyan);
   }
 </style>
