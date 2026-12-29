@@ -127,11 +127,7 @@ def preview(config: Config) -> Preview:
     taken = carried(old, typed, fresh)
     names = {new: old[number] for number, new in taken.items()}
     renamed = [named(vibe, names[index], tempos) if index in names else vibe for index, vibe in enumerate(fresh)]
-    kept = {(vibe["folder"], vibe["name"]) for index, vibe in enumerate(renamed) if index in names}
-    vibes: list[Playlist] = [
-        vibe if index in names or (vibe["folder"], vibe["name"]) not in kept else {**vibe, "name": f"{vibe['name']} (2)"}
-        for index, vibe in enumerate(renamed)
-    ]
+    vibes = cluster.unique_names(renamed, frozenset(index for index, vibe in enumerate(renamed) if index in names or not vibe["id"].startswith("vibe-")))
     present = {track.path for track in tracks}
     mine = [set(crate["tracks"]) & present for crate in old]
     return {

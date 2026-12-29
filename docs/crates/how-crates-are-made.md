@@ -42,7 +42,7 @@ A style goes in a name only when it's true of most of the crate's tracks:
 
 The name is the crate's main style within its [folder](#folders), such as `Deep House` in **House**. A style both carried and heard comes before one only carried, and that comes before one only heard. A crate with no such style takes its folder's word, such as `House` or `Techno`, with `Breaks` for **Breakbeat**. A crate whose tracks sound only loosely alike takes a style only when its tracks both carry it and sound like it.
 
-Names never use artists, labels or numbers, apart from an era and the tempo. Two crates left with the same name in a folder are numbered `(1)`, `(2)` and so on.
+Names never use artists, labels or numbers, apart from an era and the tempo. Crates in a folder whose names match once the tempo is left out are numbered, as in `Deep House · 120–124 (1)` and `Deep House · 124–128 (2)`.
 
 ### Words that tell crates apart
 
@@ -116,7 +116,7 @@ Until you first save, every rebuild sorts the whole library from scratch. Once y
 
 1. Keeps each saved crate's tracks, tools included: a tool in a saved crate stays there.
 2. Keeps the names and folders you typed, and the names of [Tools](#tools) crates wherever you put them. Only the [tempo](#the-tempo) at the end of a name changes.
-3. Keeps each name Crate gave while every word in it is still true of the crate's tracks and, if Crate chose the folder too, the folder is still one of their families. Otherwise the crate gets a new name, and a new folder unless you chose the folder.
+3. Keeps each name Crate gave while every word in it is still true of the crate's tracks and, if Crate chose the folder too, the folder is still one of their families. Otherwise the crate gets a new name, and a new folder unless you chose the folder. Names that match in a folder, leaving out the tempo, are [numbered](#how-a-crate-gets-its-name). A name that stays isn't renumbered, so next to your `Deep House` a new crate is `Deep House · 124–128 (2)`, but a number Crate gave goes once no other crate in the folder shares the name.
 4. Sorts the whole library again, as finely as the sort your saved crates came from. A group where 12 or more tracks aren't in a saved crate, and make up at least half of it, becomes a crate marked **new**. If it sounds like a saved crate in the same folder and no word in its name tells the two apart, it joins that crate instead.
 5. Adds the other tracks to the closest crate, if they sound close enough, and new tools to [Tools](#tools). A saved Tools crate takes the new tools of its kind, as long as it keeps its name and folder. A new crate left with fewer than 12 tracks is broken up.
 6. Puts the rest in Unsorted.
