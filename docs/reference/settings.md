@@ -26,7 +26,7 @@ Changes save straight away. <kbd>F9</kbd> isn't needed.
 
 <kbd>F2</kbd> or <kbd>,</kbd> opens it. **OK** or <kbd>Enter</kbd> applies. **Cancel** or <kbd>Esc</kbd> discards.
 
-![The Setup dialog, with Clip length choices from 15 seconds to Full track, Crates choices from About 20 to About 80, and tick boxes for Auto-advance to the next track and Text-mode mouse cursor](../img/setup-dialog.png "The Setup dialog")
+![The Setup dialog, with Clip length choices from 15 seconds to Full track, Crates choices from About 20 to About 80, tick boxes for Auto-advance to the next track and Text-mode mouse cursor, and a Phone remote tick box for Control Crate from a phone on the same Wi-Fi](../img/setup-dialog.png "The Setup dialog")
 
 ## Clip length
 
