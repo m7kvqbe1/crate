@@ -818,6 +818,24 @@ group("re-sorting crates", () => {
     expect(applied).toEqual([{ token: "abc", vibes: resortPreview().vibes, merge_coherence: 0.78 }]);
   });
 
+  it("takes focus into the dialog while Re-sort waits for the preview, so Enter re-sorts once it comes", async () => {
+    const sorted = signal();
+    server.use(
+      http.post("/api/resort", async () => {
+        await sorted.promise;
+        return HttpResponse.json(resortPreview());
+      }),
+    );
+    const applied = capture<ResortPreview>("post", "/api/resort/apply", () => ({ saved: 2 }));
+    const user = await renderApp();
+    const dialog = await openResort(user);
+    expect(dialog).toHaveFocus();
+    sorted.fire();
+    await within(dialog).findByText("3 → 2");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(applied).toHaveLength(1));
+  });
+
   it("offers to undo the last re-sort and says it loses what you've saved since", async () => {
     server.use(
       http.get("/api/resort", () =>

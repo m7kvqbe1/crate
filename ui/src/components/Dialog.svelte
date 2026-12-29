@@ -74,7 +74,8 @@
     const first =
       element.value?.querySelector<HTMLElement>("[data-autofocus]") ??
       element.value?.querySelector<HTMLElement>("input, button");
-    (first ?? element.value)?.focus();
+    const target = first && !first.matches(":disabled") ? first : element.value;
+    target?.focus();
     const remove = keys.push(
       () => ({
         Escape: () => oncancel(),
