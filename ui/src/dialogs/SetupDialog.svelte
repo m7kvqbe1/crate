@@ -52,7 +52,7 @@
   }
 </script>
 
-<Dialog title="Setup" onconfirm={apply} oncancel={onclose}>
+<Dialog title="Setup" width={64} onconfirm={apply} oncancel={onclose}>
   <div class="label" id="clip-label"><u>C</u>lip length</div>
   <div class="opts" role="radiogroup" aria-labelledby="clip-label">
     {#each CLIP_LENGTHS as [value, label] (value)}
