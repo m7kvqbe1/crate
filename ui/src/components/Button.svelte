@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { hotkey } from "../lib/hotkey";
+
   type Props = {
     label: string;
     onclick?: () => void;
@@ -20,14 +22,11 @@
     download,
     autofocus = false,
   }: Props = $props();
-  const parts = $derived(label.split("&"));
-  const hotkey = $derived(parts.length > 1 ? (parts[1]?.[0] ?? "") : "");
-  const before = $derived(parts[0] ?? "");
-  const after = $derived(parts.length > 1 ? (parts[1]?.slice(1) ?? "") : "");
+  const parts = $derived(hotkey(label));
 </script>
 
 {#snippet text()}
-  {before}{#if hotkey}<u>{hotkey}</u>{/if}{after}
+  {parts.before}{#if parts.key}<u>{parts.key}</u>{/if}{parts.after}
 {/snippet}
 
 {#if href}

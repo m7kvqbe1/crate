@@ -4,6 +4,7 @@
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
   import { trackLabel } from "../lib/format";
+  import { literal } from "../lib/hotkey";
   import type { KeyMap } from "../lib/keys";
   import {
     ARCS,
@@ -301,7 +302,7 @@
     <Button label=" Make the mix " primary disabled={running} onclick={() => void make()} />
     {#if !run}
       <Button
-        label={` Prepare ${form.family} `}
+        label={` Prepare ${literal(form.family)} `}
         title="Analyse this family now so its mixes start sooner"
         disabled={running}
         onclick={() => void prepare()}
