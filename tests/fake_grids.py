@@ -21,6 +21,7 @@ def broken(path: str) -> Analysis:
 
 
 def crashing(path: str) -> Analysis:
+    time.sleep(0.5)
     os._exit(1)
 
 
