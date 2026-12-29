@@ -39,6 +39,7 @@ By tab:
 | --- | --- |
 | Next | Opens What goes next for the highlighted track |
 | Edit | Renames the open crate or changes its folder. Not on Unsorted |
+| Re-sort | Shows how sorting the whole library from scratch would change your crates, and saves the new ones if you choose. Also undoes the last re-sort. Dimmed until your first update has made crates, while you have unsaved changes, and while an update runs or a stick is being written or checked. See [Re-sort from scratch](../crates/how-crates-are-made.md#re-sort-from-scratch) |
 | Merge | Merges the open crate into one you pick |
 | Move | Moves the marked tracks, or the highlighted one, to a crate you pick |
 | New | Makes a crate from the marked tracks, or the highlighted one |
