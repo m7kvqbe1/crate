@@ -1987,6 +1987,22 @@ group("mixes", () => {
     expect(within(dialog).getByRole("radio", { name: "Trance" })).toBeChecked();
   });
 
+  it.each(["Drum & Bass", "Hip-Hop & R&B"])(
+    "keeps every ampersand of %s in its Prepare button",
+    async (name) => {
+      server.use(
+        http.get("/api/library", () =>
+          HttpResponse.json({ ...library(), families: [name], default_family: name }),
+        ),
+      );
+      const user = await openMixes();
+      await user.keyboard("{F5}");
+      const dialog = screen.getByRole("dialog", { name: "Make a mix" });
+      const prepare = within(dialog).getByRole("button", { name: `Prepare ${name}` });
+      expect(prepare.querySelector("u")).toBeNull();
+    },
+  );
+
   it("says when no family has enough tracks to mix", async () => {
     server.use(
       http.get("/api/library", () => HttpResponse.json({ ...library(), families: [], default_family: null })),
