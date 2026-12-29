@@ -11,7 +11,7 @@ The first tables are the list the app shows on <kbd>?</kbd> or <kbd>F1</kbd>. Le
 
 The bottom row shows what <kbd>F1</kbd> to <kbd>F10</kbd> do in the current tab and pane. A dimmed label does nothing yet. Click a label to press its key. Function keys work while you type.
 
-![The Deck, and under it the function-key bar: 1 Help, 2 Setup, 3 Next, 4 Edit, 6 Move, 7 New, 9 Save and 10 Quit](../img/function-key-bar.png "The function-key bar on the Crates tab")
+![The Deck, and under it the function-key bar: 1 Help, 2 Setup, 3 Next, 4 Edit, 5 Re-sort, 6 Move, 7 New, 9 Save and 10 Quit](../img/function-key-bar.png "The function-key bar on the Crates tab")
 
 The same in every tab:
 
