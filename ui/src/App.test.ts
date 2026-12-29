@@ -3332,6 +3332,19 @@ group("setup", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("leaves room in Setup for every choice on one line", async () => {
+    const dialogPadding = 3;
+    const optionsIndent = 2;
+    const borders = 1;
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = screen.getByRole("dialog", { name: "Setup" });
+    expect(dialog.style.width).toMatch(/^\d+ch$/);
+    const room = parseFloat(dialog.style.width) - 2 * (dialogPadding + optionsIndent) - borders;
+    const lines = [...dialog.querySelectorAll("label")].map((choice) => choice.textContent ?? "");
+    expect(lines.filter((line) => line.length > room)).toEqual([]);
+  });
+
   it("remembers auto-advance, the text mouse and the volume when the app opens again", async () => {
     const saved = savedSettings();
     const first = await renderApp();
