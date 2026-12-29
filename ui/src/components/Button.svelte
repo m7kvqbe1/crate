@@ -2,8 +2,9 @@
   import { hotkey } from "../lib/hotkey";
 
   type Props = {
+    id?: string;
     label: string;
-    onclick?: () => void;
+    onclick?: (event: MouseEvent) => void;
     primary?: boolean;
     disabled?: boolean;
     title?: string;
@@ -13,6 +14,7 @@
   };
 
   const {
+    id,
     label,
     onclick,
     primary = false,
@@ -30,9 +32,10 @@
 {/snippet}
 
 {#if href}
-  <a class="btn" class:default={primary} {href} {download} {title}>{@render text()}</a>
+  <a {id} class="btn" class:default={primary} {href} {download} {title}>{@render text()}</a>
 {:else}
   <button
+    {id}
     type="button"
     class="btn"
     class:default={primary}

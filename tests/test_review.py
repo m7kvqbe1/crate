@@ -1386,7 +1386,7 @@ def test_re_sorts_and_undoes_from_the_page(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(heads, "predict", lambda models_dir, tracks, head: np.zeros(len(tracks), dtype=np.float32))
     saved = [{"name": "Sunday", "folder": "Mine", "tracks": ["/music/0.flac"]}]
     config.curated_path.write_text(json.dumps(saved))
-    config.playlists_path.write_text(json.dumps(review.UNBUILT_LIBRARY))
+    config.playlists_path.write_text(json.dumps({"vibes": [{"id": "curated-0", **saved[0]}], "mixes": [], "merge_coherence": 0.8}))
     with serving(config, review.Jobs(unused)) as port:
         preview = post(port, {}, "/api/resort")[1]
         assert post(port, {key: preview[key] for key in ("token", "vibes", "merge_coherence")}, "/api/resort/apply") == (200, {"saved": 2})

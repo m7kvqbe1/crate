@@ -141,6 +141,14 @@ def test_re_sorts_from_the_backup_of_a_broken_saved_crates_file(library: Config)
     assert applied(library) == 2
 
 
+def test_counts_the_crates_an_undo_puts_back_before_anything_is_saved(library: Config) -> None:
+    built = [vibe("vibe-0", range(12)), vibe("vibe-1", range(12, 24)), vibe("vibe-2", range(24, 30)), vibe("unsorted", range(30, 36))]
+    library.playlists_path.write_text(json.dumps({"vibes": built, "mixes": [], "merge_coherence": 0.8}))
+    applied(library)
+    made = json.loads(library.resort_path.read_text())["made"]
+    assert resort.undo_point(library) == {"made": made, "crates": 3, "changed": False}
+
+
 def test_undoes_back_past_re_sorts_with_no_saves_between(library: Config) -> None:
     old = [crate("Sunday", "Mine", range(0, 36, 2))]
     library.curated_path.write_text(json.dumps(old))

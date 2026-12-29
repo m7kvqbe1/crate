@@ -203,7 +203,7 @@ def undo_point(config: Config) -> Undo | None:
         return None
     point = json.loads(config.resort_path.read_text())
     current = cluster.load_curated(config.curated_path, config.backups_dir)
-    return {"made": point["made"], "crates": len(point["curated"]), "changed": current != point["applied"]}
+    return {"made": point["made"], "crates": counted(point["vibes"])["crates"], "changed": current != point["applied"]}
 
 
 def topped_up(vibes: list[Playlist], current: list[Playlist]) -> list[Playlist]:
