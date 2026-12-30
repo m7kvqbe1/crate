@@ -18,6 +18,7 @@
   const element = $state<{ value: HTMLElement | null }>({ value: null });
   const body = $state<{ value: HTMLElement | null }>({ value: null });
   const content = $state<{ value: HTMLElement | null }>({ value: null });
+  const overflow = $state({ value: false });
 
   function scrollTo(scroller: HTMLElement, top: number): void {
     scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, top));
@@ -70,6 +71,20 @@
   }
 
   $effect(() => {
+    const scroller = body.value;
+    const inner = content.value;
+    if (!scroller || !inner) {
+      return;
+    }
+    const measure = () => (overflow.value = scroller.scrollHeight > scroller.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(inner);
+    measure();
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const first =
       element.value?.querySelector<HTMLElement>("[data-autofocus]") ??
@@ -103,6 +118,7 @@
 <div class="modal">
   <div
     class="dialog"
+    class:scrolls={overflow.value}
     role="dialog"
     aria-modal="true"
     aria-label={title}
@@ -171,6 +187,12 @@
     gap: 3ch;
     padding: 24px 0 8px;
     white-space: pre;
+  }
+
+  .scrolls .buttons {
+    border-top: 1px solid var(--white);
+    margin: 0 -3ch;
+    padding-top: 15px;
   }
 
   .dialog :global(.label) {
