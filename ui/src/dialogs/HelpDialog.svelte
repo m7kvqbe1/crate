@@ -36,7 +36,7 @@
   }
 </script>
 
-<Dialog title="Help" width={64} onconfirm={onclose} oncancel={onclose} extraKeys={linkKeys}>
+<Dialog title="Help" width={72} onconfirm={onclose} oncancel={onclose} extraKeys={linkKeys}>
   {#if installed.version || newVersion.shown}
     <div class="label">Version</div>
   {/if}
