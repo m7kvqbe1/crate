@@ -234,6 +234,13 @@
     box-shadow: 16px 16px 0 rgba(0, 0, 0, 0.6);
   }
 
+  @media (width < 1200px) {
+    :global(.next-window) {
+      grid-column: 1 / -1;
+      margin-left: 24ch;
+    }
+  }
+
   .trail {
     display: flex;
     flex-wrap: wrap;
