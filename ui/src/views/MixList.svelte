@@ -147,8 +147,12 @@
 
   .folder {
     color: var(--yellow);
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     white-space: pre;
+  }
+
+  .list-scroll {
+    margin: 0 -1ch;
   }
 
   .item {
@@ -156,7 +160,6 @@
     white-space: pre;
     cursor: pointer;
     padding: 0 1ch;
-    margin: 0 -1ch;
   }
 
   .make {
@@ -224,7 +227,7 @@
   }
 
   .empty {
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     color: var(--cyan);
     white-space: normal;
   }
