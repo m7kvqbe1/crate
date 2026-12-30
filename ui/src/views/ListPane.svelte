@@ -125,7 +125,7 @@
 
   .folder {
     color: var(--yellow);
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     white-space: pre;
   }
 
@@ -137,12 +137,15 @@
     margin-top: 8px;
   }
 
+  .list-scroll {
+    margin: 0 -1ch;
+  }
+
   .item {
     display: flex;
     white-space: pre;
     cursor: pointer;
     padding: 0 1ch;
-    margin: 0 -1ch;
   }
 
   .name {
@@ -195,7 +198,7 @@
   }
 
   .empty {
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     color: var(--cyan);
   }
 </style>
