@@ -56,12 +56,12 @@ group("new versions", () => {
     ["a stick being written", "Can't restart yet: a stick being written"],
     ["a mix being made", "Can't restart yet: a mix being made"],
     ["a library update", "Can't restart yet: a library update"],
-    ["a stick being written and a mix being made", "Can't restart yet · F1 says why"],
+    ["a stick being written and a mix being made", "Can't restart yet · [F1] says why"],
   ])("fits why it can't restart for %s into the menu bar", (reason, expected) => {
     expect(heldBack(reason)).toEqual({ text: expected, full: holdUp(reason) });
   });
 
   it("points to Help when a new version couldn't be installed", () => {
-    expect(notInstalled("1.19.0")).toBe("Couldn't update to 1.19.0 · F1 says why");
+    expect(notInstalled("1.19.0")).toBe("Couldn't update to 1.19.0 · [F1] says why");
   });
 });

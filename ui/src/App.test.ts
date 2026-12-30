@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/svelte";
+import { act, fireEvent, screen, waitFor, within, type MatcherFunction } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe as group, expect, it, vi, type Mock } from "vitest";
@@ -48,6 +48,11 @@ import { server } from "./test/server";
 
 type Saved = { vibes: Playlist[] };
 type SavedRuns = { runs: Run[]; deleted: string[] };
+
+function reads(text: string): MatcherFunction {
+  return (_content, element) =>
+    element?.textContent === text && ![...element.children].some((child) => child.textContent === text);
+}
 
 function capture<T>(method: "post", path: string, reply: (body: T) => object): T[] {
   const bodies: T[] = [];
@@ -604,7 +609,14 @@ group("crates", () => {
   ])("gives the %s tab its hint above the tracks", async (_tab, key, hint) => {
     const user = await renderApp();
     await user.keyboard(`{Alt>}${key}{/Alt}`);
-    expect(await screen.findByText(hint)).toBeInTheDocument();
+    expect(await screen.findByText(reads(hint))).toBeInTheDocument();
+  });
+
+  it("shows the keys in the Tracks tab's hint as keycaps", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}a{/Alt}");
+    const hint = await screen.findByText(reads("/ searches every track. G opens a track's crate."));
+    expect([...hint.querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["/", "G"]);
   });
 
   it("marks and clears tracks with the mouse", async () => {
@@ -1558,7 +1570,7 @@ group("tracks", () => {
     await screen.findByRole("listbox", { name: "Crates" });
     await user.keyboard("{Alt>}a{/Alt}");
     expect(within(trackPane()).getByRole("paragraph")).toHaveTextContent(
-      "No tracks yet. Update the library (Alt+L) to find them.",
+      "No tracks yet. Press Alt+L and update the library to find them.",
     );
     expect(artistList()).toHaveTextContent("Nothing here yet.");
   });
@@ -1858,9 +1870,9 @@ group("runs", () => {
     expect(screen.getByTitle("Tempo › 120–123 BPM")).toBeInTheDocument();
     expect(screen.getByText(/^Rebuilt from BPM/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
-    expect(screen.getByText(/^Alt\+↑ and Alt\+↓/)).toHaveTextContent(
-      "Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.",
-    );
+    expect(
+      screen.getByText(reads("Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.")),
+    ).toBeInTheDocument();
   });
 
   it("says what a run is and how to build one when there are none", async () => {
@@ -1873,7 +1885,7 @@ group("runs", () => {
         .map((line) => line.textContent),
     ).toEqual([
       "No runs yet. A run is tracks in the order you'll play them.",
-      "In Crates (Alt+C), press F3 on a track to build one, or mark tracks and press U.",
+      "Open Crates with Alt+C, press F3 on a track to build one, or mark tracks and press U.",
     ]);
   });
 
@@ -2830,7 +2842,7 @@ group("mixes", () => {
     const user = await openMixes();
     await user.keyboard("{F5}{Alt>}s{/Alt}rainn{Enter}");
     const dialog = screen.getByRole("dialog", { name: "Make a mix" });
-    expect(within(dialog).getByText("No tracks match. Esc clears the search.")).toBeInTheDocument();
+    expect(within(dialog).getByText(reads("No tracks match. Esc clears the search."))).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(within(dialog).getByRole("searchbox", { name: "Search the library for an opener" })).toHaveValue(
       "",
@@ -3846,9 +3858,9 @@ group("first run", () => {
   });
 
   it.each([
-    ["Crates", "c", "No crates yet. Update the library (Alt+L) to make them."],
-    ["Tempo", "t", "No tempo playlists yet. Update the library (Alt+L) to make them."],
-    ["Roles", "r", "No role playlists yet. Update the library (Alt+L) to make them."],
+    ["Crates", "c", "No crates yet. Press Alt+L and update the library to make them."],
+    ["Tempo", "t", "No tempo playlists yet. Press Alt+L and update the library to make them."],
+    ["Roles", "r", "No role playlists yet. Press Alt+L and update the library to make them."],
   ])("says how to fill %s when setup was skipped before anything was built", async (_tab, key, said) => {
     server.use(
       http.get("/api/setup", () => HttpResponse.json(unready)),
@@ -3859,7 +3871,7 @@ group("first run", () => {
     const user = await mountApp();
     await user.click(await screen.findByRole("button", { name: "Skip setup for now" }));
     await user.keyboard(`{Alt>}${key}{/Alt}`);
-    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(await screen.findByText(reads(said))).toBeInTheDocument();
   });
 
   it("goes straight to the crates once the library is set up", async () => {
@@ -4348,7 +4360,9 @@ group("deck", () => {
   it("says how to start playing when nothing is loaded", async () => {
     await renderApp();
     expect(
-      within(deck()).getByText("No track loaded. Press Enter on a track, or Space to play from the top."),
+      within(deck()).getByText(
+        reads("No track loaded. Press Enter on a track, or Space to play from the top."),
+      ),
     ).toBeInTheDocument();
   });
 
@@ -4359,7 +4373,7 @@ group("deck", () => {
     const user = await renderApp();
     await user.keyboard(`{Alt>}${key}{/Alt}`);
     expect(
-      await within(deck()).findByText("No track loaded. Open a crate and press Enter on a track."),
+      await within(deck()).findByText(reads("No track loaded. Open a crate and press Enter on a track.")),
     ).toBeInTheDocument();
   });
 
@@ -5887,7 +5901,7 @@ group("usb sticks", () => {
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
     expect(screen.getByText(SHOWN)).toBeInTheDocument();
-    expect(screen.getByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    expect(screen.getByText(reads("Press F5 to write anyway and take them off TOMDJ."))).toBeInTheDocument();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent(
@@ -5912,9 +5926,11 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
-    expect(screen.getByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    expect(screen.getByText(reads("Press F5 to write anyway and take them off TOMDJ."))).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Smaller" }));
-    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Lossless" }));
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
@@ -5939,7 +5955,9 @@ group("usb sticks", () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
     const started = capture<Started>("post", "/api/usb", (body) => usbJob({ state: "running", ...body }));
     const user = await openUsb();
-    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(SHOWN)).not.toBeInTheDocument();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
@@ -5963,7 +5981,9 @@ group("usb sticks", () => {
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
     const user = await openUsb();
-    expect(await screen.findByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).toBeInTheDocument();
     await user.keyboard("{Alt>}l{/Alt}");
     server.use(
       http.get("/api/usb", () => delay("infinite")),
@@ -5982,7 +6002,9 @@ group("usb sticks", () => {
     });
     await user.keyboard("{Alt>}s{/Alt}");
     await screen.findByRole("listbox", { name: "Sticks" });
-    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).not.toBeInTheDocument();
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(within(dialog).getByRole("button", { name: "Write" })).toBeInTheDocument();
@@ -6000,7 +6022,9 @@ group("usb sticks", () => {
     });
     server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: refused }))));
     const user = await openUsb();
-    expect(await screen.findByText("Press F5 to write anyway and take them off TOMDJ.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).toBeInTheDocument();
     const reached = signal();
     const released = signal();
     server.use(
@@ -6038,7 +6062,9 @@ group("usb sticks", () => {
     await screen.findByRole("listbox", { name: "Sticks" });
     released.fire();
     expect(await screen.findByText("FAT32 · 64 GB · 12 GB free")).toBeInTheDocument();
-    expect(screen.queryByText("Press F5 to write anyway and take them off TOMDJ.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(reads("Press F5 to write anyway and take them off TOMDJ.")),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps a failed write's problem and output with the stick it was for", async () => {
@@ -6284,7 +6310,7 @@ group("usb sticks", () => {
       within(screen.getByRole("dialog", { name: "Dissolve" })).getByRole("button", { name: "Dissolve" }),
     );
     await user.keyboard("{Alt>}s{/Alt}");
-    await screen.findByText("Press F5 to write anyway and take them off TOMDJ.");
+    await screen.findByText(reads("Press F5 to write anyway and take them off TOMDJ."));
     await user.keyboard("{F5}");
     const dialog = screen.getByRole("dialog", { name: "Write to TOMDJ" });
     expect(dialog).toHaveTextContent("Crate saves your changes first. This write takes 480 files off TOMDJ,");
@@ -6392,7 +6418,9 @@ group("usb sticks", () => {
   it("points to Library before there are any crates to write", async () => {
     server.use(http.get("/api/usb", () => HttpResponse.json(UNBUILT)));
     await openUsb();
-    expect(screen.getByText("No crates yet. Open Library (Alt+L) and update it first.")).toBeInTheDocument();
+    expect(
+      screen.getByText(reads("No crates yet. Press Alt+L and update the library first.")),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/no new music/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write to stick" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Check first" })).toBeDisabled();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import { untrack } from "svelte";
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
@@ -91,7 +92,7 @@
 
 {#snippet overrule()}
   {#if usb.dropping && volume?.usable}
-    <p class="hint">Press F5 to write anyway and take them off {volume.name}.</p>
+    <p class="hint"><KeyText text="Press [F5] to write anyway and take them off {volume.name}." /></p>
   {/if}
 {/snippet}
 
@@ -134,7 +135,9 @@
           {/each}
         </div>
       {/if}
-      <p class="hint">Format sticks as MS-DOS (FAT32) in Disk Utility. Press R to look again.</p>
+      <p class="hint">
+        <KeyText text="Format sticks as MS-DOS (FAT32) in Disk Utility. Press [R] to look again." />
+      </p>
       <p class="hint">
         CDJ-3000X, XDJ-AZ and other OneLibrary players: open the stick once in rekordbox 7.3+.
       </p>
@@ -169,7 +172,7 @@
         {/each}
       </div>
       {#if status && !crates && !updater.running}
-        <p class="hint">No crates yet. Open Library (Alt+L) and update it first.</p>
+        <p class="hint"><KeyText text="No crates yet. Press [Alt+L] and update the library first." /></p>
       {/if}
       {#if volume}
         {#if crates}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import Button from "../components/Button.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
@@ -130,7 +131,9 @@
     After <span class="ar">{currentTrack?.artist ?? ""}</span> — {currentTrack?.title ?? ""}
     <span class="facts">· {currentTrack?.bpm.toFixed(1) ?? "?"} BPM · {currentTrack?.key ?? "?"}</span>
   </div>
-  <div class="hint">Within ±6% pitch and a compatible key. → adds, ← takes off, S saves the run.</div>
+  <div class="hint">
+    <KeyText text="Within ±6% pitch and a compatible key. [→] adds, [←] takes off, [S] saves the run." />
+  </div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
     <span class="th r">#</span>

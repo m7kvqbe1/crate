@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import { tick, untrack } from "svelte";
   import Button from "../components/Button.svelte";
   import Meter from "../components/Meter.svelte";
@@ -56,13 +57,13 @@
     runs: "Run",
   };
   const EMPTY: Record<ListTab, string[]> = {
-    crates: ["No crates yet. Update the library (Alt+L) to make them."],
-    tracks: ["No tracks yet. Update the library (Alt+L) to find them."],
-    tempo: ["No tempo playlists yet. Update the library (Alt+L) to make them."],
-    roles: ["No role playlists yet. Update the library (Alt+L) to make them."],
+    crates: ["No crates yet. Press [Alt+L] and update the library to make them."],
+    tracks: ["No tracks yet. Press [Alt+L] and update the library to find them."],
+    tempo: ["No tempo playlists yet. Press [Alt+L] and update the library to make them."],
+    roles: ["No role playlists yet. Press [Alt+L] and update the library to make them."],
     runs: [
       "No runs yet. A run is tracks in the order you'll play them.",
-      "In Crates (Alt+C), press F3 on a track to build one, or mark tracks and press U.",
+      "Open Crates with [Alt+C], press [F3] on a track to build one, or mark tracks and press [U].",
     ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
@@ -245,9 +246,11 @@
         {/if}
       </div>
       {#if HINTS[tab]}
-        <div class="hint">{HINTS[tab]}</div>
+        <div class="hint"><KeyText text={HINTS[tab]} /></div>
       {:else if isRun}
-        <div class="hint">Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.</div>
+        <div class="hint">
+          <KeyText text="[Alt+↑] and [Alt+↓] move a track. Changes save at once; [F7] undoes them." />
+        </div>
       {/if}
     </div>
     <div class="rule"></div>
@@ -445,7 +448,7 @@
   {:else}
     <div class="empty">
       {#each EMPTY[tab] as line (line)}
-        <p>{line}</p>
+        <p><KeyText text={line} /></p>
       {/each}
     </div>
   {/if}

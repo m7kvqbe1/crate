@@ -182,6 +182,14 @@ i {
   caret-color: var(--yellow);
 }
 
+kbd {
+  font: inherit;
+  background: var(--black);
+  color: var(--white);
+  padding: 0 1ch;
+  white-space: pre;
+}
+
 .field::placeholder {
   color: var(--lblue);
 }
