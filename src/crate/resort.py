@@ -216,12 +216,19 @@ def topped_up(vibes: list[Playlist], current: list[Playlist]) -> list[Playlist]:
     return [vibe for vibe in kept if vibe["id"] != "unsorted" and vibe["tracks"]] + ([cluster.unsorted_playlist(loose)] if loose else [])
 
 
+def before_first_save(point: Mapping[str, object]) -> bool:
+    return point["curated"] == [] and point["curated_hash"] == ""
+
+
 def undo(config: Config) -> int:
     playlists = built(config)
     if not config.resort_path.exists():
         raise Refused(NOTHING_TO_UNDO)
     point = json.loads(config.resort_path.read_text())
-    save_json(config.curated_path, config.backups_dir, point["curated"])
+    if before_first_save(point):
+        config.curated_path.unlink(missing_ok=True)
+    else:
+        save_json(config.curated_path, config.backups_dir, point["curated"])
     vibes = topped_up(point["vibes"], playlists.get("vibes", []))
     marks = {"vibes": vibes, "merge_coherence": point["merge_coherence"], "curated_hash": point["curated_hash"]}
     written(config.playlists_path, json.dumps({**playlists, **marks}, indent=1))

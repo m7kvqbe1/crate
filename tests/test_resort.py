@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,16 @@ def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
 def applied(config: Config) -> int:
     found = resort.preview(config)
     return resort.apply(config, found["token"], found["vibes"], found["merge_coherence"])
+
+
+def build(config: Config) -> list[Playlist]:
+    crates = [{**vibe("vibe-0", range(18)), "auto_name": True, "auto_folder": True}, {**vibe("vibe-1", range(18, 36)), "auto_name": True}]
+    config.playlists_path.write_text(json.dumps({"vibes": crates, "mixes": [], "merge_coherence": 0.8, "curated_hash": fingerprint(config.curated_path)}))
+    return crates
+
+
+def saved_with_new_names(config: Config) -> None:
+    review.save(config, [{**each, "name": f"{each['name']} mine"} for each in review.library(config)["vibes"]])
 
 
 @pytest.mark.parametrize(
@@ -147,6 +158,23 @@ def test_counts_the_crates_an_undo_puts_back_before_anything_is_saved(library: C
     applied(library)
     made = json.loads(library.resort_path.read_text())["made"]
     assert resort.undo_point(library) == {"made": made, "crates": 3, "changed": False}
+
+
+@pytest.mark.parametrize("steps", [[applied], [applied, applied], [applied, saved_with_new_names]], ids=["re-sort", "re-sort twice", "re-sort and save"])
+def test_keeps_the_names_crate_gave_when_it_undoes_a_re_sort_made_before_anything_is_saved(library: Config, steps: list[Callable[[Config], object]]) -> None:
+    crates = build(library)
+    for step in steps:
+        step(library)
+    resort.undo(library)
+    assert (review.library(library)["vibes"], library.curated_path.exists()) == (crates, False)
+
+
+def test_keeps_the_names_crate_gave_when_it_undoes_a_re_sort_made_after_saving_no_crates(library: Config) -> None:
+    save_json(library.curated_path, library.backups_dir, [])
+    crates = build(library)
+    applied(library)
+    resort.undo(library)
+    assert (review.library(library)["vibes"], library.curated_path.read_text()) == (crates, "[]")
 
 
 def test_undoes_back_past_re_sorts_with_no_saves_between(library: Config) -> None:
