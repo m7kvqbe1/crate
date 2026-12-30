@@ -570,6 +570,10 @@
     min-height: 0;
   }
 
+  .screen > :global(.fkeys) {
+    grid-row: -2 / -1;
+  }
+
   .problem {
     display: grid;
     place-content: center;
