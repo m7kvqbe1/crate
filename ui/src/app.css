@@ -116,6 +116,7 @@ i {
 
 .scroll {
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
   flex: 1;
   scrollbar-width: none;

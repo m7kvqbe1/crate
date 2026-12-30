@@ -221,6 +221,7 @@
     margin: 8px 0;
     padding: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     list-style: none;
   }
 
