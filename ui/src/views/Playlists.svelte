@@ -185,4 +185,8 @@
     min-height: 0;
     height: 100%;
   }
+
+  .playlists > :global(.win:first-child) {
+    grid-area: 1 / 1;
+  }
 </style>
