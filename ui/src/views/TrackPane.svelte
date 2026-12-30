@@ -495,9 +495,19 @@
     text-overflow: ellipsis;
   }
 
+  .head:not(.charted) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 2ch;
+  }
+
   .head:not(.charted) .meta {
     padding-top: 0;
     text-align: right;
+  }
+
+  .head:not(.charted) .buttons,
+  .head:not(.charted) .hint {
+    grid-column: 1 / -1;
   }
 
   @container (width < 760px) {
