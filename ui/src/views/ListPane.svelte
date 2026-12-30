@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import ScrollBar from "../components/ScrollBar.svelte";
   import Window from "../components/Window.svelte";
   import { bpmRange, crateName, folderLabel, groupBy } from "../lib/format";
@@ -88,7 +89,7 @@
     {:else}
       <div class="empty">
         {#if store.filter}
-          Nothing matches that filter.<br />⌘F searches every track.
+          Nothing matches that filter.<br /><KeyText text="[⌘F] searches every track." />
         {:else}
           Nothing here yet.
         {/if}

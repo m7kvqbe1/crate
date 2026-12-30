@@ -341,7 +341,7 @@ async function zoomStep(step: ZoomStep): Promise<void> {
     return;
   }
   store.savePrefs({ zoom: applied });
-  store.flash(applied === 1 ? "Zoom 100%" : `Zoom ${percent(applied)} · ⌘0 goes back to 100%`);
+  store.flash(applied === 1 ? "Zoom 100%" : `Zoom ${percent(applied)} · [⌘0] goes back to 100%`);
 }
 
 export function applyZoom(level: Zoom): Promise<void> {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
 
@@ -16,7 +17,7 @@
 </script>
 
 <Dialog {title} width={52} onconfirm={unprompted ? onclose : onconfirm} oncancel={onclose}>
-  <p class="message">{message}</p>
+  <p class="message"><KeyText text={message} /></p>
   {#snippet buttons()}
     <Button label={confirm} primary={!unprompted} onclick={onconfirm} />
     {#if alternative}

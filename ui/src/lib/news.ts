@@ -42,7 +42,9 @@ export function due(last: string | undefined, now: number): boolean {
 }
 
 export function heldBack(reason: string): { text: string; full: string } {
-  const text = reason.includes(" and ") ? "Can't restart yet · F1 says why" : `Can't restart yet: ${reason}`;
+  const text = reason.includes(" and ")
+    ? "Can't restart yet · [F1] says why"
+    : `Can't restart yet: ${reason}`;
   return { text, full: `Crate can't restart yet, because of ${reason}.` };
 }
 
@@ -51,10 +53,10 @@ export function holdUp(reason: string | null): string | null {
 }
 
 export function notInstalled(version: string): string {
-  return `Couldn't update to ${version} · F1 says why`;
+  return `Couldn't update to ${version} · [F1] says why`;
 }
 
-export const NOT_CHECKED = "Couldn't check · F1 says why";
+export const NOT_CHECKED = "Couldn't check · [F1] says why";
 
 export function stamp(now: number): string {
   return new Date(now).toISOString();

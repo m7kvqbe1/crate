@@ -1,3 +1,4 @@
+import { keyWidth } from "./keycaps";
 import { TABS } from "./store.svelte";
 import type { Zoom } from "./types";
 import { percent } from "./zoom";
@@ -24,7 +25,7 @@ export function room(width: number, clock: string, zoom: Zoom): number {
 }
 
 function shownColumns(status: Shown | null): number {
-  return status ? columns(status.tone === "dirty" ? `◆ ${status.text}` : status.text) : 0;
+  return status ? keyWidth(status.tone === "dirty" ? `◆ ${status.text}` : status.text) + PADDING : 0;
 }
 
 function button(offer: Offer): string | null {

@@ -77,10 +77,10 @@
       return store.message;
     }
     if (store.runsUnsaved) {
-      return { text: "Runs not saved · F9 tries again", tone: "error" as const };
+      return { text: "Runs not saved · [F9] tries again", tone: "error" as const };
     }
     if (store.dirty) {
-      return { text: "Unsaved changes · F9 saves", tone: "dirty" as const };
+      return { text: "Unsaved changes · [F9] saves", tone: "dirty" as const };
     }
     return store.pinned;
   });
@@ -476,7 +476,7 @@
 {:else if dialog?.kind === "empty-run" && emptying}
   <ConfirmDialog
     title="Take out"
-    message="Taking out its last track deletes {emptying.name}. F7 puts it back. Take it out?"
+    message="Taking out its last track deletes {emptying.name}. [F7] puts it back. Take it out?"
     confirm=" Delete run "
     onconfirm={() => {
       void store.removeFromRun(emptying.id, dialog.paths);

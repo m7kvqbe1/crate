@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import { encode } from "uqr";
   import Button from "../components/Button.svelte";
   import Dialog from "../components/Dialog.svelte";
@@ -42,7 +43,7 @@
       <p>If that address doesn't load, try <span class="url">{info.urls[1]}</span>.</p>
     {/if}
   {:else}
-    <p>The phone remote is off. Turn it on in Setup (F2).</p>
+    <p><KeyText text="The phone remote is off. Press [F2] and turn it on in Setup." /></p>
   {/if}
   <p>{paired}</p>
   {#snippet buttons()}

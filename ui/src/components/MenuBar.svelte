@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "./KeyText.svelte";
   import { offerShape, room, type Offer, type Shown } from "../lib/offer";
   import { shortcut, TABS, type Tab } from "../lib/store.svelte";
   import type { Zoom } from "../lib/types";
@@ -48,7 +49,7 @@
   {/each}
   <span class="gap"></span>
   {#if status}
-    <span class="status {status.tone}" role="status" title={status.full}>{status.text}</span>
+    <span class="status {status.tone}" role="status" title={status.full}><KeyText text={status.text} /></span>
   {/if}
   {#if offer && shape?.text}
     <span class="news" title={offer.blocked ?? `Crate ${offer.version} is available`}>{shape.text}</span>

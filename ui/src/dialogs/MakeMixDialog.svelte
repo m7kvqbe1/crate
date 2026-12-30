@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import { tick } from "svelte";
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
@@ -229,7 +230,9 @@
           </div>
         {/if}
         {#if search.query.trim() && !picks.length}
-          <div class="picks none" role="status">No tracks match. Esc clears the search.</div>
+          <div class="picks none" role="status">
+            <KeyText text="No tracks match. [Esc] clears the search." />
+          </div>
         {/if}
       </div>
     {/if}

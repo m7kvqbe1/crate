@@ -69,7 +69,7 @@ function isOrderTab(tab: Tab): tab is OrderTab {
 }
 
 export const HINTS: Partial<Record<ListTab, string>> = {
-  tracks: "/ searches every track. G opens a track's crate.",
+  tracks: "[/] searches every track. [G] opens a track's crate.",
   tempo: "Rebuilt from BPM, energy and key each time an update runs Cluster.",
   roles: "Rebuilt per dance family each time an update runs Cluster.",
 };
@@ -582,7 +582,7 @@ export class Store {
     }
     this.runs = after;
     this.moveCursor(this.cursor);
-    const undoing = this.tab === "runs" ? " · F7 undoes it" : "";
+    const undoing = this.tab === "runs" ? " · [F7] undoes it" : "";
     return this.#persistRuns(after, tracks.length ? [] : [run.id], `${message}${undoing}`);
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import KeyText from "../components/KeyText.svelte";
   import BigClock from "../components/BigClock.svelte";
   import Meter from "../components/Meter.svelte";
   import Window from "../components/Window.svelte";
@@ -83,9 +84,9 @@
         {:else if track}
           <span class="ar">{track.artist}</span> — {track.title}
         {:else if idle}
-          No track loaded. Open a crate and press Enter on a track.
+          <KeyText text="No track loaded. Open a crate and press [Enter] on a track." />
         {:else}
-          No track loaded. Press Enter on a track, or Space to play from the top.
+          <KeyText text="No track loaded. Press [Enter] on a track, or [Space] to play from the top." />
         {/if}
       </div>
       <div
