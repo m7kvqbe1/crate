@@ -544,18 +544,18 @@
   }
 
   .grid {
-    --columns: var(--number, 4ch) 2ch minmax(14ch, 26ch) minmax(18ch, 1fr) 6ch 5ch 9ch;
+    --columns: calc(var(--number, 4ch) + 1ch) 2ch minmax(8ch, 2fr) minmax(10ch, 3fr) 6ch 5ch 9ch;
     display: grid;
-    grid-template-columns: var(--columns) minmax(0, 40ch);
-    padding-right: 1ch;
+    grid-template-columns: var(--columns) minmax(0, 3fr);
+    margin: 0 -1ch;
   }
 
   .grid.run {
-    grid-template-columns: var(--columns) minmax(0, 36ch) 2ch;
+    grid-template-columns: var(--columns) minmax(0, 3fr) 2ch;
   }
 
   .grid.crated {
-    grid-template-columns: var(--columns) minmax(6ch, 24ch);
+    grid-template-columns: var(--columns) minmax(6ch, 2fr);
   }
 
   .tracks-grid {
@@ -570,6 +570,8 @@
   .th {
     color: var(--yellow);
     white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 8px 1ch 8px 0;
   }
 
@@ -590,6 +592,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     padding-right: 1ch;
+  }
+
+  .row > :global(:first-child) {
+    padding-left: 1ch;
   }
 
   .n {
@@ -746,7 +752,7 @@
 
   .empty {
     grid-column: 1 / -1;
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     color: var(--cyan);
     white-space: normal;
     max-width: var(--measure);

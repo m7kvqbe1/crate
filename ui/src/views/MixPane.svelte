@@ -372,12 +372,12 @@
 
   .grid {
     display: grid;
-    grid-template-columns: 4ch 2ch 8ch minmax(12ch, 24ch) minmax(16ch, 1fr) 12ch 8ch 9ch 9ch;
-    padding-right: 1ch;
+    grid-template-columns: 5ch 2ch 8ch minmax(8ch, 2fr) minmax(10ch, 3fr) 6ch 5ch 9ch minmax(6ch, 9ch);
+    margin: 0 -1ch;
   }
 
   .grid.why {
-    grid-template-columns: 4ch 2ch 8ch minmax(12ch, 24ch) minmax(16ch, 1fr) 12ch 8ch 9ch minmax(9ch, 1fr);
+    grid-template-columns: 5ch 2ch 8ch minmax(8ch, 2fr) minmax(10ch, 3fr) 6ch 5ch 9ch minmax(6ch, 3fr);
   }
 
   .tracks-grid {
@@ -388,6 +388,8 @@
   .th {
     color: var(--yellow);
     white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 8px 1ch 8px 0;
   }
 
@@ -418,6 +420,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     padding-right: 1ch;
+  }
+
+  .row > :global(:first-child) {
+    padding-left: 1ch;
   }
 
   .n {

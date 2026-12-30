@@ -307,9 +307,9 @@
   .grid {
     display: grid;
     grid-template-columns:
-      4ch 2ch minmax(12ch, 22ch) minmax(14ch, 1fr) 6ch 4ch 6ch 6ch minmax(9ch, 13ch) minmax(7ch, 18ch)
-      7ch;
-    padding-right: 1ch;
+      5ch 2ch minmax(8ch, 3fr) minmax(8ch, 4fr) 6ch 4ch 6ch 6ch minmax(4ch, 2fr) minmax(4ch, 2fr)
+      minmax(4ch, 7ch);
+    margin: 0 -1ch;
   }
 
   .rows {
@@ -320,6 +320,8 @@
   .th {
     color: var(--yellow);
     white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 8px 1ch 8px 0;
   }
 
@@ -341,6 +343,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     padding-right: 1ch;
+  }
+
+  .row > :global(:first-child) {
+    padding-left: 1ch;
   }
 
   .n {
@@ -428,7 +434,7 @@
 
   .empty {
     grid-column: 1 / -1;
-    padding-top: 16px;
+    padding: 16px 1ch 0;
     color: var(--cyan);
     white-space: pre;
   }
