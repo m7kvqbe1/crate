@@ -123,6 +123,7 @@
     margin-top: 16px;
     height: calc(16px * 12);
     overflow-y: auto;
+    overflow-x: hidden;
     background: var(--blue);
     color: var(--grey);
     scrollbar-width: none;

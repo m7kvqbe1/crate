@@ -126,6 +126,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     margin-right: -1ch;
     padding-right: 1ch;
   }
@@ -205,7 +206,7 @@
   }
 
   .path {
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .intro {

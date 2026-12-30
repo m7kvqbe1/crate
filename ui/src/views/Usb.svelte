@@ -304,6 +304,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .volumes {
@@ -468,6 +469,7 @@
     flex: 1;
     min-height: 4em;
     overflow-y: auto;
+    overflow-x: hidden;
     color: var(--grey);
     background: var(--black);
     padding: 0 1ch;

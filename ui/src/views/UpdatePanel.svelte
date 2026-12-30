@@ -198,6 +198,7 @@
     min-height: 0;
     max-height: var(--log-height, none);
     overflow-y: auto;
+    overflow-x: hidden;
     color: var(--grey);
     background: var(--black);
     padding: 0 1ch;
