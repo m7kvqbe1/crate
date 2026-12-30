@@ -455,6 +455,7 @@
   :global(.track-window) {
     grid-column: 2;
     grid-row: 1;
+    container-type: inline-size;
   }
 
   .head {
@@ -497,6 +498,24 @@
   .head:not(.charted) .meta {
     padding-top: 0;
     text-align: right;
+  }
+
+  @container (width < 760px) {
+    .head.charted {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .head .styles {
+      grid-row: auto;
+    }
+
+    .head .styles > :nth-child(n + 7) {
+      display: none;
+    }
+
+    .head.charted .meta {
+      padding-top: 0;
+    }
   }
 
   .styles {
