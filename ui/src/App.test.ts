@@ -2360,7 +2360,7 @@ const SUNDAY: MixSummary = {
   created: "2026-12-15T20:00:00",
   seconds: 4200,
   tracks: 2,
-  verdict: "good",
+  clipped: false,
   file: "mix.mp3",
 };
 
@@ -2383,7 +2383,9 @@ group("mixes", () => {
         "15 Dec, 05:56 · 8 min · 2 tracks · House · journey arc · −14.2 LUFS · peak −0.9 dBTP",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/bass swap, 16 bars/)).toHaveTextContent(/good.*A's outro starts after the swap/);
+    const handover = screen.getByText(/bass swap, 16 bars/);
+    expect(handover).toHaveTextContent(/16 bars\s*A's outro starts after the swap$/);
+    expect(handover).not.toHaveTextContent(/good|fair|poor/);
   });
 
   it("gives the arc of a mix made from a saved run", async () => {
@@ -2438,8 +2440,52 @@ group("mixes", () => {
     expect(second).toHaveTextContent(/^▒▒▒█+$/);
     expect(within(timeline).getByTitle(/^Shades of Jae → Rain/)).toHaveAttribute(
       "title",
-      "Shades of Jae → Rain\nbass swap, 16 bars · good\n03:50 – 04:20\nA's outro starts after the swap",
+      "Shades of Jae → Rain\nbass swap, 16 bars\n03:50 – 04:20\nA's outro starts after the swap",
     );
+  });
+
+  it.each([
+    [[], false],
+    [["bassline drops out for 7 bars after the swap"], true],
+  ])("colours a transition's mark only when the check noted something: %j", async (notes, noted) => {
+    const mix = mixDocument();
+    server.use(
+      http.get("/api/mixes/:id", () =>
+        HttpResponse.json({
+          ...mix,
+          transitions: mix.transitions.map((transition) => ({
+            ...transition,
+            check: transition.check && { ...transition.check, notes },
+          })),
+        }),
+      ),
+    );
+    await openMixes();
+    const timeline = screen.getByRole("slider", { name: "Mix timeline" });
+    const mark = within(timeline).getByTitle(/^Shades of Jae → Rain/);
+    expect(mark.classList.contains("noted")).toBe(noted);
+    expect(mark.title).not.toMatch(/good|fair|poor/);
+  });
+
+  it("warns when a mix may clip, and grades nothing else", async () => {
+    server.use(
+      http.get("/api/mixes", () =>
+        HttpResponse.json(mixSummaries().map((mix, index) => ({ ...mix, clipped: index === 0 }))),
+      ),
+      http.get("/api/mixes/:id", () => HttpResponse.json({ ...mixDocument(), clipped: true })),
+    );
+    await openMixes();
+    const house = within(mixList()).getByRole("option", { name: /House journey/ });
+    expect(within(house).getByTitle("Peaks above −0.5 dBTP, so it may clip")).toHaveTextContent("!");
+    expect(screen.getByText("[may clip]")).toHaveAttribute("title", "Peaks above −0.5 dBTP, so it may clip");
+  });
+
+  it("shows no flag on a mix that peaks within limits", async () => {
+    await openMixes();
+    const house = within(mixList()).getByRole("option", { name: /House journey/ });
+    expect(house.querySelector(".badge")).toHaveTextContent(/^\s*$/);
+    expect(screen.queryByText("[may clip]")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\[(good|fair|poor)\]$/)).not.toBeInTheDocument();
   });
 
   it("draws the timeline of a mix that was only planned, without offering to play it", async () => {

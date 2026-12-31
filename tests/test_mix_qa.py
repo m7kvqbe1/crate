@@ -211,7 +211,7 @@ def test_drift_needs_both_halves_of_the_overlap() -> None:
 
 def test_reports_kick_timing_as_unmeasured_without_shared_kicks() -> None:
     result = qa.check(replace(window(Setup()), kicks=tuple([False] * len(MASTER))))
-    assert (result.alignment_ms, result.drift_ms, result.verdict) == (None, None, "good")
+    assert (result.alignment_ms, result.drift_ms, result.notes) == (None, None, ())
 
 
 @pytest.mark.parametrize("mapped", [False, True])
@@ -221,7 +221,7 @@ def test_drift_follows_a_tempo_mismatch(mapped: bool) -> None:
     step = (60 / 124.06 - PERIOD) * 1000
     assert result.drift_ms == pytest.approx(32 * step, abs=1.0)
     assert 63 * step <= result.alignment_ms <= 0
-    assert result.verdict == "fair"
+    assert any(note.startswith("kicks drift") for note in result.notes)
 
 
 def test_loose_percussion_over_a_steady_kick_reads_no_drift() -> None:
@@ -241,11 +241,11 @@ def test_counts_beats_with_two_basslines_but_not_two_kicks(lows: str, drums: boo
     assert fewest <= checked(Setup(lows=lows, drums=drums)).double_bass_beats <= most
 
 
-@pytest.mark.parametrize(("intro", "holes", "verdict"), [(0, 0, "good"), (12, 4, "fair"), (16, 8, "poor")])
-def test_counts_bars_without_a_bassline_after_the_swap(intro: int, holes: int, verdict: str) -> None:
+@pytest.mark.parametrize(("intro", "holes"), [(0, 0), (12, 4), (16, 8)])
+def test_counts_bars_without_a_bassline_after_the_swap(intro: int, holes: int) -> None:
     result = checked(Setup(incoming_intro=intro))
-    assert (result.bass_hole_bars, result.verdict) == (holes, verdict)
-    assert holes == 0 or f"bassline drops out for {holes} bars after the swap" in result.notes
+    assert result.bass_hole_bars == holes
+    assert (f"bassline drops out for {holes} bars after the swap" in result.notes) == (holes > 0)
 
 
 RIFF = tuple((bar, bar + 1) for bar in range(9, 25, 2))
@@ -260,9 +260,9 @@ def test_counts_a_bassline_missing_or_thin_across_two_bars(breakdowns: tuple[tup
     assert checked(Setup(incoming_breakdowns=breakdowns, incoming_bass_level=level)).bass_hole_bars == holes
 
 
-def test_a_clean_bass_swap_is_good() -> None:
+def test_a_clean_bass_swap_has_nothing_to_note() -> None:
     result = checked(Setup())
-    assert (result.verdict, result.notes, result.beat_rms_ms) == ("good", (), None)
+    assert (result.notes, result.beat_rms_ms) == ((), None)
     assert result.loudness_dev_lu < 1.5
     assert -12 < result.peak_dbtp < 0
 
@@ -271,7 +271,6 @@ def test_detects_the_loudness_bump_of_two_full_decks() -> None:
     result = qa.check(summed())
     assert result.loudness_dev_lu > 3.0
     assert result.double_bass_beats > 50
-    assert result.verdict == "poor"
     assert any(note.startswith("level rises") for note in result.notes)
 
 
@@ -292,20 +291,19 @@ def test_counts_the_bars_both_decks_are_heard(built: Callable[[], Window], fewes
 
 
 @pytest.mark.parametrize(
-    ("tone", "verdict", "lowest", "highest"), [(330.0, "good", -1.0, 0.05), (311.13, "poor", 0.2, 1.0)], ids=["fifth", "tritone"]
+    ("tone", "clashes", "lowest", "highest"), [(330.0, False, -1.0, 0.05), (311.13, True, 0.2, 1.0)], ids=["fifth", "tritone"]
 )
-def test_flags_keys_that_clash_while_both_decks_are_heard(tone: float, verdict: str, lowest: float, highest: float) -> None:
+def test_flags_keys_that_clash_while_both_decks_are_heard(tone: float, clashes: bool, lowest: float, highest: float) -> None:
     result = checked(Setup(incoming_tone=tone))
     assert result.key_clash is not None
     assert lowest <= result.key_clash <= highest
-    assert result.verdict == verdict
-    assert any(note.startswith("keys clash") for note in result.notes) == (verdict == "poor")
+    assert any(note.startswith("keys clash") for note in result.notes) == clashes
 
 
 def test_ignores_harmony_the_decks_never_play_together() -> None:
     result = checked(Setup(outgoing_outro=17, incoming_intro=8, incoming_tone=233.08))
     assert result.heard_bars > 8
-    assert result.key_clash is None or result.key_clash <= qa.LIMITS["good"].key_clash
+    assert result.key_clash is None or result.key_clash <= qa.LIMITS.key_clash
     assert not any(note.startswith("keys clash") for note in result.notes)
 
 
@@ -358,32 +356,31 @@ def test_level_change_measures_what_the_mixing_adds(
 
 
 @pytest.mark.parametrize(
-    ("step_db", "verdict", "word"), [(0.0, "good", None), (4.0, "poor", "louder"), (-2.0, "fair", "quieter")]
+    ("step_db", "word"), [(0.0, None), (4.0, "louder"), (-2.0, "quieter")]
 )
-def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, verdict: str, word: str | None) -> None:
+def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, word: str | None) -> None:
     result = qa.check(cut(step_db))
     assert (result.alignment_ms, result.drift_ms, result.double_bass_beats) == (None, None, 0)
     assert result.notes[0] == "no overlap"
     assert result.loudness_dev_lu == pytest.approx(abs(step_db), abs=0.5)
-    assert result.verdict == verdict
+    assert len(result.notes) == (1 if word is None else 2)
     assert word is None or result.notes[-1].endswith(f"LU {word}")
 
 
 @pytest.mark.parametrize(
-    ("measured", "overlap", "verdict", "notes"),
+    ("measured", "overlap", "notes"),
     [
-        ((0.0, 0.0, 0, 0.0, None), True, "good", ()),
-        ((None, None, 0, 0.0, None), True, "good", ()),
-        ((5.0, -5.0, 2, 1.5, 15.0), True, "good", ()),
-        ((6.2, 0.0, 0, 0.0, None), True, "fair", ("kicks 6.2 ms apart",)),
-        ((0.0, 7.0, 0, 0.0, None), True, "fair", ("kicks drift 7.0 ms across the overlap",)),
-        ((0.0, 0.0, 4, 0.0, None), True, "fair", ("two basslines for 4 beats",)),
-        ((0.0, 0.0, 0, 2.0, None), True, "fair", ("level rises 2.0 LU in the overlap",)),
-        ((0.0, 0.0, 0, 0.0, 18.0), True, "fair", ("beat wanders 18 ms RMS",)),
+        ((0.0, 0.0, 0, 0.0, None), True, ()),
+        ((None, None, 0, 0.0, None), True, ()),
+        ((5.0, -5.0, 2, 1.5, 15.0), True, ()),
+        ((6.2, 0.0, 0, 0.0, None), True, ("kicks 6.2 ms apart",)),
+        ((0.0, 7.0, 0, 0.0, None), True, ("kicks drift 7.0 ms across the overlap",)),
+        ((0.0, 0.0, 4, 0.0, None), True, ("two basslines for 4 beats",)),
+        ((0.0, 0.0, 0, 2.0, None), True, ("level rises 2.0 LU in the overlap",)),
+        ((0.0, 0.0, 0, 0.0, 18.0), True, ("beat wanders 18 ms RMS",)),
         (
             (12.0, 10.0, 6, 3.0, 25.0),
             True,
-            "fair",
             (
                 "kicks 12 ms apart",
                 "kicks drift 10 ms across the overlap",
@@ -392,32 +389,32 @@ def test_a_cut_reports_no_overlap_and_the_level_step(step_db: float, verdict: st
                 "beat wanders 25 ms RMS",
             ),
         ),
-        ((-14.0, 0.0, 0, 0.0, None), True, "poor", ("kicks 14 ms apart",)),
-        ((0.0, 0.0, 9, 0.0, None), True, "poor", ("two basslines for 9 beats",)),
-        ((0.0, 0.0, 0, -3.5, None), True, "poor", ("level dips 3.5 LU in the overlap",)),
-        ((0.0, 0.0, 0, 0.0, 30.0), True, "poor", ("beat wanders 30 ms RMS",)),
-        ((0.0, 0.0, 0, 1.0, None), False, "good", ("no overlap",)),
-        ((0.0, 0.0, 0, 2.4, None), False, "fair", ("no overlap", "incoming track 2.4 LU louder")),
+        ((-14.0, 0.0, 0, 0.0, None), True, ("kicks 14 ms apart",)),
+        ((0.0, 0.0, 9, 0.0, None), True, ("two basslines for 9 beats",)),
+        ((0.0, 0.0, 0, -3.5, None), True, ("level dips 3.5 LU in the overlap",)),
+        ((0.0, 0.0, 0, 0.0, 30.0), True, ("beat wanders 30 ms RMS",)),
+        ((0.0, 0.0, 0, 1.0, None), False, ("no overlap",)),
+        ((0.0, 0.0, 0, 2.4, None), False, ("no overlap", "incoming track 2.4 LU louder")),
     ],
 )
-def test_verdict_table(
-    measured: tuple[float | None, float | None, int, float, float | None], overlap: bool, verdict: str, notes: tuple[str, ...]
+def test_notes_table(
+    measured: tuple[float | None, float | None, int, float, float | None], overlap: bool, notes: tuple[str, ...]
 ) -> None:
-    assert qa.judge(*measured, overlap=overlap) == (verdict, notes)
+    assert qa.noted(*measured, overlap=overlap) == notes
 
 
 @pytest.mark.parametrize(
-    ("clash", "verdict", "notes"),
+    ("clash", "notes"),
     [
-        (None, "good", ()),
-        (-0.2, "good", ()),
-        (0.05, "good", ()),
-        (0.08, "fair", ("keys clash while both play (fit drops 0.08)",)),
-        (0.15, "poor", ("keys clash while both play (fit drops 0.15)",)),
+        (None, ()),
+        (-0.2, ()),
+        (0.05, ()),
+        (0.08, ("keys clash while both play (fit drops 0.08)",)),
+        (0.15, ("keys clash while both play (fit drops 0.15)",)),
     ],
 )
-def test_verdict_follows_the_key_clash(clash: float | None, verdict: str, notes: tuple[str, ...]) -> None:
-    assert qa.judge(0.0, 0.0, 0, 0.0, None, key_clash=clash) == (verdict, notes)
+def test_notes_follow_the_key_clash(clash: float | None, notes: tuple[str, ...]) -> None:
+    assert qa.noted(0.0, 0.0, 0, 0.0, None, key_clash=clash) == notes
 
 
 def fake_tracker(jitter_ms: float, calls: list[tuple[str, int]]) -> qa.Tracker:
@@ -441,7 +438,7 @@ def test_beat_rms_comes_from_the_injected_tracker(jitter: float) -> None:
 def test_beat_rms_is_worst_when_the_tracker_hears_nothing() -> None:
     result = qa.check(cut(0.0), lambda mono, rate: (np.zeros(0), np.zeros(0)))
     assert result.beat_rms_ms == pytest.approx(PERIOD / 2 * 1000, abs=0.5)
-    assert result.verdict == "poor"
+    assert any(note.startswith("beat wanders") for note in result.notes)
 
 
 @pytest.mark.parametrize("late", [0.5, 0.4, -0.4])
@@ -450,8 +447,8 @@ def test_beat_rms_catches_a_deck_that_comes_in_off_the_beat(late: float) -> None
         return np.where(MASTER < ORIGIN, MASTER, MASTER + late * PERIOD) + 0.013, np.zeros(0)
 
     result = qa.check(cut(0.0), tracker)
-    assert result.beat_rms_ms > 2 * qa.LIMITS["fair"].beat_rms_ms
-    assert result.verdict == "poor"
+    assert result.beat_rms_ms > 50
+    assert any(note.startswith("beat wanders") for note in result.notes)
 
 
 def test_beat_rms_ignores_a_tracker_that_loses_the_beat_after_the_overlap() -> None:
@@ -479,7 +476,7 @@ def kick_only_blend(basslines: bool) -> Window:
 def test_catches_a_deck_mixed_in_well_off_the_beat(beats: float) -> None:
     result = checked(Setup(lag=beats * PERIOD * 1000))
     assert abs(result.alignment_ms) == pytest.approx(abs(beats) * PERIOD * 1000, abs=PERIOD * 1000 / 32)
-    assert result.verdict == "poor"
+    assert any(note.endswith("ms apart") for note in result.notes)
 
 
 def test_kick_tails_are_not_basslines_when_neither_deck_has_one_there() -> None:
@@ -527,20 +524,11 @@ def test_onset_envelope_is_framed_by_the_hop() -> None:
     assert np.abs(loudest - beat_or_off_beat).max() < 0.012
 
 
-@pytest.mark.parametrize(
-    ("steps", "peak", "verdict"),
-    [
-        ((0.0,), -1.0, "good"),
-        ((0.0, -2.0), -1.0, "fair"),
-        ((-2.0, 4.0, 0.0), -1.0, "poor"),
-        ((0.0,), -0.3, "poor"),
-        ((), -1.0, "good"),
-    ],
-)
-def test_report_takes_the_worst_transition_and_the_peak(steps: tuple[float, ...], peak: float, verdict: str) -> None:
+@pytest.mark.parametrize("steps", [(0.0,), (-2.0, 4.0, 0.0), ()])
+def test_report_checks_every_transition_and_keeps_the_levels(steps: tuple[float, ...]) -> None:
     windows = tuple(cut(step, index) for index, step in enumerate(steps, start=1))
-    result = qa.report(Rendered(Path("mix.mp3"), 1800.0, -14.0, peak, windows))
-    assert (result.seconds, result.lufs, result.peak_dbtp, result.verdict) == (1800.0, -14.0, peak, verdict)
+    result = qa.report(Rendered(Path("mix.mp3"), 1800.0, -14.0, -1.0, windows))
+    assert (result.seconds, result.lufs, result.peak_dbtp) == (1800.0, -14.0, -1.0)
     assert [item.index for item in result.transitions] == list(range(1, len(steps) + 1))
 
 

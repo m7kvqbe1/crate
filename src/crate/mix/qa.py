@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass
 
 import numpy as np
 from pyloudnorm import IIRfilter
@@ -7,7 +7,7 @@ from scipy.signal import butter, lfilter, sosfiltfilt
 
 from crate.mix.grid import KICK_LEAD, KICK_STEP, KICK_TAIL, MIN_CORRELATION, Lags, kick_band, realigned_lags
 from crate.mix.harmony import clash, harmonic_chroma, played_together
-from crate.mix.model import BEATS_PER_BAR, Rendered, Report, TransitionCheck, Verdict, Window
+from crate.mix.model import BEATS_PER_BAR, Rendered, Report, TransitionCheck, Window
 from crate.mix.onsets import ON_BEAT, band_onsets, frame_times, nearest, onset_envelope, phase_offset, spacing
 
 Tracker = Callable[[np.ndarray, int], tuple[np.ndarray, np.ndarray]]
@@ -39,8 +39,6 @@ LEAD_BARS = 4
 HEARD_DB = 12.0
 HEARD_HZ = 200.0
 MIN_HEARD = 2
-PEAK_CEILING = -0.5
-RANKS: dict[Verdict, int] = {"good": 0, "fair": 1, "poor": 2}
 
 
 @dataclass(frozen=True)
@@ -54,10 +52,7 @@ class Limits:
     key_clash: float
 
 
-LIMITS: dict[Verdict, Limits] = {
-    "good": Limits(5.0, 5.0, 2, 1.5, 15.0, 2, 0.05),
-    "fair": Limits(12.0, 10.0, 6, 3.0, 25.0, 6, 0.1),
-}
+LIMITS = Limits(5.0, 5.0, 2, 1.5, 15.0, 2, 0.05)
 
 
 def eighths(beats: np.ndarray) -> np.ndarray:
@@ -389,10 +384,6 @@ def beat_wander(mix: np.ndarray, rate: int, beats: np.ndarray, tracker: Tracker,
     return float(np.sqrt(np.mean((kept - np.median(kept)) ** 2)) * 1000)
 
 
-def within(values: Limits, limits: Limits) -> bool:
-    return all(value <= limit for value, limit in zip(astuple(values), astuple(limits)))
-
-
 def amount(value: float) -> str:
     return f"{value:.0f}" if value >= 9.95 else f"{value:.1f}"
 
@@ -403,7 +394,7 @@ def loudness_note(shift: float, overlap: bool) -> str:
     return f"incoming track {abs(shift):.1f} LU {'louder' if shift > 0 else 'quieter'}"
 
 
-def judge(
+def noted(
     alignment_ms: float | None,
     drift_ms: float | None,
     double_bass: int,
@@ -412,7 +403,7 @@ def judge(
     overlap: bool = True,
     bass_holes: int = 0,
     key_clash: float | None = None,
-) -> tuple[Verdict, tuple[str, ...]]:
+) -> tuple[str, ...]:
     measured = Limits(
         abs(alignment_ms or 0.0),
         abs(drift_ms or 0.0),
@@ -422,19 +413,17 @@ def judge(
         bass_holes,
         key_clash or 0.0,
     )
-    verdict: Verdict = next((name for name, limits in LIMITS.items() if within(measured, limits)), "poor")
-    good = LIMITS["good"]
     reasons = (
         (not overlap, "no overlap"),
-        (measured.alignment_ms > good.alignment_ms, f"kicks {amount(measured.alignment_ms)} ms apart"),
-        (measured.drift_ms > good.drift_ms, f"kicks drift {amount(measured.drift_ms)} ms across the overlap"),
-        (double_bass > good.double_bass_beats, f"two basslines for {double_bass} beats"),
-        (measured.loudness_lu > good.loudness_lu, loudness_note(loudness_lu, overlap)),
-        (measured.beat_rms_ms > good.beat_rms_ms, f"beat wanders {amount(measured.beat_rms_ms)} ms RMS"),
-        (bass_holes > good.bass_hole_bars, f"bassline drops out for {bass_holes} bars after the swap"),
-        (measured.key_clash > good.key_clash, f"keys clash while both play (fit drops {measured.key_clash:.2f})"),
+        (measured.alignment_ms > LIMITS.alignment_ms, f"kicks {amount(measured.alignment_ms)} ms apart"),
+        (measured.drift_ms > LIMITS.drift_ms, f"kicks drift {amount(measured.drift_ms)} ms across the overlap"),
+        (double_bass > LIMITS.double_bass_beats, f"two basslines for {double_bass} beats"),
+        (measured.loudness_lu > LIMITS.loudness_lu, loudness_note(loudness_lu, overlap)),
+        (measured.beat_rms_ms > LIMITS.beat_rms_ms, f"beat wanders {amount(measured.beat_rms_ms)} ms RMS"),
+        (bass_holes > LIMITS.bass_hole_bars, f"bassline drops out for {bass_holes} bars after the swap"),
+        (measured.key_clash > LIMITS.key_clash, f"keys clash while both play (fit drops {measured.key_clash:.2f})"),
     )
-    return verdict, tuple(note for flagged, note in reasons if flagged)
+    return tuple(note for flagged, note in reasons if flagged)
 
 
 def bar_seconds(beats: np.ndarray) -> float:
@@ -470,7 +459,7 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
     edges = bar_edges(beats, origin, end)
     heard = heard_together(window.outgoing, window.incoming, window.rate, edges)
     clash = key_clash(window.outgoing, window.incoming, window.rate, edges) if overlap else None
-    verdict, notes = judge(aligned, drift, double, shift, wander, overlap, holes, clash)
+    notes = noted(aligned, drift, double, shift, wander, overlap, holes, clash)
     return TransitionCheck(
         index=window.index,
         alignment_ms=aligned,
@@ -479,7 +468,6 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
         loudness_dev_lu=abs(shift),
         peak_dbtp=round(window.peak_dbtp, 2),
         beat_rms_ms=wander,
-        verdict=verdict,
         notes=notes,
         bass_hole_bars=holes,
         heard_bars=int(np.sum(heard)),
@@ -488,13 +476,9 @@ def check(window: Window, tracker: Tracker | None = None) -> TransitionCheck:
 
 
 def report(rendered: Rendered, tracker: Tracker | None = None) -> Report:
-    checks = tuple(check(window, tracker) for window in rendered.windows)
-    verdicts: list[Verdict] = [item.verdict for item in checks]
-    worst: Verdict = max(verdicts, key=lambda verdict: RANKS[verdict], default="good")
     return Report(
         seconds=rendered.seconds,
         lufs=rendered.lufs,
         peak_dbtp=rendered.peak_dbtp,
-        transitions=checks,
-        verdict="poor" if rendered.peak_dbtp > PEAK_CEILING else worst,
+        transitions=tuple(check(window, tracker) for window in rendered.windows),
     )

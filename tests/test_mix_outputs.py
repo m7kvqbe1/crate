@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -74,8 +75,8 @@ def planned() -> Timeline:
     return timeline.build(decks, chain, 0, 72, ())
 
 
-def check(index: int, verdict: str, notes: tuple[str, ...] = ()) -> TransitionCheck:
-    return TransitionCheck(index, 1.2, 0.4, 1, 0.6, -1.1, None, verdict, notes)
+def check(index: int, notes: tuple[str, ...] = ()) -> TransitionCheck:
+    return TransitionCheck(index, 1.2, 0.4, 1, 0.6, -1.1, None, notes)
 
 
 def planned_document() -> outputs.Document:
@@ -86,7 +87,7 @@ def rendered_document(report: Report) -> outputs.Document:
     return outputs.document("20261215-0100-house-journey", NAME, CREATED, OPTIONS, planned(), report, "mix.mp3")
 
 
-REPORT = Report(354.2, -14.0, -1.1, (check(1, "good"), check(2, "fair", ("kicks 7 ms apart",))), "fair")
+REPORT = Report(354.2, -14.0, -1.1, (check(1), check(2, ("kicks 7 ms apart",))))
 
 
 @pytest.mark.parametrize(
@@ -205,7 +206,7 @@ def test_documents_each_transition_from_origin_to_end() -> None:
     [
         (None, None, 354.0, [None, None]),
         (REPORT, "mix.mp3", 354.2, [encode(REPORT.transitions[0]), encode(REPORT.transitions[1])]),
-        (Report(354.1, -14.0, -1.0, (check(1, "poor"),), "poor"), "mix.mp3", 354.1, [encode(check(1, "poor")), None]),
+        (Report(354.1, -14.0, -1.0, (check(1),)), "mix.mp3", 354.1, [encode(check(1)), None]),
     ],
 )
 def test_documents_the_mix_in_the_schema_the_page_reads(report: Report | None, file: str | None, seconds: float, checks: list[object]) -> None:
@@ -319,29 +320,29 @@ def test_writes_a_tracklist_but_no_cue_sheet_for_a_plan(tmp_path: Path) -> None:
     assert outputs.load(tmp_path, folder.name) == json.loads(json.dumps(planned_document()))
 
 
-def saved(mixes_dir: Path, mix_id: str, name: str, created: str, verdict: str | None) -> None:
+def saved(mixes_dir: Path, mix_id: str, name: str, created: str, peak: float | None) -> None:
     folder = mixes_dir / mix_id
     folder.mkdir(parents=True)
-    report = {**encode(REPORT), "verdict": verdict} if verdict else None
-    document = {**planned_document(), "id": mix_id, "name": name, "created": created, "report": report, "file": "mix.mp3" if verdict else None}
+    report = None if peak is None else {**encode(REPORT), "peak_dbtp": peak}
+    document = {**planned_document(), "id": mix_id, "name": name, "created": created, "report": report, "file": report and "mix.mp3"}
     (folder / "mix.json").write_text(json.dumps(document))
 
 
 def test_lists_mixes_newest_first(tmp_path: Path) -> None:
-    saved(tmp_path, "20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", "fair")
+    saved(tmp_path, "20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", -1.1)
     saved(tmp_path, "20261215-0900-techno-rise", "Techno rise", "2026-12-15T09:00:00", None)
-    saved(tmp_path, "20261214-2315-house-peak", "House peak", "2026-12-14T23:15:00", "good")
-    saved(tmp_path, "not a mix", "Stray", "2026-12-16T09:00:00", "good")
+    saved(tmp_path, "20261214-2315-house-peak", "House peak", "2026-12-14T23:15:00", -0.3)
+    saved(tmp_path, "not a mix", "Stray", "2026-12-16T09:00:00", -1.1)
     (tmp_path / "20261214-2330-broken").mkdir()
     (tmp_path / "20261214-2330-broken" / "mix.json").write_text('{"id": ')
     (tmp_path / "20261214-2340-rendering").mkdir()
     assert outputs.list_mixes(tmp_path) == [
         {"id": "20261215-0900-techno-rise", "name": "Techno rise", "created": "2026-12-15T09:00:00", "seconds": 354.0, "tracks": 3,
-         "verdict": None, "file": None},
+         "clipped": False, "file": None},
         {"id": "20261214-2315-house-peak", "name": "House peak", "created": "2026-12-14T23:15:00", "seconds": 354.0, "tracks": 3,
-         "verdict": "good", "file": "mix.mp3"},
+         "clipped": True, "file": "mix.mp3"},
         {"id": "20261213-2100-house-journey", "name": "House journey", "created": "2026-12-13T21:00:00", "seconds": 354.0, "tracks": 3,
-         "verdict": "fair", "file": "mix.mp3"},
+         "clipped": False, "file": "mix.mp3"},
     ]
 
 
@@ -354,8 +355,8 @@ def test_lists_nothing_before_the_first_mix(tmp_path: Path) -> None:
     [("20261213-2100-house-journey", True), ("20261201-0000-missing", False), ("..", False), ("not a mix", False), ("a/b", False)],
 )
 def test_loads_a_mix_only_by_a_safe_id(tmp_path: Path, mix_id: str, found: bool) -> None:
-    saved(tmp_path, "20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", "fair")
-    saved(tmp_path, "not a mix", "Stray", "2026-12-16T09:00:00", "good")
+    saved(tmp_path, "20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", -1.1)
+    saved(tmp_path, "not a mix", "Stray", "2026-12-16T09:00:00", -1.1)
     loaded = outputs.load(tmp_path, mix_id)
     assert (loaded is not None) == found
     assert loaded is None or loaded["id"] == mix_id
@@ -367,7 +368,11 @@ def test_loads_a_mix_only_by_a_safe_id(tmp_path: Path, mix_id: str, found: bool)
         (None, "Planned only: no audio was rendered."),
         (
             REPORT,
-            "QA fair: -14.0 LUFS, peak -1.1 dBTP\n  1. bass swap, 16 bars: good\n  2. echo out: fair · kicks 7 ms apart",
+            "QA: -14.0 LUFS, peak -1.1 dBTP\n  1. bass swap, 16 bars: nothing noted\n  2. echo out: kicks 7 ms apart",
+        ),
+        (
+            replace(REPORT, peak_dbtp=-0.3),
+            "QA: -14.0 LUFS, peak -0.3 dBTP, above -0.5 dBTP so it may clip\n  1. bass swap, 16 bars: nothing noted\n  2. echo out: kicks 7 ms apart",
         ),
     ],
 )

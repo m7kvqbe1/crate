@@ -90,15 +90,13 @@ export type MixJob = {
   error: string | null;
 };
 
-export type Verdict = "good" | "fair" | "poor";
-
 export type MixSummary = {
   id: string;
   name: string;
   created: string | null;
   seconds: number | null;
   tracks: number;
-  verdict: Verdict | null;
+  clipped: boolean;
   file: string | null;
 };
 
@@ -148,7 +146,6 @@ export type Check = {
   loudness_dev_lu: number | null;
   peak_dbtp: number | null;
   beat_rms_ms: number | null;
-  verdict: Verdict | null;
   notes: string[];
   bass_hole_bars?: number;
   heard_bars?: number;
@@ -172,7 +169,6 @@ export type MixReport = {
   lufs: number;
   peak_dbtp: number;
   transitions: Check[];
-  verdict: Verdict | null;
 };
 
 export type MixDocument = {
@@ -183,6 +179,7 @@ export type MixDocument = {
   seconds: number | null;
   file: string | null;
   folder: string;
+  clipped: boolean;
   tracks: MixTrack[];
   transitions: Transition[];
   report: MixReport | null;

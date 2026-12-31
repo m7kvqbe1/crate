@@ -29,7 +29,6 @@ Curve = Literal["linear", "sine", "cosine", "log"]
 Phase = Literal["warm-up", "build", "peak", "release"]
 Arc = Literal["journey", "rise", "peak", "warm-up", "closing", "flat"]
 SectionKind = Literal["breakdown", "break", "bass_drop"]
-Verdict = Literal["good", "fair", "poor"]
 
 KIND_LABELS: dict[str, str] = {
     "blend": "bass swap",
@@ -319,7 +318,6 @@ class TransitionCheck:
     loudness_dev_lu: float
     peak_dbtp: float
     beat_rms_ms: float | None
-    verdict: Verdict
     notes: tuple[str, ...]
     bass_hole_bars: int = 0
     heard_bars: int = 0
@@ -332,7 +330,6 @@ class Report:
     lufs: float
     peak_dbtp: float
     transitions: tuple[TransitionCheck, ...]
-    verdict: Verdict
 
 
 @dataclass(frozen=True)

@@ -242,9 +242,9 @@ def test_windows_cover_each_transition_with_context(blend: Mixed) -> None:
     assert all(np.sqrt(np.mean(np.square(array))) > 1e-3 for array in arrays)
 
 
-def test_the_mastered_transition_checks_out_good(blend: Mixed) -> None:
+def test_the_mastered_transition_has_nothing_to_note(blend: Mixed) -> None:
     checked = qa.report(blend.rendered)
-    assert checked.verdict == "good"
+    assert checked.transitions[0].notes == ()
     assert abs(checked.transitions[0].alignment_ms) <= 2.0
 
 
