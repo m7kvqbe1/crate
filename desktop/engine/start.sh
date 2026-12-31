@@ -63,6 +63,7 @@ install() {
   kill "$reporter" 2> /dev/null || true
   wait "$reporter" 2> /dev/null || true
   echo "Crate is set up"
+  echo "Starting Crate. The first start after setting up can take a minute."
 }
 
 if ! ready; then

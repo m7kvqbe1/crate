@@ -9,6 +9,8 @@ START = Path(__file__).parent.parent / "desktop" / "engine" / "start.sh"
 STAMP = "new-stamp"
 FIRST_TIME = "Setting up Crate. The first time downloads about 1 GB."
 NEW_VERSION = "Setting up the new version. It downloads only what changed."
+STARTING = "Starting Crate. The first start after setting up can take a minute."
+SET_UP = ["Crate is set up", STARTING, "Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)"]
 FAKE_UV = """#!/bin/sh
 echo "$*" >> "$FAKE_UV_CALLS"
 case "$1" in
@@ -94,7 +96,7 @@ def test_sets_up_a_fresh_engine_over_an_older_layout(tmp_path: Path, before: dic
         old_layout(home, name, ready)
     lines = start(app(tmp_path), home)
     assert lines[0] == first_line
-    assert lines[-2:] == ["Crate is set up", "Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)"]
+    assert lines[-3:] == SET_UP
     assert not any((support(home) / "engine" / name).exists() for name in before)
     assert (support(home) / "engine" / ".ready").read_text() == f"{STAMP}\n"
 
@@ -105,7 +107,7 @@ def test_updates_the_engine_in_place_for_a_new_version(tmp_path: Path) -> None:
     library = (engine / "numpy.so").stat().st_ino
     lines = start(app(tmp_path), home)
     assert lines[0] == NEW_VERSION
-    assert lines[-2:] == ["Crate is set up", "Review page: http://127.0.0.1:4321/  (Ctrl+C to stop)"]
+    assert lines[-3:] == SET_UP
     assert [call.split()[:2] for call in uv_calls(home)] == [["pip", "sync"], ["pip", "install"]]
     assert (engine / "numpy.so").stat().st_ino == library
     assert (engine / ".ready").read_text() == f"{STAMP}\n"

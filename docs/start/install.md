@@ -48,7 +48,7 @@ $ xattr -dr com.apple.quarantine "/Applications/Crate.app"
 
 ## What the first launch downloads
 
-The first launch downloads Crate's engine, about 1 GB, into `~/Library/Application Support/Crate`. It takes a few minutes. The window shows **Starting…** and counts the megabytes every five seconds.
+The first launch downloads Crate's engine, about 1 GB, into `~/Library/Application Support/Crate`. It takes a few minutes. The window shows **Starting…** and counts the megabytes every five seconds. Then it says `Starting Crate` while the engine loads for the first time, which can take a minute.
 
 ![A box titled Crate that says Starting, with the line Setting up Crate: 412 MB downloaded so far](../img/boot-setting-up.png "The first launch, while the engine downloads")
 
