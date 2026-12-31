@@ -178,7 +178,7 @@ In the lists and track tables:
 In an open mix:
 
 - Click or drag the timeline to play from there. Then <kbd>←</kbd> <kbd>→</kbd> move 30 seconds.
-- Hover a **▼** mark to read that handover and its verdict.
+- Hover a **▼** mark to read that handover and its notes.
 - Click a **↳** line to jump to that transition.
 - Double-click a track to play the mix from it.
 - Click **Phase** to show why each track was picked, and **Why** to go back.

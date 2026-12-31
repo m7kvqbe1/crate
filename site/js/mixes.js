@@ -6,7 +6,6 @@ const BARS = 420;
 const MID = 600;
 const SPEED = 44;
 const CYCLE = { load: 0.5, sync: 2.2, blend: 2.6, cut: 0.9, hand: 0.6 };
-const VERDICTS = { good: "#55ff55", fair: "#ffff55" };
 const DECKS = { da: { letter: "A", colour: "#55ffff" }, db: { letter: "B", colour: "#ffff55" } };
 const LAYOUTS = {
   wide: {
@@ -59,7 +58,7 @@ function describe(transition) {
   const label = transition.label[0].toUpperCase() + transition.label.slice(1);
   const bars = transition.bars ? `, ${transition.bars} bars` : "";
   const reason = transition.reason ? `<br><span class="why">${esc(transition.reason)}</span>` : "";
-  return `${label}${bars} · <span class="${transition.verdict}">${transition.verdict}</span>${reason}`;
+  return `${label}${bars}${reason}`;
 }
 
 function minutes(seconds) {
@@ -88,7 +87,7 @@ function timeline(mix, x) {
     .map(
       (transition) =>
         `<rect x="${x(transition.origin).toFixed(1)}" y="78" width="${Math.max(2, x(transition.end) - x(transition.origin)).toFixed(1)}" height="16" fill="#ffffff" opacity=".55"/>` +
-        `<text x="${x(transition.swap).toFixed(1)}" y="72" text-anchor="middle" fill="${VERDICTS[transition.verdict] ?? "#aaaaaa"}">▼</text>`,
+        `<text x="${x(transition.swap).toFixed(1)}" y="72" text-anchor="middle" fill="#ffffff">▼</text>`,
     )
     .join("");
   const labels = minutes(mix.seconds)
@@ -144,7 +143,6 @@ export function mixes(mix) {
   $("mixinfo").textContent =
     `${mix.name} · ${Math.round(mix.seconds / 60)} min · ${mix.tracks.length} tracks · ${mix.report.lufs.toFixed(1)} LUFS · peak ${mix.report.peak_dbtp.toFixed(1)} dBTP`;
 
-  const shown = mix.transitions.flatMap((transition, i) => (transition.verdict === "good" ? [i] : []));
   const parts = {
     da: $("da"),
     db: $("db"),
@@ -153,7 +151,7 @@ export function mixes(mix) {
     arc: $("arc"),
     move: $("move"),
   };
-  const state = { i: shown[0], at: 0, raf: 0, pausedAt: 0 };
+  const state = { i: 0, at: 0, raf: 0, pausedAt: 0 };
 
   function load(id, track) {
     const deck = parts[id];
@@ -207,12 +205,12 @@ export function mixes(mix) {
 
   function frame(now) {
     if (draw(now)) {
-      begin(shown[(shown.indexOf(state.i) + 1) % shown.length], now);
+      begin((state.i + 1) % mix.transitions.length, now);
     }
     state.raf = requestAnimationFrame(frame);
   }
 
-  begin(shown[0], 0);
+  begin(0, 0);
   if (still) {
     draw(((CYCLE.load + CYCLE.sync + CYCLE.blend) * 1000) / 2 + 1500);
     parts.arc.setAttribute("stroke-dashoffset", 0);

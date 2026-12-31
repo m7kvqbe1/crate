@@ -27,11 +27,12 @@ $ open ~/.crate/mixes/20261213-2100-house-journey
 
 ```text
 2026-12-15 09:00  Techno rise  ·  10 min, 2 tracks, plan only  [20261215-0900-techno-rise]
-2026-12-13 21:00  House journey  ·  10 min, 2 tracks, fair  [20261213-2100-house-journey]
+2026-12-14 23:15  House peak  ·  10 min, 2 tracks, may clip  [20261214-2315-house-peak]
+2026-12-13 21:00  House journey  ·  10 min, 2 tracks  [20261213-2100-house-journey]
 ```
 
-- The verdict is `good`, `fair` or `poor`. See [Reading a mix](../mixes/reading-a-mix.md).
-- `plan only` has no audio. `unchecked` has audio but no verdict.
+- `plan only` has no audio.
+- `may clip` means the mix peaks above −0.5 dBTP. See [Reading a mix](../mixes/reading-a-mix.md#what-the-check-listens-for).
 - The id in brackets is the mix's folder name.
 
 With none it prints `No mixes yet: make one with crate mix`.

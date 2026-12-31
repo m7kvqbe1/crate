@@ -440,10 +440,6 @@ svg text {
   color: var(--white);
 }
 
-.move .good {
-  color: var(--lgreen);
-}
-
 .move .why {
   color: var(--grey);
 }
