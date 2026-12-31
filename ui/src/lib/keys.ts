@@ -12,6 +12,8 @@ const PASSES_INPUTS = new Set([
   "ArrowUp",
   "Tab",
   "Shift+Tab",
+  "Alt+Tab",
+  "Alt+Shift+Tab",
   "PageDown",
   "PageUp",
 ]);
