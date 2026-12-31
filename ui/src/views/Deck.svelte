@@ -84,9 +84,9 @@
         {:else if track}
           <span class="ar">{track.artist}</span> — {track.title}
         {:else if idle}
-          <KeyText text="No track loaded. Open a crate and press [Enter] on a track." />
+          <KeyText text="Open a crate and press [Enter] on a track." />
         {:else}
-          <KeyText text="No track loaded. Press [Enter] on a track, or [Space] to play from the top." />
+          <KeyText text="[Enter] plays a track, [Space] plays from the top." />
         {/if}
       </div>
       <div
