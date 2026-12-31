@@ -146,6 +146,8 @@ function tracks(): string[] {
 
 type User = Awaited<ReturnType<typeof mountApp>>;
 
+const NOTHING_LOADED = /plays from the top|Open a crate/;
+
 function deck(): HTMLElement {
   return screen.getByRole("region", { name: "Deck" });
 }
@@ -3094,7 +3096,7 @@ group("mixes", () => {
     await user.click(
       within(screen.getByRole("dialog", { name: "Delete mix" })).getByRole("button", { name: "Move to Bin" }),
     );
-    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+    expect(await within(deck()).findByText(NOTHING_LOADED)).toBeInTheDocument();
     expect(binned).toEqual([{ id: "20261102-2100-techno-peak" }, { id: "20261215-0556-house-journey" }]);
   });
 
@@ -3159,7 +3161,7 @@ group("mixes", () => {
       ),
     );
     expect(within(mixList()).queryByRole("option", { name: /House journey/ })).not.toBeInTheDocument();
-    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+    expect(await within(deck()).findByText(NOTHING_LOADED)).toBeInTheDocument();
   });
 
   it("lists the delete keys in Help", async () => {
@@ -4407,9 +4409,7 @@ group("deck", () => {
   it("says how to start playing when nothing is loaded", async () => {
     await renderApp();
     expect(
-      within(deck()).getByText(
-        reads("No track loaded. Press Enter on a track, or Space to play from the top."),
-      ),
+      within(deck()).getByText(reads("Enter plays a track, Space plays from the top.")),
     ).toBeInTheDocument();
   });
 
@@ -4420,7 +4420,7 @@ group("deck", () => {
     const user = await renderApp();
     await user.keyboard(`{Alt>}${key}{/Alt}`);
     expect(
-      await within(deck()).findByText(reads("No track loaded. Open a crate and press Enter on a track.")),
+      await within(deck()).findByText(reads("Open a crate and press Enter on a track.")),
     ).toBeInTheDocument();
   });
 
@@ -4730,7 +4730,7 @@ group("carrying on where you left off", () => {
     await renderApp();
     await fail(() => sources.mock.contexts[0] as HTMLMediaElement | undefined);
     await waitFor(() => expect(saves).toEqual([null]));
-    expect(within(deck()).getByText(/No track loaded/)).toBeInTheDocument();
+    expect(within(deck()).getByText(NOTHING_LOADED)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -4783,7 +4783,7 @@ group("carrying on where you left off", () => {
     await user.keyboard("{Alt>}m{/Alt}");
     await screen.findByRole("listbox", { name: "Tracks in this mix" });
     await user.keyboard("{ArrowRight}d{Enter}");
-    expect(await within(deck()).findByText(/No track loaded/)).toBeInTheDocument();
+    expect(await within(deck()).findByText(NOTHING_LOADED)).toBeInTheDocument();
     await waitFor(() => expect(saves).toEqual([null]));
   });
 });
@@ -7086,7 +7086,7 @@ group("phone remote", () => {
 });
 
 group("descriptions", () => {
-  const ROOM = { pane: 67, empty: 65, next: 87 };
+  const ROOM = { pane: 67, empty: 65, next: 87, deck: 51 };
 
   function columns(line: Element): number {
     const marked = line.cloneNode(true) as Element;
@@ -7129,6 +7129,17 @@ group("descriptions", () => {
     await user.keyboard("{Alt>}m{/Alt}");
     await user.click(await within(mixList()).findByRole("option", { name: /Make a mix/ }));
     expect(await overflowing("Make a mix", ".intro > p", ROOM.pane)).toEqual([]);
+  });
+
+  it.each([
+    ["Crates", "{Alt>}c{/Alt}", "Crate"],
+    ["Library", "{Alt>}l{/Alt}", "Update"],
+    ["USB", "{Alt>}s{/Alt}", /^Write/],
+  ])("fits the player's empty line on the %s tab in the smallest window", async (_tab, keys, pane) => {
+    const user = await renderApp();
+    await user.keyboard(keys);
+    await screen.findAllByRole("region", { name: pane });
+    expect(await overflowing("Deck", ".what", ROOM.deck)).toEqual([]);
   });
 
   it.each([
