@@ -4,7 +4,7 @@
   import Button from "../components/Button.svelte";
   import Choice from "../components/Choice.svelte";
   import Dialog from "../components/Dialog.svelte";
-  import { trackLabel } from "../lib/format";
+  import { lengthLabel, trackLabel } from "../lib/format";
   import { literal } from "../lib/hotkey";
   import type { KeyMap } from "../lib/keys";
   import {
@@ -164,7 +164,7 @@
           >
             ◄
           </button>
-          <output class="minutes" aria-live="polite">{form.minutes} min</output>
+          <output class="minutes" aria-live="polite">{lengthLabel(form.minutes)}</output>
           <button
             type="button"
             class="spin"
@@ -344,7 +344,7 @@
 
   .minutes {
     color: var(--white);
-    min-width: 8ch;
+    min-width: 10ch;
     text-align: center;
   }
 
