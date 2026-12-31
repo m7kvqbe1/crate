@@ -7,16 +7,17 @@ from crate import sticks, suggest, tree
 from crate.config import Config
 
 CRATES = (
-    ("Deep House · House · 120–126", "House", "#55ffff"),
-    ("Techno · 124–133", "Techno", "#ffff55"),
-    ("Techno · Electro, Acid · 122–135", "Electro, Acid", "#55ff55"),
-    ("House · Disco, Nu-Disco · 111–124", "Disco, Nu-Disco", "#ff55ff"),
-    ("Abstract, Experimental", "Abstract, Experimental", "#ffffff"),
-    ("Breakbeat · Breaks, Electro · 126–135", "Breaks, Electro", "#00aaaa"),
+    ("House · 121–128", "House", "#55ffff"),
+    ("Disco House · 108–125", "Disco House", "#ff55ff"),
+    ("Minimal · 122–128", "Minimal", "#ffff55"),
+    ("Breaks · 129–155", "Breaks", "#ffffff"),
+    ("Electro · 125–144", "Electro", "#55ff55"),
+    ("Acapellas & Vocals", "Acapellas & Vocals", "#00aaaa"),
 )
-MIX = "20261217-1049-house-journey"
+MIX = "20261230-1341-house-journey"
 SEEDS = ("Solar Vortex", "Thrilla", "Fiber Link", "Giedi Prime", "Hypnotize")
-BLOCKS = 540
+BLOCKS = 460
+ROOM = 161
 SUGGESTIONS = 7
 CAVEATS = ("unclear", "already full")
 
@@ -44,7 +45,7 @@ def crates(config: Config, library: suggest.Library) -> list[dict[str, object]]:
             "colour": colour,
             "count": len(vibes[name]["tracks"]),
             "tracks": [
-                [track.artist, track.title, round(track.bpm, 1), track.key or ""] for track in rand.sample(known, min(share, len(known)))
+                [track.artist, track.title, round(track.bpm, 1), track.key or ""] for track in rand.sample(known, min(share, len(known), ROOM))
             ],
         }
 
@@ -61,7 +62,7 @@ def mix(config: Config) -> dict[str, object]:
     return {
         "name": found["name"],
         "seconds": round(found["seconds"]),
-        "report": {name: value for name, value in found["report"].items() if isinstance(value, (int, float, str))},
+        "report": {name: found["report"][name] for name in ("seconds", "lufs", "peak_dbtp")},
         "tracks": [{name: track[name] for name in fields} for track in found["tracks"]],
         "transitions": [
             {
@@ -110,7 +111,7 @@ def library_totals(config: Config, library: suggest.Library) -> dict[str, int]:
     records = sorted(config.home.glob("device/*/sent.json"), key=lambda path: path.stat().st_mtime)
     return {
         "tracks": len(library.tracks),
-        "crates": len(json.loads((config.home / "playlists.json").read_text())["vibes"]),
+        "crates": sum(vibe["id"] != "unsorted" for vibe in json.loads((config.home / "playlists.json").read_text())["vibes"]),
         "stick_tracks": len(json.loads(records[-1].read_text())["tracks"]) if records else 0,
         "stick_playlists": sticks.playlists(tree.load(config)),
     }
