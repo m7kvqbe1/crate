@@ -153,7 +153,7 @@
 
   <Window title={volume ? `Write to ${volume.name}` : "Write"} focused>
     <div class="scroll body">
-      <p class="intro">Writes your crates, playlists and runs as a rekordbox library for CDJs and XDJs.</p>
+      <p class="intro">Writes your crates, playlists and runs for CDJs and XDJs.</p>
       <div class="label" id="format-label">Sound</div>
       <div class="formats" role="radiogroup" aria-labelledby="format-label">
         {#each FORMATS as format (format.id)}
@@ -365,7 +365,6 @@
 
   .intro {
     margin: 8px 0 16px;
-    max-width: var(--measure);
   }
 
   .label {

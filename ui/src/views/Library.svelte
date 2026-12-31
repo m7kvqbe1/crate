@@ -211,6 +211,5 @@
 
   .intro {
     margin: 8px 0 16px;
-    max-width: var(--measure);
   }
 </style>

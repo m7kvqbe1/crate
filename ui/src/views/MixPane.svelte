@@ -89,7 +89,7 @@
 {#if mixes.current === NEW_MIX}
   <Window title="Make a mix" {focused} class="track-window">
     <div class="intro">
-      <p>Builds a beatmatched MP3 from one dance family, with a cue sheet and tracklist.</p>
+      <p>Builds a beatmatched MP3, cue sheet and tracklist from one family.</p>
       {#if running}
         <div class="progress" aria-hidden="true">
           <span class="lit">{"■".repeat(litCells(mixes.job.share, 40))}</span><span class="unlit">
@@ -293,7 +293,6 @@
 <style>
   .intro {
     padding-top: 8px;
-    max-width: var(--measure);
   }
 
   .intro p {

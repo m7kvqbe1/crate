@@ -20,6 +20,7 @@ import type {
   Zoom,
 } from "./lib/types";
 import help from "./lib/help.json";
+import { keyWidth } from "./lib/keycaps";
 import { DAY_MS, HOUR_MS } from "./lib/news";
 import { centred, ROW } from "./lib/rows";
 import type { KeyMap } from "./lib/keys";
@@ -1570,7 +1571,7 @@ group("tracks", () => {
     await screen.findByRole("listbox", { name: "Crates" });
     await user.keyboard("{Alt>}a{/Alt}");
     expect(within(trackPane()).getByRole("paragraph")).toHaveTextContent(
-      "No tracks yet. Press Alt+L and update the library to find them.",
+      "No tracks yet. Press Alt+L and update the library.",
     );
     expect(artistList()).toHaveTextContent("Nothing here yet.");
   });
@@ -1871,7 +1872,7 @@ group("runs", () => {
     expect(screen.getByText(/^Rebuilt from BPM/)).toBeInTheDocument();
     await user.keyboard("{Alt>}u{/Alt}");
     expect(
-      screen.getByText(reads("Alt+↑ and Alt+↓ move a track. Changes save at once; F7 undoes them.")),
+      screen.getByText(reads("Alt+↑ and Alt+↓ move tracks. Changes save at once; F7 undoes.")),
     ).toBeInTheDocument();
   });
 
@@ -1885,7 +1886,7 @@ group("runs", () => {
         .map((line) => line.textContent),
     ).toEqual([
       "No runs yet. A run is tracks in the order you'll play them.",
-      "Open Crates with Alt+C, press F3 on a track to build one, or mark tracks and press U.",
+      "Press F3 on a track in Crates, or mark tracks and press U.",
     ]);
   });
 
@@ -3904,9 +3905,9 @@ group("first run", () => {
   });
 
   it.each([
-    ["Crates", "c", "No crates yet. Press Alt+L and update the library to make them."],
-    ["Tempo", "t", "No tempo playlists yet. Press Alt+L and update the library to make them."],
-    ["Roles", "r", "No role playlists yet. Press Alt+L and update the library to make them."],
+    ["Crates", "c", "No crates yet. Press Alt+L and update the library."],
+    ["Tempo", "t", "No tempo playlists yet. Press Alt+L and update the library."],
+    ["Roles", "r", "No role playlists yet. Press Alt+L and update the library."],
   ])("says how to fill %s when setup was skipped before anything was built", async (_tab, key, said) => {
     server.use(
       http.get("/api/setup", () => HttpResponse.json(unready)),
@@ -5622,7 +5623,7 @@ group("usb sticks", () => {
       "Format sticks as MS-DOS (FAT32) in Disk Utility. Press R to look again.",
     );
     expect(screen.getByText(/^Writes your crates/)).toHaveTextContent(
-      "Writes your crates, playlists and runs as a rekordbox library for CDJs and XDJs.",
+      "Writes your crates, playlists and runs for CDJs and XDJs.",
     );
     expect(
       within(screen.getByRole("region", { name: "Sticks" })).getByText(/OneLibrary players/),
@@ -7081,5 +7082,70 @@ group("phone remote", () => {
     await user.keyboard("{Tab}{Enter}/rain{Escape} ");
     await waitFor(() => expect(reported.at(-1)?.paused).toBe(true));
     expect(reported.at(-1)?.playing).toMatchObject({ list: "Moodymann", title: "Shades of Jae" });
+  });
+});
+
+group("descriptions", () => {
+  const ROOM = { pane: 67, empty: 65, next: 87 };
+
+  function columns(line: Element): number {
+    const marked = line.cloneNode(true) as Element;
+    marked.querySelectorAll("kbd").forEach((cap) => cap.replaceWith(`[${cap.textContent}]`));
+    return keyWidth(marked.textContent ?? "");
+  }
+
+  async function overflowing(region: string | RegExp, selector: string, room: number): Promise<string[]> {
+    const lines = await waitFor(() => {
+      const found = screen
+        .getAllByRole("region", { name: region })
+        .flatMap((pane) => [...pane.querySelectorAll(selector)]);
+      expect(found).not.toHaveLength(0);
+      return found;
+    });
+    return lines
+      .filter((line) => columns(line) > room)
+      .map((line) => `${columns(line)}ch: ${line.textContent}`);
+  }
+
+  it.each([
+    ["Tracks", "{Alt>}a{/Alt}", "Tracks", ".hint", ROOM.pane],
+    ["Tempo", "{Alt>}t{/Alt}", "Tempo", ".hint", ROOM.pane],
+    ["Roles", "{Alt>}r{/Alt}", "Role", ".hint", ROOM.pane],
+    ["Runs", "{Alt>}u{/Alt}", "Run", ".hint", ROOM.pane],
+    ["What goes next", "{F3}", "What goes next", ".hint", ROOM.next],
+    ["Library", "{Alt>}l{/Alt}", "Update", ".intro", ROOM.pane],
+    ["USB", "{Alt>}s{/Alt}", /^Write/, ".intro", ROOM.pane],
+  ])(
+    "fits the %s description on one line in the smallest window",
+    async (_where, keys, region, line, room) => {
+      const user = await renderApp();
+      await user.keyboard(keys);
+      expect(await overflowing(region, line, room)).toEqual([]);
+    },
+  );
+
+  it("fits the Make a mix description on one line in the smallest window", async () => {
+    const user = await renderApp();
+    await user.keyboard("{Alt>}m{/Alt}");
+    await user.click(await within(mixList()).findByRole("option", { name: /Make a mix/ }));
+    expect(await overflowing("Make a mix", ".intro > p", ROOM.pane)).toEqual([]);
+  });
+
+  it.each([
+    ["Crates", "c", "Crate"],
+    ["Tracks", "a", "Tracks"],
+    ["Tempo", "t", "Tempo"],
+    ["Roles", "r", "Role"],
+    ["Runs", "u", "Run"],
+  ])("fits the empty %s tab's text on one line in the smallest window", async (_tab, key, region) => {
+    server.use(
+      http.get("/api/library", () =>
+        HttpResponse.json({ ...library(), vibes: [], mixes: [], roles: [], runs: [], tracks: {} }),
+      ),
+    );
+    const user = await mountApp();
+    await screen.findByRole("listbox", { name: "Crates" });
+    await user.keyboard(`{Alt>}${key}{/Alt}`);
+    expect(await overflowing(region, ".empty p", ROOM.empty)).toEqual([]);
   });
 });
