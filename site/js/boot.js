@@ -25,7 +25,7 @@ export async function boot(library) {
   const narrow = innerWidth < 600;
   const log = $("log");
   const logo = $("logo");
-  logo.lastElementChild.addEventListener("animationend", () => logo.classList.add("landed"));
+  [...logo.querySelectorAll(".letter")].at(-1).addEventListener("animationend", () => logo.classList.add("landed"));
   const steps = lines(library, narrow);
   const finished = steps.map((line) => (line.progress ? listening(line.text, STEPS, narrow) : line.text));
   wait(1100).then(() => $("pitch").classList.add("on"));
