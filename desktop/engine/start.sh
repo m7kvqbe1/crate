@@ -3,7 +3,8 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 support="$HOME/Library/Application Support/Crate"
-engine="$support/engine/$(cat "$here/stamp")"
+engine="$support/engine"
+stamp=$(cat "$here/stamp")
 
 export PATH="$here/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export CRATE_LIBRARIES="$here/lib"
@@ -24,13 +25,21 @@ report() {
   done
 }
 
+ready() {
+  [ "$(cat "$engine/.ready" 2> /dev/null)" = "$stamp" ]
+}
+
 upgrading() {
-  for other in "$support/engine"/*; do
-    if [ "$other" != "$engine" ] && [ -f "$other/.ready" ]; then
+  for marker in "$engine/.ready" "$engine"/*/.ready; do
+    if [ -f "$marker" ]; then
       return 0
     fi
   done
   return 1
+}
+
+usable() {
+  [ -f "$engine/pyvenv.cfg" ] && "$engine/bin/python" -c "" 2> /dev/null
 }
 
 install() {
@@ -39,27 +48,24 @@ install() {
   else
     echo "Setting up Crate. The first time downloads about 1 GB."
   fi
-  rm -rf "$engine"
-  mkdir -p "$support/engine"
+  mkdir -p "$support"
   report "$(megabytes)" &
   reporter=$!
   trap 'kill "$reporter" 2> /dev/null || true' EXIT
-  uv venv --quiet --python 3.12 "$engine"
-  uv pip install --python "$engine/bin/python" --require-hashes --requirement "$here/requirements.txt"
+  if ! usable; then
+    rm -rf "$engine"
+    uv venv --quiet --python 3.12 "$engine"
+  fi
+  uv pip sync --python "$engine/bin/python" --require-hashes "$here/requirements.txt"
   uv pip install --python "$engine/bin/python" --no-deps "$here"/crate-*.whl
-  touch "$engine/.ready"
+  echo "$stamp" > "$engine/.ready"
   trap - EXIT
   kill "$reporter" 2> /dev/null || true
   wait "$reporter" 2> /dev/null || true
-  for other in "$support/engine"/*; do
-    if [ "$other" != "$engine" ]; then
-      rm -rf "$other"
-    fi
-  done
   echo "Crate is set up"
 }
 
-if [ ! -f "$engine/.ready" ]; then
+if ! ready; then
   install
 fi
 exec "$engine/bin/crate" review --port 0 --stop-with-stdin

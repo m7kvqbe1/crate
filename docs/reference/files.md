@@ -133,11 +133,11 @@ Set up on first launch in `~/Library/Application Support/Crate`. Not used by the
 
 | Folder | Holds |
 | --- | --- |
-| `engine/` | The engine, in a folder named for its version |
+| `engine/` | The engine |
 | `python/` | The engine's Python |
 | `cache/` | Downloads used to build them |
 
-A new version builds a new engine on launch and removes the old one. Deleting the folder is safe but means downloading about 1 GB again.
+A new version updates the engine on launch, changing only the parts that differ. Deleting the folder is safe but means downloading about 1 GB again.
 
 ## The app
 
