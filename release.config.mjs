@@ -2,7 +2,13 @@ export default {
   branches: ["main"],
   tagFormat: "v${version}-beta",
   plugins: [
-    ["@semantic-release/commit-analyzer", { preset: "conventionalcommits" }],
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        preset: "conventionalcommits",
+        releaseRules: [{ breaking: true, release: "minor" }],
+      },
+    ],
     [
       "@semantic-release/release-notes-generator",
       {
