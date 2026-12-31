@@ -339,12 +339,6 @@ svg text {
   overflow: visible;
 }
 
-.beta {
-  background: var(--yellow);
-  color: var(--black);
-  padding: 0 4px;
-}
-
 #logo .stamp {
   animation: stamp 0.25s 1.3s step-end both;
 }
