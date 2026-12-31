@@ -124,7 +124,7 @@ On the Library tab, the Welcome screen and the USB tab: <kbd>Tab</kbd> moves bet
 | --- | --- |
 | <kbd>Enter</kbd> | Presses the highlighted button, or the one in focus |
 | <kbd>Esc</kbd> | Cancels |
-| <kbd>Tab</kbd> | Moves between fields and buttons |
+| <kbd>Tab</kbd> | Moves to the next field or button, and from the last back to the first. <kbd>Shift</kbd>+<kbd>Tab</kbd> goes the other way |
 | <kbd>Alt</kbd>+letter | Jumps to the field with that letter highlighted |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Scroll a dialog taller than the window |
 | <kbd>Space</kbd> | Ticks or unticks the box in focus |

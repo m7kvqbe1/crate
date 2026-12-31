@@ -6552,6 +6552,45 @@ group("dialogs", () => {
     return area;
   }
 
+  function named(element: Element | null): string {
+    if (element instanceof HTMLInputElement) {
+      return `${element.type} ${element.labels?.[0]?.textContent?.trim()}`;
+    }
+    if (element instanceof HTMLButtonElement || element instanceof HTMLAnchorElement) {
+      return `${element.localName} ${element.textContent?.trim()}`;
+    }
+    return element?.localName ?? "nothing";
+  }
+
+  async function focusedAfter(user: User, presses: string[]): Promise<string[]> {
+    const focused: string[] = [];
+    for (const press of presses) {
+      await user.keyboard(press);
+      focused.push(named(document.activeElement));
+    }
+    return focused;
+  }
+
+  async function setupStops(user: User): Promise<HTMLElement[]> {
+    await user.keyboard("{F2}");
+    const dialog = within(screen.getByRole("dialog", { name: "Setup" }));
+    return [
+      ...dialog.getAllByRole("radio", { checked: true }),
+      ...dialog.getAllByRole("checkbox"),
+      dialog.getByRole("button", { name: "OK" }),
+      dialog.getByRole("button", { name: "Cancel" }),
+    ];
+  }
+
+  async function openRename(user: User): Promise<HTMLElement> {
+    await user.keyboard("{Alt>}u{/Alt}{F4}");
+    return screen.getByRole("dialog", { name: "Rename run" });
+  }
+
+  function savedRuns(): SavedRuns[] {
+    return capture<SavedRuns>("post", "/api/runs", (body) => ({ saved: body.runs.length, runs: body.runs }));
+  }
+
   it.each([
     ["{ArrowDown}", 16],
     ["{PageDown}", 384],
@@ -6600,11 +6639,128 @@ group("dialogs", () => {
 
   it("leaves the arrow keys to the field being typed in", async () => {
     const user = await renderApp();
-    await user.keyboard("{Alt>}u{/Alt}{F4}");
-    const dialog = screen.getByRole("dialog", { name: "Rename run" });
-    const area = tooTall(scrollArea(dialog));
+    const area = tooTall(scrollArea(await openRename(user)));
     await user.keyboard("{ArrowDown}");
     expect(area.scrollTop).toBe(0);
+  });
+
+  it.each<[string, string, (stops: HTMLElement[]) => HTMLElement[]]>([
+    ["Tab", "{Tab}", (stops) => [...stops.slice(1), ...stops.slice(0, 1)]],
+    ["Shift+Tab", "{Shift>}{Tab}{/Shift}", (stops) => stops.toReversed()],
+  ])(
+    "goes round Setup with %s, stopping once at each set of choices, and never leaves it",
+    async (_, press, order) => {
+      const user = await renderApp();
+      const stops = await setupStops(user);
+      expect(
+        await focusedAfter(
+          user,
+          stops.map(() => press),
+        ),
+      ).toEqual(order(stops).map(named));
+    },
+  );
+
+  it.each([
+    ["Option+Tab", "{Alt>}{Tab}{/Alt}", ["button OK", "button Cancel", "text Name"]],
+    ["Option+Shift+Tab", "{Alt>}{Shift>}{Tab}{/Shift}{/Alt}", ["button Cancel", "button OK", "text Name"]],
+  ])("goes round a dialog with %s too", async (_, press, expected) => {
+    const user = await renderApp();
+    await openRename(user);
+    expect(
+      await focusedAfter(
+        user,
+        expected.map(() => press),
+      ),
+    ).toEqual(expected);
+  });
+
+  it("skips a dimmed button when Tab goes round a dialog", async () => {
+    const user = await renderApp();
+    const dialog = within(await openRename(user));
+    await user.clear(dialog.getByRole("textbox"));
+    expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+    expect(await focusedAfter(user, ["{Tab}", "{Tab}"])).toEqual(["button Cancel", "text Name"]);
+  });
+
+  it("reaches Help's manual link with Tab", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F1}");
+    expect(await focusedAfter(user, ["{Tab}", "{Tab}"])).toEqual(["a cratemix.app/docs", "button OK"]);
+  });
+
+  it.each([
+    ["Tab", "{Tab}", "textbox", "Name"],
+    ["Shift+Tab", "{Shift>}{Tab}{/Shift}", "button", "Cancel"],
+  ])(
+    "brings focus back into a dialog when %s is pressed with focus behind it",
+    async (_, press, role, name) => {
+      const user = await renderApp();
+      const dialog = within(await openRename(user));
+      const key = screen.getByRole("button", { name: "1Help" });
+      key.focus();
+      expect(key).toHaveFocus();
+      await user.keyboard(press);
+      expect(dialog.getByRole(role, { name })).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ["Tab", "{Tab}", "About 40"],
+    ["Shift+Tab", "{Shift>}{Tab}{/Shift}", "30 seconds"],
+  ])("carries on from where you clicked in a dialog when %s is pressed", async (_, press, name) => {
+    savedSettings({ clip: 30, crates: 40 });
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const dialog = within(screen.getByRole("dialog", { name: "Setup" }));
+    await user.click(dialog.getByText(/^Clips start about a third/));
+    await user.keyboard(press);
+    expect(dialog.getByRole("radio", { name })).toHaveFocus();
+  });
+
+  it.each([
+    ["Tab", "{Tab}"],
+    ["Shift+Tab", "{Shift>}{Tab}{/Shift}"],
+  ])("asks the browser to show where %s puts focus in a dialog", async (_, press) => {
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await user.keyboard(press);
+    expect(focus).toHaveBeenLastCalledWith({ focusVisible: true });
+  });
+
+  it("selects a field's text when Tab comes back to it", async () => {
+    const user = await renderApp();
+    await user.keyboard("e");
+    const name = within(screen.getByRole("dialog", { name: "Edit crate" })).getByLabelText("Name");
+    await user.keyboard("{End}{Tab}{Shift>}{Tab}{/Shift}");
+    expect(name).toHaveFocus();
+    expect(name).toHaveProperty("selectionStart", 0);
+    expect(name).toHaveProperty("selectionEnd", "Soulful, Jazzy".length);
+  });
+
+  it("presses the button in focus on Enter rather than confirming the dialog", async () => {
+    const posted = savedRuns();
+    const user = await renderApp();
+    await openRename(user);
+    await user.keyboard("Sunrise{Shift>}{Tab}{/Shift}{Enter}");
+    expect(screen.queryByRole("dialog", { name: "Rename run" })).not.toBeInTheDocument();
+    await openRename(user);
+    await user.keyboard("Dawn{Enter}");
+    await waitFor(() => expect(posted.map(({ runs }) => runs[0]?.name)).toEqual(["Dawn"]));
+  });
+
+  it("confirms the dialog rather than pressing a button behind it on Enter", async () => {
+    const posted = savedRuns();
+    const user = await renderApp();
+    await openRename(user);
+    await user.keyboard("Sunrise");
+    const key = screen.getByRole("button", { name: "1Help" });
+    key.focus();
+    expect(key).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(posted.map(({ runs }) => runs[0]?.name)).toEqual(["Sunrise"]));
+    expect(screen.queryByRole("dialog", { name: "Help" })).not.toBeInTheDocument();
   });
 });
 

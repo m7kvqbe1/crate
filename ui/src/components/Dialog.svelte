@@ -14,11 +14,13 @@
   };
 
   const ROW = 16;
+  const CONTROLS = "a[href], button, input, select, textarea, [tabindex]";
   const { title, width = 50, onconfirm, oncancel, extraKeys, children, buttons }: Props = $props();
   const element = $state<{ value: HTMLElement | null }>({ value: null });
   const body = $state<{ value: HTMLElement | null }>({ value: null });
   const content = $state<{ value: HTMLElement | null }>({ value: null });
   const overflow = $state({ value: false });
+  const pointer: { at: Node | null } = { at: null };
 
   function scrollTo(scroller: HTMLElement, top: number): void {
     scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, top));
@@ -70,6 +72,61 @@
     );
   }
 
+  function grouped(control: Element | null): control is HTMLInputElement {
+    return control instanceof HTMLInputElement && control.type === "radio" && control.name !== "";
+  }
+
+  function chosen(controls: HTMLElement[], radio: HTMLInputElement): HTMLInputElement | undefined {
+    const group = controls.filter(grouped).filter((control) => control.name === radio.name);
+    return group.find((control) => control.checked) ?? group[0];
+  }
+
+  function controlsIn(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter(
+      (control) => control.tabIndex >= 0 && !control.matches(":disabled, [type=hidden]"),
+    );
+  }
+
+  function startingPoint(root: HTMLElement, controls: HTMLElement[]): Node | null {
+    const active = document.activeElement;
+    if (active === root) {
+      return pointer.at && root.contains(pointer.at) ? pointer.at : root;
+    }
+    if (!active || !root.contains(active)) {
+      return null;
+    }
+    return grouped(active) ? (chosen(controls, active) ?? active) : active;
+  }
+
+  function beyond(from: Node, stop: Node, backwards: boolean): boolean {
+    const position = from.compareDocumentPosition(stop);
+    if ((position & Node.DOCUMENT_POSITION_CONTAINED_BY) !== 0) {
+      return backwards;
+    }
+    return (
+      (position & (backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)) !== 0
+    );
+  }
+
+  function nextStop(root: HTMLElement, backwards: boolean): HTMLElement {
+    const controls = controlsIn(root);
+    const stops = controls.filter((control) => !grouped(control) || control === chosen(controls, control));
+    const from = startingPoint(root, controls);
+    const ahead = from ? stops.filter((stop) => beyond(from, stop, backwards)) : [];
+    return (backwards ? (ahead.at(-1) ?? stops.at(-1)) : (ahead[0] ?? stops[0])) ?? root;
+  }
+
+  function tab(backwards: boolean): void {
+    if (!element.value) {
+      return;
+    }
+    const stop = nextStop(element.value, backwards);
+    stop.focus({ focusVisible: true });
+    if (stop instanceof HTMLInputElement && typingIn(stop)) {
+      stop.select();
+    }
+  }
+
   $effect(() => {
     const scroller = body.value;
     const inner = content.value;
@@ -95,12 +152,16 @@
       () => ({
         Escape: () => oncancel(),
         Enter: (event) => {
-          if (!(event.target instanceof HTMLButtonElement)) {
+          if (!(event.target instanceof HTMLButtonElement && element.value?.contains(event.target))) {
             onconfirm?.();
             return;
           }
           event.target.click();
         },
+        Tab: () => tab(false),
+        "Shift+Tab": () => tab(true),
+        "Alt+Tab": () => tab(false),
+        "Alt+Shift+Tab": () => tab(true),
         ...scrollKeys(),
         ...hotkeys(),
         ...extraKeys?.(),
@@ -125,6 +186,7 @@
     tabindex="-1"
     style:width="{width}ch"
     bind:this={element.value}
+    onpointerdown={(event) => (pointer.at = event.target instanceof Node ? event.target : null)}
   >
     <div class="title" aria-hidden="true"><span>{title}</span></div>
     <div class="body scroll" bind:this={body.value}>
