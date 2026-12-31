@@ -23,7 +23,7 @@ When you come back to the tab, the artist you had open and the highlighted track
 
 An artist's tracks are in folder order: by folder, then by file path, so each folder's tracks stay together. <kbd>O</kbd> and the column headings [order them](browsing.md#order-the-tracks) as they do on the Crates tab. Ordering is only a view: it isn't saved.
 
-Above the tracks is a line such as `31 tracks · 126–131 BPM`. The columns are a crate's, with **Crate** in place of **Styles**. It names the crate the track is in, and hovering shows the crate's folder too, such as `Deep House › Soulful, Jazzy`. **Crate** can't be ordered. The **#** column widens to fit: from `0001` with a thousand tracks or more, and `00001` with ten thousand.
+Above the tracks is a line such as `31 tracks · 126–131 BPM`. The columns are a crate's, with **Crate** in place of **Styles**. It names the crate the track is in, and hovering shows the crate's folder too, such as `House › Slow House`. **Crate** can't be ordered. The **#** column widens to fit: from `0001` with a thousand tracks or more, and `00001` with ten thousand.
 
 ## Search
 
@@ -45,7 +45,7 @@ The search stays when you leave the tab. When nothing matches, the tracks pane s
 
 ## Open a track's crate
 
-Under the tracks, the line starts with the highlighted track's **Crate**, such as `Deep House › Soulful, Jazzy`. Press <kbd>G</kbd> or <kbd>F4</kbd>, or click the crate, to open it on the **Crates** tab with the track highlighted. <kbd>F4</kbd> is dimmed when the track is in no crate.
+Under the tracks, the line starts with the highlighted track's **Crate**, such as `House › Slow House`. Press <kbd>G</kbd> or <kbd>F4</kbd>, or click the crate, to open it on the **Crates** tab with the track highlighted. <kbd>F4</kbd> is dimmed when the track is in no crate.
 
 It works the same on the **Tempo**, **Roles** and **Runs** tabs, but on Runs <kbd>F4</kbd> stays **Rename**. It follows moves you haven't saved yet.
 
