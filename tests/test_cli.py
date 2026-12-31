@@ -116,16 +116,17 @@ def test_says_why_a_family_cannot_be_mixed(
     assert str(raised.value) == said
 
 
-def document(mix_id: str, name: str, created: str, verdict: str | None) -> outputs.Document:
+def document(mix_id: str, name: str, created: str, peak: float | None) -> outputs.Document:
+    rendered = peak is not None
     check = {"index": 1, "alignment_ms": 1.2, "drift_ms": 0.4, "double_bass_beats": 3, "loudness_dev_lu": 0.6, "peak_dbtp": -1.1,
-             "beat_rms_ms": None, "verdict": verdict, "notes": ["two basslines for 3 beats"]}
+             "beat_rms_ms": None, "notes": ["two basslines for 3 beats"]}
     return {
         "id": mix_id,
         "name": name,
         "created": created,
         "options": encode(MixOptions(family=name.split()[0])),
         "seconds": 612.5,
-        "file": "mix.mp3" if verdict else None,
+        "file": "mix.mp3" if rendered else None,
         "tracks": [
             {"index": 1, "path": "/music/a.flac", "artist": "Artist A", "title": "Opener", "key": "8A", "played_key": "8A", "shift": 0,
              "bpm": 124.0, "tempo": 124.0, "stretch": 0.0, "enters": 0.0, "start": 0.0, "leaves": 330.0, "phase": "warm-up",
@@ -136,25 +137,27 @@ def document(mix_id: str, name: str, created: str, verdict: str | None) -> outpu
         ],
         "transitions": [
             {"index": 1, "kind": "blend", "label": "bass swap", "origin": 299.0, "swap": 314.5, "end": 330.0, "bars": 16,
-             "reasons": ["B's bass drops on the swap"], "check": check if verdict else None},
+             "reasons": ["B's bass drops on the swap"], "check": check if rendered else None},
         ],
-        "report": {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": -1.1, "transitions": [check], "verdict": verdict} if verdict else None,
+        "report": {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": peak, "transitions": [check]} if rendered else None,
     }
 
 
 def test_lists_the_mixes_newest_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setenv("CRATE_HOME", str(tmp_path))
     made = {
-        "20261213-2100-house-journey": ("House journey", "2026-12-13T21:00:00", "fair"),
+        "20261213-2100-house-journey": ("House journey", "2026-12-13T21:00:00", -1.1),
+        "20261214-2315-house-peak": ("House peak", "2026-12-14T23:15:00", -0.3),
         "20261215-0900-techno-rise": ("Techno rise", "2026-12-15T09:00:00", None),
     }
-    for mix_id, (name, created, verdict) in made.items():
+    for mix_id, (name, created, peak) in made.items():
         (tmp_path / "mixes" / mix_id).mkdir(parents=True)
-        (tmp_path / "mixes" / mix_id / "mix.json").write_text(json.dumps(document(mix_id, name, created, verdict)))
+        (tmp_path / "mixes" / mix_id / "mix.json").write_text(json.dumps(document(mix_id, name, created, peak)))
     cli.main(["mixes"])
     assert capsys.readouterr().out.splitlines() == [
         "2026-12-15 09:00  Techno rise  ·  10 min, 2 tracks, plan only  [20261215-0900-techno-rise]",
-        "2026-12-13 21:00  House journey  ·  10 min, 2 tracks, fair  [20261213-2100-house-journey]",
+        "2026-12-14 23:15  House peak  ·  10 min, 2 tracks, may clip  [20261214-2315-house-peak]",
+        "2026-12-13 21:00  House journey  ·  10 min, 2 tracks  [20261213-2100-house-journey]",
     ]
 
 
@@ -351,14 +354,14 @@ def test_stops_when_the_pipeline_running_it_closes_its_input(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(
-    ("verdict", "quality"),
+    ("peak", "quality"),
     [
         (None, ["Planned only: no audio was rendered."]),
-        ("fair", ["QA fair: -14.0 LUFS, peak -1.1 dBTP", "  1. bass swap, 16 bars: fair · two basslines for 3 beats"]),
+        (-1.1, ["QA: -14.0 LUFS, peak -1.1 dBTP", "  1. bass swap, 16 bars: two basslines for 3 beats"]),
     ],
 )
-def test_sums_up_a_finished_mix(verdict: str | None, quality: list[str]) -> None:
-    found = document("20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", verdict)
+def test_sums_up_a_finished_mix(peak: float | None, quality: list[str]) -> None:
+    found = document("20261213-2100-house-journey", "House journey", "2026-12-13T21:00:00", peak)
     assert cli.mix_summary(found, Path("/mixes/20261213-2100-house-journey")).splitlines() == [
         "House journey: 10 min, 2 tracks",
         "",

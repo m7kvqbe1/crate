@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clock, groupBy, stamp, VERDICT_COLOUR } from "../lib/format";
+  import { clock, groupBy, stamp } from "../lib/format";
   import { checkOf, handover, mixLength } from "../lib/mixes.svelte";
   import { mixTrackAt } from "../lib/player.svelte";
   import { scrub } from "../lib/scrub";
@@ -50,7 +50,7 @@
     const check = checkOf(mix, index);
     return [
       `${mix.tracks[index]?.title ?? "?"} → ${mix.tracks[index + 1]?.title ?? "?"}`,
-      `${handover(transition)} · ${check?.verdict ?? "not checked"}`,
+      check ? handover(transition) : `${handover(transition)} · not checked`,
       `${stamp(transition.origin)} – ${stamp(transition.end)}`,
       ...(check?.notes ?? []),
       ...transition.reasons,
@@ -87,9 +87,11 @@
 {#snippet rows()}
   <div class="marks" aria-hidden="true">
     {#each mix.transitions as transition, index (transition.index)}
-      {@const verdict = checkOf(mix, index)?.verdict}
+      {@const check = checkOf(mix, index)}
       <span
-        class="mark {verdict ? VERDICT_COLOUR[verdict] : 'unchecked'}"
+        class="mark"
+        class:unchecked={!check}
+        class:noted={check?.notes.length}
         style:left="{cellOf(transition.swap) * CELL}px"
         title={markTitle(transition, index)}
       >
@@ -180,6 +182,10 @@
 
   .unchecked {
     color: var(--grey);
+  }
+
+  .noted {
+    color: var(--cyan);
   }
 
   .segment {

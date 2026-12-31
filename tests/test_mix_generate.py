@@ -402,8 +402,8 @@ class Renderer:
 
 
 def checked(rendered: Rendered, models_dir: Path, progress: generate.Progress) -> Report:
-    checks = tuple(TransitionCheck(window.index, 1.0, 0.5, 0, 0.4, -1.3, None, "good", ()) for window in rendered.windows)
-    return Report(rendered.seconds, rendered.lufs, rendered.peak_dbtp, checks, "good")
+    checks = tuple(TransitionCheck(window.index, 1.0, 0.5, 0, 0.4, -1.3, None, ()) for window in rendered.windows)
+    return Report(rendered.seconds, rendered.lufs, rendered.peak_dbtp, checks)
 
 
 def test_renders_checks_and_writes_a_finished_mix(tmp_path: Path) -> None:
@@ -417,8 +417,8 @@ def test_renders_checks_and_writes_a_finished_mix(tmp_path: Path) -> None:
     found = written(folder)
     assert renderer.options == [RenderOptions(high_quality=False, stems=False, target_lufs=-12.0)]
     assert sorted(item.name for item in folder.iterdir()) == ["mix.cue", "mix.json", "mix.mp3", "tracklist.txt"]
-    assert (found["file"], found["report"]["verdict"]) == ("mix.mp3", "good")
-    assert all(row["check"]["verdict"] == "good" for row in found["transitions"])
+    assert found["file"] == "mix.mp3"
+    assert all(row["check"]["notes"] == [] for row in found["transitions"])
     assert str(ID3(folder / "mix.mp3")["TIT2"]) == "House journey"
     assert [(stage, round(share, 3)) for stage, share in recorder.calls[-7:]] == [
         ("planning transitions", 0.25), ("rendering 0/2", 0.3), ("rendering 1/2", 0.575), ("mastering", 0.885),

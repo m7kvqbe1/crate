@@ -25,6 +25,7 @@ OWNER = ".owner"
 MIX_ID = re.compile(r"[0-9A-Za-z-]+")
 SLUG_LENGTH = 60
 FALLBACK_SLUG = "mix"
+PEAK_CEILING = -0.5
 LETTERS = str.maketrans(
     {
         "ß": "ss", "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "ø": "o", "Ø": "O", "ł": "l",
@@ -87,7 +88,7 @@ class Summary(TypedDict):
     created: str | None
     seconds: float | None
     tracks: int
-    verdict: str | None
+    clipped: bool
     file: str | None
 
 
@@ -380,7 +381,7 @@ def summary(mix_id: str, found: Document) -> Summary:
         "created": found.get("created"),
         "seconds": found.get("seconds"),
         "tracks": len(tracks) if isinstance(tracks, list) else 0,
-        "verdict": report.get("verdict") if isinstance(report, dict) else None,
+        "clipped": clipped(report),
         "file": found.get("file"),
     }
 
@@ -400,10 +401,15 @@ def level(report: dict[str, Json], name: str) -> float:
     return float(value) if isinstance(value, int | float) else 0.0
 
 
+def clipped(report: Json) -> bool:
+    peak = report.get("peak_dbtp") if isinstance(report, dict) else None
+    return isinstance(peak, int | float) and peak > PEAK_CEILING
+
+
 def check_line(row: TransitionRow, check: Json) -> str:
-    found = check if isinstance(check, dict) else {}
-    notes = found.get("notes") if isinstance(found.get("notes"), list) else []
-    return f"  {row['index']}. {handover_title(row)}: {' · '.join([str(found.get('verdict') or 'not checked'), *map(str, notes)])}"
+    notes = check.get("notes") if isinstance(check, dict) else None
+    said = (" · ".join(map(str, notes)) or "nothing noted") if isinstance(notes, list) else "not checked"
+    return f"  {row['index']}. {handover_title(row)}: {said}"
 
 
 def quality(document: Document) -> str:
@@ -412,5 +418,6 @@ def quality(document: Document) -> str:
         return "Planned only: no audio was rendered."
     listed = report.get("transitions")
     checks = [*(listed if isinstance(listed, list) else []), *([None] * len(document["transitions"]))]
-    heading = f"QA {report.get('verdict')}: {level(report, 'lufs'):.1f} LUFS, peak {level(report, 'peak_dbtp'):.1f} dBTP"
+    warning = f", above {PEAK_CEILING} dBTP so it may clip" if clipped(report) else ""
+    heading = f"QA: {level(report, 'lufs'):.1f} LUFS, peak {level(report, 'peak_dbtp'):.1f} dBTP{warning}"
     return "\n".join([heading, *(check_line(row, row["check"] or check) for row, check in zip(document["transitions"], checks))])

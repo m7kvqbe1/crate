@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from crate.mix import lanes, qa, timeline, transitions
+from crate.mix import lanes, timeline, transitions
 from crate.mix.lanes import NEUTRAL
 from crate.mix.model import (
     OPEN_HIGHPASS,
@@ -619,12 +619,12 @@ def test_predicts_each_deck_without_the_bass_notes_its_low_kill_removes(
 
 
 @pytest.mark.parametrize("seed", range(4))
-def test_never_plans_an_overlap_whose_notes_are_predicted_to_clash_as_badly_as_qa_calls_poor(seed: int) -> None:
+def test_never_plans_an_overlap_whose_notes_are_predicted_to_clash_past_the_limit(seed: int) -> None:
     a, b = deck(voiced(structure(192), 0)), deck(voiced(structure(), 1))
     found = planned(a, b, seed=seed)
     chosen = Candidate(found.kind, found.exit_bar - found.overlap_bars, found.entry_bar, found.overlap_bars, found.swap_bar, found.gap_bars)
     predicted = transitions.predicted_clash(chosen, pair(a, b))
-    assert predicted is None or predicted[0] <= qa.LIMITS["fair"].key_clash
+    assert predicted is None or predicted[0] <= transitions.CLASH_LIMIT
 
 
 def test_reads_a_shifted_deck_in_its_new_key() -> None:

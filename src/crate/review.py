@@ -267,7 +267,7 @@ def summary(mix_id: str, document: dict[str, Json]) -> dict[str, Json]:
         "created": document.get("created"),
         "seconds": document.get("seconds"),
         "tracks": len(tracks) if isinstance(tracks, list) else 0,
-        "verdict": report.get("verdict") if isinstance(report, dict) else None,
+        "clipped": outputs.clipped(report),
         "file": document.get("file"),
     }
 
@@ -612,7 +612,7 @@ class Handler(BaseHTTPRequestHandler):
         if document is None:
             self.send_failure(found if isinstance(found, HTTPStatus) else HTTPStatus.NOT_FOUND)
             return
-        self.send_json({**document, "folder": str(found.parent)})
+        self.send_json({**document, "folder": str(found.parent), "clipped": outputs.clipped(document.get("report"))})
 
     def send_mix_file(self, mix_id: str, name: str) -> None:
         found = locate(self.config.mixes_dir, mix_id, name) if name in MIX_FILES else HTTPStatus.NOT_FOUND

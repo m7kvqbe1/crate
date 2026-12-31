@@ -167,7 +167,7 @@ export function mixSummaries(): MixSummary[] {
       created: "2026-12-15T05:56:41",
       seconds: 3651.7,
       tracks: 2,
-      verdict: "fair",
+      clipped: false,
       file: "mix.mp3",
     },
     {
@@ -176,7 +176,7 @@ export function mixSummaries(): MixSummary[] {
       created: "2026-11-02T21:00:00",
       seconds: 1800,
       tracks: 2,
-      verdict: null,
+      clipped: false,
       file: null,
     },
   ];
@@ -191,6 +191,7 @@ export function mixDocument(): MixDocument {
     seconds: 480,
     file: "mix.mp3",
     folder: "/Users/dj/.crate/mixes/20261215-0556-house-journey",
+    clipped: false,
     tracks: [
       {
         index: 1,
@@ -247,12 +248,11 @@ export function mixDocument(): MixDocument {
           loudness_dev_lu: 1.13,
           peak_dbtp: -1.24,
           beat_rms_ms: 6.37,
-          verdict: "good",
           notes: [],
         },
       },
     ],
-    report: { seconds: 480, lufs: -14.16, peak_dbtp: -0.93, transitions: [], verdict: "fair" },
+    report: { seconds: 480, lufs: -14.16, peak_dbtp: -0.93, transitions: [] },
   };
 }
 

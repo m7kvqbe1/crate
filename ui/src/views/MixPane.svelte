@@ -6,7 +6,7 @@
   import Window from "../components/Window.svelte";
   import { playOrPause, run } from "../lib/actions";
   import { mixFileUrl } from "../lib/api";
-  import { dated, litCells, monthOf, signed, stamp, VERDICT_COLOUR } from "../lib/format";
+  import { dated, litCells, monthOf, signed, stamp } from "../lib/format";
   import {
     adjustments,
     checkOf,
@@ -125,10 +125,11 @@
       <div class="crumb">
         <span class="folder-name">{monthOf(mix.created)} ›</span>
         <span class="name">{mix.name}</span>
-        {#if mix.report?.verdict}
-          <span class="verdict {VERDICT_COLOUR[mix.report.verdict]}">[{mix.report.verdict}]</span>
-        {:else if !mix.file}
-          <span class="verdict plan">[plan only]</span>
+        {#if !mix.file}
+          <span class="flag plan">[plan only]</span>
+        {/if}
+        {#if mix.clipped}
+          <span class="flag lred" title="Peaks above −0.5 dBTP, so it may clip">[may clip]</span>
         {/if}
       </div>
       <div class="meta">{facts}</div>
@@ -257,9 +258,9 @@
           >
             <span></span><span></span><span class="tm">{stamp(transition.origin)}</span>
             <span class="what">
-              ↳ {handover(transition)}{#if check?.verdict}<span class="said {VERDICT_COLOUR[check.verdict]}">
-                  {check.verdict}
-                </span>{/if}{#each [...(check?.notes ?? []), ...transition.reasons] as note, order (order)}<span
+              ↳ {handover(
+                transition,
+              )}{#each [...(check?.notes ?? []), ...transition.reasons] as note, order (order)}<span
                   class="said"
                 >
                   {note}
@@ -342,7 +343,7 @@
     color: var(--white);
   }
 
-  .verdict {
+  .flag {
     padding-left: 1ch;
   }
 

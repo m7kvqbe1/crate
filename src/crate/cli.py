@@ -235,13 +235,15 @@ def mix_arguments(command: argparse.ArgumentParser) -> None:
 
 
 def mix_state(item: outputs.Summary) -> str:
-    return item["verdict"] or ("unchecked" if item["file"] else "plan only")
+    if not item["file"]:
+        return ", plan only"
+    return ", may clip" if item["clipped"] else ""
 
 
 def mix_line(item: outputs.Summary) -> str:
     minutes = round(float(item["seconds"] or 0) / 60)
     created = (item["created"] or "").replace("T", " ")[:16]
-    return f"{created}  {item['name']}  ·  {minutes} min, {item['tracks']} tracks, {mix_state(item)}  [{item['id']}]"
+    return f"{created}  {item['name']}  ·  {minutes} min, {item['tracks']} tracks{mix_state(item)}  [{item['id']}]"
 
 
 def run_mixes(config: Config, _: argparse.Namespace) -> None:

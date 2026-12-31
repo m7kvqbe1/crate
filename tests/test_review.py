@@ -157,19 +157,20 @@ def test_sends_each_tracks_tempo_from_the_last_cluster(tmp_path: Path) -> None:
     assert "tempos" not in found
 
 
-def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[str, Json]:
+def document(mix_id: str, name: str, created: str, peak: float | None) -> dict[str, Json]:
+    rendered = peak is not None
     check = {
         "index": 1, "alignment_ms": 1.2, "drift_ms": 0.4, "double_bass_beats": 3, "loudness_dev_lu": 0.6, "peak_dbtp": -1.1,
-        "beat_rms_ms": None, "verdict": verdict, "notes": ["two basslines for 3 beats"],
+        "beat_rms_ms": None, "notes": ["two basslines for 3 beats"],
     }
-    report = {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": -1.1, "transitions": [check], "verdict": verdict}
+    report = {"seconds": 612.5, "lufs": -14.0, "peak_dbtp": peak, "transitions": [check]}
     return {
         "id": mix_id,
         "name": name,
         "created": created,
         "options": encode(MixOptions(family=name.split()[0])),
         "seconds": 612.5,
-        "file": "mix.mp3" if verdict else None,
+        "file": "mix.mp3" if rendered else None,
         "tracks": [
             {"index": 1, "path": "/music/a.flac", "artist": "Artist A", "title": "Opener", "key": "8A", "played_key": "8A", "shift": 0,
              "bpm": 124.0, "tempo": 124.0, "stretch": 0.0, "enters": 0.0, "start": 0.0, "leaves": 330.0, "phase": "warm-up",
@@ -180,9 +181,9 @@ def document(mix_id: str, name: str, created: str, verdict: str | None) -> dict[
         ],
         "transitions": [
             {"index": 1, "kind": "blend", "label": "bass swap", "origin": 299.0, "swap": 314.5, "end": 330.0, "bars": 16,
-             "reasons": ["B's bass drops on the swap"], "check": check if verdict else None},
+             "reasons": ["B's bass drops on the swap"], "check": check if rendered else None},
         ],
-        "report": report if verdict else None,
+        "report": report if rendered else None,
     }
 
 
@@ -192,13 +193,13 @@ def mixes(tmp_path: Path) -> Config:
     folders = {name: config.mixes_dir / name for name in (HOUSE, TECHNO, "20261214-2330-broken", "20261214-2340-rendering", "not a mix")}
     for folder in folders.values():
         folder.mkdir(parents=True)
-    (folders[HOUSE] / "mix.json").write_text(json.dumps(document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair")))
+    (folders[HOUSE] / "mix.json").write_text(json.dumps(document(HOUSE, "House journey", "2026-12-13T21:00:00", -0.3)))
     (folders[HOUSE] / "mix.mp3").write_bytes(MP3)
     (folders[HOUSE] / "mix.cue").write_text(CUE)
     (folders[HOUSE] / "tracklist.txt").write_text(TRACKLIST)
     (folders[TECHNO] / "mix.json").write_text(json.dumps(document(TECHNO, "Techno rise", "2026-12-14T23:15:00", None)))
     (folders["20261214-2330-broken"] / "mix.json").write_text('{"id": "20261214-2330-broken", "name": ')
-    (folders["not a mix"] / "mix.json").write_text(json.dumps(document("not a mix", "House peak", "2026-12-15T09:00:00", "good")))
+    (folders["not a mix"] / "mix.json").write_text(json.dumps(document("not a mix", "House peak", "2026-12-15T09:00:00", -1.1)))
     (tmp_path / "secret.txt").write_text("not for the page")
     return config
 
@@ -259,8 +260,8 @@ def settled(port: int) -> Json:
 def test_lists_mixes_newest_first(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         assert get_json(port, "/api/mixes") == [
-            {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "verdict": None, "file": None},
-            {"id": HOUSE, "name": "House journey", "created": "2026-12-13T21:00:00", "seconds": 612.5, "tracks": 2, "verdict": "fair", "file": "mix.mp3"},
+            {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "clipped": False, "file": None},
+            {"id": HOUSE, "name": "House journey", "created": "2026-12-13T21:00:00", "seconds": 612.5, "tracks": 2, "clipped": True, "file": "mix.mp3"},
         ]
 
 
@@ -301,8 +302,9 @@ def test_lists_no_mixes_before_the_first_is_made(tmp_path: Path) -> None:
 def test_sends_a_mix_document(mixes: Config) -> None:
     with serving(mixes, review.Jobs(unused)) as port:
         assert get_json(port, f"/api/mixes/{HOUSE}") == {
-            **document(HOUSE, "House journey", "2026-12-13T21:00:00", "fair"),
+            **document(HOUSE, "House journey", "2026-12-13T21:00:00", -0.3),
             "folder": str(mixes.mixes_dir / HOUSE),
+            "clipped": True,
         }
 
 
@@ -956,7 +958,7 @@ def test_moves_a_mix_to_the_bin(mixes: Config, tmp_path: Path) -> None:
     binning = Binning(tmp_path / "Bin")
     with serving(mixes, review.Jobs(unused), helpers=setup.Helpers(run=binning)) as port:
         deleted = post_json(port, "/api/mixes/delete", {"id": HOUSE})
-    techno = {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "verdict": None, "file": None}
+    techno = {"id": TECHNO, "name": "Techno rise", "created": "2026-12-14T23:15:00", "seconds": 612.5, "tracks": 2, "clipped": False, "file": None}
     assert deleted == (200, {"deleted": HOUSE, "mixes": [techno]})
     assert binning.ran == [(["/usr/bin/trash", "--stopOnError", str(mixes.mixes_dir / HOUSE)], 30)]
     assert (tmp_path / "Bin" / HOUSE / "mix.mp3").read_bytes() == MP3

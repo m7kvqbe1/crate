@@ -4,15 +4,15 @@
   import { dated, groupBy, monthOf } from "../lib/format";
   import { jobLine, jobShare, mixes, NEW_MIX } from "../lib/mixes.svelte";
   import { store } from "../lib/store.svelte";
-  import type { JobState, MixJob, MixSummary, Verdict } from "../lib/types";
+  import type { JobState, MixJob, MixSummary } from "../lib/types";
 
   type Props = { visible: MixSummary[] };
 
-  const BADGES: Record<Verdict, { glyph: string; colour: string }> = {
-    good: { glyph: "√", colour: "lgreen" },
-    fair: { glyph: "~", colour: "yellow" },
-    poor: { glyph: "!", colour: "lred" },
-  };
+  type Badge = { glyph: string; colour: string; title: string | undefined };
+
+  const PLANNED: Badge = { glyph: "p", colour: "plan", title: "Planned only" };
+  const CLIPPED: Badge = { glyph: "!", colour: "lred", title: "Peaks above −0.5 dBTP, so it may clip" };
+  const RENDERED: Badge = { glyph: " ", colour: "", title: undefined };
   const JOB_MARKS: Partial<Record<JobState, (job: MixJob) => string>> = {
     running: jobShare,
     failed: () => "failed",
@@ -32,6 +32,13 @@
   function summary(mix: MixSummary): string {
     const facts = [dated(mix.created), `${minutes(mix)} min`, `${mix.tracks} tracks`].filter(Boolean);
     return `${mix.name}\n${facts.join(" · ")}`;
+  }
+
+  function badgeOf(mix: MixSummary): Badge {
+    if (!mix.file) {
+      return PLANNED;
+    }
+    return mix.clipped ? CLIPPED : RENDERED;
   }
 
   function choose(id: string): void {
@@ -85,7 +92,7 @@
     {#each groups as [month, items] (month)}
       <div class="folder" role="presentation">■ {month}</div>
       {#each items as mix (mix.id)}
-        {@const badge = mix.verdict ? BADGES[mix.verdict] : null}
+        {@const badge = badgeOf(mix)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
           id="mix-{mix.id}"
@@ -103,13 +110,7 @@
           <span class="leader"></span>
           {#if mix.created}<span class="when">{dated(mix.created)}</span>{/if}
           <span class="count">{minutes(mix)}m</span>
-          {#if badge}
-            <span class="badge {badge.colour}" title="Checked: {mix.verdict}">{badge.glyph}</span>
-          {:else}
-            <span class="badge plan" title={mix.file ? "Not checked" : "Planned only"}>
-              {mix.file ? "·" : "p"}
-            </span>
-          {/if}
+          <span class="badge {badge.colour}" title={badge.title}>{badge.glyph}</span>
         </div>
       {/each}
     {/each}

@@ -1,4 +1,4 @@
-import type { ClipLength, CrateCount, Playlist, Track, Verdict } from "./types";
+import type { ClipLength, CrateCount, Playlist, Track } from "./types";
 
 const DIGITS: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
@@ -193,12 +193,6 @@ export function signed(value: number): string {
 export function ordinal(index: number, width: number): string {
   return pad(index + 1, width);
 }
-
-export const VERDICT_COLOUR: Record<Verdict, "lgreen" | "yellow" | "lred"> = {
-  good: "lgreen",
-  fair: "yellow",
-  poor: "lred",
-};
 
 export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const groups = new Map<string, T[]>();
