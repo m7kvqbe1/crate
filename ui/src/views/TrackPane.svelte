@@ -57,13 +57,13 @@
     runs: "Run",
   };
   const EMPTY: Record<ListTab, string[]> = {
-    crates: ["No crates yet. Press [Alt+L] and update the library to make them."],
-    tracks: ["No tracks yet. Press [Alt+L] and update the library to find them."],
-    tempo: ["No tempo playlists yet. Press [Alt+L] and update the library to make them."],
-    roles: ["No role playlists yet. Press [Alt+L] and update the library to make them."],
+    crates: ["No crates yet. Press [Alt+L] and update the library."],
+    tracks: ["No tracks yet. Press [Alt+L] and update the library."],
+    tempo: ["No tempo playlists yet. Press [Alt+L] and update the library."],
+    roles: ["No role playlists yet. Press [Alt+L] and update the library."],
     runs: [
       "No runs yet. A run is tracks in the order you'll play them.",
-      "Open Crates with [Alt+C], press [F3] on a track to build one, or mark tracks and press [U].",
+      "Press [F3] on a track in Crates, or mark tracks and press [U].",
     ],
   };
   const heading = $derived(playlist && tab === "crates" ? crateName(playlist) : (playlist?.name ?? ""));
@@ -249,7 +249,7 @@
         <div class="hint"><KeyText text={HINTS[tab]} /></div>
       {:else if isRun}
         <div class="hint">
-          <KeyText text="[Alt+↑] and [Alt+↓] move a track. Changes save at once; [F7] undoes them." />
+          <KeyText text="[Alt+↑] and [Alt+↓] move tracks. Changes save at once; [F7] undoes." />
         </div>
       {/if}
     </div>
@@ -567,7 +567,6 @@
     color: var(--cyan);
     padding-top: 8px;
     grid-column: 1;
-    max-width: var(--measure);
   }
 
   .rule {
@@ -787,7 +786,6 @@
     padding: 16px 1ch 0;
     color: var(--cyan);
     white-space: normal;
-    max-width: var(--measure);
   }
 
   .empty p {
