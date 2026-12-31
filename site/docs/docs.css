@@ -135,6 +135,16 @@ button {
   display: none;
 }
 
+.bar a.beta {
+  background: var(--yellow);
+  color: var(--black);
+}
+
+.bar a.beta:hover {
+  background: var(--black);
+  color: var(--yellow);
+}
+
 .bar .find {
   margin-left: auto;
   display: flex;
