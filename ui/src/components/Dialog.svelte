@@ -87,6 +87,13 @@
     );
   }
 
+  function firstFocus(root: HTMLElement): HTMLElement {
+    const first =
+      root.querySelector<HTMLElement>("[data-autofocus]") ?? root.querySelector<HTMLElement>("input, button");
+    const target = grouped(first) ? (chosen(controlsIn(root), first) ?? first) : first;
+    return target && !target.matches(":disabled") ? target : root;
+  }
+
   function startingPoint(root: HTMLElement, controls: HTMLElement[]): Node | null {
     const active = document.activeElement;
     if (active === root) {
@@ -143,11 +150,9 @@
 
   $effect(() => {
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const first =
-      element.value?.querySelector<HTMLElement>("[data-autofocus]") ??
-      element.value?.querySelector<HTMLElement>("input, button");
-    const target = first && !first.matches(":disabled") ? first : element.value;
-    target?.focus();
+    if (element.value) {
+      firstFocus(element.value).focus();
+    }
     const remove = keys.push(
       () => ({
         Escape: () => oncancel(),
