@@ -180,6 +180,10 @@
     top: 0;
   }
 
+  .mark {
+    color: var(--white);
+  }
+
   .unchecked {
     color: var(--grey);
   }
