@@ -39,6 +39,14 @@ Everything runs on your Mac, and Crate never uploads your music.
 
 [Licence and privacy](../help/licence.md) has the detail.
 
+## Beta
+
+Crate is in beta. Every version's number ends in `-beta`, such as `1.29.0-beta`, and **Help** shows the one you have.
+
+- Screens, keys and commands can change from one version to the next. [What's new](../help/whats-new.md) lists the changes.
+- You may find bugs. Report one on [GitHub](https://github.com/m7kvqbe1/crate/issues) with the lines from [Crate's log](../help/troubleshooting.md#the-log) around it.
+- New versions come out often. See [Upgrading](../help/upgrading.md).
+
 ## See also
 
 - [Install](install.md)

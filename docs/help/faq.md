@@ -3,6 +3,12 @@ title: Common questions
 summary: Short answers, each with a link to the page that covers it.
 ---
 
+## Beta
+
+### Is Crate finished?
+
+No, it's in beta. Things can change between versions, and you may find bugs. See [Beta](../start/what-crate-is.md#beta).
+
 ## Privacy
 
 ### Does my music leave my Mac?
