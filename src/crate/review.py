@@ -65,6 +65,7 @@ WEB_TYPES = {
     ".txt": "text/plain; charset=utf-8",
 }
 WEB_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
+PYTHON_BETA = re.compile(r"^(\d+\.\d+\.\d+)b0$")
 IMMUTABLE = "public, max-age=31536000, immutable"
 UNBUILT_LIBRARY: dict[str, list[object]] = {"vibes": [], "mixes": [], "roles": []}
 UNBUILT = (
@@ -99,6 +100,10 @@ Progress = Callable[[str, float], None]
 Runner = Callable[[Config, MixOptions, Progress], Path]
 Preparer = Callable[[Config, str | None, Progress], str]
 Task = Callable[[Progress], "Job"]
+
+
+def release_version(installed: str) -> str:
+    return PYTHON_BETA.sub(r"\1-beta", installed)
 
 
 def stick_busy(job: sticks.Job) -> str:
@@ -512,7 +517,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/status": lambda: self.send_json(library_status(self.config)),
             "/api/usb": lambda: self.send_json(self.usb.status(self.config)),
             "/api/grids": lambda: self.send_json({**encode(self.beats.job.status()), "waiting": grids.waiting(self.config)}),
-            "/api/version": lambda: self.send_json({"version": metadata.version("crate")}),
+            "/api/version": lambda: self.send_json({"version": release_version(metadata.version("crate"))}),
             "/api/remote": lambda: self.send_json(self.phone.summary()),
             "/api/remote/commands": self.send_remote_commands,
             "/api/resort": lambda: self.send_json({"undo": resort.undo_point(self.config)}),
