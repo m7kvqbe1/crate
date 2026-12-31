@@ -232,7 +232,7 @@ A write that stopped part way may leave a half-written track. Write the stick ag
 
 ## New versions
 
-These only apply to a copy whose **Crate** menu has **Check for New Version…**. See [Getting a new version](upgrading.md#getting-a-new-version). Each leaves your version running, and installing [by hand](upgrading.md#by-hand) always works. The menu bar shortens them, such as `Couldn't update to 1.19.0 · F1 says why`: open **Help** for the full message.
+These only apply to a copy whose **Crate** menu has **Check for New Version…**. See [Getting a new version](upgrading.md#getting-a-new-version). Each leaves your version running, and installing [by hand](upgrading.md#by-hand) always works. The menu bar shortens them, such as `Couldn't update to 0.31.0-beta · F1 says why`: open **Help** for the full message.
 
 | Message | What to do |
 | --- | --- |
@@ -240,8 +240,8 @@ These only apply to a copy whose **Crate** menu has **Check for New Version…**
 | `Crate can't restart yet, because of unsaved changes.`, or `Crate won't restart for the new version yet, because of …` | Save, or let the stick write, mix or update finish, then choose **Restart to update** again |
 | `Crate couldn't tell whether anything is in progress, so it won't restart yet. …` | Try again in a moment |
 | `Crate is running from a disk image or another disk…` or `macOS is running Crate from a temporary copy…` | Move Crate into Applications, quit, and open it from there |
-| `Couldn't download Crate 1.19.0: …` or `Crate 1.19.0 wasn't signed with Crate's release key…` | Try again later, or install by hand |
-| `Couldn't install Crate 1.19.0: …` | macOS didn't let Crate replace the app, perhaps because you cancelled the password prompt. Try again, or install by hand |
+| `Couldn't download Crate 0.31.0-beta: …` or `Crate 0.31.0-beta wasn't signed with Crate's release key…` | Try again later, or install by hand |
+| `Couldn't install Crate 0.31.0-beta: …` | macOS didn't let Crate replace the app, perhaps because you cancelled the password prompt. Try again, or install by hand |
 
 If an update fails and the old app can't be put back, Crate leaves it as `Crate (previous version).app`, beside where it was or in your home folder. Drag it into Applications and rename it `Crate`, or install the DMG.
 
@@ -279,7 +279,7 @@ $ open ~/.crate/app.log
 Each line has the time, the writer and the message:
 
 ```text
-2026-12-15 19:30:01.123 shell  Crate 1.11.1 is starting
+2026-12-15 19:30:01.123 shell  Crate 0.30.1-beta is starting
 2026-12-15 19:30:01.208 shell  Starting the engine: /bin/sh /Applications/Crate.app/Contents/Resources/engine/start.sh
 2026-12-15 19:30:03.512 server Review page: http://127.0.0.1:53211/  (Ctrl+C to stop)
 ```

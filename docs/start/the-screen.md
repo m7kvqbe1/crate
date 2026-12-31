@@ -36,7 +36,7 @@ Tab keys don't work while a dialog is open or you're typing in a field. Press <k
 The right of the menu bar shows:
 
 - **A message** about what Crate last did, for six seconds. With nothing newer, it reads "◆ Unsaved changes · F9 saves" when you have unsaved crate edits, or "Runs not saved · F9 tries again".
-- **A new version**, when there is one: `Crate 1.19.0 is available` and **Restart to update**. It shortens to make room for a message. See [Getting a new version](../help/upgrading.md#getting-a-new-version).
+- **A new version**, when there is one: `Crate 0.31.0-beta is available` and **Restart to update**. It shortens to make room for a message. See [Getting a new version](../help/upgrading.md#getting-a-new-version).
 - **The zoom level**, when it isn't 100%.
 - **The clock.**
 

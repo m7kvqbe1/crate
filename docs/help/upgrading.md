@@ -5,7 +5,7 @@ summary: Getting a new version, what it changes, what Crate backs up, moving to 
 
 ## Getting a new version
 
-New versions usually come out on Mondays. To see yours, press <kbd>F1</kbd>: **Help** opens with a line such as `This is Crate 1.11.1.` If Crate won't start, look in [the log](troubleshooting.md#the-log) for the newest `Crate 1.11.1 is starting`.
+New versions usually come out on Mondays. To see yours, press <kbd>F1</kbd>: **Help** opens with a line such as `This is Crate 0.30.1-beta.` If Crate won't start, look in [the log](troubleshooting.md#the-log) for the newest `Crate 0.30.1-beta is starting`.
 
 ### From inside Crate
 
@@ -13,7 +13,7 @@ Only a copy whose **Crate** menu has **Check for New Version…** can install ne
 
 - **Crate › Check for New Version…**, or **Check for a new version** in **Help**, checks now.
 - Crate also checks once a day, but not during setup, on the Welcome screen, or while a restart would lose something. To stop it, untick **Check for a new version once a day** in Setup (<kbd>F2</kbd>).
-- When there's a newer version, the menu bar and **Help** say `Crate 1.19.0 is available`, with **Restart to update**. Nothing pops up.
+- When there's a newer version, the menu bar and **Help** say `Crate 0.31.0-beta is available`, with **Restart to update**. Nothing pops up.
 
 **Restart to update** downloads the new version, about 30 MB, checks it was signed with Crate's release key, then replaces the app and reopens it. It's dimmed, and says why, while you have unsaved changes, a stick is being written, a mix is being made or the library is updating.
 
