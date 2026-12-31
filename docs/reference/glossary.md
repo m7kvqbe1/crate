@@ -90,7 +90,7 @@ summary: The words Crate uses, and what each means.
 | Pitch | How far a track's key was moved, in semitones |
 | Stems | A track's separate parts. Crate finds the vocal to take one out where two would clash |
 | Transition | Where one track gives way to the next. The tracklist calls it a handover |
-| [Verdict](../mixes/reading-a-mix.md) | Crate's check of a transition: good, fair or poor. A mix takes its worst, and is poor if it peaks above −0.5 dBTP |
+| [Note](../mixes/reading-a-mix.md#notes-on-a-transition) | Something Crate's check heard at a transition worth a listen, such as kicks out of step. It isn't a grade |
 | Plan only | A tracklist with no audio, from `crate mix --plan-only` |
 | Cue sheet | A file marking where each track starts |
 | LUFS | Overall loudness. Crate aims for −14 |

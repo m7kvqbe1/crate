@@ -70,7 +70,6 @@ def mix(config: Config) -> dict[str, object]:
                 "swap": transition["swap"],
                 "end": transition["end"],
                 "bars": transition["bars"],
-                "verdict": transition["check"]["verdict"],
                 "reason": reason(transition["reasons"]),
             }
             for transition in found["transitions"]

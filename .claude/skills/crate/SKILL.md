@@ -46,7 +46,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 | `crate usb TARGET` / `crate usb --stage DIR` | Writes the playlists and audio to a stick, or the same layout into a plain folder. Flags: `--dry-run`, `--format aiff\|mp3`, `--workers N`, `--prune`. `--backups` lists the libraries kept for that stick; `--restore [TIME]` puts the newest (or the one at TIME) back |
 | `crate next WORDS… [--count N]` | Tracks that mix well after the best match for the words, with score, key move, tempo shift and energy |
 | `crate mix [options]` | Makes a mix (below). Long-running |
-| `crate mixes` | Lists mixes: date, name, length, tracks, quality verdict and id |
+| `crate mixes` | Lists mixes: date, name, length, tracks, whether it may clip, and id |
 | `crate prepare [--family F] [--limit N]` | Analyses beat grids and structure ahead of mixing; also gives USB exports their beat grids |
 | `crate grids [--workers N]` | Finds the beat grid of every playlisted track that has none, so every track on a stick or in rekordbox.xml gets one. Hours for a big library: on an M1 Pro, with the default of a third of the cores (3 workers), it estimated 3 hours for 5,500 tracks, and it prints its pace every ten tracks. Ctrl-C finishes the tracks in progress; run it again to carry on |
 | `crate review [--port N]` | Serves the interface until stopped. Interactive and for the user |
@@ -84,7 +84,7 @@ None of the commands print JSON. Each prints a line or two of plain text when it
 **Making a mix**
 1. `crate mixes` to see what exists. To open on a track, `crate next <words>` confirms what the words match.
 2. Try `crate mix --plan-only …` first: it prints the tracklist and transitions without rendering. It's quick once the tracks are prepared (`crate prepare --family …`); otherwise it analyses each new pick first. Each plan is saved and listed in `crate mixes` as `plan only`. For example `crate mix --family Techno --minutes 45 --arc rise --start example artist example track --plan-only`.
-3. Run it again without `--plan-only` to render. It prints the tracklist, a quality verdict and the folder it saved to. Another `--seed` gives a different mix from the same settings.
+3. Run it again without `--plan-only` to render. It prints the tracklist, the check's notes on each transition and the folder it saved to. Another `--seed` gives a different mix from the same settings.
 
 **Something's wrong**
 - `crate status`: `analysis errors` above zero → `crate analyse --retry-errors`; `releases with styles` well below `releases` → `crate discogs --retry-missing` (after checking the token is set, without reading it).

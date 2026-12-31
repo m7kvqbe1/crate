@@ -11,7 +11,7 @@ summary: What Crate does between Make the mix and the finished MP3, for when you
 4. Set each track's tempo, and shift a key where it helps.
 5. Plan each transition.
 6. Render, level and write the MP3.
-7. Listen back and give each transition a verdict.
+7. Listen back to each transition and note anything worth a listen.
 
 ## Which tracks are in the running
 
@@ -101,7 +101,7 @@ The first track plays from the top. The last plays out to its end if that's with
 
 ## The checks afterwards
 
-Crate listens back from eight bars before each transition to eight after, for kicks out of step, clashing basslines, missing bass, level jumps, unsteady beats and key clashes. Each gets good, fair or poor, and the mix takes the worst. See [Verdicts](reading-a-mix.md#verdicts).
+Crate listens back from eight bars before each transition to eight after, for kicks out of step, clashing basslines, missing bass, level jumps, unsteady beats and key clashes. Anything past its limit becomes a note on that transition. Crate doesn't grade transitions or mixes, because a note can be a breakdown the track was written with. See [What the check listens for](reading-a-mix.md#what-the-check-listens-for).
 
 ## Mixing a run
 

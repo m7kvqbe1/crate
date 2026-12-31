@@ -21,7 +21,7 @@ Your mixes, newest first. Each row's mark shows how it checked out:
 
 ## The heading
 
-The mix's name and [verdict](#verdicts), then its details, loudness and peak.
+The mix's name, then its details, loudness and peak. `[may clip]` appears if it peaks above −0.5 dBTP.
 
 | Button | Key |
 | --- | --- |
@@ -35,14 +35,14 @@ The mix's name and [verdict](#verdicts), then its details, loudness and peak.
 
 ## The timeline
 
-Each block is a track. Shaded blocks (`▒`) are overlaps. A **▼** marks each transition, coloured by its verdict. Hover over either for details, and click or drag to play from there.
+Each block is a track. Shaded blocks (`▒`) are overlaps. A **▼** marks each transition, cyan if the check noted something. Hover over either for details, and click or drag to play from there.
 
 ## The tracklist
 
 - **BPM** `124.0→126.0` means the track plays at 126.
 - **Key** `8A→3A` means it's shifted a semitone into 3A.
 - **Energy** is its energy within the family. See [Energy arcs](energy-arcs.md).
-- The `↳` line under each track describes the handover: when it starts, the transition, bars of overlap, the verdict and the notes. Click it to hear the transition.
+- The `↳` line under each track describes the handover: when it starts, the transition, bars of overlap and any notes. Click it to hear the transition.
 
 ### Phase and why
 
@@ -62,21 +62,21 @@ Each block is a track. Shaded blocks (`▒`) are overlaps. A **▼** marks each 
 
 The last three mean Crate relaxed a rule, or the mix came from a run.
 
-## Verdicts
+## What the check listens for
 
-A transition is **good** if every measure is within the good limit, **fair** if within the fair limit, and **poor** otherwise.
+Crate notes a transition when a measure passes its limit.
 
-| Measure | Good, up to | Fair, up to |
-| --- | --- | --- |
-| Gap between the kicks | 5 ms | 12 ms |
-| Kick drift across the overlap | 5 ms | 10 ms |
-| Beats with both basslines | 2 | 6 |
-| Level rise or dip | 1.5 LU | 3 LU |
-| Beat wander | 15 ms | 25 ms |
-| Bars missing bass in the 16 after the swap | 2 | 6 |
-| Key fit lost by playing together | 0.05 | 0.10 |
+| Measure | Noted above |
+| --- | --- |
+| Gap between the kicks | 5 ms |
+| Kick drift across the overlap | 5 ms |
+| Beats with both basslines | 2 |
+| Level rise or dip | 1.5 LU |
+| Beat wander | 15 ms |
+| Bars missing bass in the 16 after the swap | 2 |
+| Key fit lost by playing together | 0.05 |
 
-A mix takes its worst transition's verdict, and is poor if its peak exceeds −0.5 dBTP. Listen to poor transitions first, and try another **Seed** to change them.
+A note is a place to listen, not a fault. A track written with a breakdown can miss bass for bars and still mix well. If one sounds wrong, try another **Seed**.
 
 ## Notes on a transition
 
@@ -84,7 +84,7 @@ A mix takes its worst transition's verdict, and is poor if its peak exceeds −0
 
 ### From the check
 
-These appear when a measure misses the good limit. Most read plainly, such as `kicks 8.2 ms apart` or `two basslines for 8 beats`.
+These appear when a measure passes its limit. Most read plainly, such as `kicks 8.2 ms apart` or `two basslines for 8 beats`.
 
 | Note | Meaning |
 | --- | --- |
@@ -92,7 +92,7 @@ These appear when a measure misses the good limit. Most read plainly, such as `k
 | `incoming track … louder` / `quieter` | The level steps with no overlap |
 | `beat wanders 18 ms RMS` | The beat isn't steady through the transition |
 | `keys clash while both play (fit drops 0.08)` | The notes grate |
-| `no overlap` | An echo out or a cut. Doesn't lower the verdict |
+| `no overlap` | An echo out or a cut |
 
 ### From the plan
 
@@ -114,7 +114,7 @@ Up to three reasons, strongest first. Most read plainly, such as `B's bass drops
 
 ## Plan-only mixes
 
-Made with **Plan only** or `crate mix --plan-only`. You can read the tracklist and planned handovers, but there's no audio, no verdicts, and the ▼ marks are grey. The folder holds only `tracklist.txt` and `mix.json`.
+Made with **Plan only** or `crate mix --plan-only`. You can read the tracklist and planned handovers, but there's no audio, no notes from the check, and the ▼ marks are grey. The folder holds only `tracklist.txt` and `mix.json`.
 
 ## Deleting a mix
 
