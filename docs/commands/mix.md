@@ -14,7 +14,7 @@ command: mix
 
 - `--start` and `--run` can't be used together.
 - Quote names with a space or `&`: `--family "Drum & Bass"`.
-- The command takes any length and loudness; the app limits them to 20–120 minutes and −24 to −6 LUFS.
+- The command takes any length and loudness; the app limits them to 20 minutes to 6 hours and −24 to −6 LUFS.
 
 ## Examples
 

@@ -13,7 +13,7 @@ summary: Pick a family, a length and an arc, and Crate picks, beatmatches and re
 
 1. On the **Mixes** tab, press <kbd>F5</kbd> or <kbd>M</kbd>.
 2. Choose a **Family**.
-3. Set the **Length**: 20 to 120 minutes in steps of 10, starting at 60. <kbd>+</kbd> and <kbd>-</kbd> change it.
+3. Set the **Length**: 20 minutes to 6 hours in steps of 10 minutes, starting at 1 hour. <kbd>+</kbd> and <kbd>-</kbd> change it. A 6-hour mix needs about 15 GB of free disk space while it's made.
 4. Choose an **Arc**. See [Energy arcs](energy-arcs.md).
 5. Optionally pick a track under **Start with**, a **Name** (empty uses the family and arc, such as `House journey`) and the [options](#more-options).
 6. Press <kbd>Enter</kbd> or choose **Make the mix**.

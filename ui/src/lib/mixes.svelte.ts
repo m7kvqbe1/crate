@@ -25,7 +25,7 @@ export const ARCS: [Arc, string][] = [
   ["closing", "Closing: bring the floor down gently"],
   ["flat", "Flat: hold the start track's energy"],
 ];
-export const MINUTES = { min: 20, max: 120, step: 10 } as const;
+export const MINUTES = { min: 20, max: 360, step: 10 } as const;
 export const LOUDNESS = { min: -24, max: -6, usual: -14 } as const;
 const POLL_MS = 2000;
 
