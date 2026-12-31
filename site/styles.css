@@ -339,27 +339,13 @@ svg text {
   overflow: visible;
 }
 
-.logo {
-  position: relative;
-  width: min(712px, 100%);
-  margin: 0 auto;
-}
-
 .beta {
   background: var(--yellow);
   color: var(--black);
   padding: 0 4px;
 }
 
-.beta.stamp {
-  position: absolute;
-  top: 0;
-  right: 0;
-  translate: 25% -60%;
-  font-size: clamp(16px, 3vw, 24px);
-  line-height: 1.5;
-  padding: 0 8px;
-  box-shadow: 6px 6px 0 var(--black);
+#logo .stamp {
   animation: stamp 0.25s 1.3s step-end both;
 }
 
