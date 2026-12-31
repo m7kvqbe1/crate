@@ -3,6 +3,7 @@
 # dependencies = ["playwright>=1.49", "pillow>=11"]
 # ///
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -132,6 +133,18 @@ def anonymous(setup: dict) -> dict:
     hidden = setup["discogs"]["masked"]
     discogs = {**setup["discogs"], "masked": hidden[: -len(TOKEN_END)] + TOKEN_END if hidden else hidden}
     return {**setup, "roots": roots, "discogs": discogs}
+
+
+def made_up_folders(home: Path) -> Change:
+    saved = home / "settings.json"
+    roots = json.loads(saved.read_text()).get("roots") or [] if saved.exists() else []
+    names = {Path(root).name: Path(made_up(index)).name for index, root in enumerate(roots)}
+
+    def library(response: dict) -> dict:
+        tracks = {path: {**track, "folder": names.get(track["folder"], track["folder"])} for path, track in response["tracks"].items()}
+        return {**response, "tracks": tracks}
+
+    return library
 
 
 def with_a_missing_folder(setup: dict) -> dict:
@@ -299,13 +312,13 @@ def save(page: Page, name: str, clip: Clip | None) -> None:
     print(f"Wrote {path.relative_to(ROOT)}")
 
 
-def capture(browser: Browser, name: str, url: str) -> None:
+def capture(browser: Browser, name: str, url: str, folders: Change) -> None:
     scene = SCENES[name]
     context = browser.new_context(viewport=WINDOW, device_scale_factor=SCALE)
     page = context.new_page()
     if scene.in_app:
         page.add_init_script(APP_WINDOW)
-    for path, change in scene.changes:
+    for path, change in (("/api/library", folders), *scene.changes):
         page.route(f"**{path}", changed(change))
     page.goto(url, wait_until="networkidle")
     page.wait_for_timeout(SETTLE_MS * 4)
@@ -336,9 +349,10 @@ def main() -> None:
         sync_playwright() as playwright,
     ):
         stages = {"library": library, "welcome": welcome, "boot": BOOT.as_uri()}
+        folders = made_up_folders(args.home)
         browser = playwright.chromium.launch(channel=args.channel)
         for name in wanted:
-            capture(browser, name, stages[SCENES[name].stage])
+            capture(browser, name, stages[SCENES[name].stage], folders)
         browser.close()
 
 
