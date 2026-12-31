@@ -66,7 +66,8 @@ group("making mixes", () => {
     [64, 60],
     [65, 70],
     [5, 20],
-    [500, 120],
+    [355, 360],
+    [500, 360],
     [0, 60],
     [Number.NaN, 60],
   ])("rounds %s minutes to %s", (minutes, expected) => {
