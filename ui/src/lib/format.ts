@@ -32,7 +32,7 @@ export const CLIP_LENGTHS: [ClipLength, string][] = [
 
 export const CRATE_COUNTS: CrateCount[] = [20, 30, 40, 50, 60, 80];
 
-export const DEFAULT_CRATES: CrateCount = 40;
+export const DEFAULT_CRATES: CrateCount = 20;
 
 export type Colour = "lgreen" | "yellow" | "lred" | "off";
 
