@@ -8,7 +8,7 @@ summary: Every setting Crate remembers, where to change it and its values.
 | Setting | Values | Default | Change it |
 | --- | --- | --- | --- |
 | Clip length | 15 seconds, 30 seconds, 1 minute, 2 minutes or full track | 30 seconds | Setup |
-| Crates | About 20, 30, 40, 50, 60 or 80 | About 40 | Setup |
+| Crates | About 20, 30, 40, 50, 60 or 80 | About 20 | Setup |
 | Auto-advance | On or off | On | Setup, <kbd>C</kbd>, or the Deck |
 | Shuffle | On or off | Off | <kbd>Shift</kbd>+<kbd>S</kbd>, or the Deck |
 | Text-mode mouse cursor | On or off | Off | Setup |
@@ -107,7 +107,7 @@ The Deck is remembered, in `deck.json`.
 | Name | Setting | Values |
 | --- | --- | --- |
 | `clip` | Clip length | `15`, `30`, `60`, `120` or `"full"` |
-| `crates` | Crates. 40 if missing | `20`, `30`, `40`, `50`, `60` or `80` |
+| `crates` | Crates. 20 if missing | `20`, `30`, `40`, `50`, `60` or `80` |
 | `roots` | Music folders | 1 to 20 different absolute paths |
 | `auto` | Auto-advance | `true` or `false` |
 | `textMouse` | Text-mode mouse cursor | `true` or `false` |

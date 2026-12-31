@@ -85,7 +85,7 @@ def test_hands_the_namer_the_tracks_with_a_voice_and_those_with_no_beat(tmp_path
     assert (asked["vocal"], asked["beatless"]) == ({"/music/2.flac"}, {"/music/0.flac", "/music/1.flac"})
 
 
-@pytest.mark.parametrize(("stored", "crates"), [(None, 40), ({"crates": 20}, 20)])
+@pytest.mark.parametrize(("stored", "crates"), [(None, 20), ({"crates": 40}, 40)])
 def test_sorts_into_the_number_of_crates_in_the_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stored: settings.Settings | None, crates: int
 ) -> None:

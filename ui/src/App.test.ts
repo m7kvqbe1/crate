@@ -4246,14 +4246,14 @@ group("setup", () => {
     const user = await renderApp();
     await user.keyboard("{F2}");
     const dialog = screen.getByRole("dialog", { name: "Setup" });
-    expect(within(dialog).getByRole("radio", { name: "About 40" })).toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: "About 20" })).toBeChecked();
     expect(dialog).toHaveTextContent(
       "How many crates a sort from scratch aims for. Crates you've saved stay as they are.",
     );
-    await user.click(within(dialog).getByRole("radio", { name: "About 20" }));
+    await user.click(within(dialog).getByRole("radio", { name: "About 40" }));
     await user.click(within(dialog).getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(saved).toEqual({ clip: 30, crates: 20 }));
-    expect(screen.getByRole("status")).toHaveTextContent("A sort from scratch makes about 20 crates");
+    await waitFor(() => expect(saved).toEqual({ clip: 30, crates: 40 }));
+    expect(screen.getByRole("status")).toHaveTextContent("A sort from scratch makes about 40 crates");
   });
 
   it("opens Setup on the number of crates saved, and saves nothing when it stays", async () => {

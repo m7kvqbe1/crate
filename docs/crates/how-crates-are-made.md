@@ -12,7 +12,7 @@ A list of tracks that belong together, slowest first. A track is in one crate at
 Crate compares tracks on [how they sound](../library/listening.md) and on their styles, from the audio and from [Discogs](../library/discogs.md) or the genre tag.
 
 - A group needs at least 6 tracks to become a crate. A group of fewer than 12 also has to sound close together, or it's broken up.
-- Similar groups are joined, however big they get. A sort from scratch keeps joining them until there are about as many crates as the [Crates](../reference/settings.md#crates) setting asks for: 40 unless you change it.
+- Similar groups are joined, however big they get. A sort from scratch keeps joining them until there are about as many crates as the [Crates](../reference/settings.md#crates) setting asks for: 20 unless you change it.
 - Tracks from smaller groups join the closest crate if they're near enough to it, or go to [Unsorted](#unsorted).
 - Then each track moves to the crate it sounds closest to, until no track moves.
 - DJ tools, such as acapellas and loops, aren't grouped: they go to [Tools](#tools).
