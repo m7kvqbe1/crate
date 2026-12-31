@@ -6762,6 +6762,30 @@ group("dialogs", () => {
     await waitFor(() => expect(posted.map(({ runs }) => runs[0]?.name)).toEqual(["Sunrise"]));
     expect(screen.queryByRole("dialog", { name: "Help" })).not.toBeInTheDocument();
   });
+
+  it.each<[Settings["clip"], string]>([
+    [60, "1 minute"],
+    ["full", "Full track"],
+  ])("opens Setup with focus on the chosen clip length, %s", async (clip, label) => {
+    savedSettings({ clip });
+    const user = await renderApp();
+    await user.keyboard("{F2}");
+    expect(
+      within(screen.getByRole("dialog", { name: "Setup" })).getByRole("radio", { name: label }),
+    ).toHaveFocus();
+  });
+
+  it("opens Make a mix again with focus on the family chosen last time", async () => {
+    const user = await openMixes();
+    await user.keyboard("{F5}");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Make a mix" })).getByRole("radio", { name: "Techno" }),
+    );
+    await user.keyboard("{Escape}{F5}");
+    expect(
+      within(screen.getByRole("dialog", { name: "Make a mix" })).getByRole("radio", { name: "Techno" }),
+    ).toHaveFocus();
+  });
 });
 
 group("zoom", () => {
