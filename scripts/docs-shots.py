@@ -216,7 +216,7 @@ def next_up(page: Page) -> None:
 def quitting(page: Page) -> None:
     marked(page)
     keys(page, "F6")
-    page.keyboard.type("nu-disco")
+    page.keyboard.type("disco")
     keys(page, "ArrowDown", "Enter", "F10")
 
 
