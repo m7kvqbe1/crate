@@ -18,7 +18,7 @@ summary: Pick a family, a length and an arc, and Crate picks, beatmatches and re
 5. Optionally pick a track under **Start with**, a **Name** (empty uses the family and arc, such as `House journey`) and the [options](#more-options).
 6. Press <kbd>Enter</kbd> or choose **Make the mix**.
 
-![The Make a mix dialog, with House chosen under Family, 60 min under Length and Journey under Arc, then Start with, Name, Seed, Quick preview, Plan only, the vocal and run options, Loudness and a Prepare House button](../img/make-a-mix-dialog.png "The Make a mix dialog")
+![The Make a mix dialog, with House chosen under Family, 1 h under Length and Journey under Arc, then Start with, Name, Seed, Quick preview, Plan only, the vocal and run options, Loudness and a Prepare House button](../img/make-a-mix-dialog.png "The Make a mix dialog")
 
 <kbd>Alt</kbd> and an underlined letter jumps to that field. The dialog keeps your choices until you quit.
 

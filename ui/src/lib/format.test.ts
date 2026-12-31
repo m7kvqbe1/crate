@@ -7,6 +7,7 @@ import {
   describe,
   energyCells,
   groupBy,
+  lengthLabel,
   litCells,
   stamp,
   styleTags,
@@ -14,6 +15,17 @@ import {
   trackLabel,
 } from "./format";
 import { track } from "../test/fixtures";
+
+group("lengthLabel", () => {
+  it.each([
+    [20, "20 min"],
+    [60, "1 h"],
+    [90, "1 h 30 min"],
+    [360, "6 h"],
+  ])("shows %s minutes as %s", (minutes, expected) => {
+    expect(lengthLabel(minutes)).toBe(expected);
+  });
+});
 
 group("clock", () => {
   it.each([
