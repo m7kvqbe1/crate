@@ -35,7 +35,7 @@ The mix's name, then its details, loudness and peak. `[may clip]` appears if it 
 
 ## The timeline
 
-Each block is a track. Shaded blocks (`▒`) are overlaps. A **▼** marks each transition, cyan if the check noted something. Hover over either for details, and click or drag to play from there.
+Each block is a track. Shaded blocks (`▒`) are overlaps. A **▼** marks each transition: cyan if the check noted something, white if not. Hover over either for details, and click or drag to play from there.
 
 ## The tracklist
 
