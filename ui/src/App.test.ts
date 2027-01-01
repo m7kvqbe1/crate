@@ -7086,11 +7086,20 @@ group("phone remote", () => {
 });
 
 group("descriptions", () => {
-  const ROOM = { pane: 67, empty: 65, next: 87, deck: 51 };
+  const ROOM = { pane: 67, empty: 65, next: 87, deck: 51, times: 72 };
+  const PAST_AN_HOUR = { deck: 45, times: 66 };
+  const PLAYING: Extract<DeckState, { kind: "track" }> = {
+    kind: "track",
+    path: "/music/b.mp3",
+    queue: ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"],
+    clip: 15,
+    at: 4,
+  };
 
   function columns(line: Element): number {
     const marked = line.cloneNode(true) as Element;
     marked.querySelectorAll("kbd").forEach((cap) => cap.replaceWith(`[${cap.textContent}]`));
+    marked.querySelectorAll(".sep").forEach((sep) => sep.replaceWith(` ${sep.textContent} `));
     return keyWidth(marked.textContent ?? "");
   }
 
@@ -7140,6 +7149,25 @@ group("descriptions", () => {
     await user.keyboard(keys);
     await screen.findAllByRole("region", { name: pane });
     expect(await overflowing("Deck", ".what", ROOM.deck)).toEqual([]);
+  });
+
+  it.each([
+    ["a clip", PLAYING, 15, ROOM],
+    ["a track past the hour", { ...PLAYING, clip: "full" as const, at: 3725 }, 4380, PAST_AN_HOUR],
+  ])("fits the player's time row for %s in the smallest window", async (_playing, state, length, room) => {
+    server.use(
+      http.get("/api/deck", () => HttpResponse.json(state)),
+      http.get("/api/settings", () => HttpResponse.json(settings({ auto: false, shuffle: false }))),
+    );
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const user = await renderApp();
+    await within(deck()).findByText(/Falling Up/);
+    await user.keyboard(" ");
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    Object.defineProperty(audio, "duration", { configurable: true, value: length });
+    audio.dispatchEvent(new Event("durationchange"));
+    expect(await overflowing("Deck", ".now > :not(.progress)", room.deck)).toEqual([]);
+    expect(await overflowing("Deck", ".times", room.times)).toEqual([]);
   });
 
   it.each([

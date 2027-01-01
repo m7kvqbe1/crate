@@ -106,33 +106,33 @@
           {"■".repeat(Math.max(0, cells.count - lit))}
         </span>
       </div>
-      <div class="times">
-        {#if trouble}
-          <span class="error" role="alert">{trouble}</span>
-        {:else}
-          {#if player.playing}
-            <b>{clock(player.time)}</b> of {clock(player.duration)} ·
-          {/if}
-          {length}{#if !player.mix}<span class="sep">·</span><button
-              type="button"
-              class="auto"
-              title="Turn auto-advance {prefs.auto ? 'off' : 'on'} (C)"
-              onclick={() => run("auto")}
-            >
-              auto-advance {prefs.auto ? "on" : "off"}
-            </button><span class="sep">·</span><button
-              type="button"
-              class="auto"
-              class:on={prefs.shuffle}
-              aria-label="Shuffle"
-              aria-pressed={prefs.shuffle}
-              title="Turn shuffle {prefs.shuffle ? 'off' : 'on'} (Shift+S)"
-              onclick={() => run("shuffle")}
-            >
-              shuffle {prefs.shuffle ? "on" : "off"}
-            </button>{/if}
+    </div>
+    <div class="times">
+      {#if trouble}
+        <span class="error" role="alert">{trouble}</span>
+      {:else}
+        {#if player.playing}
+          <b>{clock(player.time)}</b> of {clock(player.duration)} ·
         {/if}
-      </div>
+        {length}{#if !player.mix}<span class="sep">·</span><button
+            type="button"
+            class="auto"
+            title="Turn auto-advance {prefs.auto ? 'off' : 'on'} (C)"
+            onclick={() => run("auto")}
+          >
+            auto-advance {prefs.auto ? "on" : "off"}
+          </button><span class="sep">·</span><button
+            type="button"
+            class="auto"
+            class:on={prefs.shuffle}
+            aria-label="Shuffle"
+            aria-pressed={prefs.shuffle}
+            title="Turn shuffle {prefs.shuffle ? 'off' : 'on'} (Shift+S)"
+            onclick={() => run("shuffle")}
+          >
+            shuffle {prefs.shuffle ? "on" : "off"}
+          </button>{/if}
+      {/if}
     </div>
     <div class="transport">
       <button
@@ -220,9 +220,14 @@
   .body {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 0 4ch;
+    gap: 8px 4ch;
     align-items: start;
     padding: 3px 0;
+  }
+
+  .body > :global(.clockface),
+  .info {
+    grid-row: span 2;
   }
 
   .now {
@@ -270,6 +275,8 @@
   }
 
   .times {
+    grid-area: 2 / 2 / 3 / 4;
+    min-width: 0;
     white-space: pre;
     color: var(--cyan);
     overflow: hidden;
