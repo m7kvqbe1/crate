@@ -23,6 +23,7 @@ import help from "./lib/help.json";
 import { keyWidth } from "./lib/keycaps";
 import { DAY_MS, HOUR_MS } from "./lib/news";
 import { centred, ROW } from "./lib/rows";
+import { TIP_MS } from "./lib/tips";
 import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
 import {
@@ -3731,6 +3732,51 @@ group("first run", () => {
     await user.click(open);
     expect(await within(list()).findByRole("option", { name: /Soulful, Jazzy/ })).toBeInTheDocument();
     expect(started).toEqual([{ steps: ["scan", "analyse", "cluster", "export"] }]);
+  });
+
+  function building(): void {
+    server.use(
+      http.get("/api/setup", () => HttpResponse.json({ ...unready, models: setupStatus().models })),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(pipelineStatus({ state: "running", steps: [pipelineStep("analyse")] })),
+      ),
+    );
+  }
+
+  it("shows tips while the first build runs and flips them with the arrow keys or buttons", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    building();
+    const user = await mountApp();
+    const tips = await screen.findByRole("region", { name: "While you wait" });
+    expect(tips).toHaveTextContent("Tip 1 of 4: What a crate is");
+    expect(scrolled.mock.contexts).toContain(tips);
+    await user.keyboard("{ArrowRight}");
+    expect(tips).toHaveTextContent("Tip 2 of 4: You stay in charge");
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(tips).toHaveTextContent("Tip 4 of 4: Getting it to the decks");
+    await user.click(within(tips).getByRole("button", { name: "Next tip" }));
+    expect(tips).toHaveTextContent("Tip 1 of 4");
+    await user.click(within(tips).getByRole("button", { name: "Previous tip" }));
+    expect(tips).toHaveTextContent("Tip 4 of 4");
+  });
+
+  it("moves on to the next tip by itself until a tip is flipped by hand", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    building();
+    const user = await mountApp();
+    const tips = await screen.findByRole("region", { name: "While you wait" });
+    await vi.advanceTimersByTimeAsync(TIP_MS);
+    expect(tips).toHaveTextContent("Tip 2 of 4");
+    await user.keyboard("{ArrowRight}");
+    await vi.advanceTimersByTimeAsync(TIP_MS * 3);
+    expect(tips).toHaveTextContent("Tip 3 of 4");
+  });
+
+  it("only shows the tips while the build runs", async () => {
+    server.use(http.get("/api/setup", () => HttpResponse.json({ ...unready, models: setupStatus().models })));
+    await mountApp();
+    await screen.findByRole("button", { name: "Build my crates" });
+    expect(screen.queryByRole("region", { name: "While you wait" })).not.toBeInTheDocument();
   });
 
   it.each([
