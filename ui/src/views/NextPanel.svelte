@@ -22,6 +22,11 @@
   const chosen = $derived(suggestions[next.cursor]);
   const chosenTrack = $derived(chosen ? store.tracks[chosen.path] : undefined);
   const styles = $derived(chosenTrack ? styleTags(chosenTrack) : []);
+  const hint = $derived(
+    next.trail.length > 1
+      ? "Within ±6% pitch and a compatible key. [→] adds, [←] takes off, [S] saves the run."
+      : "Within ±6% pitch and a compatible key. [→] adds the highlighted track to your run.",
+  );
 
   function move(index: number): void {
     if (store.next) {
@@ -90,10 +95,12 @@
         End: () => move(suggestions.length - 1),
         Enter: () => play(next.cursor),
         ArrowRight: follow,
+        a: follow,
         f: follow,
         ArrowLeft: back,
         Backspace: back,
         b: back,
+        t: back,
         s: save,
         Escape: close,
         Tab: () => scroller.value?.focus(),
@@ -132,7 +139,7 @@
     <span class="facts">· {currentTrack?.bpm.toFixed(1) ?? "?"} BPM · {currentTrack?.key ?? "?"}</span>
   </div>
   <div class="hint">
-    <KeyText text="Within ±6% pitch and a compatible key. [→] adds, [←] takes off, [S] saves the run." />
+    <KeyText text={hint} />
   </div>
   <div class="rule"></div>
   <div class="grid header" aria-hidden="true">
@@ -221,8 +228,8 @@
     {/if}
   </div>
   <div class="buttons">
-    <Button label="&Follow ►" onclick={follow} disabled={!chosen} />
-    <Button label="◄ &Back" onclick={back} disabled={next.trail.length < 2} />
+    <Button label="&Add to run ►" onclick={follow} disabled={!chosen} />
+    <Button label="◄ &Take off" onclick={back} disabled={next.trail.length < 2} />
     <Button label="&Save run…" onclick={save} disabled={next.trail.length < 2} />
     <Button label="Close" onclick={close} />
   </div>

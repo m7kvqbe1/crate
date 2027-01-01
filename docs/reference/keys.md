@@ -11,7 +11,7 @@ The first tables are the list the app shows on <kbd>?</kbd> or <kbd>F1</kbd>. Le
 
 The bottom row shows what <kbd>F1</kbd> to <kbd>F10</kbd> do in the current tab and pane. A dimmed label does nothing yet. Click a label to press its key. Function keys work while you type.
 
-![The Deck, and under it the function-key bar: 1 Help, 2 Setup, 3 Next, 4 Edit, 5 Re-sort, 6 Move, 7 New, 9 Save and 10 Quit](../img/function-key-bar.png "The function-key bar on the Crates tab")
+![The Deck, and under it the function-key bar: 1 Help, 2 Setup, 3 What next, 4 Edit, 5 Re-sort, 6 Move, 7 New, 9 Save and 10 Quit](../img/function-key-bar.png "The function-key bar on the Crates tab")
 
 The same in every tab:
 
@@ -26,18 +26,18 @@ By tab:
 
 | Tab and pane | <kbd>F3</kbd> | <kbd>F4</kbd> | <kbd>F5</kbd> | <kbd>F6</kbd> | <kbd>F7</kbd> | <kbd>F8</kbd> |
 | --- | --- | --- | --- | --- | --- | --- |
-| Crates, the list of crates | Next | Edit | Re-sort | Merge | New | Dissolve |
-| Crates, the tracks | Next | Edit | Re-sort | Move | New | |
-| Tracks, Tempo and Roles | Next | Crate | | | | |
-| Runs, the list of runs | Next | Rename | Mix | | Undo | Delete |
-| Runs, the tracks | Next | Rename | Mix | | Undo | Remove |
+| Crates, the list of crates | What next | Edit | Re-sort | Merge | New | Dissolve |
+| Crates, the tracks | What next | Edit | Re-sort | Move | New | |
+| Tracks, Tempo and Roles | What next | Crate | | | | |
+| Runs, the list of runs | What next | Rename | Mix | | Undo | Delete |
+| Runs, the tracks | What next | Rename | Mix | | Undo | Remove |
 | Mixes | | | Mix | Stop | | Delete |
 | Library | | | Update | Retry | | Stop |
 | USB | | | Write | Check | Eject | Stop |
 
 | Label | What it does |
 | --- | --- |
-| Next | Opens What goes next for the highlighted track |
+| What next | Opens What goes next for the highlighted track |
 | Edit | Renames the open crate or changes its folder. Not on Unsorted |
 | Re-sort | Shows how sorting the whole library from scratch would change your crates, and saves the new ones if you choose. Also undoes the last re-sort. Dimmed until your first update has made crates, while you have unsaved changes, and while an update runs or a stick is being written or checked. See [Re-sort from scratch](../crates/how-crates-are-made.md#re-sort-from-scratch) |
 | Merge | Merges the open crate into one you pick |

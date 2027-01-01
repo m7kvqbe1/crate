@@ -226,6 +226,12 @@
       <div class="meta">{described?.summary}{range && tab !== "tempo" ? ` · ${range} BPM` : ""}</div>
       <div class="buttons">
         <Button label="&Audition" onclick={() => onaction("audition")} disabled={!store.playable.length} />
+        <Button
+          label="&What goes next"
+          title="What mixes well after the highlighted track (F3)"
+          onclick={() => onaction("next")}
+          disabled={!(store.cursorPath && store.cursorPath in store.tracks)}
+        />
         {#if tab === "crates"}
           <Button label="&Edit" onclick={() => onaction("edit")} disabled={playlist.id === UNSORTED} />
           <Button label="&Merge into…" onclick={() => onaction("merge")} />

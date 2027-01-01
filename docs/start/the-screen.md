@@ -56,7 +56,7 @@ The others change with the tab:
 
 | Key | Crates | Tracks, Tempo, Roles | Runs | Mixes | Library | USB |
 | --- | --- | --- | --- | --- | --- | --- |
-| <kbd>F3</kbd> | Next | Next | Next | | | |
+| <kbd>F3</kbd> | What next | What next | What next | | | |
 | <kbd>F4</kbd> | Edit | Crate | Rename | | | |
 | <kbd>F5</kbd> | Re-sort | | Mix | Mix | Update | Write |
 | <kbd>F6</kbd> | Merge or Move | | | Stop | Retry | Check |

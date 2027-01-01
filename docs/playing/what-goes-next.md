@@ -1,11 +1,11 @@
 ---
 title: What goes next
-summary: Press F3 on any track to see what in your library mixes in after it, best first.
+summary: Press F3 or choose What goes next on any track to see what in your library mixes in after it, best first.
 ---
 
 ## Open it
 
-Highlight a track in the **Crates**, **Tracks**, **Tempo**, **Roles** or **Runs** tab and press <kbd>F3</kbd> (or <kbd>→</kbd> in the tracks pane). The panel lists up to 12 suggestions under **Your run**.
+Highlight a track in the **Crates**, **Tracks**, **Tempo**, **Roles** or **Runs** tab and choose **What goes next** above the tracks, or press <kbd>F3</kbd>, <kbd>W</kbd> or <kbd>→</kbd> in the tracks pane. The panel lists up to 12 suggestions under **Your run**.
 
 ![The What goes next panel over the Crates tab: Your run holds three tracks, and the list under it shows each suggestion's Score, Alike, Key move, Tempo and Energy](../img/what-goes-next.png "What goes next, three tracks into a run")
 
@@ -66,12 +66,12 @@ The wheel wraps: `+1 key` from 12A is 1A.
 
 <kbd>Enter</kbd> or a double-click plays the highlighted suggestion, and the rest queue behind it. Other playback keys work as they do [in a crate](../crates/browsing.md).
 
-## Follow one suggestion to the next
+## Build a run
 
 | Key | Button | What it does |
 | --- | --- | --- |
-| <kbd>→</kbd> or <kbd>F</kbd> | **Follow ►** | Add the suggestion to your run and show what goes after it |
-| <kbd>←</kbd>, <kbd>B</kbd> or <kbd>Backspace</kbd> | **◄ Back** | Take the last track off your run |
+| <kbd>→</kbd> or <kbd>A</kbd> | **Add to run ►** | Add the suggestion to your run and show what goes after it |
+| <kbd>←</kbd>, <kbd>T</kbd> or <kbd>Backspace</kbd> | **◄ Take off** | Take the last track off your run |
 | <kbd>S</kbd> | **Save run…** | Save the run to the **Runs** tab (two tracks or more) |
 | <kbd>Esc</kbd> | **Close** | Close the panel. An unsaved run is gone |
 

@@ -115,15 +115,15 @@
       "title": "Building runs",
       "keys": [
         {
-          "keys": "F3  →",
+          "keys": "F3  →  W",
           "does": "What goes next after this track"
         },
         {
-          "keys": "→  F",
+          "keys": "→  A",
           "does": "Add the track to your run"
         },
         {
-          "keys": "←  B  Backspace",
+          "keys": "←  T  Backspace",
           "does": "Take the last track off"
         },
         {
