@@ -84,6 +84,8 @@ Each step has a mark, its progress and how long it has taken. **Output** collect
 
 The panel says "Your crates are ready." Press <kbd>O</kbd>, or choose **Open my crates**, to go to the **Crates** tab. [The screen](the-screen.md) shows you round.
 
+A **Get started** line above the Deck then lists three first steps and ticks each one as you do it: play a crate, rename a crate or move a track, and write a USB stick or open **Library**. It goes once all three are done, or when you choose **Hide**.
+
 - **No music found:** check your folders hold [files Crate reads](../library/formats.md), then build again.
 - **Too few tracks sound alike:** add more music, then build again.
 - **A step failed:** the steps after it are skipped. See [Troubleshooting](../help/troubleshooting.md).
