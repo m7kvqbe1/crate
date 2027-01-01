@@ -132,7 +132,7 @@
         },
         {
           "keys": "Esc",
-          "does": "Close without saving the run"
+          "does": "Close, asking first if the run isn't saved"
         },
         {
           "keys": "U",

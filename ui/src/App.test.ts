@@ -1740,6 +1740,58 @@ group("what goes next", () => {
     expect(screen.getByLabelText("Your run so far")).toHaveTextContent(/1 Shades of Jae$/);
   });
 
+  it("closes straight away with nothing added to the run", async () => {
+    const user = await renderApp();
+    await user.keyboard("{F3}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "What goes next" })).not.toBeInTheDocument();
+  });
+
+  async function closeWithTwo(user: User): Promise<HTMLElement> {
+    await user.keyboard("{F3}");
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Kerri Chandler — Rain",
+    });
+    await user.click(screen.getByRole("button", { name: "Add to run ►" }));
+    await waitFor(() =>
+      expect(within(screen.getByLabelText("Your run so far")).getAllByRole("button")).toHaveLength(2),
+    );
+    await user.keyboard("{Escape}");
+    const dialog = screen.getByRole("dialog", { name: "Close What goes next" });
+    expect(dialog).toHaveTextContent("Save the 2 tracks in your run before closing?");
+    return dialog;
+  }
+
+  it("asks before throwing away a run you've built", async () => {
+    const user = await renderApp();
+    await user.click(within(await closeWithTwo(user)).getByRole("button", { name: "Throw away" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "What goes next" })).not.toBeInTheDocument();
+  });
+
+  it("keeps building the run when you cancel closing", async () => {
+    const user = await renderApp();
+    await user.click(within(await closeWithTwo(user)).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText("Your run so far")).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("saves the run from the question about closing", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await closeWithTwo(user);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Save run" })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs.at(-1)?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3"]);
+    expect(screen.queryByRole("region", { name: "What goes next" })).not.toBeInTheDocument();
+  });
+
   it("opens the saved run at its first track with nothing marked", async () => {
     const user = await renderApp();
     await user.keyboard("{Alt>}u{/Alt}{Shift>}{ArrowDown}{/Shift}{F3}");
@@ -1950,7 +2002,7 @@ group("runs", () => {
       "S",
       "Save the run to the Runs tab",
       "Esc",
-      "Close without saving the run",
+      "Close, asking first if the run isn't saved",
       "U",
       "Add marked tracks to a run",
     ]);

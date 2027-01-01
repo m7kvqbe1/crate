@@ -55,7 +55,7 @@
   }
 
   function close(): void {
-    store.next = null;
+    store.closeNext();
   }
 
   function save(): void {

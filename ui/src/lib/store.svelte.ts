@@ -85,6 +85,7 @@ export type Dialog =
   | { kind: "dissolve"; id: string }
   | { kind: "resort" }
   | { kind: "save-run" }
+  | { kind: "close-next" }
   | { kind: "rename-run"; id: string }
   | { kind: "delete-run"; id: string }
   | { kind: "empty-run"; id: string; paths: string[] }
@@ -707,6 +708,14 @@ export class Store {
         this.next = { ...this.next, suggestions: [], error: failure(error, "Couldn't find what goes next") };
       }
     }
+  }
+
+  closeNext(): void {
+    if ((this.next?.trail.length ?? 0) > 1) {
+      this.dialog = { kind: "close-next" };
+      return;
+    }
+    this.next = null;
   }
 
   follow(path: string): Promise<void> {

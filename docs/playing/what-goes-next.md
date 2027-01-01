@@ -73,7 +73,7 @@ The wheel wraps: `+1 key` from 12A is 1A.
 | <kbd>→</kbd> or <kbd>A</kbd> | **Add to run ►** | Add the suggestion to your run and show what goes after it |
 | <kbd>←</kbd>, <kbd>T</kbd> or <kbd>Backspace</kbd> | **◄ Take off** | Take the last track off your run |
 | <kbd>S</kbd> | **Save run…** | Save the run to the **Runs** tab (two tracks or more) |
-| <kbd>Esc</kbd> | **Close** | Close the panel. An unsaved run is gone |
+| <kbd>Esc</kbd> | **Close** | Close the panel. With two tracks or more, Crate asks first |
 
 Click an earlier track in **Your run** to go back to it. The tracks after it come off.
 
