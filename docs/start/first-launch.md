@@ -61,7 +61,9 @@ Press <kbd>B</kbd>, or choose **Build my crates**. Until it can start, a line sa
 
 Scan runs first, then Discogs and Analyse side by side, then Cluster and Export. The first build analyses every track, so it can take a while. Later updates only do what's new.
 
-![Welcome to Crate part-way through the first build with the Discogs lookup off: Scan is done, Analyse is running with a bar, and Cluster and Export are waiting](../img/welcome-building.png "The first build, part-way through")
+While it runs, **While you wait** shows tips about Crate. They move on by themselves, or press <kbd>←</kbd> and <kbd>→</kbd> to flip through them.
+
+![Welcome to Crate part-way through the first build with the Discogs lookup off: Scan is done, Analyse is running with a bar, Cluster and Export are waiting, and the first tip sits below them](../img/welcome-building.png "The first build, part-way through")
 
 ### What each step shows
 
