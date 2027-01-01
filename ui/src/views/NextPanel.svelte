@@ -22,11 +22,17 @@
   const chosen = $derived(suggestions[next.cursor]);
   const chosenTrack = $derived(chosen ? store.tracks[chosen.path] : undefined);
   const styles = $derived(chosenTrack ? styleTags(chosenTrack) : []);
-  const hint = $derived(
-    next.trail.length > 1
+  const from = $derived(next.extending?.from ?? 1);
+  const runName = $derived(store.runs.find((run) => run.id === next.extending?.id)?.name ?? "Your run");
+  const shown = $derived(next.trail.slice(from - 1));
+  const hint = $derived.by(() => {
+    if (next.extending) {
+      return `Picks go in after track ${from}. [→] adds, [←] takes off, [S] saves to the run.`;
+    }
+    return next.trail.length > 1
       ? "Within ±6% pitch and a compatible key. [→] adds, [←] takes off, [S] saves the run."
-      : "Within ±6% pitch and a compatible key. [→] adds the highlighted track to your run.",
-  );
+      : "Within ±6% pitch and a compatible key. [→] adds the highlighted track to your run.";
+  });
 
   function move(index: number): void {
     if (store.next) {
@@ -49,7 +55,7 @@
   }
 
   function back(): void {
-    if (next.trail.length > 1) {
+    if (store.picked > 0) {
       void store.back();
     }
   }
@@ -59,9 +65,14 @@
   }
 
   function save(): void {
-    if (next.trail.length > 1) {
-      store.dialog = { kind: "save-run" };
+    if (store.picked < 1) {
+      return;
     }
+    if (next.extending) {
+      void store.addTrailToRun();
+      return;
+    }
+    store.dialog = { kind: "save-run" };
   }
 
   function stepTitle(path: string, index: number): string {
@@ -118,8 +129,9 @@
   class="next-window"
 >
   <div class="trail" aria-label="Your run so far">
-    <span class="trail-label">Your run:</span>
-    {#each next.trail as path, index (`${index}:${path}`)}
+    <span class="trail-label">{runName}:</span>
+    {#each shown as path, offset (`${offset}:${path}`)}
+      {@const index = from - 1 + offset}
       <span class="hop">
         <button
           type="button"
@@ -133,6 +145,9 @@
         </button>{#if index < next.trail.length - 1}<span class="arrow">►</span>{/if}
       </span>
     {/each}
+    {#if next.extending?.after.length}
+      <span class="arrow">►</span><span class="rest">then {next.extending.after.length} more</span>
+    {/if}
   </div>
   <div class="after">
     After <span class="ar">{currentTrack?.artist ?? ""}</span> — {currentTrack?.title ?? ""}
@@ -229,8 +244,12 @@
   </div>
   <div class="buttons">
     <Button label="&Add to run ►" onclick={follow} disabled={!chosen} />
-    <Button label="◄ &Take off" onclick={back} disabled={next.trail.length < 2} />
-    <Button label="&Save run…" onclick={save} disabled={next.trail.length < 2} />
+    <Button label="◄ &Take off" onclick={back} disabled={store.picked < 1} />
+    <Button
+      label={next.extending ? "&Save to run" : "&Save run…"}
+      onclick={save}
+      disabled={store.picked < 1}
+    />
     <Button label="Close" onclick={close} />
   </div>
 </Window>
@@ -264,6 +283,10 @@
 
   .hop {
     display: flex;
+  }
+
+  .rest {
+    color: var(--cyan);
   }
 
   .step {

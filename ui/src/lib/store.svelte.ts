@@ -100,11 +100,14 @@ export type Dialog =
 
 type RunChange = { run: Playlist; index: number };
 
+export type Extending = { id: string; from: number; after: string[] };
+
 export type Next = {
   trail: string[];
   suggestions: Suggestion[] | null;
   cursor: number;
   error: string | null;
+  extending: Extending | null;
 };
 
 function describeRun(run: Run): Playlist {
@@ -115,7 +118,7 @@ function describeRun(run: Run): Playlist {
   };
 }
 
-function plural(count: number, word: string): string {
+export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
@@ -681,6 +684,38 @@ export class Store {
     return this.#addRun(name, [...trail]);
   }
 
+  addTrailToRun(): Promise<void> {
+    const next = this.next;
+    const extending = next?.extending;
+    if (!next || !extending || this.picked < 1) {
+      return Promise.resolve();
+    }
+    const run = this.runs.find((each) => each.id === extending.id);
+    if (!run) {
+      this.dialog = { kind: "save-run" };
+      return Promise.resolve();
+    }
+    const start = run.tracks.indexOf(next.trail[extending.from - 1] ?? "");
+    const at = start < 0 ? run.tracks.length : start + 1;
+    const adding = next.trail.slice(extending.from).filter((path) => !run.tracks.includes(path));
+    this.next = null;
+    this.setTab("runs");
+    this.open(run.id);
+    this.pane = "tracks";
+    this.marked.clear();
+    if (!adding.length) {
+      this.flash(`${run.name} already has these tracks`, "error");
+      return Promise.resolve();
+    }
+    const saving = this.#changeRun(
+      run,
+      [...run.tracks.slice(0, at), ...adding, ...run.tracks.slice(at)],
+      `Added ${plural(adding.length, "track")} to ${run.name}`,
+    );
+    this.moveCursor(at);
+    return saving;
+  }
+
   saveRun(name: string, tracks: string[]): Promise<void> {
     if (!tracks.length || !name.trim()) {
       return Promise.resolve();
@@ -691,15 +726,33 @@ export class Store {
     );
   }
 
-  async explore(trail: string[]): Promise<void> {
+  get picked(): number {
+    const next = this.next;
+    return next ? next.trail.length - (next.extending?.from ?? 1) : 0;
+  }
+
+  startNext(path: string): Promise<void> {
+    const run = this.tab === "runs" ? this.playlist : null;
+    const at = run ? run.tracks.indexOf(path) : -1;
+    if (!run || at < 0) {
+      return this.explore([path], null);
+    }
+    return this.explore(run.tracks.slice(0, at + 1), {
+      id: run.id,
+      from: at + 1,
+      after: run.tracks.slice(at + 1),
+    });
+  }
+
+  async explore(trail: string[], extending: Extending | null = this.next?.extending ?? null): Promise<void> {
     const path = trail.at(-1);
     if (!path) {
       this.next = null;
       return;
     }
-    this.next = { trail, suggestions: null, cursor: 0, error: null };
+    this.next = { trail, suggestions: null, cursor: 0, error: null, extending };
     try {
-      const result = await api.next(path, trail);
+      const result = await api.next(path, [...trail, ...(extending?.after ?? [])]);
       if (this.next?.trail.at(-1) === path) {
         this.next = { ...this.next, suggestions: result.suggestions };
       }
@@ -711,7 +764,7 @@ export class Store {
   }
 
   closeNext(): void {
-    if ((this.next?.trail.length ?? 0) > 1) {
+    if (this.picked > 0) {
       this.dialog = { kind: "close-next" };
       return;
     }

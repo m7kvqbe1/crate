@@ -62,15 +62,17 @@ Taking out the last track deletes the run. Crate asks first.
 
 Press <kbd>D</kbd> or choose **Delete** (or <kbd>F8</kbd> in the list of runs), then confirm. This can't be undone.
 
-### Start another run from this one
+### Add to a run with What goes next
 
-<kbd>F3</kbd> starts a new run from the highlighted track. It doesn't add to the open run.
+Highlight a track in the open run and choose **What goes next** (or press <kbd>F3</kbd>). The panel starts from that track, and the tracks you add go in after it, before the rest of the run. Suggestions leave out every track already in the run.
+
+Press <kbd>S</kbd> or choose **Save to run** to put them in. <kbd>F7</kbd> undoes it. If you close the panel first, Crate asks whether to add them, throw them away or keep going.
 
 ### Keys in the Runs tab
 
 | Key | Does |
 | --- | --- |
-| <kbd>F3</kbd> | What goes next |
+| <kbd>F3</kbd> | What goes next, adding to this run |
 | <kbd>F4</kbd> or <kbd>R</kbd> | Rename |
 | <kbd>F5</kbd> or <kbd>K</kbd> | Make a mix |
 | <kbd>F7</kbd> or <kbd>⌘</kbd>+<kbd>Z</kbd> | Undo |

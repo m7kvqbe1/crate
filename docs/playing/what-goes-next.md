@@ -77,6 +77,12 @@ The wheel wraps: `+1 key` from 12A is 1A.
 
 Click an earlier track in **Your run** to go back to it. The tracks after it come off.
 
+## Add to a saved run
+
+Open What goes next on a track of a run on the **Runs** tab, and the panel builds onto that run. The line at the top starts with the run's name, then the track you started from, your picks and how many tracks of the run come after them. What you add goes in after the track you started from.
+
+**Save to run** (<kbd>S</kbd>) puts your picks into the run. See [Add to a run with What goes next](runs.md#add-to-a-run-with-what-goes-next).
+
 [Runs](runs.md) covers what to do with a saved run.
 
 ## See also
