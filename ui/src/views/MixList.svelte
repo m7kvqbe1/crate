@@ -8,11 +8,10 @@
 
   type Props = { visible: MixSummary[] };
 
-  type Badge = { glyph: string; colour: string; title: string | undefined };
+  type Badge = { glyph: string; colour: string; title: string };
 
   const PLANNED: Badge = { glyph: "p", colour: "plan", title: "Planned only" };
   const CLIPPED: Badge = { glyph: "!", colour: "lred", title: "Peaks above −0.5 dBTP, so it may clip" };
-  const RENDERED: Badge = { glyph: " ", colour: "", title: undefined };
   const JOB_MARKS: Partial<Record<JobState, (job: MixJob) => string>> = {
     running: jobShare,
     failed: () => "failed",
@@ -34,11 +33,11 @@
     return `${mix.name}\n${facts.join(" · ")}`;
   }
 
-  function badgeOf(mix: MixSummary): Badge {
+  function badgeOf(mix: MixSummary): Badge | undefined {
     if (!mix.file) {
       return PLANNED;
     }
-    return mix.clipped ? CLIPPED : RENDERED;
+    return mix.clipped ? CLIPPED : undefined;
   }
 
   function choose(id: string): void {
@@ -110,7 +109,7 @@
           <span class="leader"></span>
           {#if mix.created}<span class="when">{dated(mix.created)}</span>{/if}
           <span class="count">{minutes(mix)}m</span>
-          <span class="badge {badge.colour}" title={badge.title}>{badge.glyph}</span>
+          {#if badge}<span class="badge {badge.colour}" title={badge.title}>{badge.glyph}</span>{/if}
         </div>
       {/each}
     {/each}

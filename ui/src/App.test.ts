@@ -2487,7 +2487,8 @@ group("mixes", () => {
   it("shows no flag on a mix that peaks within limits", async () => {
     await openMixes();
     const house = within(mixList()).getByRole("option", { name: /House journey/ });
-    expect(house.querySelector(".badge")).toHaveTextContent(/^\s*$/);
+    expect(house.querySelector(".badge")).not.toBeInTheDocument();
+    expect(house.lastElementChild).toHaveClass("count");
     expect(screen.queryByText("[may clip]")).not.toBeInTheDocument();
     expect(screen.queryByText(/^\[(good|fair|poor)\]$/)).not.toBeInTheDocument();
   });
