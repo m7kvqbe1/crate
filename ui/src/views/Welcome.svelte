@@ -33,7 +33,7 @@
   const listed = new Intl.ListFormat("en-GB");
 
   function finish(): void {
-    sources.welcome = false;
+    sources.leaveWelcome();
     store.setTab("crates");
     void sources.load();
   }

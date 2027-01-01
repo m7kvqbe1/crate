@@ -5,6 +5,8 @@ import { afterEach, describe as group, expect, it, vi, type Mock } from "vitest"
 import { SAVE_EVERY_MS } from "./lib/deck.svelte";
 import type {
   DeckState,
+  FirstStep,
+  PipelineState,
   MixOptions,
   MixSummary,
   Playlist,
@@ -22,6 +24,7 @@ import type {
 import help from "./lib/help.json";
 import { keyWidth } from "./lib/keycaps";
 import { DAY_MS, HOUR_MS } from "./lib/news";
+import { ALL_DONE_MS } from "./lib/firstSteps.svelte";
 import { centred, ROW } from "./lib/rows";
 import type { KeyMap } from "./lib/keys";
 import type { ZoomStep } from "./lib/zoom";
@@ -3751,6 +3754,39 @@ group("first run", () => {
     expect(started).toEqual([{ steps }]);
   });
 
+  it.each<[string, PipelineState, (user: User) => Promise<void>]>([
+    [
+      "opening the crates",
+      "done",
+      async (user) => user.click(await screen.findByRole("button", { name: "Open my crates" })),
+    ],
+    [
+      "skipping setup",
+      "idle",
+      async (user) => user.click(await screen.findByRole("button", { name: "Skip setup for now" })),
+    ],
+    [
+      "choosing a tab",
+      "done",
+      async (user) => {
+        await screen.findByRole("region", { name: "Welcome to Crate" });
+        await user.keyboard("{Alt>}c{/Alt}");
+      },
+    ],
+  ])("starts the get-started checklist on %s", async (_, state, leave) => {
+    const saved = savedSettings();
+    server.use(
+      http.get("/api/setup", () => HttpResponse.json(setupStatus({ first_run: true }))),
+      http.get("/api/pipeline", () =>
+        HttpResponse.json(pipelineStatus({ state, steps: [pipelineStep("cluster", { state: "done" })] })),
+      ),
+    );
+    const user = await mountApp();
+    await leave(user);
+    expect(await screen.findByRole("region", { name: "Get started" })).toBeInTheDocument();
+    await waitFor(() => expect(saved.firstSteps).toEqual([]));
+  });
+
   it("counts the music once the crates are built", async () => {
     const ready = { ...unready, models: setupStatus().models };
     server.use(http.get("/api/setup", () => HttpResponse.json(ready)));
@@ -6218,6 +6254,19 @@ group("usb sticks", () => {
     );
   });
 
+  it("ticks the decks step once a write to the stick finishes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const saved = savedSettings({ firstSteps: [] });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: WRITING }))));
+    await openUsb();
+    await screen.findByText("Copying and converting music · 12 of 4,264");
+    expect(saved.firstSteps).toEqual([]);
+    const written = usbJob({ state: "done", target: "/Volumes/TOMDJ", format: "aiff" });
+    server.use(http.get("/api/usb", () => HttpResponse.json(usbStatus({ job: written }))));
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(saved.firstSteps).toEqual(["decks"]));
+  });
+
   it("lists what a write left off the stick", async () => {
     const missing = "/music/Shades of Jae.flac is missing";
     const written = usbJob({
@@ -7158,5 +7207,86 @@ group("descriptions", () => {
     await screen.findByRole("listbox", { name: "Crates" });
     await user.keyboard(`{Alt>}${key}{/Alt}`);
     expect(await overflowing(region, ".empty p", ROOM.empty)).toEqual([]);
+  });
+});
+
+group("get started", () => {
+  function steps(): HTMLElement {
+    return within(screen.getByRole("region", { name: "Get started" })).getByRole("list", {
+      name: "First steps",
+    });
+  }
+
+  it("leaves the checklist out for a library set up before it", async () => {
+    const saved = savedSettings();
+    const user = await renderApp();
+    await user.keyboard("{Alt>}l{/Alt}");
+    await screen.findByText("3,412");
+    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+    expect(saved.firstSteps).toBeUndefined();
+  });
+
+  it.each<[string, FirstStep, string, (user: User) => Promise<void>]>([
+    ["playing a crate", "play", "Play a crate", (user) => user.keyboard("{ArrowDown}{Enter}")],
+    [
+      "moving a track",
+      "tidy",
+      "Rename a crate or move a track",
+      async (user) => {
+        await user.keyboard("{F6}");
+        await user.type(
+          within(screen.getByRole("dialog", { name: "Move track to" })).getByRole("combobox"),
+          "minimal",
+        );
+        await user.keyboard("{ArrowDown}{Enter}");
+      },
+    ],
+    [
+      "opening Library",
+      "decks",
+      "Write a USB stick or open Library",
+      (user) => user.keyboard("{Alt>}l{/Alt}"),
+    ],
+  ])("ticks a step on %s and remembers it", async (_, step, text, act) => {
+    const saved = savedSettings({ firstSteps: [] });
+    const user = await renderApp();
+    expect(within(steps()).getByText(text).closest("li")).toHaveTextContent(`To do: ${text}`);
+    await act(user);
+    expect(within(steps()).getByText(text).closest("li")).toHaveTextContent(`Done: ${text}`);
+    await waitFor(() => expect(saved.firstSteps).toEqual([step]));
+  });
+
+  it("only ticks playing when the track comes from a crate", async () => {
+    const saved = savedSettings({ firstSteps: [] });
+    const user = await renderApp();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    await user.keyboard("{Alt>}a{/Alt}");
+    await screen.findByRole("option", { name: "Moodymann — Shades of Jae" });
+    await user.keyboard("{Enter}");
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(within(steps()).getByText("Play a crate").closest("li")).toHaveTextContent("To do:");
+    expect(saved.firstSteps).toEqual([]);
+  });
+
+  it("hides the checklist for good when asked", async () => {
+    const saved = savedSettings({ firstSteps: ["play"] });
+    const user = await renderApp();
+    await user.click(
+      within(screen.getByRole("region", { name: "Get started" })).getByRole("button", { name: "Hide" }),
+    );
+    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+    await waitFor(() => expect(saved.firstSteps).toBe("hidden"));
+  });
+
+  it("says when every step is done, then hides itself", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const saved = savedSettings({ firstSteps: ["play", "tidy"] });
+    const user = await renderApp();
+    await user.keyboard("{Alt>}l{/Alt}");
+    const started = screen.getByRole("region", { name: "Get started" });
+    expect(within(started).getByRole("status")).toHaveTextContent("All done. Enjoy your crates.");
+    await vi.advanceTimersByTimeAsync(ALL_DONE_MS);
+    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+    await waitFor(() => expect(saved.firstSteps).toBe("hidden"));
   });
 });

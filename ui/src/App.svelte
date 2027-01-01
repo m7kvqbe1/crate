@@ -25,6 +25,7 @@
   } from "./lib/actions";
   import { fkeys, type FKey } from "./lib/commands";
   import { newCrateFolder, UNSORTED } from "./lib/crates";
+  import { firstSteps } from "./lib/firstSteps.svelte";
   import { rememberDeck } from "./lib/deck.svelte";
   import { phoneRemote } from "./lib/remote.svelte";
   import { crateName } from "./lib/format";
@@ -44,6 +45,7 @@
   import Library from "./views/Library.svelte";
   import Mixes from "./views/Mixes.svelte";
   import Usb from "./views/Usb.svelte";
+  import GetStarted from "./views/GetStarted.svelte";
   import Welcome from "./views/Welcome.svelte";
   import Playlists from "./views/Playlists.svelte";
 
@@ -95,6 +97,9 @@
       : null,
   );
   const dialog = $derived(store.dialog);
+  const startingOut = $derived(
+    !sources.welcome && firstSteps.done !== null && store.crates.some((crate) => crate.id !== UNSORTED),
+  );
   const editing = $derived(
     dialog?.kind === "edit-crate" ? store.crates.find((crate) => crate.id === dialog.id) : undefined,
   );
@@ -115,7 +120,7 @@
   );
 
   function selectTab(tab: Tab): void {
-    sources.welcome = false;
+    sources.leaveWelcome();
     store.setTab(tab);
   }
 
@@ -316,6 +321,11 @@
       <Library />
     {/if}
   </main>
+  {#if startingOut}
+    <div inert={dialog !== null}>
+      <GetStarted />
+    </div>
+  {/if}
   {#if !sources.welcome}
     <div inert={dialog !== null}>
       <Deck />
@@ -561,7 +571,7 @@
 
   .screen {
     display: grid;
-    grid-template-rows: 16px minmax(0, 1fr) auto 16px;
+    grid-template-rows: 16px minmax(0, 1fr) auto auto 16px;
     height: 100vh;
     overflow: clip;
   }

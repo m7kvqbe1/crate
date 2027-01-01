@@ -1,5 +1,6 @@
 import type { Action } from "./commands";
 import { UNSORTED } from "./crates";
+import { firstSteps } from "./firstSteps.svelte";
 import { mixes, mixPath } from "./mixes.svelte";
 import type { Order } from "./order";
 import { updater } from "./pipeline.svelte";
@@ -16,6 +17,9 @@ export type Command = Action | "audition" | "reveal" | "auto" | "shuffle" | "add
 
 export function playListed(path: string): void {
   player.playTrack(path, store.playable, store.listRef);
+  if (store.listRef?.tab === "crates") {
+    firstSteps.mark("play");
+  }
 }
 
 function audition(): void {

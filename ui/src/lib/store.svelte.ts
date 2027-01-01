@@ -13,6 +13,7 @@ import {
   UNSORTED,
   type CrateFields,
 } from "./crates";
+import { firstSteps } from "./firstSteps.svelte";
 import { clipLabel, crateName, DEFAULT_CRATES } from "./format";
 import { describeOrder, ordered, type Order } from "./order";
 import { shifted } from "./runs";
@@ -363,6 +364,9 @@ export class Store {
       this.#tracksPath = this.cursorPath;
     }
     this.tab = tab;
+    if (tab === "library") {
+      firstSteps.mark("decks");
+    }
     this.filter = "";
     this.cursor = tab === "tracks" ? this.#placeOf(this.#tracksPath) : 0;
     this.marked.clear();
@@ -443,6 +447,7 @@ export class Store {
     this.moveCursor(this.cursor);
     this.dirty = true;
     this.flash(message);
+    firstSteps.mark("tidy");
   }
 
   #crateLabel(id: string): string {
@@ -763,6 +768,7 @@ export class Store {
   async #loadSettings(): Promise<void> {
     const settings = await api.settings();
     this.settings = settings;
+    firstSteps.adopt(settings.firstSteps);
     this.#adoptPrefs(settings);
   }
 

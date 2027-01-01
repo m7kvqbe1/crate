@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { firstSteps } from "./firstSteps.svelte";
 import { groupBy, sentence } from "./format";
 import { store, type Tone } from "./store.svelte";
 import type { ModelFile, MusicFolder, SetupStatus } from "./types";
@@ -47,6 +48,14 @@ export class Sources {
   modelNote = $state<Note | null>(null);
   #poller: ReturnType<typeof setTimeout> | undefined;
   #loaded = false;
+
+  leaveWelcome(): void {
+    if (!this.welcome) {
+      return;
+    }
+    this.welcome = false;
+    firstSteps.begin();
+  }
 
   get roots(): MusicFolder[] {
     return this.status?.roots ?? [];

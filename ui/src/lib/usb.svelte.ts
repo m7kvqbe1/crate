@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { firstSteps } from "./firstSteps.svelte";
 import { sentence } from "./format";
 import { updater } from "./pipeline.svelte";
 import { problemText, type Note } from "./sources.svelte";
@@ -265,6 +266,9 @@ export class Usb {
     const job = this.job?.state === "idle" ? { ...before, state: "idle" as const } : this.job;
     const name = this.volumes.find((volume) => volume.path === job?.target)?.name ?? "the stick";
     const result = job ? outcome(job, name) : null;
+    if (job?.state === "done" && !job.check) {
+      firstSteps.mark("decks");
+    }
     if (result) {
       store.flash(result.text, result.tone, "usb");
     }
