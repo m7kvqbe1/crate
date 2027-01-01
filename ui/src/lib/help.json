@@ -128,7 +128,7 @@
         },
         {
           "keys": "S",
-          "does": "Save the run to the Runs tab"
+          "does": "Save the run, or save into the run you started from"
         },
         {
           "keys": "Esc",

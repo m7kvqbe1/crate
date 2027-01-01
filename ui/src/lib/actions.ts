@@ -203,7 +203,7 @@ const COMMANDS: Record<Command, () => void> = {
   next: () => {
     const path = store.cursorPath;
     if (path && path in store.tracks) {
-      void store.explore([path]);
+      void store.startNext(path);
     }
   },
   edit: () => openFor(sortedCrateId(), (id) => (store.dialog = { kind: "edit-crate", id })),

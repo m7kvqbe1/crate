@@ -1794,17 +1794,17 @@ group("what goes next", () => {
 
   it("opens the saved run at its first track with nothing marked", async () => {
     const user = await renderApp();
-    await user.keyboard("{Alt>}u{/Alt}{Shift>}{ArrowDown}{/Shift}{F3}");
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}{F3}");
     const panel = await screen.findByRole("listbox", { name: "Suggestions" });
-    await within(panel).findByRole("option", { name: "Theo Parrish — Falling Up" });
-    await user.keyboard("{ArrowDown}f");
+    await within(panel).findByRole("option", { name: "Kerri Chandler — Rain" });
+    await user.keyboard("a");
     await waitFor(() =>
       expect(within(screen.getByLabelText("Your run so far")).getAllByRole("button")).toHaveLength(2),
     );
     await user.keyboard("s{Enter}");
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved Run from Rain"));
-    expect(tracks()).toEqual(["Kerri Chandler — Rain", "Theo Parrish — Falling Up"]);
-    expect(highlighted()).toBe("Kerri Chandler — Rain");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved Run from Falling Up"));
+    expect(tracks()).toEqual(["Theo Parrish — Falling Up", "Kerri Chandler — Rain"]);
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
     expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
   });
 
@@ -1936,6 +1936,102 @@ group("what goes next", () => {
   });
 });
 
+group("adding to a saved run", () => {
+  const steps = () =>
+    within(screen.getByLabelText("Your run so far"))
+      .getAllByRole("button")
+      .map((step) => step.textContent);
+
+  async function extendFrom(user: User, keys: string): Promise<void> {
+    await user.keyboard(`{Alt>}u{/Alt}${keys}{F3}`);
+    await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Theo Parrish — Falling Up",
+    });
+  }
+
+  it("shows the run from the highlighted track and leaves the whole run out of the suggestions", async () => {
+    const asked: string[][] = [];
+    server.use(
+      http.get("/api/next", ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query.getAll("run"));
+        return HttpResponse.json({ path: query.get("path"), suggestions: suggestions() });
+      }),
+    );
+    const user = await renderApp();
+    await extendFrom(user, "");
+    const panel = screen.getByRole("region", { name: "What goes next" });
+    expect(screen.getByLabelText("Your run so far")).toHaveTextContent(
+      /^Run from Shades of Jae: ?1 Shades of Jae ?► ?then 1 more$/,
+    );
+    expect(panel).toHaveTextContent("Picks go in after track 1. → adds, ← takes off, S saves to the run.");
+    expect(asked).toEqual([["/music/a.mp3", "/music/c.mp3"]]);
+    expect(screen.getByRole("button", { name: "◄ Take off" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save to run" })).toBeDisabled();
+  });
+
+  it("puts what you pick after the highlighted track and saves it into the run", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await extendFrom(user, "x{ArrowUp}");
+    await user.keyboard("{ArrowDown}a");
+    await waitFor(() => expect(steps()).toEqual(["1 Shades of Jae", "2 Falling Up"]));
+    await user.keyboard("t");
+    await waitFor(() => expect(steps()).toEqual(["1 Shades of Jae"]));
+    await user.keyboard("t");
+    expect(steps()).toEqual(["1 Shades of Jae"]);
+    await within(screen.getByRole("listbox", { name: "Suggestions" })).findByRole("option", {
+      name: "Theo Parrish — Falling Up",
+    });
+    await user.keyboard("{ArrowDown}as");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs).toEqual([
+      expect.objectContaining({ id: "run-1", tracks: ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"] }),
+    ]);
+    expect(screen.queryByRole("region", { name: "What goes next" })).not.toBeInTheDocument();
+    expect(tracks()).toEqual([
+      "Moodymann — Shades of Jae",
+      "Theo Parrish — Falling Up",
+      "Kerri Chandler — Rain",
+    ]);
+    expect(highlighted()).toBe("Theo Parrish — Falling Up");
+    expect(screen.getByRole("region", { name: "Run" })).not.toHaveTextContent("marked");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Added 1 track to Run from Shades of Jae · F7 undoes it",
+    );
+    await user.keyboard("{F7}");
+    await waitFor(() => expect(tracks()).toEqual(["Moodymann — Shades of Jae", "Kerri Chandler — Rain"]));
+  });
+
+  it("closes straight away with nothing picked", async () => {
+    const user = await renderApp();
+    await extendFrom(user, "");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "What goes next" })).not.toBeInTheDocument();
+  });
+
+  it("asks before throwing away what you picked, and can save it into the run", async () => {
+    const posted = capture<SavedRuns>("post", "/api/runs", (body) => ({
+      saved: body.runs.length,
+      runs: body.runs,
+    }));
+    const user = await renderApp();
+    await extendFrom(user, "{ArrowDown}");
+    await user.keyboard("{ArrowDown}a");
+    await waitFor(() => expect(steps()).toEqual(["2 Rain", "3 Falling Up"]));
+    await user.keyboard("{Escape}");
+    const dialog = screen.getByRole("dialog", { name: "Close What goes next" });
+    expect(dialog).toHaveTextContent("Add the 1 track you picked to Run from Shades of Jae before closing?");
+    await user.click(within(dialog).getByRole("button", { name: "Save to run" }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.runs[0]?.tracks).toEqual(["/music/a.mp3", "/music/c.mp3", "/music/b.mp3"]);
+  });
+});
+
 group("runs", () => {
   it("says how tempo playlists are rebuilt and how runs are reordered", async () => {
     const user = await renderApp();
@@ -2000,7 +2096,7 @@ group("runs", () => {
       "←  T  Backspace",
       "Take the last track off",
       "S",
-      "Save the run to the Runs tab",
+      "Save the run, or save into the run you started from",
       "Esc",
       "Close, asking first if the run isn't saved",
       "U",

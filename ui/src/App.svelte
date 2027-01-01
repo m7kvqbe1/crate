@@ -37,7 +37,7 @@
   import { prefs } from "./lib/prefs.svelte";
   import { quitMessage, quitReason } from "./lib/quitting";
   import { desktop, guardQuit, player, quitApp, shown } from "./lib/session.svelte";
-  import { shortcut, store, TABS, type Dialog, type Tab } from "./lib/store.svelte";
+  import { plural, shortcut, store, TABS, type Dialog, type Next, type Tab } from "./lib/store.svelte";
   import { freeName } from "./lib/runs";
   import { usb } from "./lib/usb.svelte";
   import Deck from "./views/Deck.svelte";
@@ -175,6 +175,13 @@
 
   function close(): void {
     store.dialog = null;
+  }
+
+  function closeNextMessage(next: Next): string {
+    const name = store.runs.find((run) => run.id === next.extending?.id)?.name;
+    return next.extending && name
+      ? `Add the ${plural(store.picked, "track")} you picked to ${name} before closing?`
+      : `Save the ${next.trail.length} tracks in your run before closing?`;
   }
 
   function press(key: FKey): void {
@@ -415,9 +422,16 @@
 {:else if dialog?.kind === "close-next" && store.next}
   <ConfirmDialog
     title="Close What goes next"
-    message="Save the {store.next.trail.length} tracks in your run before closing?"
-    confirm=" Save run… "
-    onconfirm={() => (store.dialog = { kind: "save-run" })}
+    message={closeNextMessage(store.next)}
+    confirm={store.next.extending ? " Save to run " : " Save run… "}
+    onconfirm={() => {
+      if (store.next?.extending) {
+        close();
+        void store.addTrailToRun();
+        return;
+      }
+      store.dialog = { kind: "save-run" };
+    }}
     alternative={{
       label: " Throw away ",
       run: () => {
