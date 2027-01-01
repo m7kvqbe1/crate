@@ -64,9 +64,12 @@ export type Prefs = {
   shuffle: boolean;
 };
 
+export type FirstStep = "play" | "tidy" | "decks";
+
 export type Settings = Partial<Prefs> & {
   clip: ClipLength;
   crates?: CrateCount;
+  firstSteps?: FirstStep[] | "hidden";
   discogs?: boolean;
   newVersions?: boolean;
   newVersionChecked?: string;

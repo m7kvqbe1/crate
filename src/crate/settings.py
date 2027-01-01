@@ -14,6 +14,7 @@ DEFAULT_LENGTH = 30
 MAX_ROOTS = 20
 ZOOMS = (1, 1.25, 1.5, 1.75, 2)
 CRATE_COUNTS = (20, 30, 40, 50, 60, 80)
+FIRST_STEPS = ("play", "tidy", "decks")
 SAVING = threading.Lock()
 
 
@@ -31,6 +32,7 @@ class Settings(TypedDict, total=False):
     newVersionChecked: str
     phone: bool
     crates: int
+    firstSteps: list[str] | Literal["hidden"]
 
 
 DEFAULTS: Settings = {"clip": DEFAULT_LENGTH}
@@ -74,6 +76,12 @@ def crate_count(value: object) -> bool:
     return type(value) is int and value in CRATE_COUNTS
 
 
+def first_steps(value: object) -> bool:
+    return value == "hidden" or (
+        isinstance(value, list) and all(step in FIRST_STEPS for step in value) and len(set(value)) == len(value)
+    )
+
+
 RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "clip": (clip_length, f"clip must be one of {', '.join(LENGTHS)}"),
     "roots": (folder_paths, f"roots must be a list of 1 to {MAX_ROOTS} different absolute folder paths"),
@@ -88,6 +96,7 @@ RULES: dict[str, tuple[Callable[[object], bool], str]] = {
     "phone": (true_or_false, "phone must be true or false"),
     "newVersionChecked": (moment, "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"),
     "crates": (crate_count, f"crates must be one of {', '.join(map(str, CRATE_COUNTS))}"),
+    "firstSteps": (first_steps, f"firstSteps must be hidden or a list of different steps from {', '.join(FIRST_STEPS)}"),
 }
 
 

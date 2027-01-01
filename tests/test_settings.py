@@ -34,6 +34,8 @@ def test_starts_with_thirty_second_clips(tmp_path: Path) -> None:
         '{"zoom": true}',
         '{"crates": 45}',
         '{"crates": 40.0}',
+        '{"firstSteps": "done"}',
+        '{"firstSteps": ["dance"]}',
     ],
 )
 def test_falls_back_to_defaults_for_settings_it_cannot_use(tmp_path: Path, stored: str) -> None:
@@ -88,6 +90,10 @@ def test_explains_settings_it_cannot_save(changes: object, errors: list[str]) ->
         {"crates": 20},
         {"crates": 40},
         {"crates": 80},
+        {"firstSteps": []},
+        {"firstSteps": ["play"]},
+        {"firstSteps": ["tidy", "play", "decks"]},
+        {"firstSteps": "hidden"},
         {"auto": True, "textMouse": False, "volume": 0.7, "muted": False, "zoom": 1.5, "shuffle": False},
     ],
 )
@@ -103,6 +109,7 @@ ZOOM_RULE = "zoom must be one of 1, 1.25, 1.5, 1.75, 2"
 DISCOGS_RULE = "discogs must be true or false"
 CHECKED_RULE = "newVersionChecked must be a date and time with a time zone, such as 2026-12-20T09:30:00Z"
 CRATES_RULE = "crates must be one of 20, 30, 40, 50, 60, 80"
+STEPS_RULE = "firstSteps must be hidden or a list of different steps from play, tidy, decks"
 
 
 @pytest.mark.parametrize(
@@ -140,6 +147,11 @@ CRATES_RULE = "crates must be one of 20, 30, 40, 50, 60, 80"
         ({"crates": True}, CRATES_RULE),
         ({"crates": "40"}, CRATES_RULE),
         ({"crates": None}, CRATES_RULE),
+        ({"firstSteps": "done"}, STEPS_RULE),
+        ({"firstSteps": ["dance"]}, STEPS_RULE),
+        ({"firstSteps": ["play", "play"]}, STEPS_RULE),
+        ({"firstSteps": [1]}, STEPS_RULE),
+        ({"firstSteps": None}, STEPS_RULE),
     ],
 )
 def test_refuses_options_it_cannot_use(changes: dict[str, object], error: str) -> None:
