@@ -216,14 +216,18 @@ def moving(page: Page) -> None:
     keys(page, "ArrowDown", "ArrowDown")
 
 
+def suggested(page: Page) -> None:
+    page.wait_for_selector("[aria-label='Suggestions'][aria-busy='false'] [role='option']", timeout=120_000)
+
+
 def next_up(page: Page) -> None:
     tracks_pane(page)
     keys(page, "ArrowDown", "ArrowDown", "F3")
-    page.wait_for_timeout(6000)
+    suggested(page)
     keys(page, "ArrowDown", "ArrowRight")
-    page.wait_for_timeout(2500)
+    suggested(page)
     keys(page, "ArrowDown", "ArrowDown", "ArrowRight")
-    page.wait_for_timeout(2500)
+    suggested(page)
 
 
 def quitting(page: Page) -> None:
