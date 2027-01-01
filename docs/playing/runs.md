@@ -13,8 +13,7 @@ summary: A run is a chain of tracks in the order you'll play them, kept on the R
 
 With two tracks or more, press <kbd>S</kbd> or choose **Save run…**, change the **Name** if you like, and press <kbd>Enter</kbd>. Crate opens the run on the **Runs** tab.
 
-> [!WARNING]
-> <kbd>Esc</kbd> closes the panel without asking. An unsaved run is gone.
+If you press <kbd>Esc</kbd> or **Close** first, Crate asks whether to save the run, throw it away or keep building.
 
 ## Make a run from tracks you mark
 

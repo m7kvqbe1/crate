@@ -412,6 +412,21 @@
     }}
     onclose={close}
   />
+{:else if dialog?.kind === "close-next" && store.next}
+  <ConfirmDialog
+    title="Close What goes next"
+    message="Save the {store.next.trail.length} tracks in your run before closing?"
+    confirm=" Save run… "
+    onconfirm={() => (store.dialog = { kind: "save-run" })}
+    alternative={{
+      label: " Throw away ",
+      run: () => {
+        close();
+        store.next = null;
+      },
+    }}
+    onclose={close}
+  />
 {:else if dialog?.kind === "add-to-run"}
   <PickCrateDialog
     title="Add {dialog.paths.length === 1 ? 'track' : `${dialog.paths.length} tracks`} to"
