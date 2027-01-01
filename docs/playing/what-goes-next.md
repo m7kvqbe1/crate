@@ -81,6 +81,8 @@ Click an earlier track in **Your run** to go back to it. The tracks after it com
 
 Open What goes next on a track of a run on the **Runs** tab, and the panel builds onto that run. The line at the top starts with the run's name, then the track you started from, your picks and how many tracks of the run come after them. What you add goes in after the track you started from.
 
+![What goes next over the Runs tab: the top line names the run, then track 3, the track added after it and how many more of the run follow](../img/what-goes-next-run.png "Adding to a saved run")
+
 **Save to run** (<kbd>S</kbd>) puts your picks into the run. See [Add to a run with What goes next](runs.md#add-to-a-run-with-what-goes-next).
 
 [Runs](runs.md) covers what to do with a saved run.

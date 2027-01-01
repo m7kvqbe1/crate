@@ -230,6 +230,13 @@ def next_up(page: Page) -> None:
     suggested(page)
 
 
+def adding_to_run(page: Page) -> None:
+    keys(page, "Alt+u", "ArrowDown", "ArrowDown", "F3")
+    suggested(page)
+    keys(page, "ArrowDown", "ArrowRight")
+    suggested(page)
+
+
 def quitting(page: Page) -> None:
     marked(page)
     keys(page, "F6")
@@ -259,6 +266,7 @@ SCENES: dict[str, Scene] = {
     "function-key-bar": Scene("library", marked, clip=(0, 560, 1120, 140), changes=MASKED),
     "move-dialog": Scene("library", moving, changes=MASKED),
     "what-goes-next": Scene("library", next_up, changes=MASKED),
+    "what-goes-next-run": Scene("library", adding_to_run, changes=MASKED),
     "quit-unsaved": Scene("library", quitting, changes=MASKED, in_app=True),
     "setup-dialog": Scene("library", tab("c", "F2"), changes=MASKED),
     "tempo-tab": Scene("library", tempo_band, changes=MASKED),
