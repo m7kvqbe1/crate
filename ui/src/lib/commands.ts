@@ -54,7 +54,7 @@ type Slot = { label: string; action: Action; enabled?: (context: Context) => boo
 
 const HELP: Slot = { label: "Help", action: "help" };
 const SETUP: Slot = { label: "Setup", action: "setup" };
-const NEXT: Slot = { label: "Next", action: "next", enabled: (context) => context.playable };
+const NEXT: Slot = { label: "What next", action: "next", enabled: (context) => context.playable };
 const SAVE: Slot = { label: "Save", action: "save", enabled: (context) => context.dirty };
 const QUIT: Slot = { label: "Quit", action: "quit", enabled: (context) => context.desktop };
 const UNDO: Slot = { label: "Undo", action: "undo", enabled: (context) => context.undoable };

@@ -653,7 +653,8 @@ group("crates", () => {
     expect(screen.getByRole("region", { name: "Crate" })).toHaveTextContent("4 tracks, mid energy");
     await user.keyboard("{End}{Enter}");
     expect(play).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "3Next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "3What next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "What goes next" })).toBeDisabled();
     await user.keyboard("{ArrowUp}{Enter}n");
     expect(play).toHaveBeenCalledTimes(1);
     await user.keyboard("{End}a");
@@ -1342,7 +1343,7 @@ group("tracks", () => {
       within(screen.getByRole("contentinfo", { name: "Function keys" }))
         .getAllByRole("button")
         .map((key) => key.textContent),
-    ).toEqual(["1Help", "2Setup", "3Next", "4Crate", "5", "6", "7", "8", "9Save", "10Quit"]);
+    ).toEqual(["1Help", "2Setup", "3What next", "4Crate", "5", "6", "7", "8", "9Save", "10Quit"]);
   });
 
   it("plays a track and queues the list in the order shown", async () => {
@@ -1722,9 +1723,21 @@ group("what goes next", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(steps()).toHaveLength(2);
-    await user.keyboard("b");
+    await user.keyboard("t");
     expect(steps()).toHaveLength(1);
     expect(posted).toEqual([]);
+  });
+
+  it.each<[string, (user: User) => Promise<void>]>([
+    [
+      "the What goes next button",
+      (user) => user.click(screen.getByRole("button", { name: "What goes next" })),
+    ],
+    ["W", (user) => user.keyboard("w")],
+  ])("opens from %s", async (_label, press) => {
+    const user = await renderApp();
+    await press(user);
+    expect(screen.getByLabelText("Your run so far")).toHaveTextContent(/1 Shades of Jae$/);
   });
 
   it("opens the saved run at its first track with nothing marked", async () => {
@@ -1788,16 +1801,20 @@ group("what goes next", () => {
   it("explains how suggestions are picked, labels your run and names each step on hover", async () => {
     const user = await renderApp();
     await user.keyboard("{F3}");
-    expect(screen.getByRole("region", { name: "What goes next" })).toHaveTextContent(
-      "Within ±6% pitch and a compatible key. → adds, ← takes off, S saves the run.",
+    const panel = screen.getByRole("region", { name: "What goes next" });
+    expect(panel).toHaveTextContent(
+      "Within ±6% pitch and a compatible key. → adds the highlighted track to your run.",
     );
     expect(screen.getByLabelText("Your run so far")).toHaveTextContent(/^Your run: ?1 Shades of Jae$/);
     await within(await screen.findByRole("listbox", { name: "Suggestions" })).findByRole("option", {
       name: "Kerri Chandler — Rain",
     });
-    await user.keyboard("f");
+    await user.keyboard("a");
     const steps = () => within(screen.getByLabelText("Your run so far")).getAllByRole("button");
     await waitFor(() => expect(steps()).toHaveLength(2));
+    expect(panel).toHaveTextContent(
+      "Within ±6% pitch and a compatible key. → adds, ← takes off, S saves the run.",
+    );
     expect(steps().map((step) => step.title)).toEqual([
       "Back to Moodymann — Shades of Jae",
       "Kerri Chandler — Rain",
@@ -1924,11 +1941,11 @@ group("runs", () => {
     const rows = (heading: string) =>
       [...(help.getByText(heading).nextElementSibling?.children ?? [])].map((cell) => cell.textContent);
     expect(rows("Building runs")).toEqual([
-      "F3  →",
+      "F3  →  W",
       "What goes next after this track",
-      "→  F",
+      "→  A",
       "Add the track to your run",
-      "←  B  Backspace",
+      "←  T  Backspace",
       "Take the last track off",
       "S",
       "Save the run to the Runs tab",

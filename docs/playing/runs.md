@@ -5,8 +5,8 @@ summary: A run is a chain of tracks in the order you'll play them, kept on the R
 
 ## Build a run
 
-1. Highlight a track and press <kbd>F3</kbd> to see [what goes next](what-goes-next.md).
-2. Highlight a suggestion and press <kbd>→</kbd> or <kbd>F</kbd> to add it. <kbd>←</kbd> or <kbd>B</kbd> takes the last one off.
+1. Highlight a track and choose **What goes next**, or press <kbd>F3</kbd>, to see [what goes next](what-goes-next.md).
+2. Highlight a suggestion and press <kbd>→</kbd> or choose **Add to run ►**. <kbd>←</kbd> or **◄ Take off** takes the last one off.
 3. Repeat until the run is done.
 
 ## Save it

@@ -19,7 +19,7 @@ The **Tracks**, **Tempo**, **Roles** and **Runs** tabs work the same way. To fin
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Move ten crates | Move a page |
 | <kbd>Home</kbd> <kbd>End</kbd> | First or last crate | First or last track |
 | <kbd>Enter</kbd> | Go to the tracks | Play |
-| <kbd>→</kbd> | Go to the tracks | [What goes next](../playing/what-goes-next.md), as does <kbd>F3</kbd> |
+| <kbd>→</kbd> | Go to the tracks | [What goes next](../playing/what-goes-next.md), as do <kbd>F3</kbd> and <kbd>W</kbd> |
 | <kbd>←</kbd> | | Back to the list |
 
 Double-click a track to play it.

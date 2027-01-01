@@ -32,51 +32,90 @@ function labels(keys: ReturnType<typeof fkeys>): string[] {
 }
 
 it.each([
-  [context(), ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"]],
+  [
+    context(),
+    ["1Help", "2Setup", "3What next", "4Edit", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"],
+  ],
   [
     context({ updating: true }),
-    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
   ],
   [
     context({ built: false }),
-    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Edit", "5Re-sort-", "6Move", "7New", "", "9Save-", "10Quit"],
   ],
   [
     context({ pane: "lists", writing: true }),
-    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Merge", "7New", "8Dissolve", "9Save-", "10Quit"],
+    [
+      "1Help",
+      "2Setup",
+      "3What next",
+      "4Edit",
+      "5Re-sort-",
+      "6Merge",
+      "7New",
+      "8Dissolve",
+      "9Save-",
+      "10Quit",
+    ],
   ],
   [
     context({ pane: "lists", dirty: true }),
-    ["1Help", "2Setup", "3Next", "4Edit", "5Re-sort-", "6Merge", "7New", "8Dissolve", "9Save", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Edit", "5Re-sort-", "6Merge", "7New", "8Dissolve", "9Save", "10Quit"],
   ],
   [
     context({ pane: "lists", unsorted: true }),
-    ["1Help", "2Setup", "3Next", "4Edit-", "5Re-sort", "6Merge", "7New", "8Dissolve-", "9Save-", "10Quit"],
+    [
+      "1Help",
+      "2Setup",
+      "3What next",
+      "4Edit-",
+      "5Re-sort",
+      "6Merge",
+      "7New",
+      "8Dissolve-",
+      "9Save-",
+      "10Quit",
+    ],
   ],
   [
     context({ unsorted: true }),
-    ["1Help", "2Setup", "3Next", "4Edit-", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Edit-", "5Re-sort", "6Move", "7New", "", "9Save-", "10Quit"],
   ],
   [
     context({ pane: "lists", hasTrack: false, playable: false }),
-    ["1Help", "2Setup", "3Next-", "4Edit", "5Re-sort", "6Merge", "7New-", "8Dissolve", "9Save-", "10Quit"],
+    [
+      "1Help",
+      "2Setup",
+      "3What next-",
+      "4Edit",
+      "5Re-sort",
+      "6Merge",
+      "7New-",
+      "8Dissolve",
+      "9Save-",
+      "10Quit",
+    ],
   ],
-  [context({ tab: "tracks" }), ["1Help", "2Setup", "3Next", "4Crate", "", "", "", "", "9Save-", "10Quit"]],
+  [
+    context({ tab: "tracks" }),
+    ["1Help", "2Setup", "3What next", "4Crate", "", "", "", "", "9Save-", "10Quit"],
+  ],
   [
     context({ tab: "tracks", pane: "lists", hasCrate: false }),
-    ["1Help", "2Setup", "3Next", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "tempo", hasTrack: false, hasCrate: false, playable: false }),
-    ["1Help", "2Setup", "3Next-", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next-", "4Crate-", "", "", "", "", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "runs" }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "7Undo-", "8Remove", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Rename", "5Mix", "", "7Undo-", "8Remove", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "runs", pane: "lists", undoable: true }),
-    ["1Help", "2Setup", "3Next", "4Rename", "5Mix", "", "7Undo", "8Delete", "9Save-", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Rename", "5Mix", "", "7Undo", "8Delete", "9Save-", "10Quit"],
   ],
   [
     context({ tab: "mixes", desktop: false }),
@@ -105,7 +144,7 @@ it.each([
   ],
   [
     context({ tab: "roles", dirty: true }),
-    ["1Help", "2Setup", "3Next", "4Crate", "", "", "", "", "9Save", "10Quit"],
+    ["1Help", "2Setup", "3What next", "4Crate", "", "", "", "", "9Save", "10Quit"],
   ],
   [
     context({ tab: "library", updating: true, failed: true }),
