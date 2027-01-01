@@ -7,6 +7,7 @@
   import { updater } from "../lib/pipeline.svelte";
   import { sources } from "../lib/sources.svelte";
   import { store } from "../lib/store.svelte";
+  import BuildTips from "./BuildTips.svelte";
   import SourcesPanel from "./SourcesPanel.svelte";
   import UpdatePanel from "./UpdatePanel.svelte";
 
@@ -77,6 +78,9 @@
         {/if}
         <div class="panel">
           <UpdatePanel choosable={false} start="&Build my crates" ready={ready && !built} onstart={build}>
+            {#if updater.running}
+              <BuildTips />
+            {/if}
             {#if empty}
               <p class="waiting" role="status">
                 No music found. Add the folder your music is in and build again.

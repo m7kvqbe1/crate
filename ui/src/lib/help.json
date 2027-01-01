@@ -285,6 +285,10 @@
         {
           "keys": "O",
           "does": "Open your crates (Welcome)"
+        },
+        {
+          "keys": "←  →",
+          "does": "Flip the tips while you wait (Welcome)"
         }
       ]
     },
